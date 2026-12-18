@@ -253,8 +253,8 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		var layout = new VerticalStackLayout { Children = { border, label } };
 
 		// Act & Assert
-		Assert.Throws<InvalidOperationException>(() => layout.BindingContext = wrongViewModel);
-		Assert.That(border.Background, Is.Not.Null);
+		var exception = Assert.Throws<InvalidOperationException>(() => layout.BindingContext = wrongViewModel);
+		Assert.That(exception?.Message, Does.StartWith($"{typeof(Label)}.{Label.TextProperty.PropertyName} "));
 	}
 
 	[Test]

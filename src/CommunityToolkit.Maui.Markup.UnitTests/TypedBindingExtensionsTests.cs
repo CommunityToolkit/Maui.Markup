@@ -1888,6 +1888,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		var appointmentViewModel = new AppointmentViewModel { Start = appointment };
 
 		// Act
+		// Act
 		var entry = new Entry
 		{
 			BindingContext = appointmentViewModel
@@ -2004,6 +2005,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		var typedDate = new DateTime(2026, 3, 5, 10, 0, 0);
 		var appointmentViewModel = new AppointmentViewModel { End = shownDate };
 
+		// Act
 		var entry = new Entry
 		{
 			BindingContext = appointmentViewModel
