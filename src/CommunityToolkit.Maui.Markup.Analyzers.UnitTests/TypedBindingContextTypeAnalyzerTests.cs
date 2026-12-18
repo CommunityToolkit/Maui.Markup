@@ -73,6 +73,25 @@ public class TypedBindingContextTypeAnalyzerTests
 	}
 
 	[Test]
+	public async Task BindSwipeGesture_ObjectInitializerSetsUnrelatedBindingContext_ReportsErrorForCommandAndParameter()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				View Create(PersonViewModel person) => new Label { BindingContext = {|#2:person|} }
+					.BindSwipeGesture(static ({|#0:CompanyViewModel|} vm) => vm.SaveCommand!, [(static vm => vm, nameof(CompanyViewModel.SaveCommand))], parameterGetter: static ({|#1:CompanyViewModel|} vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(CompanyViewModel.Name))], direction: Microsoft.Maui.SwipeDirection.Left);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code),
+			Diagnostic().WithLocation(0).WithLocation(2).WithArguments("BindSwipeGesture getter", "CompanyViewModel", "PersonViewModel", "set on this Label", "source"),
+			Diagnostic().WithLocation(1).WithLocation(2).WithArguments("BindSwipeGesture parameterGetter", "CompanyViewModel", "PersonViewModel", "set on this Label", "parameterSource"));
+	}
+
+	[Test]
 	public async Task Bind_LocalDeclaredWithUnrelatedBindingContext_ReportsError()
 	{
 		// Arrange

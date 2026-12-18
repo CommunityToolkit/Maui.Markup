@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -112,9 +113,10 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			return false;
 		}
 
-		if (TryGetObjectInitializerAssignment(creation, "BindingContext") is AssignmentExpressionSyntax bindingContextAssignment)
+		if (FindObjectInitializerAssignment(creation, "BindingContext") is AssignmentExpressionSyntax bindingContextAssignment)
 		{
-			if (!symbols.IsBindingContext(semanticModel.GetSymbolInfo(bindingContextAssignment.Left, cancellationToken).Symbol))
+			if (!symbols.IsBindingContext(semanticModel.GetSymbolInfo(bindingContextAssignment.Left, cancellationToken).Symbol)
+				|| writerCache.HasMembersThatWriteBindingContext(createdType as INamedTypeSymbol, cancellationToken))
 			{
 				return false;
 			}
@@ -148,7 +150,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 					&& TryGetContextOfCreatedObject(parentCreation, FluentChain.FromRoot(parentCreation), null, depth, out context);
 
 			case InitializerExpressionSyntax collectionInitializer when collectionInitializer.IsKind(SyntaxKind.CollectionInitializerExpression):
-				return TryGetLayoutOfChildrenInitializer(collectionInitializer, expression) is BaseObjectCreationExpressionSyntax layoutCreation
+				return GetLayoutOfChildrenInitializer(collectionInitializer, expression) is BaseObjectCreationExpressionSyntax layoutCreation
 					&& TryGetContextOfCreatedObject(layoutCreation, FluentChain.FromRoot(layoutCreation), null, depth, out context);
 
 			case AssignmentExpressionSyntax { Parent: ExpressionStatementSyntax statement } assignment
@@ -167,7 +169,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 	bool IsChildContentProperty(ExpressionSyntax propertyReference)
 		=> semanticModel.GetSymbolInfo(propertyReference, cancellationToken).Symbol is IPropertySymbol property && symbols.IsChildContentProperty(property);
 
-	BaseObjectCreationExpressionSyntax? TryGetLayoutOfChildrenInitializer(InitializerExpressionSyntax collectionInitializer, ExpressionSyntax element)
+	BaseObjectCreationExpressionSyntax? GetLayoutOfChildrenInitializer(InitializerExpressionSyntax collectionInitializer, ExpressionSyntax element)
 	{
 		if (collectionInitializer.Parent is AssignmentExpressionSyntax { Left: IdentifierNameSyntax childrenName } childrenAssignment
 			&& IsObjectInitializerMember(childrenAssignment)
@@ -240,7 +242,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			return TryGetBaseConstructorContext(constructor, body, useStatement, out context);
 		}
 
-		if (writerCache.CanChangeBindingContextDuringConstructor(semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType, constructor, null))
+		if (writerCache.CanChangeBindingContextDuringConstructor(semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType, constructor, null, cancellationToken))
 		{
 			return false;
 		}
@@ -279,7 +281,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			|| BindingContextWriterCache.ReferencesBindingContextMembers(baseDeclaration)
 			|| !TryGetBindingContextParameterAssignment(baseDeclaration, out var parameterAssignment, out var statementsAfterAssignment)
 			|| !statementsAfterAssignment.All(IsSyntacticallyHarmlessBaseStatement)
-			|| writerCache.CanChangeBindingContextDuringConstructor(semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType, constructor, parameterAssignment))
+			|| writerCache.CanChangeBindingContextDuringConstructor(semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType, constructor, parameterAssignment, cancellationToken))
 		{
 			return false;
 		}
@@ -308,9 +310,9 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return TryGetAssignedType(argument.Expression, BindingContextOrigin.BaseConstructor, MarkupSymbols.GetDisplayName(baseConstructor.ContainingType), out context);
 	}
 
-	static bool TryGetBindingContextParameterAssignment(ConstructorDeclarationSyntax baseDeclaration, out AssignmentExpressionSyntax parameterAssignment, out IReadOnlyList<StatementSyntax> statementsAfterAssignment)
+	static bool TryGetBindingContextParameterAssignment(ConstructorDeclarationSyntax baseDeclaration, [NotNullWhen(true)] out AssignmentExpressionSyntax? parameterAssignment, out IReadOnlyList<StatementSyntax> statementsAfterAssignment)
 	{
-		parameterAssignment = null!;
+		parameterAssignment = null;
 		statementsAfterAssignment = [];
 
 		var writes = baseDeclaration.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(BindingContextWriterCache.IsBindingContextWriteSyntax).ToList();
@@ -484,7 +486,12 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 		ExpressionSyntax? assignedBindingContext = null;
 		AssignmentExpressionSyntax? latestWrite = null;
-		if (TryGetObjectInitializerAssignment(declaredCreation, "BindingContext") is AssignmentExpressionSyntax initializerAssignment)
+		if (writerCache.HasMembersThatWriteBindingContext(semanticModel.GetTypeInfo(declaredCreation, cancellationToken).Type as INamedTypeSymbol, cancellationToken))
+		{
+			return false;
+		}
+
+		if (FindObjectInitializerAssignment(declaredCreation, "BindingContext") is AssignmentExpressionSyntax initializerAssignment)
 		{
 			if (!symbols.IsBindingContext(semanticModel.GetSymbolInfo(initializerAssignment.Left, cancellationToken).Symbol))
 			{
@@ -521,7 +528,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		foreach (var reference in methodBody.DescendantNodes().OfType<IdentifierNameSyntax>())
 		{
 			if (reference == identifier
-				|| reference.SpanStart > chain.Outermost.Span.End
+				|| (reference.SpanStart > chain.Outermost.Span.End && reference.FirstAncestorOrSelf<LocalFunctionStatementSyntax>() is null)
 				|| !string.Equals(reference.Identifier.ValueText, local.Name, StringComparison.Ordinal)
 				|| !SymbolEqualityComparer.Default.Equals(semanticModel.GetSymbolInfo(reference, cancellationToken).Symbol, local)
 				|| (latestWrite?.Left is MemberAccessExpressionSyntax writtenMember && writtenMember.Expression == reference))
@@ -706,9 +713,9 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return true;
 	}
 
-	bool TryGetTypedItemsSourceBinding(InvocationExpressionSyntax call, IMethodSymbol method, out ITypeSymbol itemsSourceType, out Location getterLocation)
+	bool TryGetTypedItemsSourceBinding(InvocationExpressionSyntax call, IMethodSymbol method, [NotNullWhen(true)] out ITypeSymbol? itemsSourceType, out Location getterLocation)
 	{
-		itemsSourceType = null!;
+		itemsSourceType = null;
 		getterLocation = call.GetLocation();
 
 		if (!TypedBindingCall.IsTypedBindingMethod(method, symbols)
@@ -747,9 +754,9 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(static identifier
 			=> identifier.Identifier.ValueText is "ItemsSourceProperty" or "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty");
 
-	bool TryGetItemType(ITypeSymbol itemsSourceType, out ITypeSymbol itemType)
+	bool TryGetItemType(ITypeSymbol itemsSourceType, [NotNullWhen(true)] out ITypeSymbol? itemType)
 	{
-		itemType = null!;
+		itemType = null;
 
 		var candidates = itemsSourceType switch
 		{
@@ -870,7 +877,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			}
 
 			// A compiled type from another library could set its own BindingContext, and its code can't be read here.
-			if (current.DeclaringSyntaxReferences.IsEmpty || writerCache.WritesBindingContext(current))
+			if (current.DeclaringSyntaxReferences.IsEmpty || writerCache.WritesBindingContext(current, cancellationToken))
 			{
 				return false;
 			}
@@ -879,7 +886,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return false;
 	}
 
-	static AssignmentExpressionSyntax? TryGetObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
+	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
 		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
 			? initializer.Expressions.OfType<AssignmentExpressionSyntax>().FirstOrDefault(assignment => assignment.Left is IdentifierNameSyntax name && string.Equals(name.Identifier.ValueText, memberName, StringComparison.Ordinal))
 			: null;
@@ -897,9 +904,9 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return true;
 	}
 
-	bool TryGetStaticType(ExpressionSyntax value, out ITypeSymbol type)
+	bool TryGetStaticType(ExpressionSyntax value, [NotNullWhen(true)] out ITypeSymbol? type)
 	{
-		type = null!;
+		type = null;
 
 		var typeInfo = semanticModel.GetTypeInfo(value, cancellationToken);
 		var constant = semanticModel.GetConstantValue(value, cancellationToken);

@@ -30,7 +30,7 @@ static class TypedBindingCall
 	{
 		var uses = new List<TypedBindingContextUse>();
 
-		if (method.Name is "Bind" && IsBindingContextTarget(invocation, method, semanticModel, symbols))
+		if (method.Name is "Bind" && IsBindingContextTarget(invocation, method, semanticModel, symbols, cancellationToken))
 		{
 			return uses;
 		}
@@ -179,9 +179,9 @@ static class TypedBindingCall
 			|| expression.IsKind(SyntaxKind.DefaultLiteralExpression)
 			|| expression is DefaultExpressionSyntax;
 
-	static bool IsBindingContextTarget(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols)
+	static bool IsBindingContextTarget(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 		=> FindArgument(invocation, method, "targetProperty") is ArgumentSyntax targetArgument
-			&& symbols.IsBindingContextProperty(semanticModel.GetSymbolInfo(targetArgument.Expression).Symbol);
+			&& symbols.IsBindingContextProperty(semanticModel.GetSymbolInfo(targetArgument.Expression, cancellationToken).Symbol);
 
 	static Location GetTypeLocation(InvocationExpressionSyntax invocation, int typeParameterIndex, ArgumentSyntax getterArgument)
 	{

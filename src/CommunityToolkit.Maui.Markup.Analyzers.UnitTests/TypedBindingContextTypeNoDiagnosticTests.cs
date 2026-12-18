@@ -550,6 +550,84 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
+	[Test]
+	public async Task Bind_LocalChangedByLocalFunctionDeclaredAfterTheBind_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				View Create(PersonViewModel person, CompanyViewModel company)
+				{
+					var label = new Label { BindingContext = person };
+					UseCompany();
+					label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);
+					return label;
+
+					void UseCompany() => label.BindingContext = company;
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	const string cardThatReplacesItsOwnContext =
+		"""
+		class CompanyCard : Label
+		{
+			protected override void OnBindingContextChanged()
+			{
+				base.OnBindingContextChanged();
+				if (BindingContext is PersonViewModel person)
+				{
+					BindingContext = new CompanyViewModel { Name = person.Name };
+				}
+			}
+		}
+
+		""";
+
+	[Test]
+	public async Task Bind_ObjectInitializerOfViewThatReplacesItsOwnContext_ReportsNothing()
+	{
+		// Arrange
+		const string code = cardThatReplacesItsOwnContext +
+			"""
+			class Views
+			{
+				View Create(PersonViewModel person) => new CompanyCard { BindingContext = person }.Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_LocalOfViewThatReplacesItsOwnContext_ReportsNothing()
+	{
+		// Arrange
+		const string code = cardThatReplacesItsOwnContext +
+			"""
+			class Views
+			{
+				View Create(PersonViewModel person)
+				{
+					var card = new CompanyCard();
+					card.BindingContext = person;
+					card.Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name);
+					return card;
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	static class AlignmentStandIns
 	{
 		public const string ReturningTheLabel =

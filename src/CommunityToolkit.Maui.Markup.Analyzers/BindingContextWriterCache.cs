@@ -31,8 +31,28 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 		});
 
 	/// <summary>Whether any code of this type, not counting its base types, changes a BindingContext.</summary>
-	public bool WritesBindingContext(INamedTypeSymbol type)
-		=> typesThatWriteBindingContext.GetOrAdd(type, static type => type.DeclaringSyntaxReferences.Any(static reference => ContainsBindingContextWrite(reference.GetSyntax())));
+	public bool WritesBindingContext(INamedTypeSymbol type, CancellationToken cancellationToken)
+		=> typesThatWriteBindingContext.GetOrAdd(type, type => type.DeclaringSyntaxReferences.Any(reference => ContainsBindingContextWrite(reference.GetSyntax(cancellationToken))));
+
+	/// <summary>Whether a member other than a constructor, in the app's code of this type or its base types, changes a BindingContext, for example an override of OnBindingContextChanged.</summary>
+	public bool HasMembersThatWriteBindingContext(INamedTypeSymbol? type, CancellationToken cancellationToken)
+	{
+		for (var current = type; current is not null; current = current.BaseType)
+		{
+			if (current.DeclaringSyntaxReferences.IsEmpty)
+			{
+				continue;
+			}
+
+			var writers = GetMembersThatWriteBindingContext(current, cancellationToken);
+			if (writers.IncludesOverrideOrUnnamedMember || writers.MemberNames.Count > 0)
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
 
 	/// <summary>
 	/// For a page or view whose constructor sets its BindingContext and builds its Content: whether other code that runs during
@@ -42,7 +62,7 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	/// <param name="type">The page or view whose constructor is analyzed.</param>
 	/// <param name="constructor">That constructor.</param>
 	/// <param name="baseConstructorWrite">The base constructor's assignment that sets the context, which doesn't count as a change.</param>
-	public bool CanChangeBindingContextDuringConstructor(INamedTypeSymbol? type, ConstructorDeclarationSyntax constructor, AssignmentExpressionSyntax? baseConstructorWrite)
+	public bool CanChangeBindingContextDuringConstructor(INamedTypeSymbol? type, ConstructorDeclarationSyntax constructor, AssignmentExpressionSyntax? baseConstructorWrite, CancellationToken cancellationToken)
 	{
 		if (type is null || constructor.Initializer is ConstructorInitializerSyntax { RawKind: (int)SyntaxKind.ThisConstructorInitializer })
 		{
@@ -53,7 +73,7 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 			constructor.DescendantNodes().OfType<IdentifierNameSyntax>().Select(static identifier => identifier.Identifier.ValueText),
 			StringComparer.Ordinal);
 
-		var writers = GetMembersThatWriteBindingContext(type);
+		var writers = GetMembersThatWriteBindingContext(type, cancellationToken);
 		if (writers.IncludesOverrideOrUnnamedMember || writers.MemberNames.Any(namesUsedByConstructor.Contains))
 		{
 			return true;
@@ -67,7 +87,7 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 			}
 
 			if (baseType.DeclaringSyntaxReferences.IsEmpty
-				|| (baseConstructorWrite is null ? WritesBindingContext(baseType) : baseType.DeclaringSyntaxReferences.Sum(reference => CountBindingContextWrites(reference.GetSyntax(), baseConstructorWrite)) > 0))
+				|| (baseConstructorWrite is null ? WritesBindingContext(baseType, cancellationToken) : baseType.DeclaringSyntaxReferences.Sum(reference => CountBindingContextWrites(reference.GetSyntax(cancellationToken), baseConstructorWrite)) > 0))
 			{
 				return true;
 			}
@@ -88,14 +108,14 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 			_ => null
 		};
 
-	BindingContextWriters GetMembersThatWriteBindingContext(INamedTypeSymbol type)
-		=> membersThatWriteBindingContext.GetOrAdd(type, static type =>
+	BindingContextWriters GetMembersThatWriteBindingContext(INamedTypeSymbol type, CancellationToken cancellationToken)
+		=> membersThatWriteBindingContext.GetOrAdd(type, type =>
 		{
 			var names = new HashSet<string>(StringComparer.Ordinal);
 			var includesOverrideOrUnnamedMember = false;
 			foreach (var reference in type.DeclaringSyntaxReferences)
 			{
-				if (reference.GetSyntax() is not TypeDeclarationSyntax declaration)
+				if (reference.GetSyntax(cancellationToken) is not TypeDeclarationSyntax declaration)
 				{
 					continue;
 				}

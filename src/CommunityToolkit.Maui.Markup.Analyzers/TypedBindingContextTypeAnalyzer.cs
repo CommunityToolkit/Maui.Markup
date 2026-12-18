@@ -82,9 +82,15 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 	static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, MarkupSymbols symbols, BindingContextWriterCache writerCache)
 	{
 		var invocation = (InvocationExpressionSyntax)context.Node;
+		var mismatches = FindMismatches(invocation, context.SemanticModel, symbols, writerCache, context.CancellationToken);
+		if (mismatches.Count is 0)
+		{
+			return;
+		}
+
 		var methodName = (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol as IMethodSymbol)?.Name ?? string.Empty;
 
-		foreach (var (use, bindingContext) in FindMismatches(invocation, context.SemanticModel, symbols, writerCache, context.CancellationToken))
+		foreach (var (use, bindingContext) in mismatches)
 		{
 			var properties = ImmutableDictionary<string, string?>.Empty
 				.Add(TypeParameterNameProperty, use.TypeParameterName)
