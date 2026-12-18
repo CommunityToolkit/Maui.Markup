@@ -23,4 +23,12 @@ public class TypedBindingContextTypeAnalyzerBenchmarks
 	[Benchmark]
 	public Task ItemTemplateWhoseItemsMatch()
 		=> typedBindingContextTypeAnalyzerTests.Bind_ItemTemplateWhoseItemsMatch_ReportsNothing();
+
+	[Benchmark]
+	public Task ConstructorPageWithHundredMatchingBindings()
+		=> typedBindingContextTypeAnalyzerTests.Bind_ConstructorPageWithHundredMatchingBindings_ReportsNothing();
+
+	[Benchmark]
+	public Task BaseContentPageWithHundredMatchingBindings()
+		=> typedBindingContextTypeAnalyzerTests.Bind_BaseContentPageWithHundredMatchingBindings_ReportsNothing();
 }

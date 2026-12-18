@@ -190,6 +190,32 @@ public class TypedBindingContextTypeAnalyzerTests
 	}
 
 	[Test]
+	public async Task Bind_ChildContextSetAfterBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				readonly Grid detailsGrid;
+
+				public Views(PersonViewModel person, CompanyViewModel company)
+				{
+					Content = new Grid
+					{
+						Children = { new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name) }
+					}.Assign(out detailsGrid);
+					BindingContext = {|#1:person|};
+					detailsGrid.SetValue(BindableObject.BindingContextProperty, company);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the Views constructor"));
+	}
+
+	[Test]
 	public async Task Bind_LocalAssignedUnrelatedBindingContextBeforeBind_ReportsError()
 	{
 		// Arrange
@@ -739,6 +765,64 @@ public class TypedBindingContextTypeAnalyzerTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
+
+	[Test]
+	public async Task Bind_ConstructorPageWithHundredMatchingBindings_ReportsNothing()
+	{
+		// Arrange
+		var bindings = CreateHundredMatchingBindings();
+		var code =
+			$$"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel viewModel)
+				{
+					BindingContext = viewModel;
+					Content = new VerticalStackLayout
+					{
+						{{bindings}}
+					};
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_BaseContentPageWithHundredMatchingBindings_ReportsNothing()
+	{
+		// Arrange
+		var bindings = CreateHundredMatchingBindings();
+		var code =
+			$$"""
+			abstract class BaseContentPage<TViewModel> : ContentPage where TViewModel : class
+			{
+				protected BaseContentPage(TViewModel viewModel)
+				{
+					base.BindingContext = viewModel;
+				}
+			}
+
+			sealed class PersonPage : BaseContentPage<PersonViewModel>
+			{
+				public PersonPage(PersonViewModel viewModel) : base(viewModel)
+				{
+					Content = new VerticalStackLayout
+					{
+						{{bindings}}
+					};
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	static string CreateHundredMatchingBindings()
+		=> string.Join(",\n\t\t\t\t", Enumerable.Repeat("new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)", 100));
 
 	[Test]
 	public async Task Bind_BaseConstructorSetsUnrelatedBindingContextFromParameter_ReportsError()

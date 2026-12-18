@@ -13,6 +13,12 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 {
 	readonly ConcurrentDictionary<INamedTypeSymbol, bool> typesThatWriteBindingContext = new(SymbolEqualityComparer.Default);
 	readonly ConcurrentDictionary<INamedTypeSymbol, BindingContextWriters> membersThatWriteBindingContext = new(SymbolEqualityComparer.Default);
+	readonly ConcurrentDictionary<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> factsByConstructor = new();
+	readonly ConcurrentDictionary<(ConstructorDeclarationSyntax Constructor, AssignmentExpressionSyntax? BaseConstructorWrite), bool> canChangeByConstructorAndBaseWrite = new();
+
+	// Every binding in one constructor asks the same questions, so a long constructor would otherwise be scanned once per binding.
+	public ConstructorBindingContextFacts GetOrAddConstructorFacts(ConstructorDeclarationSyntax constructor, Func<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> scanConstructor)
+		=> factsByConstructor.GetOrAdd(constructor, scanConstructor);
 
 	public static bool ContainsBindingContextWrite(SyntaxNode node) => CountBindingContextWrites(node, null) > 0;
 
@@ -63,6 +69,9 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	/// <param name="constructor">That constructor.</param>
 	/// <param name="baseConstructorWrite">The base constructor's assignment that sets the context, which doesn't count as a change.</param>
 	public bool CanChangeBindingContextDuringConstructor(INamedTypeSymbol? type, ConstructorDeclarationSyntax constructor, AssignmentExpressionSyntax? baseConstructorWrite, CancellationToken cancellationToken)
+		=> canChangeByConstructorAndBaseWrite.GetOrAdd((constructor, baseConstructorWrite), _ => ComputeCanChangeBindingContextDuringConstructor(type, constructor, baseConstructorWrite, cancellationToken));
+
+	bool ComputeCanChangeBindingContextDuringConstructor(INamedTypeSymbol? type, ConstructorDeclarationSyntax constructor, AssignmentExpressionSyntax? baseConstructorWrite, CancellationToken cancellationToken)
 	{
 		if (type is null || constructor.Initializer is ConstructorInitializerSyntax { RawKind: (int)SyntaxKind.ThisConstructorInitializer })
 		{
@@ -152,4 +161,9 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 		});
 
 	readonly record struct BindingContextWriters(bool IncludesOverrideOrUnnamedMember, IReadOnlyCollection<string> MemberNames);
+
+	/// <summary>What a constructor's syntax says about the statement that sets its BindingContext.</summary>
+	/// <param name="WritesBindingContextAtMostOnceInTopLevelStatement">False when the constructor writes the context in a way that can't be followed, for example twice or inside a nested block.</param>
+	/// <param name="BindingContextStatement">The top-level statement that sets the context, or null when the constructor sets none.</param>
+	public readonly record struct ConstructorBindingContextFacts(bool WritesBindingContextAtMostOnceInTopLevelStatement, ExpressionStatementSyntax? BindingContextStatement);
 }

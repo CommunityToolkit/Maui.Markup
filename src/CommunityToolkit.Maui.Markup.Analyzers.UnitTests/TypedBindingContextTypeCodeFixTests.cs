@@ -225,6 +225,42 @@ public class TypedBindingContextTypeCodeFixTests
 	}
 
 	[Test]
+	public async Task CodeFix_PageWithTenWrongBindings_FixesEveryBinding()
+	{
+		// Arrange
+		const int bindingCount = 10;
+		const int bindingContextMarker = bindingCount;
+
+		var wrongBindings = string.Join(",\n\t\t\t\t", Enumerable.Range(0, bindingCount).Select(static index => $"new Label().Bind(Label.TextProperty, static ({{|#{index}:CompanyViewModel|}} vm) => vm.Name)"));
+		var fixedBindings = string.Join(",\n\t\t\t\t", Enumerable.Range(0, bindingCount).Select(static _ => "new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)"));
+
+		var code = CreateSource(CreatePageSource($"{{|#{bindingContextMarker}:viewModel|}}", wrongBindings));
+		var fixedCode = CreateSource(CreatePageSource("viewModel", fixedBindings));
+
+		var expected = Enumerable.Range(0, bindingCount)
+			.Select(static index => Diagnostic().WithLocation(index).WithLocation(bindingContextMarker).WithArguments("Bind getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source"))
+			.ToArray();
+
+		// Act & Assert
+		await VerifyCodeFixAsync(code, expected, fixedCode);
+
+		static string CreatePageSource(string bindingContextValue, string bindings)
+			=> $$"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel viewModel)
+				{
+					BindingContext = {{bindingContextValue}};
+					Content = new VerticalStackLayout
+					{
+						{{bindings}}
+					};
+				}
+			}
+			""";
+	}
+
+	[Test]
 	public async Task CodeFix_GetterReadsMemberTheBindingContextTypeLacks_OffersNoFix()
 	{
 		// Arrange

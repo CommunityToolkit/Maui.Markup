@@ -628,6 +628,69 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
+	[TestCase("detailsGrid.SetValue(BindableObject.BindingContextProperty, company);")]
+	[TestCase("detailsGrid.SetBinding(BindableObject.BindingContextProperty, new Binding(nameof(CompanyViewModel.Name), source: company));")]
+	public async Task Bind_ChildContextSetBetweenContentAndBindingContext_ReportsNothing(string childContextStatement)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views : ContentPage
+			{
+				readonly Grid detailsGrid;
+
+				public Views(PersonViewModel person, CompanyViewModel company)
+				{
+					Content = new Grid
+					{
+						Children = { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) }
+					}.Assign(out detailsGrid);
+					{{childContextStatement}}
+					BindingContext = person;
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_BrushGradientStopRowDefinitionSearchHandlerAndBackButtonBehaviorOfPage_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class BrandViewModel
+			{
+				public Microsoft.Maui.GridLength RowHeight { get; set; }
+
+				public Microsoft.Maui.Graphics.Color Accent { get; set; } = Microsoft.Maui.Graphics.Colors.Red;
+			}
+
+			class Views : ContentPage
+			{
+				public Views(PersonViewModel person)
+				{
+					BindingContext = person;
+					Content = new Grid
+					{
+						RowDefinitions = { new RowDefinition().Bind(RowDefinition.HeightProperty, static (BrandViewModel vm) => vm.RowHeight) },
+						Background = new LinearGradientBrush
+						{
+							GradientStops = { new GradientStop().Bind(GradientStop.ColorProperty, static (BrandViewModel vm) => vm.Accent) }
+						}
+					};
+					Shell.SetSearchHandler(this, new SearchHandler().Bind(SearchHandler.QueryProperty, static (CompanyViewModel vm) => vm.Name));
+					Shell.SetBackButtonBehavior(this, new BackButtonBehavior().Bind(BackButtonBehavior.TextOverrideProperty, static (CompanyViewModel vm) => vm.Name));
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	static class AlignmentStandIns
 	{
 		public const string ReturningTheLabel =

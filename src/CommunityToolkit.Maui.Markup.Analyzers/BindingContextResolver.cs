@@ -212,32 +212,13 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			return false;
 		}
 
-		ExpressionStatementSyntax? bindingContextStatement = null;
-		foreach (var assignment in constructor.DescendantNodes().OfType<AssignmentExpressionSyntax>())
-		{
-			if (!IsBindingContextWrite(assignment))
-			{
-				continue;
-			}
-
-			if (bindingContextStatement is not null
-				|| !IsThisMember(assignment.Left)
-				|| !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-				|| assignment.Parent is not ExpressionStatementSyntax statement
-				|| statement.Parent != body)
-			{
-				return false;
-			}
-
-			bindingContextStatement = statement;
-		}
-
-		if (ReferencesBindingContextPropertyOfThis(constructor))
+		var facts = writerCache.GetOrAddConstructorFacts(constructor, _ => ScanConstructorForBindingContextWrites(constructor, body));
+		if (!facts.WritesBindingContextAtMostOnceInTopLevelStatement)
 		{
 			return false;
 		}
 
-		if (bindingContextStatement is null)
+		if (facts.BindingContextStatement is not ExpressionStatementSyntax bindingContextStatement)
 		{
 			return TryGetBaseConstructorContext(constructor, body, useStatement, out context);
 		}
@@ -262,6 +243,33 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		}
 
 		return TryGetAssignedType(((AssignmentExpressionSyntax)bindingContextStatement.Expression).Right, BindingContextOrigin.Constructor, constructor.Identifier.ValueText, out context);
+	}
+
+	BindingContextWriterCache.ConstructorBindingContextFacts ScanConstructorForBindingContextWrites(ConstructorDeclarationSyntax constructor, BlockSyntax body)
+	{
+		ExpressionStatementSyntax? bindingContextStatement = null;
+		foreach (var assignment in constructor.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+		{
+			if (!IsBindingContextWrite(assignment))
+			{
+				continue;
+			}
+
+			if (bindingContextStatement is not null
+				|| !IsThisMember(assignment.Left)
+				|| !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
+				|| assignment.Parent is not ExpressionStatementSyntax statement
+				|| statement.Parent != body)
+			{
+				return new BindingContextWriterCache.ConstructorBindingContextFacts(false, null);
+			}
+
+			bindingContextStatement = statement;
+		}
+
+		return ReferencesBindingContextPropertyOfThis(constructor)
+			? new BindingContextWriterCache.ConstructorBindingContextFacts(false, null)
+			: new BindingContextWriterCache.ConstructorBindingContextFacts(true, bindingContextStatement);
 	}
 
 	/// <summary>
@@ -436,9 +444,11 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 	}
 
 	// For example ToolbarItems.Add(item): .NET or .NET MAUI code, called on an object other than the page, can't change the page's context.
+	// Not when an argument names BindingContextProperty, as in child.SetValue(BindableObject.BindingContextProperty, viewModel), which sets a child's context.
 	bool IsFrameworkCallOnAnotherObject(InvocationExpressionSyntax invocation, IMethodSymbol method)
 		=> invocation.Expression is MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) }
 			&& !method.IsExtensionMethod
+			&& !BindingContextWriterCache.ReferencesBindingContextMembers(invocation.ArgumentList)
 			&& IsFrameworkAssembly(method.ContainingAssembly);
 
 	bool IsFrameworkAssembly(IAssemblySymbol? assembly)
