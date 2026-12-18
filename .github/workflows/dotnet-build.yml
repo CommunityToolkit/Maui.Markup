@@ -220,7 +220,8 @@ jobs:
         run: |
           ./eng/coverage-report.ps1 -Report artifacts/coverage -Output artifacts/coverage-report -Note @(
               'Reports: `ut` is the unit tests (Release, Windows).',
-              'The generated code of the library build (obj/generated/, MAUI''s binding interceptors) counts too, and the unit tests do not run it.')
+              'The generated code of the library build (obj/generated/, MAUI''s binding source generator helper, which the library never calls) counts too, and the unit tests do not run it.',
+              'Not included: the Markup source generator. It runs inside the compiler, so the unit tests check its output (TextAlignmentExtensionsTests) but cannot measure it.')
 
       - name: Upload coverage report
         if: ${{ !cancelled() }}

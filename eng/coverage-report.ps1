@@ -38,10 +38,10 @@
     The coverage (percent) from which summary.md flags yellow instead of red: Google's "acceptable". Defaults to 60.
 
 .PARAMETER Commendable
-    The coverage (percent) from which summary.md flags green instead of yellow: Google's "commendable". Defaults to 75.
+    The coverage (percent) from which summary.md flags blue instead of yellow: Google's "commendable". Defaults to 75.
 
 .PARAMETER Exemplary
-    The coverage (percent) from which summary.md flags blue instead of green: Google's "exemplary". Defaults to 90.
+    The coverage (percent) from which summary.md flags green instead of blue: Google's "exemplary". Defaults to 90.
 
 .EXAMPLE
     dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests --coverage --coverage-output-format cobertura --coverage-output "$PWD/artifacts/coverage/ut.cobertura.xml"
@@ -173,8 +173,9 @@ function ConvertTo-FileCobertura {
             $writer.WriteAttributeString('name', $packageName)
             $writer.WriteStartElement('classes')
             foreach ($file in ($packages[$packageName].Keys | Sort-Object)) {
-                # ReportGenerator reads '/', '+' and '$' in class names as nesting.
-                $className = ($file -replace '^src/', '' -replace '\.cs$', '').Replace('/', '.').Replace('+', '.').Replace('$', '.')
+                # ReportGenerator reads '/', '+' and '$' in class names as nesting, and folds a class 'X.Y' into 'X', which would count its lines
+                # twice for a file X.Y.cs next to X.cs; the extension keeps the names apart.
+                $className = ($file -replace '^src/', '').Replace('/', '.').Replace('+', '.').Replace('$', '.')
                 $writer.WriteStartElement('class')
                 $writer.WriteAttributeString('name', $className)
                 $writer.WriteAttributeString('filename', $file)
@@ -341,7 +342,7 @@ else {
 
     $summary.Add("## Code coverage: $(Format-Flagged $total.linecoverage) of lines, $(Format-Flagged $total.branchcoverage) of branches")
     $summary.Add('')
-    $summary.Add("All $($total.assemblies) Markup assemblies, unit tests together: $(Format-Count $total.coveredlines) of $(Format-Count $total.coverablelines) lines and $(Format-Count $total.coveredbranches) of $(Format-Count $total.totalbranches) branches.")
+    $summary.Add("The Markup library, from the unit tests: $(Format-Count $total.coveredlines) of $(Format-Count $total.coverablelines) lines and $(Format-Count $total.coveredbranches) of $(Format-Count $total.totalbranches) branches.")
     $summary.Add('')
     $summary.Add("$red below ${acceptableText}: needs work now · $yellow $acceptableText to ${commendableText}: acceptable, could be better · $blue $commendableText to ${exemplaryText}: commendable · $green $exemplaryText or more: exemplary, more tests rarely pay off. The scale of [Google's code coverage guidelines](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html), for lines and branches each.")
     $summary.Add('')
