@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trim audit (see Directory.Build.props next to this file and audit.sh). Only the Sample changes: it
+     references the toolkit's NuGet package instead of its project, and builds with the trim settings of the chosen MarkupTrimAuditMode:
+       none      no trimming at all: the baseline that tells a trim bug from a bug that every build has (Android, Mac Catalyst and Windows;
+                 not run on iOS, whose SDK requires PublishTrimmed=true and wants MtouchLink=None for an untrimmed build)
+       partial   the Sample's own Release settings (what CI builds and what a new MAUI app gets: the toolkit is trimmed, the app is not).
+                 iOS: MtouchLink=SdkOnly, because a simulator build otherwise ends up with TrimMode=copy and trims nothing, while a device
+                 (App Store) build trims
+       full      TrimMode=full: the app and every library are trimmed
+       aot       NativeAOT (PublishAot=true, built with dotnet publish): ILC compiles app and libraries ahead of time and lists the AOT
+                 (IL3xxx) and trim (IL2xxx) warnings. PublishAot is passed as a global property by audit.sh, because the Apple and Android
+                 SDKs read it in their props, which are evaluated before this file.
+       aotroot   aot, plus every toolkit assembly rooted, so that ILC compiles and analyzes all toolkit code, not only what the Sample reaches
+                 (the way dotnet/maui checks its own libraries); audit.sh verifies that ILC received the roots
+       rootlibs  full, plus every toolkit assembly rooted: the trimmer then analyzes all toolkit code and lists every trim warning in it,
+                 not only those on the paths the Sample uses (for the warning list only; the app is not representative at run time) -->
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)../../Directory.Build.targets" />
+
+  <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMode)' != ''">
+    <_MarkupTrimAuditPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_MarkupTrimAuditPlatform>
+    <_MarkupTrimAuditPackages Condition="'$(MarkupTrimAuditPackages)' != 'false'">true</_MarkupTrimAuditPackages>
+  </PropertyGroup>
+
+  <!-- Package instead of project. The library that the app referenced as a project becomes a PackageReference of the same id. The source
+       generator and analyzer projects go too: the package brings its own, as it does for every app, and a second copy of the generator
+       would emit every TextAlignmentExtensions_<Class> twice. -->
+  <ItemGroup Condition="'$(_MarkupTrimAuditPackages)' == 'true'">
+    <_MarkupTrimAuditLibrary Include="@(ProjectReference->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup'))" />
+    <PackageReference Include="CommunityToolkit.Maui.Markup" Version="$(MarkupTrimAuditPackageVersion)" Condition="'@(_MarkupTrimAuditLibrary->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup'))' != ''" />
+
+    <_MarkupTrimAuditLibrary Include="@(ProjectReference->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup.SourceGenerators'))" />
+    <_MarkupTrimAuditLibrary Include="@(ProjectReference->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup.Analyzers'))" />
+    <ProjectReference Remove="@(_MarkupTrimAuditLibrary)" />
+  </ItemGroup>
+
+  <!-- The Sample takes MauiPackageVersion from the repo's props. Pinning it to the version audit.sh passes (MARKUP_TRIM_AUDIT_MAUI_VERSION can override it) keeps every variant and every rerun on the same MAUI. -->
+  <ItemGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMauiVersion)' != ''">
+    <PackageReference Update="Microsoft.Maui.Controls" Version="$(MarkupTrimAuditMauiVersion)" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMode)' != ''">
+    <!-- A consumer app does not import this repo's Directory.Build.props, which turns every IL2xxx/IL3xxx/IL4xxx warning into an error, and
+         an app's NoWarn can hide IL2026, the warning that names each toolkit API marked RequiresUnreferencedCode. -->
+    <WarningsAsErrors>$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsAsErrors)', 'IL[234]\d{3}', ''))</WarningsAsErrors>
+    <NoWarn>$([System.Text.RegularExpressions.Regex]::Replace('$(NoWarn)', '(?&lt;![A-Za-z0-9])IL2026(?![0-9])', ''))</NoWarn>
+    <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
+    <!-- MSBuild copies NoWarn into MSBuildWarningsAsMessages before this file is imported, so IL2026 would stay hidden without this. -->
+    <MSBuildWarningsAsMessages>$([System.Text.RegularExpressions.Regex]::Replace('$(MSBuildWarningsAsMessages)', '(?&lt;![A-Za-z0-9])IL2026(?![0-9])', ''))</MSBuildWarningsAsMessages>
+    <!-- Android suppresses trim warnings unless TrimMode is full; the audit wants them in every trimmed variant. -->
+    <SuppressTrimAnalysisWarnings>false</SuppressTrimAnalysisWarnings>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMode)' == 'none'">
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidLinkMode Condition="'$(_MarkupTrimAuditPlatform)' == 'android'">None</AndroidLinkMode>
+    <!-- Apple: MtouchLink takes precedence over TrimMode, and only None also makes every assembly 'copy' (Xamarin.Shared.Sdk.Trimming.props). -->
+    <MtouchLink Condition="'$(_MarkupTrimAuditPlatform)' == 'ios' or '$(_MarkupTrimAuditPlatform)' == 'maccatalyst'">None</MtouchLink>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMode)' == 'partial' and '$(_MarkupTrimAuditPlatform)' == 'ios'">
+    <MtouchLink>SdkOnly</MtouchLink>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and ('$(MarkupTrimAuditMode)' == 'aot' or '$(MarkupTrimAuditMode)' == 'aotroot')">
+    <PublishAot>true</PublishAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <!-- Apple: the SDK warns when TrimMode is set and defaults to linking everything. Android and Windows: the Sample's partial would
+         otherwise be kept, and NativeAOT trims everything. -->
+    <TrimMode Condition="'$(_MarkupTrimAuditPlatform)' == 'ios' or '$(_MarkupTrimAuditPlatform)' == 'maccatalyst'" />
+    <TrimMode Condition="'$(_MarkupTrimAuditPlatform)' != 'ios' and '$(_MarkupTrimAuditPlatform)' != 'maccatalyst'">full</TrimMode>
+    <MtouchLink />
+    <!-- Apple's NativeAOT props set this to true; the audit wants every warning. -->
+    <IlcTreatWarningsAsErrors>false</IlcTreatWarningsAsErrors>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and ('$(MarkupTrimAuditMode)' == 'full' or '$(MarkupTrimAuditMode)' == 'rootlibs')">
+    <TrimMode>full</TrimMode>
+    <MtouchLink />
+    <!-- Apple decides linking from TrimMode alone, and PublishTrimmed on a Mac Catalyst build of several RIDs fails with NETSDK1102. -->
+    <PublishTrimmed Condition="'$(_MarkupTrimAuditPlatform)' == 'android' or '$(_MarkupTrimAuditPlatform)' == 'windows'">true</PublishTrimmed>
+    <SelfContained Condition="'$(_MarkupTrimAuditPlatform)' == 'windows'">true</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and ('$(MarkupTrimAuditMode)' == 'rootlibs' or '$(MarkupTrimAuditMode)' == 'aotroot')">
+    <TrimmerRootAssembly Include="CommunityToolkit.Maui.Markup" />
+  </ItemGroup>
+
+  <!-- A toolkit project that is still referenced would compile the repo's sources into the app and hide what the packages do. -->
+  <Target Name="_MarkupTrimAuditCheckReferences" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="'$(_MarkupTrimAuditPackages)' == 'true'">
+    <ItemGroup>
+      <_MarkupTrimAuditLeak Include="@(ProjectReference)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('CommunityToolkit.Maui.Markup'))" />
+    </ItemGroup>
+    <Error Condition="'@(_MarkupTrimAuditLeak)' != ''" Text="Trim audit: toolkit projects are still referenced: @(_MarkupTrimAuditLeak->'%(Filename)')" />
+    <Error Condition="'$(MarkupTrimAuditPackageVersion)' == ''" Text="Trim audit: set MarkupTrimAuditPackageVersion to the version of the packages in the feed." />
+  </Target>
+
+  <!-- audit.sh passes SuppressTrimAnalysisWarnings=false as a global property, which no SDK can override. The Apple SDK still sets its own
+       copy to true while NativeAOT publishes, then hands ILC the original value, so both are printed. -->
+  <Target Name="_MarkupTrimAuditReport" BeforeTargets="CoreCompile" Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMode)' != ''">
+    <Message Importance="high" Text="Trim audit: $(MSBuildProjectName) $(TargetFramework) $(RuntimeIdentifier) mode=$(MarkupTrimAuditMode) packages=$(_MarkupTrimAuditPackages) TrimMode=$(TrimMode) PublishTrimmed=$(PublishTrimmed) PublishAot=$(PublishAot) MtouchLink=$(MtouchLink) AndroidLinkMode=$(AndroidLinkMode) SuppressTrimAnalysisWarnings=$(SuppressTrimAnalysisWarnings) OriginalSuppressTrimAnalysisWarnings=$(_OriginalSuppressTrimAnalysisWarnings)" />
+    <Error Condition="'$(_MarkupTrimAuditPlatform)' == 'ios' and '$(MarkupTrimAuditMode)' == 'partial' and '$(TrimMode)' == 'copy'"
+           Text="Trim audit: the iOS partial leg has TrimMode=copy, so it would trim nothing and its warning list would be empty." />
+  </Target>
+</Project>

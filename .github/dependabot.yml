@@ -4,6 +4,10 @@ updates:
   directory: "/samples"
   schedule:
     interval: daily
+  ignore:
+    # Pinned by CodeAnalysisVersion in Directory.Build.props: a newer Roslyn stops the analyzers and source generator from loading in older compilers
+    - dependency-name: "Microsoft.CodeAnalysis.CSharp"
+    - dependency-name: "Microsoft.CodeAnalysis.CSharp.Workspaces"
 - package-ecosystem: "github-actions"
   directory: "/"
   schedule:

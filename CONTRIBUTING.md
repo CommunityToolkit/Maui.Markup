@@ -137,9 +137,13 @@ The library: C# fluent extension methods for building .NET MAUI UIs in code, wit
 
 The source generator that emits a `TextAlignmentExtensions_<ClassName>` class for every class that implements `ITextAlignment` directly. It runs in the developer's build, so what it emits must be culture-invariant.
 
+### CommunityToolkit.Maui.Markup.Analyzers and CommunityToolkit.Maui.Markup.Analyzers.CodeFixes
+
+The analyzer MCTM001 and its code fixes. MCTM001 is a build error for a typed `Bind`, `BindCommand`, `BindTapGesture` or `BindSwipeGesture` whose BindingContext the code proves can never be the type the binding takes, because the binding throws `InvalidOperationException` at run time. It reports only what the code proves; in doubt it stays silent. It runs in the developer's build, so its messages and fixes must be culture-invariant. It reads the typed overloads' `getter`, `source`, `parameterGetter` and `parameterSource` parameters and their `TBindingContext`, `TCommandBindingContext` and `TParameterBindingContext` type parameters by name: keep them, or update the analyzer. Tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests`.
+
 ### CommunityToolkit.Maui.Markup.UnitTests
 
-NUnit tests for everything above: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
+NUnit tests for the library and the source generator's output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
 
 ### CommunityToolkit.Maui.Markup.Benchmarks
 
@@ -161,7 +165,7 @@ These come from the existing code in `src/CommunityToolkit.Maui.Markup`. Follow 
 
 * **Extend the most general interface or base type that every control with the property shares** (`ITextStyle`, `IText`, `BindableObject`, `VisualElement`, `ItemsView`), not one control at a time. Add a non-generic overload only for a type that doesn't share the interface, as `Span` and `SearchHandler` do for `FontSize`.
 * **No `Set` or `With` prefix.** The method is named after the property it sets (`FontSize`, `Row`, `Column`), so a chain reads like a property list.
-* **Typed bindings.** `Bind` and `BindCommand` take an `Expression<Func<TBindingContext, TSource>>` getter, or a `Func` getter plus `handlers` that name the properties to watch. The multi-bind methods take `BindingBase` arguments plus `Func` converters. The string-path overloads carry `[RequiresUnreferencedCode]` because they are not trim safe (they are not `[Obsolete]`); don't add new ones.
+* **Typed bindings.** `Bind` and `BindCommand` take an `Expression<Func<TBindingContext, TSource>>` getter, or a `Func` getter plus `handlers` that name the properties to watch. They build .NET MAUI's `TypedBinding<TSource, TProperty>` in `SetTypedBinding`. Each `handlers` entry names one property to watch and returns the object that owns it: one entry per level of a nested path. The multi-bind methods take `BindingBase` arguments plus `Func` converters. The string-path overloads carry `[RequiresUnreferencedCode]` because they are not trim safe (they are not `[Obsolete]`); don't add new ones. The analyzer MCTM001 reads the typed overloads' `getter`, `source`, `parameterGetter` and `parameterSource` parameters and their `TBindingContext`, `TCommandBindingContext` and `TParameterBindingContext` type parameters by name: keep them, or update the analyzer (a test fails when one changes).
 * **Source-generated alignment helpers.** For each class that implements `ITextAlignment` directly (in the app's own code and in `Microsoft.Maui.Controls`) the generator emits a `static partial class TextAlignmentExtensions_<ClassName>` with `TextJustify`, `TextStart`, `TextEnd`, `TextTop`, `TextBottom`, `TextCenter`, `TextCenterHorizontal`, `TextCenterVertical`. The class is `internal` for controls in `Microsoft.Maui.Controls`; for app classes it is `public` or `internal`, as the app class is. `TextLeft` and `TextRight` exist only in the `CommunityToolkit.Maui.Markup.LeftToRight` and `.RightToLeft` namespaces, with opposite mappings, like `ViewExtensions`' `Left` and `Right`. Each method sets `HorizontalTextAlignment` or `VerticalTextAlignment`, or both (`TextCenter`), and returns the control. Change the generator, never its output.
 * **Keep legacy overloads apart.** String-path bindings sit in `BindableObjectExtensions.Obsolete.cs` and `StringGesturesExtensions.cs`. They carry `[RequiresUnreferencedCode]`, not `[Obsolete]`, so apps that call them get IL2026 when they publish trimmed. Never call them from new code.
 * **Return the same instance.** Hand-written methods don't null-check the object they extend. Delegate arguments they store or call get `ArgumentNullException.ThrowIfNull` (`Invoke`, `Bind`, `BindCommand`), or go to a MAUI constructor that throws (`TapGesture`, `ItemTemplate`), and the generated text-alignment methods also check the control.
@@ -176,7 +180,7 @@ The guidance files in this repository (`CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.m
 
 ## Trimming and NativeAOT
 
-The library is `IsAotCompatible` and must stay fully trim-safe and NativeAOT-safe. Every `IL2xxx` and `IL3xxx` warning is a build error (`WarningsAsErrors` in `Directory.Build.props`) once the trim analyzer runs (`TrimMode=full`, see `.github/instructions/trimming-aot.instructions.md`), so avoid reflection on unannotated types and string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions.
+The library must stay fully trim-safe and NativeAOT-safe. Every `IL2xxx`, `IL3xxx` and `IL4xxx` warning is a build error, so avoid reflection on unannotated types and string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions. See [the trimming and NativeAOT instructions](.github/instructions/trimming-aot.instructions.md) for the rules and how to check your change locally with one command: `pwsh eng/trim-audit/run.ps1`.
 
 ## Contributing Code - Best Practices
 

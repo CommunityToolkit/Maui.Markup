@@ -19,6 +19,9 @@ env:
   CurrentSemanticVersionBase: '99.0.0' # Only used for PR builds
   NugetPackageVersion: '99.0.0-preview${{ github.run_number }}' # Only used for PR builds
   NET_VERSION: '11.0.x'
+  # Workload set 11.0.101.2 needs Xcode 27.3, which the xcode-27 image lacks (CommunityToolkit/Maui#3569). 11.0.101.1 is the newest set that
+  # builds with Xcode 27.2. Remove this pin when the image has Xcode 27.3 GA: set Xcode_Version to '27.3' and install the maui workload unpinned.
+  MauiWorkloadSetVersion: '11.0.101.1'
   RunPoliCheck: false
   PathToLibrarySolution: 'src/CommunityToolkit.Maui.Markup.slnx'
   PathToSamplesSolution: 'samples/CommunityToolkit.Maui.Markup.Sample.slnx'
@@ -26,6 +29,9 @@ env:
   PathToCommunityToolkitSampleCsproj: 'samples/CommunityToolkit.Maui.Markup.Sample/CommunityToolkit.Maui.Markup.Sample.csproj'
   PathToCommunityToolkitUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.UnitTests/CommunityToolkit.Maui.Markup.UnitTests.csproj'
   PathToCommunityToolkitSourceGeneratorsCsproj: 'src/CommunityToolkit.Maui.Markup.SourceGenerators/CommunityToolkit.Maui.Markup.SourceGenerators.csproj'
+  PathToCommunityToolkitAnalyzersCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers/CommunityToolkit.Maui.Markup.Analyzers.csproj'
+  PathToCommunityToolkitAnalyzersCodeFixCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.csproj'
+  PathToCommunityToolkitAnalyzersUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests/CommunityToolkit.Maui.Markup.Analyzers.UnitTests.csproj'
   Xcode_Version: '27.2'
   ShouldCheckDependencies: true
 
@@ -57,15 +63,15 @@ jobs:
           dotnet-version: ${{ env.NET_VERSION }}
           dotnet-quality: 'ga'
 
+      # The Android SDK in MAUI workload set 11.0.101.x needs JDK 21 (XA0031 otherwise), as in CommunityToolkit.Maui.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'microsoft'
-          java-version: '17'
+          java-version: '21'
 
       - name: Install .NET MAUI Workload
         run: |
-          dotnet workload install maui
-          dotnet workload update
+          dotnet workload install maui --version ${{ env.MauiWorkloadSetVersion }}
 
       - name: Display dotnet info
         run: dotnet --info
@@ -108,21 +114,27 @@ jobs:
           dotnet-version: ${{ env.NET_VERSION }}
           dotnet-quality: 'ga'
 
+      # The Android SDK in MAUI workload set 11.0.101.x needs JDK 21 (XA0031 otherwise), as in CommunityToolkit.Maui.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'microsoft'
-          java-version: '17'
+          java-version: '21'
 
       - name: Install .NET MAUI Workload
         run: |
-          dotnet workload install maui
-          dotnet workload update
+          dotnet workload install maui --version ${{ env.MauiWorkloadSetVersion }}
 
       - name: Display dotnet info
         run: dotnet --info
 
       - name: 'Build CommunityToolkit.Maui.Markup.SourceGenerators'
         run: dotnet build ${{ env.PathToCommunityToolkitSourceGeneratorsCsproj }} -c Release
+
+      - name: 'Build CommunityToolkit.Maui.Markup.Analyzers'
+        run: dotnet build ${{ env.PathToCommunityToolkitAnalyzersCsproj }} -c Release
+
+      - name: 'Build CommunityToolkit.Maui.Markup.Analyzers.CodeFixes'
+        run: dotnet build ${{ env.PathToCommunityToolkitAnalyzersCodeFixCsproj }} -c Release
 
       - name: 'Build CommunityToolkit.Maui.Markup'
         run: dotnet build ${{ env.PathToCommunityToolkitCsproj }} -c Release
@@ -131,15 +143,30 @@ jobs:
         run: dotnet build ${{ env.PathToCommunityToolkitUnitTestCsproj }} -c Release
 
       - name: Run Unit Tests
-        run:  dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/coverage.cobertura.xml" --coverage-output-format cobertura
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}"
 
-      - name: Publish Code Coverage Results
+      - name: Run Analyzers Unit Tests
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}"
+
+      # Only collects coverage: the runs above are the unit test gates, so a failure here (a test host crash, for example) neither fails
+      # the job nor skips the packages. They also run when the gates failed, so that a failing build still has a coverage report.
+      - name: Run Unit Tests with code coverage (Release)
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
-        run: |
-          dotnet tool install -g dotnet-reportgenerator-globaltool
-          reportgenerator -reports:'${{ runner.temp }}\*cobertura.xml' -targetdir:CodeCoverage -reporttypes:'MarkdownSummaryGithub'
-          cat CodeCoverage/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
-        shell: bash
+        continue-on-error: true
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut.cobertura.xml" --coverage-output-format cobertura
+
+      - name: Run Analyzers Unit Tests with code coverage (Release)
+        if: ${{ runner.os == 'Windows' && (success() || failure()) }}
+        continue-on-error: true
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut-analyzers.cobertura.xml" --coverage-output-format cobertura
+
+      - name: Upload unit test coverage
+        if: ${{ runner.os == 'Windows' && (success() || failure()) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-unit-tests
+          path: ${{ runner.temp }}/*.cobertura.xml
+          if-no-files-found: warn
 
       - name: Build and Pack CommunityToolkit.Maui.Markup
         run: dotnet pack -c Release ${{ env.PathToCommunityToolkitCsproj }} -p:PackageVersion=${{ env.NugetPackageVersion }} -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg
@@ -181,6 +208,83 @@ jobs:
         with:
           name: packages
           path: ${{ github.workspace }}/nuget/
+
+      # Last, so that a failed gate still leaves the packages artifact to reproduce it. On macOS, run.ps1 first runs the gate's own
+      # tests (also under a Turkish locale), because the gate's parser decides pass or fail; Windows skips them (the Turkish pass
+      # needs POSIX locales). Then it builds the Sample against the packed package (NativeAOT on iOS and Android on macOS, full
+      # trimming on Windows) because an app can get trim and NativeAOT warnings that the library build never shows. It fails on
+      # Markup warnings and on Sample calls to Markup APIs marked RequiresUnreferencedCode (the toolkit and toolkit-api buckets) that
+      # eng/trim-audit/allow.tsv does not accept, and on a failed build; never on MAUI, CommunityToolkit.Maui, CommunityToolkit.Mvvm or Sample warnings.
+      # Anyone can run the same check with `pwsh eng/trim-audit/run.ps1`.
+      # GitHub keeps 50 annotations per job, summed over all steps, so no annotation of this step is guaranteed. The guaranteed
+      # channels are the job summary (no cap) and the GATE-EXIT and AUDIT-EXIT lines of the log, because the pwsh wrapper reports
+      # any non-zero exit as 1.
+      - name: Trim and NativeAOT audit of the packed NuGet package
+        id: trim_audit
+        timeout-minutes: 35
+        shell: pwsh
+        run: |
+          & ./eng/trim-audit/run.ps1 -Feed auto -CI
+          exit $LASTEXITCODE
+
+      # The warning lists and binlogs of every leg: the job summary lists only the toolkit rows. bin, obj and publish hold the app and
+      # its intermediates, nuget and feed* the packages.
+      - name: Upload the trim audit output
+        if: always() && steps.trim_audit.outputs.out-root != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: trim-audit-${{ runner.os }}
+          path: |
+            ${{ steps.trim_audit.outputs.out-root }}
+            !${{ steps.trim_audit.outputs.out-root }}/nuget/**
+            !${{ steps.trim_audit.outputs.out-root }}/feed*/**
+            !${{ steps.trim_audit.outputs.out-root }}/*/bin/**
+            !${{ steps.trim_audit.outputs.out-root }}/*/obj/**
+            !${{ steps.trim_audit.outputs.out-root }}/*/publish/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Runs whatever the tests' results, so that a failing build still has a coverage report.
+  code_coverage:
+    name: Code Coverage
+    if: ${{ !cancelled() }}
+    needs: [build_library]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install .NET SDK v${{ env.NET_VERSION }}
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.NET_VERSION }}
+          dotnet-quality: 'ga'
+
+      - name: Download coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: coverage-*
+          path: artifacts/coverage
+          merge-multiple: true
+
+      - name: Merge coverage
+        shell: pwsh
+        run: |
+          ./eng/coverage-report.ps1 -Report artifacts/coverage -Output artifacts/coverage-report -Note @(
+              'Reports: `ut` is the unit tests and `ut-analyzers` is the analyzer and code fix tests (Release, Windows).',
+              'The generated code of the library build (obj/generated/, MAUI''s binding source generator helper, which the library never calls) counts too, and the unit tests do not run it.',
+              'Not included: the Markup source generator. It runs inside the compiler, so the unit tests check its output (TextAlignmentExtensionsTests) but cannot measure it.')
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: code-coverage-report
+          path: artifacts/coverage-report/
+          if-no-files-found: warn
 
   sign:
     needs: [build_library]

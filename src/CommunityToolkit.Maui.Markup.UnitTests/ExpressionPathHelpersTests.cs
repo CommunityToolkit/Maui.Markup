@@ -9,6 +9,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	const string invalidGetterMessage = "Invalid getter. The `getter` parameter must point to a property path in the ViewModel and cannot add additional logic";
 	const string emptyHandlersMessage = "Invalid handlers. The `handlers` parameter must include at least one member path segment.";
 	const string invalidMemberNamesMessage = "Invalid handlers. The `handlers` parameter cannot contain null/empty member names.";
+	const string nullPartGetterMessage = "Invalid handlers. Each handler must include the function that returns the object raising PropertyChanged for its member name.";
 
 	[Test]
 	public void ConvertExpressionToFuncThrowsArgumentNullExceptionForNullExpression()
@@ -30,16 +31,19 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	}
 
 	[Test]
-	public void GetMemberPathThrowsArgumentNullExceptionForNullHandlers()
+	public void ValidateHandlersThrowsArgumentNullExceptionForNullHandlers()
 	{
-		Assert.Throws<ArgumentNullException>(() => ExpressionPathHelpers.GetMemberPath<TestViewModel>(null!));
+		// Act & Assert
+		Assert.Throws<ArgumentNullException>(() => ExpressionPathHelpers.ValidateHandlers<TestViewModel>(null!));
 	}
 
 	[Test]
-	public void GetMemberPathThrowsInvalidOperationExceptionForEmptyHandlers()
+	public void ValidateHandlersThrowsInvalidOperationExceptionForEmptyHandlers()
 	{
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPath<TestViewModel>([]));
+		// Act
+		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.ValidateHandlers<TestViewModel>([]));
 
+		// Assert
 		Assert.That(exception?.Message, Is.EqualTo(emptyHandlersMessage));
 	}
 
@@ -47,45 +51,116 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	[TestCase("")]
 	[TestCase(" ")]
 	[TestCase("\t")]
-	public void GetMemberPathThrowsInvalidOperationExceptionForInvalidMemberNames(string? invalidMemberName)
+	public void ValidateHandlersThrowsInvalidOperationExceptionForInvalidMemberNames(string? invalidMemberName)
 	{
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPath<TestViewModel>(
+		// Act
+		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.ValidateHandlers<TestViewModel>(
 		[
 			(static vm => vm.Nested, nameof(TestViewModel.Nested)),
 			(static vm => vm, invalidMemberName!)
 		]));
 
+		// Assert
 		Assert.That(exception?.Message, Is.EqualTo(invalidMemberNamesMessage));
 	}
 
 	[Test]
-	public void GetMemberPathReturnsSingleSegment()
+	public void ValidateHandlersThrowsInvalidOperationExceptionForNullPartGetter()
 	{
-		var path = ExpressionPathHelpers.GetMemberPath<TestViewModel>(
+		// Act
+		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.ValidateHandlers<TestViewModel>(
 		[
-			(static vm => vm.Nested, nameof(TestViewModel.Nested))
-		]);
+			(null!, nameof(TestViewModel.Nested))
+		]));
 
-		Assert.That(path, Is.EqualTo(nameof(TestViewModel.Nested)));
+		// Assert
+		Assert.That(exception?.Message, Is.EqualTo(nullPartGetterMessage));
 	}
 
 	[Test]
-	public void GetMemberPathJoinsSegmentsInOrder()
+	public void CastWithinMemberChainHandlerReturnsCastOwner()
 	{
-		var path = ExpressionPathHelpers.GetMemberPath<TestViewModel>(
-		[
-			(static vm => vm, "First"),
-			(static vm => vm, "Second"),
-			(static vm => vm, "Third")
-		]);
+		// Arrange
+		var viewModel = new TestViewModel();
+		Expression<Func<TestViewModel, string>> getter = static vm => ((NestedViewModel)vm.NestedAsObject).Id;
 
-		Assert.That(path, Is.EqualTo("First.Second.Third"));
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+
+		// Assert
+		Assert.That(handlers[1].Item1(viewModel), Is.SameAs(viewModel.NestedAsObject));
 	}
 
 	[Test]
-	public void GetMemberPathOrNullReturnsNullForNullExpression()
+	public void ValidateHandlersReturnsValidHandlersInOrder()
 	{
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue<Func<TestViewModel, double>>(null), Is.Null);
+		// Arrange
+		(Func<TestViewModel, object?>, string)[] handlers =
+		[
+			(static vm => vm, nameof(TestViewModel.Nested)),
+			(static vm => vm.Nested, nameof(NestedViewModel.Id))
+		];
+
+		// Act
+		var validatedHandlers = ExpressionPathHelpers.ValidateHandlers(handlers);
+
+		// Assert
+		Assert.That(validatedHandlers, Is.SameAs(handlers));
+	}
+
+	[Test]
+	public void GetHandlersOrNullReturnsNullForNullExpression()
+	{
+		// Act & Assert
+		Assert.That(ExpressionPathHelpers.GetHandlersOrNullForCapturedValue<TestViewModel, double>(null), Is.Null);
+	}
+
+	[Test]
+	public void NestedPropertyGetterHandlersReturnEachMemberOwner()
+	{
+		// Arrange
+		var viewModel = new TestViewModel();
+		Expression<Func<TestViewModel, int>> getter = static vm => vm.Nested.Id.Length;
+
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(handlers.Select(static handler => handler.Item2), Is.EqualTo(new[] { nameof(TestViewModel.Nested), nameof(NestedViewModel.Id), nameof(string.Length) }));
+			Assert.That(handlers[0].Item1(viewModel), Is.SameAs(viewModel));
+			Assert.That(handlers[1].Item1(viewModel), Is.SameAs(viewModel.Nested));
+			Assert.That(handlers[2].Item1(viewModel), Is.SameAs(viewModel.Nested.Id));
+		});
+	}
+
+	[Test]
+	public void NestedPropertyGetterHandlersReturnNullAfterNullMember()
+	{
+		// Arrange
+		var viewModel = new TestViewModel { NullableNested = null };
+		Expression<Func<TestViewModel, string>> getter = static vm => vm.NullableNested!.Id;
+
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+
+		// Assert
+		Assert.That(handlers[1].Item1(viewModel), Is.Null);
+	}
+
+	[Test]
+	public void FieldGetterHandlersReturnFieldOwner()
+	{
+		// Arrange
+		var viewModel = new TestViewModel();
+		Expression<Func<TestViewModel, string>> getter = static vm => vm.NestedField.Id;
+
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+
+		// Assert
+		Assert.That(handlers[1].Item1(viewModel), Is.SameAs(viewModel.NestedField));
 	}
 
 	[Test]
@@ -93,7 +168,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, double>> getter = static vm => vm.HeightRequest;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.EqualTo(nameof(TestViewModel.HeightRequest)));
+		Assert.That(GetHandlerPath(getter), Is.EqualTo(nameof(TestViewModel.HeightRequest)));
 	}
 
 	[Test]
@@ -101,7 +176,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, string>> getter = static vm => vm.Nested.Id;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.EqualTo($"{nameof(TestViewModel.Nested)}.{nameof(NestedViewModel.Id)}"));
+		Assert.That(GetHandlerPath(getter), Is.EqualTo($"{nameof(TestViewModel.Nested)}.{nameof(NestedViewModel.Id)}"));
 	}
 
 	[Test]
@@ -109,7 +184,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, object>> getter = static vm => vm.HeightRequest;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.EqualTo(nameof(TestViewModel.HeightRequest)));
+		Assert.That(GetHandlerPath(getter), Is.EqualTo(nameof(TestViewModel.HeightRequest)));
 	}
 
 	[Test]
@@ -117,7 +192,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, object>> getter = static vm => (object)(double)vm.Count;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.EqualTo(nameof(TestViewModel.Count)));
+		Assert.That(GetHandlerPath(getter), Is.EqualTo(nameof(TestViewModel.Count)));
 	}
 
 	[Test]
@@ -127,7 +202,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		var heightRequestProperty = Expression.Property(parameter, nameof(TestViewModel.HeightRequest));
 		var getter = Expression.Lambda<Func<TestViewModel, int>>(Expression.ConvertChecked(heightRequestProperty, typeof(int)), parameter);
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.EqualTo(nameof(TestViewModel.HeightRequest)));
+		Assert.That(GetHandlerPath(getter), Is.EqualTo(nameof(TestViewModel.HeightRequest)));
 	}
 
 	[Test]
@@ -135,7 +210,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, string>> getter = static vm => ((NestedViewModel)vm.NestedAsObject).Id;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.EqualTo($"{nameof(TestViewModel.NestedAsObject)}.{nameof(NestedViewModel.Id)}"));
+		Assert.That(GetHandlerPath(getter), Is.EqualTo($"{nameof(TestViewModel.NestedAsObject)}.{nameof(NestedViewModel.Id)}"));
 	}
 
 	[Test]
@@ -144,7 +219,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		var captured = new TestViewModel();
 		Expression<Func<TestViewModel, double>> getter = _ => captured.HeightRequest;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.Null);
+		Assert.That(GetHandlerPath(getter), Is.Null);
 	}
 
 	[Test]
@@ -153,7 +228,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		var captured = new TestViewModel();
 		Expression<Func<TestViewModel, TestViewModel>> getter = _ => captured;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.Null);
+		Assert.That(GetHandlerPath(getter), Is.Null);
 	}
 
 	[Test]
@@ -161,7 +236,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, Color>> getter = static _ => Colors.Red;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.Null);
+		Assert.That(GetHandlerPath(getter), Is.Null);
 	}
 
 	[Test]
@@ -169,7 +244,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, string>> getter = static _ => Environment.NewLine;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.Null);
+		Assert.That(GetHandlerPath(getter), Is.Null);
 	}
 
 	[Test]
@@ -177,7 +252,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, int>> getter = static _ => Environment.NewLine.Length;
 
-		Assert.That(ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter), Is.Null);
+		Assert.That(GetHandlerPath(getter), Is.Null);
 	}
 
 	[Test]
@@ -185,7 +260,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, TestViewModel>> getter = static vm => vm;
 
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter));
+		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
 
 		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
 	}
@@ -195,7 +270,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, double>> getter = static _ => 12.0;
 
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter));
+		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
 
 		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
 	}
@@ -205,7 +280,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, string?>> getter = static vm => vm.ToString();
 
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter));
+		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
 
 		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
 	}
@@ -215,7 +290,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, double>> getter = static vm => -vm.HeightRequest;
 
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter));
+		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
 
 		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
 	}
@@ -225,7 +300,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	{
 		Expression<Func<TestViewModel, double>> getter = static vm => vm.HeightRequest + 1;
 
-		var exception = Assert.Throws<InvalidOperationException>(() => ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter));
+		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
 
 		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
 	}
@@ -238,9 +313,18 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		Assert.That(exception.Message, Is.EqualTo(invalidGetterMessage));
 	}
 
+	static string? GetHandlerPath<TSource>(Expression<Func<TestViewModel, TSource>> getter)
+		=> ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) is (Func<TestViewModel, object?>, string)[] handlers
+			? string.Join(".", handlers.Select(static handler => handler.Item2))
+			: null;
+
 	sealed class TestViewModel
 	{
+		public readonly NestedViewModel NestedField = new();
+
 		public double HeightRequest { get; set; }
+
+		public NestedViewModel? NullableNested { get; set; } = new();
 
 		public int Count { get; set; }
 
