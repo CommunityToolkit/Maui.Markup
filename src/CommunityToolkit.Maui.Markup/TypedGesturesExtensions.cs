@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.Services;
 
@@ -8,7 +7,6 @@ namespace CommunityToolkit.Maui.Markup;
 /// <summary>
 /// Extension Methods for Element Gestures
 /// </summary>
-[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)]
 public static class TypedGesturesExtensions
 {
 	/// <summary>Add a <see cref="SwipeGestureRecognizer"/> and bind to its Command </summary>
@@ -57,18 +55,12 @@ public static class TypedGesturesExtensions
 			_ => ExpressionPathHelpers.ConvertExpressionToFunc(parameterGetter)
 		};
 
-		(Func<TParameterBindingContext, object?>, string)[]? parameterGetterHandlers = ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(parameterGetter) switch
-		{
-			null => null,
-			var memberPath => [(b => b, memberPath)]
-		};
+		var parameterGetterHandlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(parameterGetter);
 
 		return BindSwipeGesture(
 			gestureElement,
 			getterFunc,
-			[
-				(b => b, ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter) ?? throw ExpressionPathHelpers.CreateInvalidGetterException())
-			],
+			ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw ExpressionPathHelpers.CreateInvalidGetterException(),
 			setter,
 			source,
 			commandBindingMode,
@@ -182,18 +174,12 @@ public static class TypedGesturesExtensions
 			_ => ExpressionPathHelpers.ConvertExpressionToFunc(parameterGetter)
 		};
 
-		(Func<TParameterBindingContext, object?>, string)[]? parameterGetterHandlers = ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(parameterGetter) switch
-		{
-			null => null,
-			var memberPath => [(b => b, memberPath)]
-		};
+		var parameterGetterHandlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(parameterGetter);
 
 		return BindTapGesture(
 			gestureElement,
 			getterFunc,
-			[
-				(b => b, ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter) ?? throw ExpressionPathHelpers.CreateInvalidGetterException())
-			],
+			ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw ExpressionPathHelpers.CreateInvalidGetterException(),
 			setter,
 			source,
 			commandBindingMode,

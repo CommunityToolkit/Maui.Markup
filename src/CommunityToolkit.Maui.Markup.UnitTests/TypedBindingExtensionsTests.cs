@@ -131,7 +131,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.Multiple(() =>
 		{
 			Assert.That(button.Command, Is.EqualTo(viewModel.Command));
-			Assert.That(BindingHelpers.GetBinding(button, Button.CommandParameterProperty), Is.Null);
+			Assert.That(BindingHelpers.GetTypedBinding(button, Button.CommandParameterProperty), Is.Null);
 		});
 	}
 
@@ -230,37 +230,51 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void BoxingConversionGetterUsesMemberPath()
+	public void BoxingConversionGetterWatchesTheMember()
 	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
 		var label = new Label
 		{
 			BindingContext = viewModel
-		}.Bind<Label, ViewModel, object>(Label.HeightRequestProperty, static vm => vm.HeightRequest);
+		};
 
-		var binding = BindingHelpers.GetBinding(label, Label.HeightRequestProperty) ?? throw new NullReferenceException();
+		// Act
+		label.Bind<Label, ViewModel, object>(Label.HeightRequestProperty, static vm => vm.HeightRequest);
 
-		Assert.Multiple(() =>
-		{
-			Assert.That(binding.Path, Is.EqualTo(nameof(ViewModel.HeightRequest)));
-			Assert.That(label.HeightRequest, Is.EqualTo(ViewModel.DefaultHeightRequest));
-		});
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(ViewModel.DefaultHeightRequest));
+
+		// Act
+		viewModel.HeightRequest = 42;
+
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(42));
 	}
 
 	[Test]
-	public void CheckedConversionGetterUsesMemberPath()
+	public void CheckedConversionGetterWatchesTheMember()
 	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
 		var label = new Label
 		{
 			BindingContext = viewModel
-		}.Bind<Label, ViewModel, long>(Label.HeightRequestProperty, static vm => checked((long)vm.HeightRequest));
+		};
 
-		var binding = BindingHelpers.GetBinding(label, Label.HeightRequestProperty) ?? throw new NullReferenceException();
+		// Act
+		label.Bind<Label, ViewModel, long>(Label.HeightRequestProperty, static vm => checked((long)vm.HeightRequest));
 
-		Assert.Multiple(() =>
-		{
-			Assert.That(binding.Path, Is.EqualTo(nameof(ViewModel.HeightRequest)));
-			Assert.That(label.HeightRequest, Is.EqualTo(ViewModel.DefaultHeightRequest));
-		});
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(ViewModel.DefaultHeightRequest));
+
+		// Act
+		viewModel.HeightRequest = 42;
+
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(42));
 	}
 
 	[Test]
@@ -433,7 +447,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		button.BindCommand(static (ViewModel vm) => vm.Command);
 
 		BindingHelpers.AssertTypedBindingExists(button, Button.CommandProperty, BindingMode.OneWay, viewModel);
-		Assert.That(BindingHelpers.GetBinding(button, Button.CommandParameterProperty), Is.Null);
+		Assert.That(BindingHelpers.GetTypedBinding(button, Button.CommandParameterProperty), Is.Null);
 	}
 
 	[Test]
@@ -602,8 +616,9 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void TypedBindingWritesBackWhenTargetRaisesAllPropertiesChanged()
+	public void TypedBindingWritesBackWhenTargetChangesWithoutPropertyChangedNotification()
 	{
+		// Arrange
 		ArgumentNullException.ThrowIfNull(viewModel);
 
 		var writeBackCount = 0;
@@ -616,16 +631,21 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			viewModel.Age = age;
 		});
 
+		// Act
 		entry.SetTextWithoutNotification("13");
-		Assert.That(writeBackCount, Is.Zero);
 
-		entry.RaiseAllPropertiesChanged();
-
+		// Assert
 		Assert.Multiple(() =>
 		{
 			Assert.That(writeBackCount, Is.EqualTo(1));
 			Assert.That(viewModel.Age, Is.EqualTo(13));
 		});
+
+		// Act
+		entry.RaiseAllPropertiesChanged();
+
+		// Assert
+		Assert.That(writeBackCount, Is.EqualTo(1));
 	}
 
 	[Test]
@@ -984,7 +1004,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		slider.PropertyChanged += HandleSliderPropertyChanged;
 		viewModel.PropertyChanged += HandleViewModelPropertyChanged;
 
-		BindingHelpers.AssertTypedBindingExists(slider, Slider.ValueProperty, BindingMode.OneWay, viewModel);
+		BindingHelpers.AssertTypedBindingExists(slider, Slider.ValueProperty, BindingMode.TwoWay, viewModel);
 		Assert.That(slider.Value, Is.EqualTo(ViewModel.DefaultPercentage));
 
 		slider.Value = 1;
@@ -1499,7 +1519,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		entry.TextChanged += HandleEntryTextChanged;
 		viewModel.PropertyChanged += HandleViewModelPropertyChanged;
 
-		BindingHelpers.AssertTypedBindingExists(entry, Entry.TextProperty, BindingMode.OneWay, viewModel);
+		BindingHelpers.AssertTypedBindingExists(entry, Entry.TextProperty, BindingMode.TwoWay, viewModel);
 		Assert.That(entry.Text, Is.Null);
 
 		entry.Text = "1";
@@ -1556,11 +1576,667 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(label.TextColor, Is.EqualTo(Colors.Red));
 	}
 
+	[Test]
+	public void BindWithHandlersEvaluatesGetterLogic()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var label = new Label
+		{
+			BindingContext = viewModel
+		}.Bind<Label, ViewModel, double>(
+			Label.HeightRequestProperty,
+			static vm => vm.Percentage * 100,
+			[
+				(static vm => vm, nameof(ViewModel.Percentage))
+			]);
+
+		// Act
+		viewModel.Percentage = 0.6;
+
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(60).Within(0.0001));
+	}
+
+	[Test]
+	public void BindWithHandlersUpdatesWhenAnyHandlerPropertyChanges()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var label = new Label
+		{
+			BindingContext = viewModel
+		}.Bind<Label, ViewModel, double>(
+			Label.HeightRequestProperty,
+			static vm => vm.HeightRequest + vm.Percentage,
+			[
+				(static vm => vm, nameof(ViewModel.HeightRequest)),
+				(static vm => vm, nameof(ViewModel.Percentage))
+			]);
+
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(ViewModel.DefaultHeightRequest + ViewModel.DefaultPercentage));
+
+		// Act
+		viewModel.Percentage = 0.75;
+
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(ViewModel.DefaultHeightRequest + 0.75));
+	}
+
+	[Test]
+	public void CapturedValueBindingAppliesStringFormatOnce()
+	{
+		// Arrange
+		var capturedViewModel = new ViewModel();
+
+		// Act
+		var label = new Label
+		{
+			BindingContext = viewModel
+		}.Bind(Label.TextProperty, (ViewModel _) => capturedViewModel.Percentage, stringFormat: "{0}%");
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("0.5%"));
+	}
+
+	[Test]
+	public void ExpressionBindUpdatesWhenNestedMemberOwnerIsReplaced()
+	{
+		// Arrange
+		var nestedViewModel = new NestedViewModel
+		{
+			Model = new NestedViewModel { TextColor = Colors.Red }
+		};
+
+		var label = new Label
+		{
+			BindingContext = nestedViewModel
+		}.Bind(Label.TextColorProperty, static (NestedViewModel vm) => vm.Model!.TextColor);
+
+		// Act
+		nestedViewModel.Model = new NestedViewModel { TextColor = Colors.Blue };
+
+		// Assert
+		Assert.That(label.TextColor, Is.EqualTo(Colors.Blue));
+
+		// Act
+		nestedViewModel.Model.TextColor = Colors.Green;
+
+		// Assert
+		Assert.That(label.TextColor, Is.EqualTo(Colors.Green));
+	}
+
+	[Test]
+	public void TwoWayDoubleBindingDoesNotWriteBackTrailingDecimalSeparator()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage);
+
+		// Act
+		entry.Text = "1.";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo("1."));
+			Assert.That(viewModel.Percentage, Is.EqualTo(ViewModel.DefaultPercentage));
+		});
+
+		// Act
+		entry.Text = "1.5";
+
+		// Assert
+		Assert.That(viewModel.Percentage, Is.EqualTo(1.5));
+	}
+
+	[TestCase("tr-TR", "en-US", "3,5")]
+	[TestCase("en-US", "tr-TR", "3.5")]
+	[TestCase("de-DE", "en-US", "3,5")]
+	[TestCase("az-Latn-AZ", "en-US", "3,5")]
+	[TestCase("tr-TR", "tr-TR", "3,5")]
+	public void TwoWayBindingParsesTargetTextWithCurrentCulture(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Percentage, Is.EqualTo(3.5));
+	}
+
+	[TestCase("tr-TR", "en-US", "1.234,50")]
+	[TestCase("en-US", "tr-TR", "1,234.50")]
+	[TestCase("de-DE", "de-DE", "1.234,50")]
+	public void StringFormatUsesCurrentCultureWithAndWithoutSetter(string cultureName, string uiCultureName, string expectedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Percentage = 1234.5;
+
+		// Act
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, stringFormat: "{0:N2}");
+
+		var label = new Label
+		{
+			BindingContext = viewModel
+		}.Bind(Label.TextProperty, static (ViewModel vm) => vm.Percentage, stringFormat: "{0:N2}");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo(expectedText));
+			Assert.That(label.Text, Is.EqualTo(expectedText));
+			Assert.That(viewModel.Percentage, Is.EqualTo(1234.5));
+		});
+	}
+
+	[Test]
+	public void TwoWayStringFormatDoesNotWriteRoundedValueBack()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 1.23456;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, stringFormat: "{0:F2}");
+
+		// Act
+		viewModel.Percentage = 2.34567;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo("2.35"));
+			Assert.That(viewModel.Percentage, Is.EqualTo(2.34567));
+		});
+	}
+
+	[TestCase("", "")]
+	[TestCase("tr-TR", "en-US")]
+	[TestCase("en-US", "tr-TR")]
+	public void TwoWayEntryDoesNotWriteTruncatedDateTimeBack(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+
+		var appointment = new DateTime(2026, 12, 18, 13, 14, 15, 678, DateTimeKind.Unspecified);
+		var appointmentViewModel = new AppointmentViewModel { Start = appointment };
+
+		// Act
+		var entry = new Entry
+		{
+			BindingContext = appointmentViewModel
+		}.Bind(Entry.TextProperty, static (AppointmentViewModel vm) => vm.Start, static (vm, start) => vm.Start = start);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.Not.Empty);
+			Assert.That(appointmentViewModel.Start, Is.EqualTo(appointment));
+		});
+	}
+
+	[Test]
+	public void RemoveBindingStopsTypedBindingWriteBack()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var slider = new Slider
+		{
+			BindingContext = viewModel
+		}.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage);
+
+		// Act
+		slider.RemoveBinding(Slider.ValueProperty);
+		slider.Value = 0.9;
+		viewModel.Percentage = 0.1;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Percentage, Is.EqualTo(0.1));
+			Assert.That(slider.Value, Is.EqualTo(0.9));
+		});
+	}
+
+	[Test]
+	public void TwoWayBindingWithFallbackValueShowsFallbackWhenGetterCannotResolve()
+	{
+		// Arrange
+		var nestedViewModel = new NestedViewModel();
+
+		// Act
+		var label = new Label
+		{
+			BindingContext = nestedViewModel
+		}.Bind<Label, NestedViewModel, Color?, object?, Color>(
+			Label.TextColorProperty,
+			static vm => vm.Model!.TextColor,
+			static (vm, color) => vm.Model!.TextColor = color,
+			BindingMode.TwoWay,
+			converter: null,
+			fallbackValue: Colors.Orange);
+
+		// Assert
+		Assert.That(label.TextColor, Is.EqualTo(Colors.Orange));
+	}
+
+	[Test]
+	public void TwoWayBindingShowsConverterNullResult()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.TextColor = Colors.Red;
+
+		// Act
+		var label = new Label
+		{
+			BindingContext = viewModel
+		}.Bind<Label, ViewModel, Color?, object?, Color>(
+			Label.TextColorProperty,
+			static vm => vm.TextColor,
+			static (vm, color) => vm.TextColor = color,
+			BindingMode.TwoWay,
+			converter: new NullConvertConverter());
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(label.TextColor, Is.Null);
+			Assert.That(viewModel.TextColor, Is.EqualTo(Colors.Red));
+		});
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public void TypedBindingMatchesPropertyNamesOrdinallyInTurkishCulture(string cultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = new CultureInfo(cultureName);
+
+		var label = new Label
+		{
+			BindingContext = viewModel
+		}.Bind(Label.TextProperty, static (ViewModel vm) => vm.SelectedItem);
+
+		// Act
+		viewModel.SelectedItem = "İstanbul ılık";
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("İstanbul ılık"));
+	}
+
+	[Test]
+	public void ExpressionGetterWithCastSetsCastValue()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.HeightRequest = 3.7;
+		var label = new Label
+		{
+			BindingContext = viewModel
+		};
+
+		// Act
+		label.Bind<Label, ViewModel, int>(Label.HeightRequestProperty, static vm => (int)vm.HeightRequest);
+
+		// Assert
+		Assert.That(label.HeightRequest, Is.EqualTo(3));
+	}
+
+	[Test]
+	public void ExpressionGetterOverFieldSetsTargetValue()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Nickname = "field";
+		var label = new Label
+		{
+			BindingContext = viewModel
+		};
+
+		// Act
+		label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Nickname);
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("field"));
+	}
+
+	[Test]
+	public void BindingContextOfAnotherTypeWithSameMemberNameShowsFallbackValue()
+	{
+		// Arrange
+		var label = new Label
+		{
+			BindingContext = new OtherViewModel { Title = "Rex" }
+		};
+
+		// Act
+		label.Bind<Label, ViewModel, string?, object?, string>(Label.TextProperty, static vm => vm.Title, converter: (IValueConverter?)null, fallbackValue: "fallback");
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("fallback"));
+	}
+
+	[Test]
+	public void ConverterThatThrowsDoesNotThrowFromBind()
+	{
+		// Arrange
+		var label = new Label
+		{
+			BindingContext = viewModel
+		};
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => label.Bind<Label, ViewModel, string?, object?, string>(Label.TextProperty, static vm => vm.Title, converter: new ThrowingConvertConverter()));
+	}
+
+	[Test]
+	public void ConvertReturningDoNothingWithStringFormatAndSetterKeepsTargetValue()
+	{
+		// Arrange
+		var entry = new Entry
+		{
+			BindingContext = viewModel,
+			Text = "start"
+		};
+
+		// Act
+		entry.Bind<Entry, ViewModel, double, object?, string>(
+			Entry.TextProperty,
+			static vm => vm.Percentage,
+			static (vm, percentage) => vm.Percentage = percentage,
+			BindingMode.TwoWay,
+			converter: new DoNothingConvertConverter(),
+			stringFormat: "{0}%");
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo("start"));
+	}
+
+	[Test]
+	public void ConvertBackReturningDoNothingDoesNotWriteToObjectSource()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var selectedItem = new object();
+		viewModel.SelectedItem = selectedItem;
+		var collectionView = new CollectionView
+		{
+			BindingContext = viewModel
+		}.Bind<CollectionView, ViewModel, object?, object?, object?>(
+			SelectableItemsView.SelectedItemProperty,
+			static vm => vm.SelectedItem,
+			static (vm, item) => vm.SelectedItem = item,
+			BindingMode.TwoWay,
+			converter: new DoNothingConvertBackConverter());
+
+		// Act
+		collectionView.SelectedItem = "picked";
+
+		// Assert
+		Assert.That(viewModel.SelectedItem, Is.SameAs(selectedItem));
+	}
+
+	[Test]
+	public void BindDoesNotThrowWhenGetterThrows()
+	{
+		// Arrange
+		var label = new Label
+		{
+			BindingContext = viewModel
+		};
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => label.Bind(Label.TextProperty, static (ViewModel vm) => vm.ThrowingText));
+		Assert.That(label.Text, Is.EqualTo(Label.TextProperty.DefaultValue));
+	}
+
+	[Test]
+	public void SecondOneWayBindReplacesTwoWayBindingWithSetter()
+	{
+		// Arrange
+		var firstViewModel = new ViewModel { Percentage = 0.1 };
+		var secondViewModel = new ViewModel { Percentage = 0.2 };
+		var slider = new Slider().Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, source: firstViewModel);
+
+		// Act
+		slider.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, mode: BindingMode.OneWay, source: secondViewModel);
+
+		// Assert
+		Assert.That(slider.Value, Is.EqualTo(0.2));
+
+		// Act
+		secondViewModel.Percentage = 0.3;
+
+		// Assert
+		Assert.That(slider.Value, Is.EqualTo(0.3));
+
+		// Act
+		slider.Value = 0.9;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstViewModel.Percentage, Is.EqualTo(0.1));
+			Assert.That(secondViewModel.Percentage, Is.EqualTo(0.3));
+		});
+	}
+
+	[Test]
+	public void RemoveTypedBindingAfterRebindLeavesNoEarlierBinding()
+	{
+		// Arrange
+		var firstViewModel = new ViewModel { Percentage = 0.1 };
+		var secondViewModel = new ViewModel { Percentage = 0.2 };
+		var slider = new Slider()
+			.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, mode: BindingMode.OneWay, source: firstViewModel)
+			.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, source: secondViewModel);
+
+		// Act
+		slider.RemoveTypedBinding(Slider.ValueProperty);
+		firstViewModel.Percentage = 0.7;
+		secondViewModel.Percentage = 0.8;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(BindingHelpers.GetTypedBinding(slider, Slider.ValueProperty), Is.Null);
+			Assert.That(slider.Value, Is.Not.EqualTo(0.7));
+			Assert.That(slider.Value, Is.Not.EqualTo(0.8));
+		});
+	}
+
+	[TestCase("de-DE")]
+	[TestCase("tr-TR")]
+	[TestCase("sv-SE")]
+	[TestCase("az-Latn-AZ")]
+	public void TwoWayBindingKeepsSourceValueWhenSourceChangesInCommaDecimalRegion(string cultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo("en-US");
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage);
+
+		// Act
+		viewModel.Percentage = 2.5;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Percentage, Is.EqualTo(2.5));
+			Assert.That(entry.Text, Is.EqualTo("2,5"));
+		});
+
+		// Act
+		entry.Text = "3,25";
+
+		// Assert
+		Assert.That(viewModel.Percentage, Is.EqualTo(3.25));
+	}
+
+	[Test]
+	public void TwoWayBindingWritesUserEditAfterSourceChangeThatKeepsDisplayedText()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 0.66;
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, stringFormat: "{0:F1}");
+
+		Assume.That(entry.Text, Is.EqualTo("0.7"));
+
+		// Act
+		viewModel.Percentage = 0.71;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo("0.7"));
+			Assert.That(viewModel.Percentage, Is.EqualTo(0.71));
+		});
+
+		// Act
+		entry.Text = "0.9";
+
+		// Assert
+		Assert.That(viewModel.Percentage, Is.EqualTo(0.9));
+	}
+
+	[Test]
+	public void TwoWayBindingWithSetterDoesNotCallSetterWhenBoundOrWhenSourceChanges()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var setterCallCount = 0;
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		};
+
+		// Act
+		entry.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, (vm, percentage) =>
+		{
+			setterCallCount++;
+			vm.Percentage = percentage;
+		});
+
+		// Assert
+		Assert.That(setterCallCount, Is.Zero);
+
+		// Act
+		viewModel.Percentage = 0.25;
+
+		// Assert
+		Assert.That(setterCallCount, Is.Zero);
+
+		// Act
+		entry.Text = "0.75";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(setterCallCount, Is.EqualTo(1));
+			Assert.That(viewModel.Percentage, Is.EqualTo(0.75));
+		});
+	}
+
+	[Test]
+	public void ThrowingSetterDoesNotThrowFromTargetChange()
+	{
+		// Arrange
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (_, _) => throw new InvalidOperationException("The setter failed"));
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => entry.Text = "0.75");
+	}
+
+	[Test]
+	public void InvalidStringFormatWithSetterDoesNotThrow()
+	{
+		// Arrange
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		};
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => entry.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, stringFormat: "{0:F1"));
+		Assert.That(entry.Text, Is.EqualTo("0.5"));
+	}
+
+	sealed class ThrowingConvertConverter : IValueConverter
+	{
+		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new InvalidOperationException("The converter failed");
+
+		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
+	}
+
+	sealed class OtherViewModel
+	{
+		public string? Title { get; init; }
+	}
+
 	sealed class DoNothingConvertBackConverter : IValueConverter
 	{
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
 
 		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+	}
+
+	sealed class NullConvertConverter : IValueConverter
+	{
+		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => null;
+
+		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
 	}
 
 	sealed class ThrowingConvertBackConverter : IValueConverter
@@ -1661,6 +2337,18 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			set => SetProperty(ref field, value);
 		}
 
+		public string? Title
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		public string ThrowingText => Title ?? throw new InvalidOperationException("The getter failed");
+
+#pragma warning disable CA1051 // A field is the point: expression getters must also bind fields
+		public string? Nickname;
+#pragma warning restore CA1051
+
 		protected void SetProperty<T>(ref T backingStore, in T value, [CallerMemberName] in string propertyName = "")
 		{
 			if (EqualityComparer<T>.Default.Equals(backingStore, value))
@@ -1683,6 +2371,26 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		{
 			get;
 			set => SetProperty(ref field, value);
+		}
+	}
+
+	sealed class AppointmentViewModel : INotifyPropertyChanged
+	{
+		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public DateTime Start
+		{
+			get;
+			set
+			{
+				if (field == value)
+				{
+					return;
+				}
+
+				field = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Start)));
+			}
 		}
 	}
 

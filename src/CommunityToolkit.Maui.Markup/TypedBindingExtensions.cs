@@ -199,14 +199,14 @@ public static partial class TypedBindingExtensions
 
 	{
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
-		var path = ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter);
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
 		var converter = CreateTypedBindingFuncConverter(convert, convertBack);
 
 		return SetTypedBinding(
 			bindable,
 			targetProperty,
 			getterFunc,
-			path,
+			handlers,
 			setter,
 			mode,
 			converter,
@@ -235,13 +235,13 @@ public static partial class TypedBindingExtensions
 
 	{
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
-		var path = ExpressionPathHelpers.GetMemberPathOrNullForCapturedValue(getter);
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
 
 		return SetTypedBinding(
 			bindable,
 			targetProperty,
 			getterFunc,
-			path,
+			handlers,
 			setter,
 			mode,
 			converter,

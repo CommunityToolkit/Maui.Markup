@@ -7,7 +7,6 @@ namespace CommunityToolkit.Maui.Markup;
 /// <summary>
 /// Extension Methods for Element Gestures
 /// </summary>
-[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)]
 public static class StringGesturesExtensions
 {
 	/// <summary>Add a <see cref="SwipeGestureRecognizer"/> and bind to its Command and (optionally) CommandParameter properties</summary>
