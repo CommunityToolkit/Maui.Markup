@@ -14,6 +14,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -35,6 +36,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -87,6 +89,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -115,6 +118,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -149,6 +153,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -184,6 +189,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -217,7 +223,7 @@ public static partial class TypedBindingExtensions
 	/// <summary>Remove a typed binding from a specified property.</summary>
 	/// <remarks>
 	/// Same as <see cref="BindableObject.RemoveBinding(BindableProperty)"/>: a typed binding writes back to its source through the binding itself, so removing the binding also stops the write-back.
-	/// It also stops the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type; <see cref="BindableObject.RemoveBinding(BindableProperty)"/> alone leaves that check in place.
+	/// It also stops the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, leaves that check in place.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject

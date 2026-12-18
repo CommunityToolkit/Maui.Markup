@@ -188,21 +188,6 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void BindingContextAssigned_RightTypeAfterWrongTypeThrew_RecordsOutcome()
-	{
-		// Arrange
-		var label = new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
-		Assert.Throws<InvalidOperationException>(() => label.BindingContext = new OtherViewModel());
-
-		// Act
-		label.BindingContext = new ParentViewModel { Name = "right" };
-
-		// Assert
-		Console.WriteLine($"EVIDENCE AfterThrow: BindingContext={label.BindingContext?.GetType().Name} Text={label.Text}");
-		Assert.Pass();
-	}
-
-	[Test]
 	public void Bind_BindingContextProperty_DoesNotCheckOwnBindingContext()
 	{
 		// Arrange
@@ -218,25 +203,23 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.That(container.BindingContext, Is.SameAs(childViewModel));
 	}
 
-	// Evidence tests: they record what happens in realistic setups and are not pass or fail targets for the design.
 	[Test]
-	public void BindableLayout_ItemTemplateTypedToItemUnderParentViewModel_RecordsOutcome()
+	public void BindableLayout_ItemTemplateTypedToItemUnderParentViewModel_BindsItems()
 	{
 		// Arrange
 		var layout = new VerticalStackLayout { BindingContext = new ParentViewModel() };
-		BindableLayout.SetItemTemplate(layout, new DataTemplate(() => new Label().Bind(Label.TextProperty, static (OtherViewModel item) => item.Title)));
+		BindableLayout.SetItemTemplate(layout, new DataTemplate(static () => new Label().Bind(Label.TextProperty, static (OtherViewModel item) => item.Title)));
 
 		// Act
-		var exception = Record.Exception(() => BindableLayout.SetItemsSource(layout, new[] { new OtherViewModel { Title = "one" } }));
+		BindableLayout.SetItemsSource(layout, new[] { new OtherViewModel { Title = "one" } });
 
 		// Assert
-		Console.WriteLine($"EVIDENCE BindableLayout: {exception?.GetType().Name ?? "no exception"} {exception?.Message}");
-		Assert.Pass();
+		Assert.That(((Label)layout.Children[0]).Text, Is.EqualTo("one"));
 	}
 
 	[TestCase(true)]
 	[TestCase(false)]
-	public void ContainerWithBoundBindingContext_ChildBoundToChildViewModel_RecordsOutcome(bool isViewModelAssignedBeforeContent)
+	public void ContainerWithBoundBindingContext_ChildBoundToChildViewModel_Binds(bool isViewModelAssignedBeforeContent)
 	{
 		// Arrange
 		var parentViewModel = new ParentViewModel { Child = new OtherViewModel { Title = "child" } };
@@ -245,23 +228,40 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		var page = new ContentPage();
 
 		// Act
-		var exception = Record.Exception(() =>
+		if (isViewModelAssignedBeforeContent)
 		{
-			if (isViewModelAssignedBeforeContent)
-			{
-				page.BindingContext = parentViewModel;
-				page.Content = container;
-			}
-			else
-			{
-				page.Content = container;
-				page.BindingContext = parentViewModel;
-			}
-		});
+			page.BindingContext = parentViewModel;
+			page.Content = container;
+		}
+		else
+		{
+			page.Content = container;
+			page.BindingContext = parentViewModel;
+		}
 
 		// Assert
-		Console.WriteLine($"EVIDENCE BoundContainer viewModelFirst={isViewModelAssignedBeforeContent}: {exception?.GetType().Name ?? "no exception"} {exception?.Message} Text={label.Text}");
-		Assert.Pass();
+		Assert.That(label.Text, Is.EqualTo("child"));
+	}
+
+	[Test]
+	public void BindTapGesture_PageInheritsHostViewModel_DoesNotThrow()
+	{
+		// Arrange
+		var label = new Label().BindTapGesture(static (ParentViewModel viewModel) => viewModel.Command);
+		var page = new ContentPage { Content = label };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => _ = new NavigationPage(page) { BindingContext = new OtherViewModel() });
+	}
+
+	[Test]
+	public void ToolbarItemBindCommand_PageInheritsHostViewModel_DoesNotThrow()
+	{
+		// Arrange
+		var page = new ContentPage { ToolbarItems = { new ToolbarItem().BindCommand(static (ParentViewModel viewModel) => viewModel.Command) } };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => _ = new NavigationPage(page) { BindingContext = new OtherViewModel() });
 	}
 
 	static IEnumerable<TestCaseData> PageHosts()
@@ -443,21 +443,5 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 	class OtherViewModel
 	{
 		public string? Title { get; set; }
-	}
-}
-
-static class Record
-{
-	public static Exception? Exception(Action action)
-	{
-		try
-		{
-			action();
-			return null;
-		}
-		catch (Exception ex)
-		{
-			return ex;
-		}
 	}
 }

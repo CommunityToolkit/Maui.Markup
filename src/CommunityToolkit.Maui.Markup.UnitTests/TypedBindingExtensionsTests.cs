@@ -2094,7 +2094,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void BindingContextOfAnotherTypeWithSameMemberNameShowsFallbackValue()
+	public void BindingContextOfAnotherTypeWithSameMemberNameThrows()
 	{
 		// Arrange
 		var label = new Label
@@ -2102,11 +2102,9 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			BindingContext = new OtherViewModel { Title = "Rex" }
 		};
 
-		// Act
-		label.Bind<Label, ViewModel, string?, object?, string>(Label.TextProperty, static vm => vm.Title, converter: (IValueConverter?)null, fallbackValue: "fallback");
-
-		// Assert
-		Assert.That(label.Text, Is.EqualTo("fallback"));
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => label.Bind<Label, ViewModel, string?, object?, string>(Label.TextProperty, static vm => vm.Title, converter: (IValueConverter?)null, fallbackValue: "fallback"));
+		Assert.That(label.Text, Is.Not.EqualTo("Rex"));
 	}
 
 	[Test]
