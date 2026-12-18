@@ -19,6 +19,9 @@ env:
   CurrentSemanticVersionBase: '99.0.0' # Only used for PR builds
   NugetPackageVersion: '99.0.0-preview${{ github.run_number }}' # Only used for PR builds
   NET_VERSION: '11.0.x'
+  # Workload set 11.0.101.2 needs Xcode 27.3, which the xcode-27 image lacks (CommunityToolkit/Maui#3569). 11.0.101.1 is the newest set that
+  # builds with Xcode 27.2. Remove this pin when the image has Xcode 27.3 GA: set Xcode_Version to '27.3' and install the maui workload unpinned.
+  MauiWorkloadSetVersion: '11.0.101.1'
   RunPoliCheck: false
   PathToLibrarySolution: 'src/CommunityToolkit.Maui.Markup.slnx'
   PathToSamplesSolution: 'samples/CommunityToolkit.Maui.Markup.Sample.slnx'
@@ -64,8 +67,7 @@ jobs:
 
       - name: Install .NET MAUI Workload
         run: |
-          dotnet workload install maui
-          dotnet workload update
+          dotnet workload install maui --version ${{ env.MauiWorkloadSetVersion }}
 
       - name: Display dotnet info
         run: dotnet --info
@@ -115,8 +117,7 @@ jobs:
 
       - name: Install .NET MAUI Workload
         run: |
-          dotnet workload install maui
-          dotnet workload update
+          dotnet workload install maui --version ${{ env.MauiWorkloadSetVersion }}
 
       - name: Display dotnet info
         run: dotnet --info
