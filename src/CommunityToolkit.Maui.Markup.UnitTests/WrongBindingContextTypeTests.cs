@@ -1,4 +1,4 @@
-using CommunityToolkit.Maui.Markup.UnitTests.Base;
+﻿using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -262,6 +262,166 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		// Assert
 		Console.WriteLine($"EVIDENCE BoundContainer viewModelFirst={isViewModelAssignedBeforeContent}: {exception?.GetType().Name ?? "no exception"} {exception?.Message} Text={label.Text}");
 		Assert.Pass();
+	}
+
+	static IEnumerable<TestCaseData> PageHosts()
+	{
+		yield return new TestCaseData(new Func<Page, Element>(static page => new NavigationPage(page) { BindingContext = new OtherViewModel() })).SetArgDisplayNames(nameof(NavigationPage));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new TabbedPage { BindingContext = new OtherViewModel(), Children = { page } })).SetArgDisplayNames(nameof(TabbedPage));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new FlyoutPage { BindingContext = new OtherViewModel(), Flyout = new ContentPage { Title = "Flyout" }, Detail = page })).SetArgDisplayNames(nameof(FlyoutPage));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new Window(page) { BindingContext = new OtherViewModel() })).SetArgDisplayNames(nameof(Window));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new Shell { BindingContext = new OtherViewModel(), Items = { new ShellContent { Content = page } } })).SetArgDisplayNames(nameof(Shell));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void PageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		var page = new ContentPage { Content = label };
+
+		// Act
+		var host = createHost(page);
+
+		// Assert
+		Assert.That(label.BindingContext, Is.SameAs(host.BindingContext));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void PageUnderHostWithOtherViewModel_PageSetsViewModelLater_Binds(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		var page = new ContentPage { Content = label };
+		createHost(page);
+
+		// Act
+		page.BindingContext = new ParentViewModel { Name = "page" };
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("page"));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void PageUnderHostWithOtherViewModel_PageSetsWrongViewModel_Throws(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		var page = new ContentPage { Content = label };
+		createHost(page);
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => page.BindingContext = new OtherViewModel());
+	}
+
+	[Test]
+	public void PageBindsOwnProperty_HostHasOtherViewModel_DoesNotThrow()
+	{
+		// Arrange
+		var page = new ContentPage().Bind(Page.TitleProperty, static (ParentViewModel viewModel) => viewModel.Name);
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => _ = new NavigationPage(page) { BindingContext = new OtherViewModel() });
+	}
+
+	[Test]
+	public void Bind_PageInheritsHostViewModel_DoesNotThrow()
+	{
+		// Arrange
+		var label = new Label();
+		_ = new NavigationPage(new ContentPage { Content = label }) { BindingContext = new OtherViewModel() };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => label.Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name));
+	}
+
+#pragma warning disable CS0618 // Type or member is obsolete
+	// Same order as MAUI's Windows ListView (CellControl.SetCell): the new cell gets the ListView as its parent, then its item.
+	[Test]
+	public void ListViewCell_ParentSetBeforeItem_BindsToItem()
+	{
+		// Arrange
+		var item = new OtherViewModel { Title = "item" };
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+		var cell = new ViewCell { View = label };
+		var listView = new ListView();
+		_ = new ContentPage { Content = listView, BindingContext = new ParentViewModel() };
+
+		// Act
+		cell.Parent = listView;
+		BindableObject.SetInheritedBindingContext(cell, item);
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("item"));
+	}
+
+	[Test]
+	public void ListViewCell_ItemHasWrongType_Throws()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+		var cell = new ViewCell { View = label };
+		var listView = new ListView();
+		_ = new ContentPage { Content = listView, BindingContext = new ParentViewModel() };
+		cell.Parent = listView;
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => BindableObject.SetInheritedBindingContext(cell, new ParentViewModel()));
+	}
+
+	[Test]
+	public void CellOutsideListView_InheritsWrongType_Throws()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+		var cell = new ViewCell { View = label };
+		var layout = new VerticalStackLayout { BindingContext = new ParentViewModel() };
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => cell.Parent = layout);
+	}
+#pragma warning restore CS0618 // Type or member is obsolete
+
+	[Test]
+	public void HeaderTemplateView_EmptyStringPlaceholder_DoesNotThrow()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => label.BindingContext = string.Empty);
+	}
+
+	[Test]
+	public void HeaderTemplateView_DataTemplatePlaceholder_DoesNotThrow()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => label.BindingContext = new DataTemplate(static () => new Label()));
+	}
+
+	[Test]
+	public void BindingContextAssigned_NonEmptyString_Throws()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => label.BindingContext = "Header");
+	}
+
+	[Test]
+	public void ContainerBindingContextBoundAfterAttach_ChildSeesPageViewModelFirst_Throws()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+		var container = new ContentView { Content = label };
+		var page = new ContentPage { BindingContext = new ParentViewModel { Child = new OtherViewModel() } };
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => page.Content = container);
 	}
 
 	interface INamed

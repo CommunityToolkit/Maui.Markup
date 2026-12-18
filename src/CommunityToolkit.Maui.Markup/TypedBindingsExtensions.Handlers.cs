@@ -269,6 +269,7 @@ public static partial class TypedBindingExtensions
 			return bindable;
 		}
 
+		// A binding on BindingContext itself reads the parent's context, so the bindable's own BindingContext is its result and says nothing about the source type.
 		var shouldCheckBindingContextType = source is null && targetProperty != BindableObject.BindingContextProperty;
 		if (shouldCheckBindingContextType)
 		{
@@ -318,19 +319,46 @@ public static partial class TypedBindingExtensions
 			}
 		};
 
-	// A binding on BindingContext itself reads the parent's context, so the bindable's own BindingContext is its result and says nothing about the source type.
 	// MAUI's TypedBinding only logs a wrong-type BindingContext and shows the default value, and it swallows exceptions thrown in its getter.
 	// Throwing from the Bind call and from BindingContextChanged, which MAUI raises after it applies the bindings, makes the mistake visible.
 	static void ThrowIfBindingContextHasWrongType<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
 	{
 		var bindingContext = bindable.BindingContext;
-		if (bindingContext is null or TBindingContext)
+		if (bindingContext is null or TBindingContext
+			|| IsWindowsItemsViewPlaceholder(bindingContext)
+			|| IsInheritedFromHost(bindable, bindingContext))
 		{
 			return;
 		}
 
 		throw new InvalidOperationException(
-			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for BindingContext type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}.");
+			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for a BindingContext of type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}. Give it a {typeof(TBindingContext)} BindingContext, or pass the binding a source.");
+	}
+
+	// Windows' CollectionView gives a HeaderTemplate or FooterTemplate view an empty string, or with the older handler the DataTemplate itself, until Header or Footer is set.
+	static bool IsWindowsItemsViewPlaceholder(object bindingContext) => bindingContext is "" or DataTemplate;
+
+	// MAUI passes a host's BindingContext (Shell, NavigationPage, TabbedPage, FlyoutPage, Window) to a Page that has none of its own yet,
+	// and on Windows a ListView's BindingContext to each new cell before its item, so neither is the view model the bindings were written for.
+	static bool IsInheritedFromHost(BindableObject bindable, object bindingContext)
+	{
+		var element = bindable as Element;
+		while (element is not null
+			&& !element.IsSet(BindableObject.BindingContextProperty)
+			&& element.Parent is Element parent
+			&& ReferenceEquals(parent.BindingContext, bindingContext))
+		{
+#pragma warning disable CS0618 // Type or member is obsolete
+			if (element is Page || (element is Cell && parent is ListView))
+#pragma warning restore CS0618 // Type or member is obsolete
+			{
+				return true;
+			}
+
+			element = parent;
+		}
+
+		return false;
 	}
 
 	static void AddBindingContextTypeCheck<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
