@@ -117,12 +117,17 @@ sealed class MarkupSymbols
 	// The text-alignment generator emits its fluent methods into the app's own assembly, in Markup's namespaces.
 	public bool IsMarkupFluentMethod(IMethodSymbol method)
 		=> method.ContainingType is INamedTypeSymbol containingType
-			&& method.Parameters.Length > 0
-			&& SymbolEqualityComparer.Default.Equals(method.ReturnType, method.Parameters[0].Type)
+			&& ReturnsItsReceiver(method)
 			&& containingType.IsStatic
 			&& IsInMarkupNamespace(containingType.ContainingNamespace)
 			&& (SymbolEqualityComparer.Default.Equals(containingType.ContainingAssembly, MarkupAssembly)
 				|| containingType.Name.StartsWith("TextAlignmentExtensions_", StringComparison.Ordinal));
+
+	static bool ReturnsItsReceiver(IMethodSymbol method)
+	{
+		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
+		return unreducedMethod.Parameters.Length > 0 && SymbolEqualityComparer.Default.Equals(unreducedMethod.ReturnType, unreducedMethod.Parameters[0].Type);
+	}
 
 	public bool IsMarkupMethod(IMethodSymbol method, INamedTypeSymbol? containingType, string name)
 		=> containingType is not null

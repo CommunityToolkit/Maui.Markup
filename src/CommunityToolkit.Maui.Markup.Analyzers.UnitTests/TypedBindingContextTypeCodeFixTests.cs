@@ -1,0 +1,277 @@
+using System.Globalization;
+using Microsoft.CodeAnalysis.Testing;
+using NUnit.Framework;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeCodeFixProvider>;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
+
+[TestFixture]
+public class TypedBindingContextTypeCodeFixTests
+{
+	[Test]
+	public async Task CodeFix_GetterParameterOfUnrelatedType_ChangesItToTheBindingContextType()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = person }
+					.Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"), CreateSource(fixedCode));
+	}
+
+	[Test]
+	public async Task CodeFix_TypeArgumentAndTypedSetterAndHandlers_ChangesEveryBindingContextType()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Entry Create(PersonViewModel person) => new Entry { BindingContext = {|#1:person|} }
+					.Bind<Entry, {|#0:CompanyViewModel|}, string>(
+						Entry.TextProperty,
+						static vm => vm.Name,
+						[(static (CompanyViewModel vm) => vm, nameof(CompanyViewModel.Name))],
+						static (CompanyViewModel vm, string? name) => vm.Name = name ?? string.Empty);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Entry Create(PersonViewModel person) => new Entry { BindingContext = person }
+					.Bind<Entry, PersonViewModel, string>(
+						Entry.TextProperty,
+						static vm => vm.Name,
+						[(static (PersonViewModel vm) => vm, nameof(PersonViewModel.Name))],
+						static (PersonViewModel vm, string? name) => vm.Name = name ?? string.Empty);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"), CreateSource(fixedCode));
+	}
+
+	[Test]
+	public async Task CodeFix_ParameterGetterOfUnrelatedType_ChangesOnlyTheParameterType()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Button Create(PersonViewModel person) => new Button { BindingContext = {|#1:person|} }
+					.BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Button Create(PersonViewModel person) => new Button { BindingContext = person }
+					.BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static (PersonViewModel vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"), CreateSource(fixedCode));
+	}
+
+	[Test]
+	public async Task CodeFix_ItemTemplateBinding_ChangesItToTheItemType()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				View Create(List<StoryModel> stories) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = {|#1:stories|},
+						ItemTemplate = new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Title))
+					}
+				};
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				View Create(List<StoryModel> stories) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = stories,
+						ItemTemplate = new DataTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel item) => item.Title))
+					}
+				};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"), CreateSource(fixedCode));
+	}
+
+	[Test]
+	public async Task CodeFix_TypeFromAnotherNamespace_AddsItsUsingDirective()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(Sample.Models.ProductViewModel product) => new Label { BindingContext = {|#1:product|} }
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Label Create(Sample.Models.ProductViewModel product) => new Label { BindingContext = product }
+					.Bind(Label.TextProperty, static (ProductViewModel vm) => vm.Name);
+			}
+			""";
+
+		const string productModel =
+			"""
+			namespace Sample.Models;
+
+			public class ProductViewModel
+			{
+				public string Name { get; set; } = string.Empty;
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(
+			CreateSource(code),
+			productModel,
+			ExpectedDiagnostic("CompanyViewModel", "ProductViewModel", "set on this Label"),
+			CreateSource(fixedCode).Replace("using Microsoft.Maui.Controls;\n", "using Microsoft.Maui.Controls;\nusing Sample.Models;\n", StringComparison.Ordinal));
+	}
+
+	[Test]
+	public async Task CodeFix_CopiedPageWithSeveralWrongBindings_FixesEachBinding()
+	{
+		// Arrange
+		const string code =
+			"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel viewModel)
+				{
+					BindingContext = {|#2:viewModel|};
+					Content = new VerticalStackLayout
+					{
+						new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name),
+						new Button().BindCommand(static ({|#1:CompanyViewModel|} vm) => vm.SaveCommand!)
+					};
+				}
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel viewModel)
+				{
+					BindingContext = viewModel;
+					Content = new VerticalStackLayout
+					{
+						new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name),
+						new Button().BindCommand(static (PersonViewModel vm) => vm.SaveCommand!)
+					};
+				}
+			}
+			""";
+
+		DiagnosticResult[] expected =
+		[
+			Diagnostic().WithLocation(0).WithLocation(2).WithArguments("Bind getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source"),
+			Diagnostic().WithLocation(1).WithLocation(2).WithArguments("BindCommand getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source")
+		];
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode));
+	}
+
+	[Test]
+	public async Task CodeFix_GetterReadsMemberTheBindingContextTypeLacks_OffersNoFix()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Revenue, stringFormat: "{0:C}");
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
+	public async Task CodeFix_UnderTurkishCulture_ProducesTheSameCode()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(SealedPersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(Label.TextProperty, static ({|#0:INamed|} item) => item.Name);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Label Create(SealedPersonViewModel person) => new Label { BindingContext = person }
+					.Bind(Label.TextProperty, static (SealedPersonViewModel item) => item.Name);
+			}
+			""";
+
+		var originalCulture = CultureInfo.CurrentCulture;
+		var originalUICulture = CultureInfo.CurrentUICulture;
+		CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+		CultureInfo.CurrentUICulture = new CultureInfo("tr-TR");
+
+		try
+		{
+			// Act & Assert
+			await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"), CreateSource(fixedCode));
+		}
+		finally
+		{
+			CultureInfo.CurrentCulture = originalCulture;
+			CultureInfo.CurrentUICulture = originalUICulture;
+		}
+	}
+}
