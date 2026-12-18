@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls.Internals;
 
@@ -9,6 +10,8 @@ namespace CommunityToolkit.Maui.Markup;
 /// </summary>
 public static partial class TypedBindingExtensions
 {
+	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
+
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
@@ -214,10 +217,12 @@ public static partial class TypedBindingExtensions
 	/// <summary>Remove a typed binding from a specified property.</summary>
 	/// <remarks>
 	/// Same as <see cref="BindableObject.RemoveBinding(BindableProperty)"/>: a typed binding writes back to its source through the binding itself, so removing the binding also stops the write-back.
+	/// It also stops the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type; <see cref="BindableObject.RemoveBinding(BindableProperty)"/> alone leaves that check in place.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject
 	{
+		RemoveBindingContextTypeCheck(bindable, targetProperty);
 		bindable.RemoveBinding(targetProperty);
 
 		return bindable;
@@ -259,8 +264,14 @@ public static partial class TypedBindingExtensions
 
 		if (bindingMode is null)
 		{
+			RemoveBindingContextTypeCheck(bindable, targetProperty);
 			bindable.RemoveBinding(targetProperty);
 			return bindable;
+		}
+
+		if (source is null)
+		{
+			ThrowIfBindingContextHasWrongType<TBindingContext>(bindable, targetProperty);
 		}
 
 		var writeBackConverter = sourceSetter is null ? null : new WriteBackConverter<TSource>(converter, stringFormat, targetNullValue, fallbackValue);
@@ -283,6 +294,12 @@ public static partial class TypedBindingExtensions
 		bindable.RemoveBinding(targetProperty);
 		bindable.SetBinding(targetProperty, binding);
 
+		RemoveBindingContextTypeCheck(bindable, targetProperty);
+		if (source is null)
+		{
+			AddBindingContextTypeCheck<TBindingContext>(bindable, targetProperty);
+		}
+
 		return bindable;
 	}
 
@@ -299,6 +316,43 @@ public static partial class TypedBindingExtensions
 				return null;
 			}
 		};
+
+	// MAUI's TypedBinding only logs a wrong-type BindingContext and shows the default value, and it swallows exceptions thrown in its getter.
+	// Throwing from the Bind call and from BindingContextChanged, which MAUI raises after it applies the bindings, makes the mistake visible.
+	static void ThrowIfBindingContextHasWrongType<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
+	{
+		var bindingContext = bindable.BindingContext;
+		if (bindingContext is null or TBindingContext)
+		{
+			return;
+		}
+
+		throw new InvalidOperationException(
+			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for BindingContext type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}.");
+	}
+
+	static void AddBindingContextTypeCheck<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
+	{
+		EventHandler checkBindingContextType = (sender, _) =>
+		{
+			if (sender is BindableObject changedBindable)
+			{
+				ThrowIfBindingContextHasWrongType<TBindingContext>(changedBindable, targetProperty);
+			}
+		};
+
+		bindable.BindingContextChanged += checkBindingContextType;
+		bindingContextTypeChecks.GetOrCreateValue(bindable).Add(targetProperty, checkBindingContextType);
+	}
+
+	static void RemoveBindingContextTypeCheck(BindableObject bindable, BindableProperty targetProperty)
+	{
+		if (bindingContextTypeChecks.TryGetValue(bindable, out var checks)
+			&& checks.Remove(targetProperty, out var checkBindingContextType))
+		{
+			bindable.BindingContextChanged -= checkBindingContextType;
+		}
+	}
 
 	static bool CanWriteBack<TBindingContext, TSource>(Action<TBindingContext, TSource?>? setter, BindingMode resolvedMode, IValueConverter? converter)
 		=> setter is not null
