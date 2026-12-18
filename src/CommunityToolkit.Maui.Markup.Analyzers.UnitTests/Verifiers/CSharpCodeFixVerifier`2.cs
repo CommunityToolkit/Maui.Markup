@@ -80,6 +80,20 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	/// <summary>Verifies that the code fix with this equivalence key is not offered, while other fixes may be.</summary>
+	public static async Task VerifyNoCodeFixAsync(string source, string codeActionEquivalenceKey, DiagnosticResult expected)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = source,
+			CodeActionEquivalenceKey = codeActionEquivalenceKey
+		};
+
+		test.ExpectedDiagnostics.Add(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	/// <summary>Verifies that the code fix offers no change, for example because the changed binding would not compile.</summary>
 	public static async Task VerifyNoCodeFixAsync(string source, params IReadOnlyList<DiagnosticResult> expected)
 	{
