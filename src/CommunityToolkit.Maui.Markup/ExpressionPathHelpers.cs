@@ -59,6 +59,29 @@ static class ExpressionPathHelpers
 		};
 	}
 
+	// An expression getter can't use ?., so without this check a null owner throws a NullReferenceException that MAUI catches on every apply.
+	public static Func<TBindingContext, bool>? CreateHasEveryNestedOwner<TBindingContext>((Func<TBindingContext, object?>, string)[]? handlers)
+	{
+		if (handlers is null || handlers.Length < 2)
+		{
+			return null;
+		}
+
+		var nestedOwnerGetters = handlers[1..].Select(static handler => handler.Item1).ToArray();
+		return bindingContext =>
+		{
+			foreach (var getNestedOwner in nestedOwnerGetters)
+			{
+				if (getNestedOwner(bindingContext) is null)
+				{
+					return false;
+				}
+			}
+
+			return true;
+		};
+	}
+
 	public static InvalidOperationException CreateInvalidGetterException()
 		=> new("Invalid getter. The `getter` parameter must point to a property path in the ViewModel and cannot add additional logic");
 
@@ -82,7 +105,7 @@ static class ExpressionPathHelpers
 	// TypedBinding reads the owners in order and stops at the first null one,
 	// so a nested owner getter only runs after every owner before it returned an object.
 	static Func<TBindingContext, object?> CompileOwnerGetter<TBindingContext>(Expression ownerExpression, ParameterExpression parameterExpression)
-		=> Expression.Lambda<Func<TBindingContext, object?>>(Expression.Convert(ownerExpression, typeof(object)), parameterExpression).Compile();
+		=> Expression.Lambda<Func<TBindingContext, object?>>(Expression.Convert(ownerExpression, typeof(object)), parameterExpression).Compile(preferInterpretation: true);
 
 	static Expression? UnwrapConvertExpression(Expression? expression)
 	{

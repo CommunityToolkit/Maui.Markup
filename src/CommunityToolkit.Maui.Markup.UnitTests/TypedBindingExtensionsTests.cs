@@ -1946,7 +1946,8 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
 		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
 
-		var appointmentViewModel = new AppointmentViewModel { Start = new DateTime(2026, 3, 4, 10, 0, 0) };
+		var shownDate = new DateTime(2026, 3, 4, 10, 0, 0);
+		var appointmentViewModel = new AppointmentViewModel { Start = shownDate };
 		var typedText = new DateTime(2026, 3, 5, 10, 0, 0).ToString(CultureInfo.CurrentUICulture);
 
 		var entry = new Entry
@@ -1954,11 +1955,68 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			BindingContext = appointmentViewModel
 		}.Bind(Entry.TextProperty, static (AppointmentViewModel vm) => vm.Start, static (vm, start) => vm.Start = start);
 
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo(shownDate.ToString(CultureInfo.CurrentUICulture)));
+			Assert.That(appointmentViewModel.Start, Is.EqualTo(shownDate));
+		});
+
 		// Act
 		entry.Text = typedText;
 
 		// Assert
 		Assert.That(appointmentViewModel.Start, Is.EqualTo(new DateTime(2026, 3, 5, 10, 0, 0)));
+	}
+
+	[TestCase("de-DE", "en-US", "2.75")]
+	[TestCase("en-US", "tr-TR", "2,75")]
+	public void TwoWayNullableDecimalBindingParsesTypedTextInTheCultureItIsShownIn(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.NullableAmount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.NullableAmount, static (vm, amount) => vm.NullableAmount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.NullableAmount, Is.EqualTo(2.75m));
+	}
+
+	[TestCase("en-GB", "en-US")]
+	[TestCase("en-US", "en-GB")]
+	public void TwoWayNullableDateTimeBindingShowsAndParsesTextInTheUICulture(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+
+		var shownDate = new DateTime(2026, 3, 4, 10, 0, 0);
+		var typedDate = new DateTime(2026, 3, 5, 10, 0, 0);
+		var appointmentViewModel = new AppointmentViewModel { End = shownDate };
+
+		var entry = new Entry
+		{
+			BindingContext = appointmentViewModel
+		}.Bind(Entry.TextProperty, static (AppointmentViewModel vm) => vm.End, static (vm, end) => vm.End = end);
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo(shownDate.ToString(CultureInfo.CurrentUICulture)));
+
+		// Act
+		entry.Text = typedDate.ToString(CultureInfo.CurrentUICulture);
+
+		// Assert
+		Assert.That(appointmentViewModel.End, Is.EqualTo(typedDate));
 	}
 
 	[Test]
@@ -2180,6 +2238,75 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		// Act & Assert
 		Assert.DoesNotThrow(() => label.Bind(Label.TextProperty, static (ViewModel vm) => vm.ThrowingText));
 		Assert.That(label.Text, Is.EqualTo(Label.TextProperty.DefaultValue));
+	}
+
+	[Test]
+	public void AppTwoWaySetBindingReplacesTypedBindingWithSetter()
+	{
+		// Arrange
+		var firstViewModel = new ViewModel { Title = "first" };
+		var secondViewModel = new ViewModel { Title = "second" };
+		var entry = new Entry { BindingContext = firstViewModel }
+			.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Title, static (vm, title) => vm.Title = title, BindingMode.TwoWay);
+
+		// Act
+		entry.SetBinding(Entry.TextProperty, new Binding(nameof(ViewModel.Title), BindingMode.TwoWay, source: secondViewModel));
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo("second"));
+
+		// Act
+		entry.Text = "typed";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstViewModel.Title, Is.EqualTo("first"));
+			Assert.That(secondViewModel.Title, Is.EqualTo("typed"));
+		});
+	}
+
+	[Test]
+	public void NestedPathWithNullOwner_ShowsFallbackWithoutFirstChanceNullReferenceException()
+	{
+		// Arrange
+		var nestedViewModel = new NestedViewModel();
+		var firstChanceNullReferenceExceptionCount = 0;
+		var testThreadId = Environment.CurrentManagedThreadId;
+		void countNullReferenceExceptions(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs eventArgs)
+		{
+			if (eventArgs.Exception is NullReferenceException && Environment.CurrentManagedThreadId == testThreadId)
+			{
+				firstChanceNullReferenceExceptionCount++;
+			}
+		}
+
+		AppDomain.CurrentDomain.FirstChanceException += countNullReferenceExceptions;
+
+		// Act
+		Label label;
+		try
+		{
+			label = new Label { BindingContext = nestedViewModel }
+				.Bind(Label.TextProperty, static (NestedViewModel vm) => vm.Model!.Title, convert: static (string? title) => title, fallbackValue: "fallback");
+		}
+		finally
+		{
+			AppDomain.CurrentDomain.FirstChanceException -= countNullReferenceExceptions;
+		}
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstChanceNullReferenceExceptionCount, Is.Zero);
+			Assert.That(label.Text, Is.EqualTo("fallback"));
+		});
+
+		// Act
+		nestedViewModel.Model = new NestedViewModel { Title = "nested" };
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("nested"));
 	}
 
 	[Test]
@@ -2544,6 +2671,21 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	sealed class AppointmentViewModel : INotifyPropertyChanged
 	{
 		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public DateTime? End
+		{
+			get;
+			set
+			{
+				if (field == value)
+				{
+					return;
+				}
+
+				field = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(End)));
+			}
+		}
 
 		public DateTime Start
 		{

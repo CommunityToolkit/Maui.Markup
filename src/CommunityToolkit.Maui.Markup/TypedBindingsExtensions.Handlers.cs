@@ -14,7 +14,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
-	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the child's view model arrives later, set its <see cref="BindableObject.BindingContext"/> to <see langword="null"/> before you add it. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -36,7 +36,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
-	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the child's view model arrives later, set its <see cref="BindableObject.BindingContext"/> to <see langword="null"/> before you add it. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -89,7 +89,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
-	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the child's view model arrives later, set its <see cref="BindableObject.BindingContext"/> to <see langword="null"/> before you add it. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -118,7 +118,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
-	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the child's view model arrives later, set its <see cref="BindableObject.BindingContext"/> to <see langword="null"/> before you add it. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -153,7 +153,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
-	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the child's view model arrives later, set its <see cref="BindableObject.BindingContext"/> to <see langword="null"/> before you add it. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -189,7 +189,7 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
-	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the child's view model arrives later, set its <see cref="BindableObject.BindingContext"/> to <see langword="null"/> before you add it. Analyzer MCTM001 reports this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -223,7 +223,8 @@ public static partial class TypedBindingExtensions
 	/// <summary>Remove a typed binding from a specified property.</summary>
 	/// <remarks>
 	/// Removes the binding, as <see cref="BindableObject.RemoveBinding(BindableProperty)"/> does; that also stops the write-back to the source.
-	/// Unlike <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, it also removes the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, leaves that check in place.
+	/// Unlike <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, it also removes the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, with Markup's <c>Bind</c> overload that takes a <see cref="BindingBase"/>, or with a multi-binding <c>Bind</c>, leaves that check in place.
+	/// To replace the binding with one of those, call <c>RemoveTypedBinding(property)</c> first.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject
@@ -246,7 +247,8 @@ public static partial class TypedBindingExtensions
 		string? stringFormat = null,
 		TBindingContext? source = default,
 		TDest? targetNullValue = default,
-		TDest? fallbackValue = default)
+		TDest? fallbackValue = default,
+		Func<TBindingContext, bool>? hasEveryNestedOwner = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 	{
@@ -285,7 +287,9 @@ public static partial class TypedBindingExtensions
 		var writeBackConverter = sourceSetter is null ? null : new WriteBackConverter<TSource>(converter, stringFormat, targetNullValue, fallbackValue);
 
 		var binding = new TypedBinding<TBindingContext, TSource>(
-			bindingContext => (getter(bindingContext), true),
+			hasEveryNestedOwner is null
+				? bindingContext => (getter(bindingContext), true)
+				: bindingContext => hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false),
 			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter),
 			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
 		{
@@ -299,7 +303,12 @@ public static partial class TypedBindingExtensions
 		};
 
 		// MAUI stores a TwoWay binding above a OneWay one, so without this a later OneWay Bind on the same property would never apply.
-		bindable.RemoveBinding(targetProperty);
+		// BindingContext is the exception: MAUI hands a new BindingContext binding the parent's context only from the binding it replaces.
+		if (targetProperty != BindableObject.BindingContextProperty)
+		{
+			bindable.RemoveBinding(targetProperty);
+		}
+
 		bindable.SetBinding(targetProperty, binding);
 
 		RemoveBindingContextTypeCheck(bindable, targetProperty);
@@ -332,13 +341,13 @@ public static partial class TypedBindingExtensions
 		var bindingContext = bindable.BindingContext;
 		if (bindingContext is null or TBindingContext
 			|| IsWindowsItemsViewPlaceholder(bindingContext)
-			|| IsInheritedFromHost(bindable, bindingContext))
+			|| IsInheritedFromHostOrOwner(bindable, bindingContext))
 		{
 			return;
 		}
 
 		throw new InvalidOperationException(
-			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for a BindingContext of type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}. Give it a {typeof(TBindingContext)} BindingContext, or pass the binding a source.");
+			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for a BindingContext of type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}. Give it a {typeof(TBindingContext)} BindingContext, or pass the binding a source. If its view model comes later, set its BindingContext to null before you add it. If you removed or replaced this binding, remove it with {nameof(RemoveTypedBinding)} first.");
 	}
 
 	// Windows' CollectionView gives a HeaderTemplate or FooterTemplate view an empty string, or with the older handler the DataTemplate itself, until Header or Footer is set.
@@ -346,7 +355,7 @@ public static partial class TypedBindingExtensions
 
 	// MAUI passes a host's BindingContext (Shell, NavigationPage, TabbedPage, FlyoutPage, Window) to a Page that has none of its own yet,
 	// and on Windows a ListView's BindingContext to each new cell before its item, so neither is the view model the bindings were written for.
-	static bool IsInheritedFromHost(BindableObject bindable, object bindingContext)
+	static bool IsInheritedFromHostOrOwner(BindableObject bindable, object bindingContext)
 	{
 		var current = bindable;
 		while (!current.IsSet(BindableObject.BindingContextProperty))
@@ -560,6 +569,7 @@ public static partial class TypedBindingExtensions
 			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
 
 		// MAUI shows decimal and DateTime with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
+		// They are the only types MAUI both shows in the UI culture and can parse back, so every other type keeps MAUI's parse.
 		object? ParseTextShownInUICulture(string text)
 		{
 			var uiCulture = CultureInfo.CurrentUICulture;

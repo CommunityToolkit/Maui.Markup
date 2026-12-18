@@ -154,7 +154,8 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		label.RemoveBinding(Label.TextProperty);
 
 		// Assert
-		Assert.Throws<InvalidOperationException>(() => label.BindingContext = new OtherViewModel());
+		var exception = Assert.Throws<InvalidOperationException>(() => label.BindingContext = new OtherViewModel());
+		Assert.That(exception?.Message, Does.Contain(nameof(TypedBindingExtensions.RemoveTypedBinding)));
 	}
 
 	[Test]
@@ -201,6 +202,71 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(container.BindingContext, Is.SameAs(childViewModel));
+	}
+
+	[Test]
+	public void Bind_BindingContextPropertyBoundAgain_ReadsParentContext()
+	{
+		// Arrange
+		var firstChild = new OtherViewModel { Title = "first" };
+		var secondChild = new OtherViewModel { Title = "second" };
+		var parentViewModel = new ParentViewModel { Child = firstChild };
+		var container = new VerticalStackLayout().Bind(BindableObject.BindingContextProperty, static (ParentViewModel viewModel) => viewModel.Child);
+		var parent = new VerticalStackLayout { Children = { container }, BindingContext = parentViewModel };
+
+		// Act
+		parentViewModel.Child = secondChild;
+		container.Bind(BindableObject.BindingContextProperty, static (ParentViewModel viewModel) => viewModel.Child);
+
+		// Assert
+		Assert.That(container.BindingContext, Is.SameAs(secondChild));
+	}
+
+	[Test]
+	public void ChildWithViewModelAssignedLater_BindingContextSetToNullBeforeAdding_DoesNotThrowAndBindsLaterViewModel()
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+		var card = new ContentView { BindingContext = null, Content = label };
+		var page = new ContentPage { BindingContext = new ParentViewModel() };
+
+		// Act
+		page.Content = card;
+
+		// Assert
+		Assert.That(label.Text, Is.Not.EqualTo("loaded"));
+
+		// Act
+		card.BindingContext = new OtherViewModel { Title = "loaded" };
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("loaded"));
+	}
+
+	[Test]
+	public void BackgroundBrushUnderWrongViewModelDoesNotThrowButLabelBesideItDoes()
+	{
+		// Arrange
+		var wrongViewModel = new OtherViewModel();
+		var border = new Border { Background = new SolidColorBrush().Bind(SolidColorBrush.ColorProperty, static (ParentViewModel viewModel) => viewModel.Accent) };
+		var label = new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		var layout = new VerticalStackLayout { Children = { border, label } };
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => layout.BindingContext = wrongViewModel);
+		Assert.That(border.Background, Is.Not.Null);
+	}
+
+	[Test]
+	public void GridItemsLayoutSpanOfCollectionViewUnderWrongViewModel_DoesNotThrow()
+	{
+		// Arrange
+		var itemsLayout = new GridItemsLayout(2, ItemsLayoutOrientation.Vertical).Bind(GridItemsLayout.SpanProperty, static (ParentViewModel viewModel) => viewModel.Span);
+		var collectionView = new CollectionView { ItemsLayout = itemsLayout };
+		var page = new ContentPage { Content = collectionView };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => page.BindingContext = new OtherViewModel());
 	}
 
 	[Test]
@@ -518,6 +584,8 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		public GridLength RowHeight { get; set; } = new(10);
 
 		public Color Accent { get; set; } = Colors.Red;
+
+		public int Span { get; set; } = 3;
 
 		public OtherViewModel? Child { get; set; }
 
