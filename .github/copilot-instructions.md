@@ -1,0 +1,368 @@
+# Overview
+This document provides guidelines for using GitHub Copilot to contribute to the .NET MAUI Community Toolkit Markup library (C# fluent extension methods for building .NET MAUI UIs in C#). It includes instructions on setting up your environment, writing code, and following best practices specific to .NET MAUI.
+
+## Prerequisites
+1.	Install the latest stable [.NET SDK](https://dotnet.microsoft.com/en-us/download).
+2.	Install .NET MAUI workloads (we recommend using Visual Studio installer).
+
+## Setting Up GitHub Copilot
+1.	Ensure you have GitHub Copilot installed and enabled in Visual Studio.
+2.	Familiarize yourself with the basic usage of GitHub Copilot by reviewing the [official documentation](https://docs.github.com/en/copilot).
+
+## Writing Code with GitHub Copilot
+### General Guidelines
+* Use GitHub Copilot to assist with code completion, documentation, and generating boilerplate code.
+* Always review and test the code suggested by GitHub Copilot to ensure it meets the project's standards and requirements.
+
+### Specific to .NET MAUI
+* Ensure that any UI components or controls are compatible with .NET MAUI.
+* Avoid using Xamarin.Forms-specific code unless there is a direct .NET MAUI equivalent.
+* Follow the project's coding style and best practices as outlined in the [contributing](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md) document.
+
+### .NET and .NET MAUI Versions
+* The library targets `net11.0` (`NetVersion` in `Directory.Build.props`) and pins the .NET SDK in `global.json` (11.0.100).
+* It builds and tests against the .NET MAUI version in `MauiPackageVersion` in `Directory.Build.props`, and the unit tests reference the released `CommunityToolkit.Maui` package (`MauiCommunityToolkitPackageVersion`).
+* Raise a pinned version only when a bug fix or a feature requires it.
+
+### Trimming and NativeAOT
+* `CommunityToolkit.Maui.Markup` must stay trim-safe and NativeAOT-safe: `IsAotCompatible` is `true` and every `IL2xxx` and `IL3xxx` warning is a build error (`WarningsAsErrors` in `Directory.Build.props`) once the trim analyzer runs (`TrimMode=full`, see `trimming-aot.instructions.md`). Never add reflection on unannotated types, new string-path bindings, or `[RequiresUnreferencedCode]`/`[RequiresDynamicCode]` on a new public API. A trim or AOT (`IL`) warning suppression needs maintainer approval and proof.
+* The rules and the local check are in [.github/instructions/trimming-aot.instructions.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/instructions/trimming-aot.instructions.md). Read it before changing package code, MSBuild files or the source generator, and flag violations when reviewing.
+
+### C# File Naming
+* Markup has no platform code, so C# files carry no platform suffix. Name a file after its class, and a partial file after the class plus what it adds (`BindableObjectExtensions.Obsolete.cs`).
+
+## Best Practices
+* Use **Trace.WriteLine()** for debug logging instead of **Debug.WriteLine()**.
+* Include a **CancellationToken** as a parameter for methods returning **Task** or **ValueTask**.
+* Use **is** for null checking and type checking.
+* Use file-scoped namespaces to reduce code verbosity.
+* Write comments only to explain **why** (a non-intuitive decision, a platform quirk or workaround, code that looks out of scope); never to explain **what** the code does. Use descriptive names instead.
+* Avoid using the **!** null forgiving operator.
+* Keep view hierarchies flat: never add a layout or `ContentView` level only to wrap a view, for example to clip, animate or pad it. Every level adds its own measure and arrange to each layout pass. Full rules: [CONTRIBUTING.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md#keep-view-hierarchies-flat).
+* Split every test method into three parts marked with the comments `// Arrange`, `// Act` and `// Assert`, in that order. A test with nothing to arrange still marks `// Act` and `// Assert`; when acting and asserting interleave, label each step (`// Act`, `// Assert`, `// Act`, `// Assert`). A step that needs its own setup starts with `// Arrange`. When the act runs inside the assertion, such as `Assert.Throws`, mark it `// Act & Assert`.
+* Follow the Naming Conventions section below, and the naming guidelines for enums and property names.
+* Code that reads or formats with **CurrentCulture** or takes a **CultureInfo** must be tested in Turkish (tr-TR, az-Latn-AZ) and the other notorious cultures; see `.github/instructions/culture.instructions.md`.
+
+### Mark OS-version limits with [SupportedOSPlatform]
+* Markup targets `net11.0` and has no platform-specific API today. If a feature ever needs a newer OS version than the library's minimum for that platform, mark every public way in with `[SupportedOSPlatform("<platform><version>")]` in lowercase, also name every other platform the API supports without a version (`ios`, `maccatalyst`, `windows`; a list makes the API unsupported on every platform it does not name), keep the runtime check and the documented failure, and state the minimum in the XML docs.
+* Add no CA1416 warnings or suppressions. Full rules: CONTRIBUTING.md, "Mark OS-version limits with [SupportedOSPlatform]".
+
+### Element Positioning
+Follow this member order. `StyleCop.Analyzers` isn't referenced yet, so the build doesn't check it (rules SA1201, SA1202, SA1204, SA1214 and SA1215). Always write new and modified C# code in this order:
+* **Within a type, members appear in this order:** fields → constructors → finalizers/destructors → delegates → events → enums → interfaces → properties → indexers → methods.
+* **Within each member kind, order by access level:** public → internal → protected internal → protected → private protected → private.
+* **Within the same member kind and access level:** static members before instance members; readonly fields before non-readonly fields.
+* **Within a file:** usings → namespace → delegates → enums → interfaces → structs → classes; static classes before non-static classes of the same access level.
+* To fix violations, reorder the members to comply with these rules, or use the IDE code fix (lightbulb). When a `BindableProperty`/`BindablePropertyKey` static initializer depends on another field, initialization order takes precedence; add a comment that says why.
+
+
+### Debug Logging
+* Always use `Trace.WriteLine()` instead of `Debug.WriteLine` for debug logging because `Debug.WriteLine` is removed by the compiler in Release builds
+
+### Methods Returning Task and ValueTask
+* Always include a `CancellationToken` as a parameter to every method returning `Task` or `ValueTask`
+* If the method is public, provide a the default value for the `CancellationToken` (e.g. `CancellationToken token = default`)
+* If the method is not public, do not provide a default value for the `CancellationToken`
+* If the method is used outside of a .net MAUI control, Use `CancellationToken.ThrowIfCancellationRequested()` to verify the `CancellationToken`, as it is not possible to catch exceptions in XAML.
+
+### Await every Task and ValueTask
+Await every `Task` and `ValueTask`, so that no task can fault without anyone knowing. This applies to tests too: an unobserved fault hides a failing test.
+
+**Allowed:**
+
+* `await` the task where it starts, return it so the caller awaits it, or keep it in a local and await it later in the same method, for example with `Task.WhenAll`.
+* Rarely, keep it in a field and await it later, for example in the next call or in `DisposeAsync`. Await the old task before anything overwrites the field.
+* From code that can't await, such as a synchronous callback, call the internal `SafeFireAndForget` extension. It awaits the task and hands any fault to `onException`. Library code passes a handler that takes `Exception`, never the `SafeFireAndForget<TException>` overload: a fault that no handler takes crashes the app. Markup has no copy yet: add an internal one when needed.
+* Skip the `await` only for a task that can't fault or be canceled: `Task.Delay` without a token or with `CancellationToken.None`, `Task.CompletedTask`, `Task.FromResult`, and a `TaskCompletionSource` task that our code completes only with `SetResult` or `TrySetResult`. Every other task must be awaited, also when it loses a `Task.WhenAny`.
+* In a test that proves a method throws before it returns its task, discard the task inside `Assert.Throws`: `Assert.Throws<ArgumentNullException>(() => { _ = LoadAsync(null!); })`. NUnit's `Assert.Throws` takes a void delegate, so the `_ =` makes the discard explicit; `Assert.ThrowsAsync` can't tell a throw at the call from a faulted task. For a `ValueTask`, discard its `AsTask()`.
+
+**Never:**
+
+* Discard a task (`_ = Task.Run(...)`, `_ = LoadAsync()`) or start one that nothing keeps. CS4014 is an error, but a discard hides the task from it, and outside an `async` method it only checks calls to `async` methods of the same project.
+* Pass an `async` lambda where an `Action` is expected, as in `MainThread.BeginInvokeOnMainThread(async () => ...)`: it becomes `async void`. Await the awaitable version instead (`await MainThread.InvokeOnMainThreadAsync(async () => ...)`), or use `SafeFireAndForget`.
+* Use `ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing)`: it swallows every fault, also when passed to `SafeFireAndForget`. The one valid use is on a `Task.Delay` with a token, where it replaces a `try`/`catch (OperationCanceledException)`, for example after you cancel a `Task.Delay` that lost a `Task.WhenAny`: `await Task.Delay(delay, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);`. Like `ConfigureAwait(false)`, it doesn't return to the captured context, so code that must stay on the UI thread adds `| ConfigureAwaitOptions.ContinueOnCapturedContext`. Any other use needs a comment that explains in full why every fault of that task is safe to ignore.
+
+**Two exceptions,** only where the code can't await and `SafeFireAndForget` doesn't fit. They are a code smell, so add a comment that says why. Each handles the fault the way a `catch` block would: log, report or rethrow it; ignoring one exception type you expect, such as `OperationCanceledException`, is fine. Reading `Exception` only to mark the fault observed (`_ = task.Exception;`) doesn't handle it.
+
+* After the task has completed, read its `Exception` and handle the fault. Checking `IsFaulted` alone leaves the fault unobserved.
+* A `ContinueWith` whose continuation reads the task's `Exception`, logs or reports it, and can't throw. The task that `ContinueWith` returns then can't fault, so it may be discarded (`_ = task.ContinueWith(...)`).
+
+**Traps:**
+
+* `Task.WhenAny` returns the first task to finish without observing it: await that task too.
+* Await a `ValueTask` exactly once; to use it twice, call `AsTask()` once and keep the `Task`. CA2012 warns about some misuse.
+* `Task.Run(() => resource.DisposeAsync())` returns a `Task<ValueTask>`, and awaiting it doesn't await the `ValueTask`. Write `Task.Run(async () => await resource.DisposeAsync())`.
+* Pass `TaskScheduler.Default` to `ContinueWith` and `Task.Factory.StartNew`, unless the work must run on another scheduler on purpose. Without one, they use the scheduler of whichever task is running at the call, which isn't always the thread pool. CA2008 warns when no scheduler is passed.
+
+e.g.
+
+```csharp
+// Avoid - if DisposeAsync faults, nobody knows
+_ = Task.Run(() => resource.DisposeAsync());
+
+// Avoid - this awaits the Task<ValueTask>, not the ValueTask, so its fault is lost
+await Task.Run(() => resource.DisposeAsync());
+
+// Prefer - start it now, await it later
+var disposeTask = Task.Run(async () => await resource.DisposeAsync());
+// ...
+await disposeTask;
+
+// Prefer - from a synchronous callback that can't await
+LoadImageAsync(source).SafeFireAndForget(static ex => Trace.WriteLine(ex));
+```
+
+### Enums
+* Always use `Unknown` at index 0 for return types that may have a value that is not known
+* Always use `Default` at index 0 for option types that can use the system default option
+* Follow naming guidelines for number (singular, not plural)... `SensorSpeed` not `SensorSpeeds`
+* Assign values (0,1,2,3) for all enums, if not marked with a `Flags` attribute. This is to ensure that the enum can be serialized and deserialized correctly across platforms.
+
+### Naming Conventions
+
+Names tell the story of the code, so it needs no comment that says *what* it does. Apply these rules to code you add or change. Don't rename code you aren't otherwise changing.
+
+* **A name explains itself.** A developer understands what it is or does from the name alone, without reading its code or XML docs. Reviewers flag a name that needs its code or docs to be understood.
+* **Methods, `Action`s and `Func`s are verbs** that describe both the action they do and the result they return.
+  * `GetOrCreate(view, property)`, not `For(view, property)`
+  * `StartAnimationAndGetOriginalValue(currentValue)`, not `Start(currentValue)`
+  * A method that handles an event keeps the .NET `On<EventName>` form, such as `OnRegexPropertyChanged`. A callback passed as a parameter is still a verb: `handleFrame`, not `onFrame`.
+  * Name every delegate for what calling it does, wherever it is stored (parameter, field, property or local): `runTest`, `getExpectedHeight`, `cancelTheLatestTransition`, not `test`, `height`, `cancellation`. A delegate is a verb even where other fields, properties and locals are nouns.
+  * A delegate that returns a `bool` asks a question, like the method `IsLatest(animationId)`: `isRowExpanded(index)`, not `rowsAreOpen`.
+* **Public extension methods are the exception.** They are named after the property they set, not with a verb (see Markup API conventions): `FontSize`, not `SetFontSize`.
+* **Past tense is only for events.** A method that records that something happened still starts with a verb.
+  * `RecordHandOverToApp(animationId)`, not `HandedOverToApp(animationId)`
+* **A method that returns a `bool` to say whether it succeeded follows the [Try-Parse pattern](https://learn.microsoft.com/dotnet/standard/design-guidelines/exceptions-and-performance#try-parse-pattern).**
+  * Start its name with `Try` and return `true` on success.
+  * Return any other result through an `out` parameter. The parameter is `null` when the method returns `false`, and `[NotNullWhen(true)]` tells the compiler it isn't `null` when the method returns `true`.
+  * A method that only answers a question, such as `IsLatest(animationId)`, is not a `Try` method.
+  * Exception: an async `Try<Verb>Async` method can't have an `out` parameter. It returns `Task<<Success>Or<Failure>>`, a union such as `PopupResultOrException`, instead of `bool` + `out`. It never throws for the operation's own failures, and it still throws `ArgumentNullException` (at the call) for invalid arguments.
+
+  ```csharp
+  public bool TryGetTracker(VisualElement view, [NotNullWhen(true)] out AnimatedPropertyTracker? tracker)
+  ```
+
+* **Properties, fields and local variables are nouns.** A `bool` is a question.
+  * `public bool DidAnimationComplete { get; private set; }`
+  * `var wasTranslationInterrupted = ...`, not `var translationWasInterrupted = ...`
+  * A `Task` or `TaskCompletionSource` ends with what it is: `peakReachedTask` and `animationEndedSource`, not `peakReached` and `animationEnded`.
+* **Events say when they are raised:** past tense after a change (`TextChanged`, `ExpandedChanged`), the -ing form just before one, paired with its past-tense event (`ExpandedChanging`). Never use a `Before` or `After` prefix.
+  * `ExpandedChanging`, then `ExpandedChanged`
+* **Union types (C# 15) are named like any other type.**
+  * Use a noun for what the cases have in common, such as `Pet`. Never add a `Union` suffix.
+  * When the cases are a result and its failure, and the success case already has the concept's name, use `<Success>Or<Failure>`, such as `PopupResultOrException`.
+  * Never start a type name with `Try`. `Try` is reserved for methods: Try-Parse methods, and async Try methods that return a result-or-failure union.
+* **In public API, read each new name the way an app developer sees it in IntelliSense.**
+  * Expose one fact, not two members whose values always go together or follow from each other: `ExpandedChangingEventArgs.State`, not `OldIsExpanded` and `NewIsExpanded`, which always hold opposite values.
+  * When a `bool` reads well for only one of its values, use an `enum` that names each case: `ExpanderState.Collapsing`, not `IsExpanding == false`.
+  * Members that belong together read the same way: `ExpandingLength` and `CollapsingLength`, not `ExpandingLength` and `CollapseLength`.
+* **A test method's name states the behavior it checks and the result it expects.**
+  * `ControllerThatThrows_EndsInTheNewStateAndReportsTheFault`, not `ControllerExceptionTest`
+
+### Property Names
+* Include units only if one of the platforms includes it in their implementation. For instance HeadingMagneticNorth implies degrees on all platforms, but PressureInHectopascals is needed since platforms don't provide a consistent API for this.
+
+### Units
+* Use the standard units and most well accepted units when possible. For instance Hectopascals are used on UWP/Android and iOS uses Kilopascals so we have chosen Hectopascals.
+
+### Comments
+* Never write a comment that explains what the code does: the names of types, members and variables carry that. When code seems to need a "what" comment, rename it or extract a well-named method instead.
+* Write a comment only when it explains why: a non-intuitive decision, a platform quirk or workaround (with the issue link), an ordering or timing constraint, or code that looks unexpected or out of scope.
+* Keep XML documentation comments on public APIs: they document the contract for callers.
+
+e.g.
+
+```csharp
+// Avoid - the comment repeats the code
+// Check whether the user can retry
+if (attempts < 3 && !isCancelled)
+{
+}
+
+// Prefer - the name says what the code does
+var canRetry = attempts < maximumAttempts && !isCancelled;
+if (canRetry)
+{
+}
+
+// Prefer - a comment that explains why
+// AVPlayerItem reports an indefinite duration until its asset has loaded, so wait for ReadyToPlay before reading it
+await readyToPlaySource.Task.WaitAsync(token);
+```
+
+### Pattern matching
+#### Null checking
+* Prefer using `is` when checking for null instead of `==`.
+
+e.g.
+
+```csharp
+// null
+if (something is null)
+{
+
+}
+
+// or not null
+if (something is not null)
+{
+   
+}
+```
+
+* Avoid using the `!` [null forgiving operator](https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/operators/null-forgiving) to avoid the unintended introduction of bugs.
+
+#### Type checking
+* Prefer `is` when checking for types instead of casting.
+
+e.g.
+
+```csharp
+if (something is Bucket bucket)
+{
+   bucket.Empty();
+}
+```
+
+#### Property patterns (non-null checks)
+* Never use the empty property pattern `is { }` (e.g. `x is { } value`, or nested: `{ Parent: { } parent }`) to check for a non-null value: it doesn't read well.
+* Use a **type pattern** (`x is Type value`) instead, with the expression's exact type (for a nullable value type `Size?`, `is Size size`).
+* For a pure non-null check with no binding, use `is not null`.
+
+e.g.
+
+```csharp
+// Avoid
+if (someColor is { } color && color != Colors.Transparent)
+{
+}
+
+// Prefer
+if (someColor is Color color && color != Colors.Transparent)
+{
+}
+```
+
+### Use collection initializers or expressions
+* Use [Use collection initializers or expressions](https://learn.microsoft.com/en-gb/dotnet/fundamentals/code-analysis/style-rules/ide0028) Use collection initializers or expressions.
+
+e.g.
+
+```csharp
+List<int> list = [1, 2, 3];
+List<int> list = [];
+```
+
+### File Scoped Namespaces
+* Use [file scoped namespaces](https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/proposals/csharp-10.0/file-scoped-namespaces) to help reduce code verbosity.
+
+e.g.
+
+```csharp
+namespace CommunityToolkit.Maui.Markup;
+
+using System;
+
+static class SomeExtensions
+{
+}
+```
+
+### Braces
+Please use `{ }` after `if`, `for`, `foreach`, `do`, `while`, etc.
+
+e.g.
+
+```csharp
+if (something is not null)
+{
+   ActOnIt();
+}
+```
+
+### `NotImplementedException`
+* Please avoid adding new code that throws a `NotImplementedException`. According to the [Microsoft Docs](https://docs.microsoft.com/dotnet/api/system.notimplementedexception), we should only "throw a `NotImplementedException` exception in properties or methods in your own types when that member is still in development and will only later be implemented in production code. In other words, a NotImplementedException exception should be synonymous with 'still in development.'"
+In other words, `NotImplementedException` implies that a feature is still in development, indicating that the Pull Request is incomplete.
+
+### Bug Fixes
+If you're looking for something to fix, please browse [open issues](https://github.com/CommunityToolkit/Maui.Markup/issues).
+
+Follow the style used by the [.NET Foundation](https://github.com/dotnet/runtime/blob/master/docs/coding-guidelines/coding-style.md), with two primary exceptions:
+
+* We do **not** use the `private` keyword as it is the default accessibility level in C#.
+* We will **not** use `_` or `s_` as a prefix for internal or private field names
+* We will use `camelCaseFieldName` for naming internal or private fields in both instance and static implementations
+
+Read and follow our [Pull Request template](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
+
+## Tests
+* Markup has no platform code, so there are no device tests. Everything is covered by NUnit unit tests in `src/CommunityToolkit.Maui.Markup.UnitTests`, which derive from `BaseTestFixture` or `BaseMarkupTestFixture<TBindable>`.
+* Name test files after the class under test (`LabelExtensionsTests.cs`) and add right-to-left variants (`...RightToLeftTests.cs`) for layout-direction behavior.
+* Run them with `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests` (`dotnet test` doesn't work here); also run them under Turkish: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
+
+## Failing and Flaky Tests
+* A failed CI run blocks a release. Keep every unit-test check green.
+* Fixing a flaky test is welcome: find the race (in the test, the library or the platform), prove it with evidence (logs, stacks, repeated runs) and fix the cause.
+* Never delete, skip, weaken or blanket-retry a valid test to get green. Improve the test instead.
+* Retry only a proven infrastructure failure (a runner or feed outage), never a test failure.
+
+## Realistic Scenarios
+* Review, fix and test the flows that real app developers write and their users hit.
+* A far-fetched edge case that no developer would run into in a real app is never a blocker. Examples: app code (an event handler, a property-changed handler, a converter delegate) that changes the same control again, or throws, while the control is still handling a change; several handlers writing the same state; values no app would use.
+* Report such a case at most once, as Low and optional, and never ask for guards stacked on guards. Don't raise it again in later reviews unless new commits caused it.
+* A bug reported from a real app is always realistic. Full rules: [CONTRIBUTING.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md#focus-on-what-real-apps-do).
+
+## Pull Request Titles
+* The title becomes the squash-merge commit message and the pull request's line in the release notes, so it must say what the pull request actually changes.
+* Start it with a verb, for example `Add FontFamily Overloads to the Label Extension Methods`. Describe the change, not the symptom from the bug report.
+* When the scope of a pull request changes, update its title and description with it.
+* When reviewing a pull request, flag a title that doesn't describe the diff, such as one that still describes the original bug or misses the main change, and suggest a title that does.
+
+## Documentation and Samples in Every Pull Request
+* Every pull request that adds, changes or removes public API or behavior has a docs pull request in [MicrosoftDocs/CommunityToolkit](https://github.com/MicrosoftDocs/CommunityToolkit), under `docs/maui/markup/` (published at https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/markup).
+* Open the docs pull request as a **draft** and leave it a draft until the release ships. Link it in the PR template's checklist line ("Documentation created or updated").
+* Add or update the matching usage in the sample app (`samples/CommunityToolkit.Maui.Markup.Sample`) and tests for the change. If either is omitted, the description says why.
+* When reviewing, flag a change to public API or behavior that has no docs pull request link.
+
+## Breaking Changes, Release Notes and Obsolete APIs
+* A pull request that changes public API or behavior in a way that can break an app's build or run time gets the `breaking change` label and a "Breaking changes and release notes" section in its description: what changed, who is affected and how to migrate.
+* Breaking changes ship in a new major version of the library, which can come at any time of year. The yearly .NET major upgrade is always one such major version.
+* When obsoleting an API, name its replacement in the `[Obsolete]` message and say it will be removed in the next .NET major release.
+* Remove `[Obsolete]` APIs only in the .NET major upgrade, never in a minor or patch release. Delete each one together with its tests, sample usage and docs mentions, and list it under breaking changes in the pull request and release notes.
+* Link every open issue a pull request fixes, one `- Fixes #N` line per issue in the PR template's issue section. A partial fix gets "Related to #N" instead. Scan the open issues before opening the pull request and again after a push that changes its scope.
+
+## Proposals
+* A new feature or API starts as a proposal issue created with the repository's form, `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings in order, meet every required field and checkbox, and keep its labels (`new`, `proposal`) and its project (`CommunityToolkit/projects/15`). Blank issues are disabled; never bypass the form.
+* Bugs use `.github/ISSUE_TEMPLATE/bug_report_template.yml` the same way.
+* Open a PR only after the Proposal is championed and approved (README, Submitting a New Feature). A pull request for a feature links its Proposal; flag one without it.
+
+## Markup API Conventions
+Derived from the library's source in `src/CommunityToolkit.Maui.Markup`. Follow them for new extension methods and flag deviations when reviewing.
+* **Extension methods return the instance they were called on, with the same type,** so calls chain: `public static TLabel FormattedText<TLabel>(this TLabel label, params ReadOnlySpan<Span> spans) where TLabel : Label`. The type parameter is named after the constraint (`TLabel`, `TView`, `TBindable`).
+* **Extend the most general interface or base type that every control with the property shares,** not each control. `FontSize<TBindable>(this TBindable fontElement, double size) where TBindable : BindableObject, ITextStyle` covers every control with a font size. Add a control-specific overload only when the property exists on that control alone.
+* **Name a method after the property or the effect, without a `Set` or `With` prefix:** `FontSize`, `Bold`, `Italic`, `TextColor`, `Font`, `Start`, `CenterHorizontal`, `Bind`, `BindCommand`.
+* **Prefer typed bindings** (`TypedBindingExtensions`: `Bind` and `BindCommand` take an `Expression<Func<TBindingContext, TSource>>` getter, or a `Func` getter plus `handlers` that name the properties to watch) over string paths. The multi-bind methods take `BindingBase` arguments plus `Func` converters. String-path overloads (`BindableObjectExtensions.Obsolete.cs`, `StringGesturesExtensions.cs`) exist only for compatibility and carry `[RequiresUnreferencedCode]` (not `[Obsolete]`): never add more. Hand-written methods don't null-check the object they extend. Delegate arguments they store or call get `ArgumentNullException.ThrowIfNull` (`Invoke`, `Bind`, `BindCommand`), or go to a MAUI constructor that throws (`TapGesture`, `ItemTemplate`), and the generated text-alignment methods also check the control.
+* **Public parameter and generic names are descriptive** (`fontElement`, `bindable`), and every public member has XML docs with `<returns>` saying what the fluent call returns.
+* **Direction helpers.** `Left` and `Right` (and the generated `TextLeft` and `TextRight`) come in `CommunityToolkit.Maui.Markup.LeftToRight` and `.RightToLeft` namespaces with opposite meanings. Test both, as the `...LeftToRightTests` and `...RightToLeftTests` files do.
+* **Don't hand-write the text alignment extensions.** `TextAlignmentExtensionsGenerator` (in `CommunityToolkit.Maui.Markup.SourceGenerators`) emits, for each class that implements `ITextAlignment` directly (not through a base class that already does) in the app and in `Microsoft.Maui.Controls`, a static partial class `TextAlignmentExtensions_<ClassName>` with `TextJustify`, `TextStart`, `TextEnd`, `TextTop`, `TextBottom`, `TextCenter`, `TextCenterHorizontal` and `TextCenterVertical`. It is `internal` for `Microsoft.Maui.Controls` controls; for app classes it is `public` or `internal`, as the app class is. `TextLeft` and `TextRight` exist only in the `LeftToRight` and `RightToLeft` namespaces. Each method sets `HorizontalTextAlignment` and/or `VerticalTextAlignment` and returns the control. The generated code must stay culture-invariant and trim-safe.
+* **Tests:** `TestPropertiesSet` (`BaseMarkupTestFixture`) checks the property, and a `SupportDerivedFrom<Control>` test chains the calls on a subclass.
+* **Code style is enforced in the build** (`EnforceCodeStyleInBuild`) and the library is AOT-compatible: new code adds no analyzer warning.
+
+## Keep These Guidance Files in Sync with CommunityToolkit.Maui
+* [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui) (CTM) is the source of these guidance files and is usually ahead: `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `.editorconfig`, `.github/copilot-instructions.md`, `.github/instructions/*`, `.github/prompts/*`, the PR template and the issue forms.
+* Before changing any of them, compare with CTM's `main` and pull in what changed there. Adapt names and paths, and drop what can't apply to Markup (device tests, platform handlers, Camera, MediaElement).
+* A rule added in Markup must also be added to CTM, unless it is specific to Markup's C# extension methods (for example "Markup API Conventions" above).
+* Flag a pull request that changes these files in Markup without that comparison. The same applies to the Claude rules: `CLAUDE.md` and each maintainer's local Claude memory for this repository follow CTM's, and Markup-only additions go back to CTM unless they are Markup-specific.
+
+## Submitting Contributions
+1.	Fork the repository and create a new branch for your changes.
+2.	Implement your changes using GitHub Copilot as needed.
+3.	Ensure your changes include tests, samples, and documentation (a draft docs pull request).
+4.	Open a pull request whose title says what it changes (see Pull Request Titles) and follow the [Pull Request template](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/PULL_REQUEST_TEMPLATE.md).
+
+## Additional Resources
+* [GitHub Copilot Documentation](https://docs.github.com/en/copilot)
+* [.NET MAUI Documentation](https://learn.microsoft.com/en-us/dotnet/maui/)
+* [Markup documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/markup)
+
+By following these guidelines, you can effectively use GitHub Copilot to contribute to the .NET MAUI Community Toolkit Markup library. Thank you for your contributions!

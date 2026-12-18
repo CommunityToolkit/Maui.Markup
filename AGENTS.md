@@ -1,0 +1,94 @@
+# Agent instructions
+
+This is the .NET MAUI Community Toolkit Markup library (a sibling of [CommunityToolkit.Maui](https://github.com/CommunityToolkit/Maui), "CTM"): one NuGet package (`CommunityToolkit.Maui.Markup`) of C# fluent extension methods for building .NET MAUI UIs in code, with no XAML. It lives in `src/`, next to its source generator (`CommunityToolkit.Maui.Markup.SourceGenerators`), unit tests (`CommunityToolkit.Maui.Markup.UnitTests`) and benchmarks. A sample app is in `samples/`. There are no device tests, platform handlers, Camera or MediaElement here.
+
+## Keep the guidance in sync with CommunityToolkit.Maui
+
+* These guidance files (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.editorconfig`, `.github/copilot-instructions.md`, `.github/instructions/*`, `.github/prompts/*`, the PR template and the issue forms) must always stay in sync with [CommunityToolkit.Maui's](https://github.com/CommunityToolkit/Maui). CTM is the source and is usually ahead.
+* Before you change one, compare it with CTM's `main` and pull in what changed there. Keep CTM's structure and wording where it applies, so later syncs are small diffs.
+* A rule you add here must also be added to CTM, unless it is specific to Markup's C# extension methods ("Markup API conventions" below).
+* The same goes for the Claude rules: [CLAUDE.md](CLAUDE.md) and each maintainer's local Claude memory and rules for this repo follow CTM's. Markup-only additions go back to CTM unless they are Markup-specific.
+
+## Build and test
+
+* Solution: `src/CommunityToolkit.Maui.Markup.slnx`. Pinned SDK: `global.json`.
+* Build the library: `dotnet build src/CommunityToolkit.Maui.Markup/CommunityToolkit.Maui.Markup.csproj -c Release`
+* Unit tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests` (NUnit on the Microsoft Testing Platform, as CI runs them; `dotnet test` doesn't work here). For code that touches strings, numbers or cultures also run them under Turkish: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`. There is no CLI culture switch; inside a test use NUnit `[SetCulture("tr-TR")]` and `[SetUICulture("tr-TR")]`.
+* Format: `dotnet format samples/CommunityToolkit.Maui.Markup.Sample.slnx --exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064`. Without the exclusions, `dotnet format` adds `[Obsolete]` to every member that uses or overrides an obsolete API.
+
+## Trimming and NativeAOT are required
+
+The library sets `IsAotCompatible` to `true` and must stay fully trim-safe and NativeAOT-safe. Do not use reflection on unannotated types or string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions. Use expression-based (typed) bindings. Read [.github/instructions/trimming-aot.instructions.md](.github/instructions/trimming-aot.instructions.md) before changing code. The default build runs no trim analysis yet: check a change with `dotnet build src/CommunityToolkit.Maui.Markup/CommunityToolkit.Maui.Markup.csproj -c Release -p:TrimMode=full` and add no new IL error (12 known errors are still open).
+
+## Markup API conventions
+
+Specific to this library's extension methods; they stay here and do not go back to CTM.
+
+* **Fluent and generic.** An extension method sets one thing and returns the same object, typed as the caller's type, so calls chain without losing it: `public static TBindable FontSize<TBindable>(this TBindable fontElement, double size) where TBindable : BindableObject, ITextStyle`. A non-generic return type is only for a type that can't share a constraint (`Span`, `SearchHandler`), as a separate overload.
+* **Extend the most general type.** Constrain to the most general interface or base type that every control with the property shares (`ITextStyle`, `IText`, `Element`, `BindableObject`) instead of writing one method per control. Check the existing constraint before adding a method for a single control.
+* **Name the property, not the action.** No `Set` or `With` prefix: `Text`, `FontSize`, `Bold`, `Row`, `Bind`, `TextCenter`. One method per property, plus overloads for common combinations (`Text(text, textColor)`).
+* **Typed bindings.** `Bind` and `BindCommand` take an `Expression<Func<TBindingContext, TSource>>` getter, or a `Func` getter plus `handlers` that name the properties to watch, so the expression getter is compile-checked. The multi-bind methods take `BindingBase` arguments plus `Func` converters. The string-path overloads in `BindableObjectExtensions.Obsolete.cs` and `StringGesturesExtensions.cs` carry `[RequiresUnreferencedCode]`, not `[Obsolete]`: do not add more, and do not call them from new code.
+* **Collections as spans.** Methods that add items take `params ReadOnlySpan<T>` (`Effects`, `FormattedText`).
+* **Return the same instance.** Return the object you were given. Hand-written methods don't null-check the object they extend. Delegate arguments they store or call get `ArgumentNullException.ThrowIfNull` (`Invoke`, `Bind`, `BindCommand`), or go to a MAUI constructor that throws (`TapGesture`, `ItemTemplate`), and the generated text-alignment methods also check the control.
+* **XML docs on every public member.** `CS1591` and the other XML-doc warnings are errors in `Directory.Build.props`. Include `typeparam`, `param` and `returns`.
+* **Source-generated text alignment.** `CommunityToolkit.Maui.Markup.SourceGenerators` emits `TextAlignmentExtensions_<ClassName>` for each class that implements `ITextAlignment` directly, in the app and in `Microsoft.Maui.Controls`, when its base type does not. It never emits for a subclass of such a class.
+  * The emitted class is `internal` for controls in `Microsoft.Maui.Controls`. For app classes it is `public` or `internal`, as the app class is.
+  * It adds `TextStart`, `TextEnd`, `TextTop`, `TextBottom`, `TextCenter`, `TextCenterHorizontal`, `TextCenterVertical` and `TextJustify`, each constrained to that control and its generic arguments, and each setting `HorizontalTextAlignment` or `VerticalTextAlignment`, or both (`TextCenter`).
+  * `TextLeft` and `TextRight` exist only in the `CommunityToolkit.Maui.Markup.LeftToRight` and `.RightToLeft` namespaces, with opposite mappings, like `ViewExtensions`' `Left` and `Right`.
+  * It runs in the developer's culture, so everything it emits is invariant. Do not hand-write these methods.
+* **Tests.** Every new method has a unit test in `src/CommunityToolkit.Maui.Markup.UnitTests` that checks the property is set with `TestPropertiesSet` (`BaseMarkupTestFixture`), plus a `SupportDerivedFrom<Control>` test that chains the calls on a subclass.
+
+## Mark OS-version limits with [SupportedOSPlatform]
+
+When a feature needs a newer OS version than the library's minimum for that platform, mark every public way in with `[SupportedOSPlatform("<platform><version>")]`. The library targets only `net11.0`, so there is no `#if`. A `[SupportedOSPlatform]` list makes the API unsupported on every platform it does not name, so also name every other platform it supports, without a version (`ios`, `maccatalyst`, `windows`). Keep the runtime check and its documented failure, document the minimum in the XML docs, and add no CA1416 suppressions. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md#mark-os-version-limits-with-supportedosplatform).
+
+## Naming
+
+* A name explains itself: a developer understands what it is or does from the name alone, without reading its code or XML docs. In public API, read each new name as an app developer sees it in IntelliSense: expose one fact, not two members whose values always go together (`State`, not `OldIsExpanded` + `NewIsExpanded`), use an `enum` when a `bool` reads well for only one of its values (`LoadState.Failed`, not `IsLoaded == false`), and name pairs the same way (`ExpandingLength`/`CollapsingLength`).
+* Methods, `Action`s and `Func`s are verbs that say the action and the result: `GetOrCreate`, not `For`. Past tense is only for events. A method that handles an event keeps the .NET `On<EventName>` form (`OnRegexPropertyChanged`); a callback parameter is a verb (`handleFrame`). Markup's fluent extension methods are the exception: they are named for the property they set ("Markup API conventions").
+* Name every delegate for what calling it does, wherever it is stored, even in a field, property or local: `runTest`, `getExpectedHeight`, not `test`, `height`. One that returns a `bool` asks a question: `isRowExpanded(index)`, not `rowsAreOpen`.
+* A method that returns a `bool` to say whether it succeeded starts with `Try` and returns any other result through a `[NotNullWhen(true)] out` parameter. A method that only answers a question, such as `IsLatest`, is not a `Try` method. Exception: an async `Try<Verb>Async` method can't have an `out` parameter. It returns `Task<<Success>Or<Failure>>`, a union such as `PopupResultOrException`, instead of `bool` + `out`. It never throws for the operation's own failures, and it still throws `ArgumentNullException` (at the call) for invalid arguments.
+* Properties, fields and locals are nouns; a `bool` is a question (`DidAnimationComplete`). A `Task` ends with `Task` and a `TaskCompletionSource` with `Source` (`peakReachedTask`, `animationEndedSource`).
+* A union (C# 15) is named like any other type: a noun for what its cases share (`Pet`), never a `Union` suffix. For a result and its failure where the success case has the concept's name, use `<Success>Or<Failure>` (`PopupResultOrException`). Never start a type name with `Try`. `Try` is reserved for methods: Try-Parse methods, and async Try methods that return a result-or-failure union.
+* A test method's name states the behavior it checks and the result it expects (`Bold_DerivedLabel_SetsFontAttributes`).
+* Apply this to code you add or change. Don't rename code you aren't otherwise changing. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md#naming-conventions).
+
+## Code style
+
+* Never use the empty property pattern `is { }` to check for a non-null value, also not nested (`{ Parent: { } parent }`). Use a type pattern with the expression's exact type (`someColor is Color color`), or `is not null` when nothing is bound. Full rules: [.github/instructions/codestyle.instructions.md](.github/instructions/codestyle.instructions.md).
+* Await every `Task` and `ValueTask`, so that no task can fault without anyone knowing. Never discard one (`_ = Task.Run(...)`) or pass an `async` lambda where an `Action` is expected. Returning a task, or keeping it in a local and awaiting it later, is fine; from code that can't await, use `SafeFireAndForget`, in library code with a handler that takes `Exception`. Full rules, with the few exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#await-every-task-and-valuetask).
+* Keep view hierarchies flat. Never add a layout or `ContentView` level only to wrap a view, for example to clip, animate or pad it: every level adds its own measure and arrange to each layout pass, which costs most in lists. Use the view or layout that is already there (its own properties, Grid rows, a custom `ILayoutManager`). Full rules: [CONTRIBUTING.md](CONTRIBUTING.md#keep-view-hierarchies-flat).
+* Comments say why, never what. Name things well, or extract a method, instead.
+* Use `Ordinal` or `Invariant` casing, comparison and formatting for machine strings, and test Turkish (`tr-TR`). Full rules: [.github/instructions/culture.instructions.md](.github/instructions/culture.instructions.md).
+
+## Realistic scenarios
+
+* Fix, test and review the flows real apps hit. A far-fetched edge case is never a blocker: report it at most once, as Low and optional, and never ask for guards stacked on guards. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md#focus-on-what-real-apps-do).
+
+## Tests
+
+* Every test method is split into three parts marked with the comments `// Arrange`, `// Act` and `// Assert`, in that order. With nothing to arrange, still mark `// Act` and `// Assert`; when acting and asserting interleave, label each step (`// Act`, `// Assert`, `// Act`, `// Assert`). A step with its own setup starts with `// Arrange`; an act that runs inside the assertion (`Assert.Throws`) is marked `// Act & Assert`. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md#added-features-should-have-tests-a-sample-and-documentation).
+
+## Pull requests
+
+* **Title.** The PR title becomes the squash-merge commit message and the PR's line in the release notes. It must say what the PR actually changes, starting with a verb (`Add Typed Binding Overloads for SearchHandler`), not repeat the bug report. When a PR's scope changes, update its title and description with it. When you review a PR, flag a title that doesn't describe the diff. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md#pr-titles-say-what-the-pr-does).
+* **Linked issues.** Scan the open issues and list every one the PR fixes as a `- Fixes #N` line in the PR template's issue section, so GitHub closes it on merge. A partial fix gets `Related to #N`, with no closing keyword.
+* **Documentation.** Every PR that changes public API or behavior gets a PR in [MicrosoftDocs/CommunityToolkit](https://github.com/MicrosoftDocs/CommunityToolkit) (pages under `docs/maui/markup/`), opened as a draft and kept draft until the release ships. Check the PR template's documentation line and link the docs PR. Update the docs PR when the API changes. Docs: https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/markup
+* **Breaking changes.** A PR that changes public API or behavior in a way that can break existing apps gets the `breaking change` label and a "Breaking changes and release notes" section in its body that says what breaks and how to migrate. It ships only in a new major version of the library.
+* **`[Obsolete]`.** An obsolete API names its replacement and says in the `[Obsolete]` message that it will be removed in the next .NET major release. Obsolete APIs are removed only in the .NET major upgrade, with their tests, sample usage and docs mentions, and listed under breaking changes. Never in a minor or patch release.
+
+## Proposals
+
+* A new feature or API change starts as a Proposal issue made with the form `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings, in order, and meet every required field and checkbox. The form sets the `new` and `proposal` labels and adds the issue to the [CommunityToolkit project 15](https://github.com/orgs/CommunityToolkit/projects/15); check both.
+* Blank issues are off. `gh issue create` skips the form, so a CLI-filed issue must still use the form's exact field headings in order, pass the form's labels (`--label new,proposal`), and be added to project 15 (`gh project item-add 15 --owner CommunityToolkit --url <issue>`). Bugs use `bug_report_template.yml`.
+* Open a PR only after the Proposal is championed and approved (README, Submitting a New Feature). Link the Proposal with `Fixes #N`.
+
+## Instructions
+
+* [.github/copilot-instructions.md](.github/copilot-instructions.md): general rules for contributors and agents
+* [.github/instructions/trimming-aot.instructions.md](.github/instructions/trimming-aot.instructions.md): trimming and NativeAOT
+* [.github/instructions/codestyle.instructions.md](.github/instructions/codestyle.instructions.md): C# style
+* [.github/instructions/async.instructions.md](.github/instructions/async.instructions.md): asynchronous code
+* [.github/instructions/culture.instructions.md](.github/instructions/culture.instructions.md): culture-safe code and Turkish tests
+* [.github/instructions/mobile-memory-leaks.instructions.md](.github/instructions/mobile-memory-leaks.instructions.md): memory leaks on mobile
+* [CONTRIBUTING.md](CONTRIBUTING.md): contribution process

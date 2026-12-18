@@ -1,22 +1,29 @@
 <!--
- Hello, and thank you for your interest in contributing to the .NET MAUI Toolkit! 
+ Hello, and thank you for your interest in contributing to the .NET MAUI Markup Toolkit! 
 
  Before you submit please check that this work relates to one of the following:
  - Bug fix
     If you haven't yet opened an Issue that reports the bug in detail, provides a reproduction sample, and has been verified + reproduced by a member of the .NET MAUI Toolkit core team, please do that before submitting a Pull Request.
  - Feature/Proposal
-    If you haven't yet submitted a Proposal that has been Championed by a .NET MAUI core team member, please instead open a Discussion at https://github.com/communitytoolkit/maui/discussions/new where we can discuss the pros/cons of the feature and its implementation. 
+    If you haven't yet submitted a Proposal that has been Championed by a .NET MAUI core team member, please instead open a Discussion at https://github.com/communitytoolkit/maui.markup/discussions/new where we can discuss the pros/cons of the feature and its implementation. 
  Any PR submitted that does not fit with the above options will be closed.
  -->
+
+ <!-- The PR title becomes the squash-merge commit message and the PR's line in the release notes. Make it say what this PR changes, starting with a verb, and update it if the PR's scope changes. -->
 
  ### Description of Change ###
 
  <!-- Describe your changes here. This only needs to be brief as the linked issues below will already cover the detailed changes. -->
 
  ### Linked Issues ###
- <!-- Provide links to issues here (#35 will link to issue number 35). Ensure that a GitHub issue was created for your bug/proposal and it has been approved/Championed. -->
+ <!-- Provide links to issues here (#35 will link to issue number 35). Ensure that a GitHub issue was created for your bug/proposal and it has been approved/Championed. List every open issue this PR fixes, one "- Fixes #N" line each. -->
 
  - Fixes #
+
+ ### Breaking changes and release notes ###
+ <!-- Required when the PR breaks public API or behavior: add the `breaking change` label, list each removed or changed API and how to migrate. Otherwise write None. -->
+
+ None
 
  ### PR Checklist ###
  <!--
@@ -28,13 +35,16 @@
  - [ ] Has tests (if omitted, state reason in description)
  - [ ] Has samples (if omitted, state reason in description)
  - [ ] Rebased on top of `main` at time of PR
- - [ ] Changes adhere to [coding standard](https://github.com/CommunityToolkit/Maui/blob/main/CONTRIBUTING.md#contributing-code---best-practices)
+ - [ ] Changes adhere to [coding standard](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md#contributing-code---best-practices)
+ - [ ] Trim and NativeAOT safe: no new IL warnings, no new RequiresUnreferencedCode/RequiresDynamicCode/suppressions (see [.github/instructions/trimming-aot.instructions.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/instructions/trimming-aot.instructions.md))
+ - [ ] PR title says what the PR does, starts with a verb, and matches the diff
+ - [ ] Breaking change to public API or behavior: `breaking change` label added and the "Breaking changes and release notes" section filled in
  - [ ] Documentation created or updated: https://github.com/MicrosoftDocs/CommunityToolkit/pulls <!-- Replace this link to the direct link to your Pull Request in the MicrosoftDocs/CommunityToolkit repo  -->
 
 
  ### Additional information ###
 
  <!-- 
- Please use this to aid the reviewer, this could include stating which platform(s) have been tested
+ Please use this to aid the reviewer, for example the target frameworks or MAUI versions you tested with
  -->
  
