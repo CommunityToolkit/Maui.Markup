@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BindingContextOriginBaseConstructor" xml:space="preserve">
+    <value>set by the {0} constructor</value>
+  </data>
+  <data name="BindingContextOriginConstructor" xml:space="preserve">
+    <value>set in the {0} constructor</value>
+  </data>
+  <data name="BindingContextOriginInherited" xml:space="preserve">
+    <value>inherited from the {0}</value>
+  </data>
+  <data name="BindingContextOriginItem" xml:space="preserve">
+    <value>an item of the {0}'s ItemsSource</value>
+  </data>
+  <data name="BindingContextOriginSetOnLocal" xml:space="preserve">
+    <value>set on '{0}'</value>
+  </data>
+  <data name="BindingContextOriginSetOnObject" xml:space="preserve">
+    <value>set on this {0}</value>
+  </data>
+  <data name="BindingContextTypeDescription" xml:space="preserve">
+    <value>A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or its base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.</value>
+  </data>
+  <data name="BindingContextTypeMessageFormat" xml:space="preserve">
+    <value>The {0} takes '{1}', but the BindingContext here is '{2}' ({3}), which can never be '{1}', so the binding throws InvalidOperationException; take '{2}' instead, or pass the '{1}' to bind to as {4}</value>
+  </data>
+  <data name="BindingContextTypeTitle" xml:space="preserve">
+    <value>Typed binding's BindingContext can never be the getter's type</value>
+  </data>
+</root>
