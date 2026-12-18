@@ -1,8 +1,8 @@
 using System.Globalization;
 using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
-using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeCodeFixProvider>;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 
