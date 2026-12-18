@@ -437,8 +437,8 @@ public static partial class TypedBindingExtensions
 
 			if (converter is null)
 			{
-				return stringFormat is null && value is string text && IsDecimalSource
-					? ParseDecimalShownInUICulture(text)
+				return stringFormat is null && value is string text && IsShownInUICulture
+					? ParseTextShownInUICulture(text)
 					: value;
 			}
 
@@ -458,10 +458,11 @@ public static partial class TypedBindingExtensions
 			}
 		}
 
-		static bool IsDecimalSource => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?);
+		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
+			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
 
-		// MAUI shows a decimal with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
-		object? ParseDecimalShownInUICulture(string text)
+		// MAUI shows decimal and DateTime with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
+		object? ParseTextShownInUICulture(string text)
 		{
 			var uiCulture = CultureInfo.CurrentUICulture;
 
@@ -470,8 +471,20 @@ public static partial class TypedBindingExtensions
 				return null;
 			}
 
+			if (typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?))
+			{
+				if (DateTime.TryParse(text, uiCulture, DateTimeStyles.None, out var parsedDate))
+				{
+					return parsedDate;
+				}
+
+				shouldSkipNextSourceWrite = true;
+				return default(TSource);
+			}
+
 			if (text.EndsWith(uiCulture.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				|| !decimal.TryParse(text, NumberStyles.Number, uiCulture, out var parsedValue))
+				|| !decimal.TryParse(text, NumberStyles.Number, uiCulture, out var parsedValue)
+				|| (parsedValue is 0 && text.StartsWith(uiCulture.NumberFormat.NegativeSign, StringComparison.Ordinal)))
 			{
 				shouldSkipNextSourceWrite = true;
 				return default(TSource);

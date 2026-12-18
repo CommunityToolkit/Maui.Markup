@@ -1742,7 +1742,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
 
 		// Assert
-		Assert.That(viewModel.Amount, Is.EqualTo(2.5m));
+		Assert.That(entry.Text, Is.EqualTo(2.5m.ToString(CultureInfo.CurrentUICulture)));
 
 		// Act
 		entry.Text = typedText;
@@ -1754,6 +1754,8 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	[TestCase("en-US", "2.")]
 	[TestCase("tr-TR", "2,")]
 	[TestCase("en-US", "abc")]
+	[TestCase("en-US", "-0")]
+	[TestCase("tr-TR", "-0")]
 	public void TwoWayDecimalBindingKeepsSourceValueForUnfinishedOrInvalidText(string uiCultureName, string typedText)
 	{
 		// Arrange
@@ -1801,8 +1803,10 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		// Arrange
 		var nestedViewModel = new NestedViewModel();
 
+		Label? label = null;
+
 		// Act & Assert
-		Assert.DoesNotThrow(() => new Label
+		Assert.DoesNotThrow(() => label = new Label
 		{
 			BindingContext = nestedViewModel
 		}.Bind(
@@ -1810,8 +1814,9 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			static (NestedViewModel vm) => vm.Model?.Model?.Title,
 			[
 				(static vm => vm, nameof(NestedViewModel.Model)),
-				(static vm => vm.Model!.Model, nameof(NestedViewModel.Model))
+				(static vm => vm.Model!.Model, nameof(ViewModel.Title))
 			]));
+		Assert.That(label?.Text, Is.Null);
 	}
 
 	[TestCase("tr-TR", "en-US", "1.234,50")]
@@ -1894,6 +1899,32 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			Assert.That(entry.Text, Is.Not.Empty);
 			Assert.That(appointmentViewModel.Start, Is.EqualTo(appointment));
 		});
+	}
+
+	[TestCase("en-GB", "en-US")]
+	[TestCase("en-US", "en-GB")]
+	[TestCase("de-DE", "en-US")]
+	[TestCase("tr-TR", "en-US")]
+	[TestCase("en-US", "en-US")]
+	public void TwoWayDateTimeBindingParsesTypedTextInTheCultureItIsShownIn(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+
+		var appointmentViewModel = new AppointmentViewModel { Start = new DateTime(2026, 3, 4, 10, 0, 0) };
+		var typedText = new DateTime(2026, 3, 5, 10, 0, 0).ToString(CultureInfo.CurrentUICulture);
+
+		var entry = new Entry
+		{
+			BindingContext = appointmentViewModel
+		}.Bind(Entry.TextProperty, static (AppointmentViewModel vm) => vm.Start, static (vm, start) => vm.Start = start);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(appointmentViewModel.Start, Is.EqualTo(new DateTime(2026, 3, 5, 10, 0, 0)));
 	}
 
 	[Test]
