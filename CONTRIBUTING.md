@@ -176,7 +176,7 @@ The guidance files in this repository (`CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.m
 
 ## Trimming and NativeAOT
 
-The library is `IsAotCompatible` and must stay fully trim-safe and NativeAOT-safe. Every `IL2xxx` and `IL3xxx` warning is a build error (`WarningsAsErrors` in `Directory.Build.props`) once the trim analyzer runs (`TrimMode=full`, see `.github/instructions/trimming-aot.instructions.md`), so avoid reflection on unannotated types and string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions.
+The library must stay fully trim-safe and NativeAOT-safe. Every `IL2xxx`, `IL3xxx` and `IL4xxx` warning is a build error, so avoid reflection on unannotated types and string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions. See [the trimming and NativeAOT instructions](.github/instructions/trimming-aot.instructions.md) for the rules and how to check your change locally with one command: `pwsh eng/trim-audit/run.ps1`.
 
 ## Contributing Code - Best Practices
 

@@ -25,7 +25,7 @@ This document provides guidelines for using GitHub Copilot to contribute to the 
 * Raise a pinned version only when a bug fix or a feature requires it.
 
 ### Trimming and NativeAOT
-* `CommunityToolkit.Maui.Markup` must stay trim-safe and NativeAOT-safe: `IsAotCompatible` is `true` and every `IL2xxx` and `IL3xxx` warning is a build error (`WarningsAsErrors` in `Directory.Build.props`) once the trim analyzer runs (`TrimMode=full`, see `trimming-aot.instructions.md`). Never add reflection on unannotated types, new string-path bindings, or `[RequiresUnreferencedCode]`/`[RequiresDynamicCode]` on a new public API. A trim or AOT (`IL`) warning suppression needs maintainer approval and proof.
+* `CommunityToolkit.Maui.Markup` must stay fully trim-safe and NativeAOT-safe: every `IL2xxx`, `IL3xxx` and `IL4xxx` warning is a build error. Never add reflection on unannotated types, new string-path bindings, or `[RequiresUnreferencedCode]`/`[RequiresDynamicCode]` on a new public API. A trim or AOT (`IL`) warning suppression needs maintainer approval and proof; an `eng/trim-audit/allow.tsv` line needs maintainer approval and a reason that names the issue or upstream blocker.
 * The rules and the local check are in [.github/instructions/trimming-aot.instructions.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/instructions/trimming-aot.instructions.md). Read it before changing package code, MSBuild files or the source generator, and flag violations when reviewing.
 
 ### C# File Naming

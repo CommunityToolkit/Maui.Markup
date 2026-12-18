@@ -18,7 +18,7 @@ This is the .NET MAUI Community Toolkit Markup library (a sibling of [CommunityT
 
 ## Trimming and NativeAOT are required
 
-The library sets `IsAotCompatible` to `true` and must stay fully trim-safe and NativeAOT-safe. Do not use reflection on unannotated types or string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions. Use expression-based (typed) bindings. Read [.github/instructions/trimming-aot.instructions.md](.github/instructions/trimming-aot.instructions.md) before changing code. The default build runs no trim analysis yet: check a change with `dotnet build src/CommunityToolkit.Maui.Markup/CommunityToolkit.Maui.Markup.csproj -c Release -p:TrimMode=full` and add no new IL error (12 known errors are still open).
+Every change to `CommunityToolkit.Maui.Markup` must keep it fully trim-safe and NativeAOT-safe. The trim, AOT and single-file analyzers run in every library build (`IsAotCompatible` and `TrimMode=full`), every `IL2xxx`, `IL3xxx` and `IL4xxx` warning is an error, and a guard fails the build with `CTMTRIM001-004` if an analyzer is ever off or `IsAotCompatible` is not `true`. Do not use reflection on unannotated types or string-path bindings, and do not add `[RequiresUnreferencedCode]`, `[RequiresDynamicCode]` or trim or AOT (`IL`) warning suppressions. Use expression-based (typed) bindings. Read [.github/instructions/trimming-aot.instructions.md](.github/instructions/trimming-aot.instructions.md) before changing code, and check your change with `pwsh eng/trim-audit/run.ps1` (packs the library, builds the Sample with NativeAOT or full trimming and prints PASS or FAIL).
 
 ## Markup API conventions
 
