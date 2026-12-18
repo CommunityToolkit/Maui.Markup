@@ -56,7 +56,7 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 				continue;
 			}
 
-			var changedTypeDocument = await TryChangeBindingContextTypeAsync(context.Document, root, semanticModel, invocation, method, typeParameterName, bindingContextType, cancellationToken).ConfigureAwait(false);
+			var changedTypeDocument = await CreateDocumentWithChangedTypeAsync(context.Document, root, semanticModel, invocation, method, typeParameterName, bindingContextType, cancellationToken).ConfigureAwait(false);
 			if (changedTypeDocument is not null)
 			{
 				var title = string.Format(CultureInfo.InvariantCulture, CodeFixResources.ChangeBindingContextTypeTitle, MarkupSymbols.GetDisplayName(bindingContextType));
@@ -76,7 +76,7 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 					break;
 				}
 
-				var changedSourceDocument = await TryApplyAsync(context.Document, root, invocation, AddSourceArgument(invocation, sourceParameterName, candidate), typeParameterName, cancellationToken).ConfigureAwait(false);
+				var changedSourceDocument = await CreateFixedDocumentAsync(context.Document, root, invocation, AddSourceArgument(invocation, sourceParameterName, candidate), typeParameterName, cancellationToken).ConfigureAwait(false);
 				if (changedSourceDocument is null)
 				{
 					continue;
@@ -95,7 +95,7 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 		return index < 0 ? null : method.TypeArguments[index];
 	}
 
-	static async Task<Document?> TryChangeBindingContextTypeAsync(
+	static async Task<Document?> CreateDocumentWithChangedTypeAsync(
 		Document document,
 		SyntaxNode root,
 		SemanticModel semanticModel,
@@ -122,7 +122,7 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 			.WithAdditionalAnnotations(Simplifier.Annotation, Simplifier.AddImportsAnnotation)
 			.WithTriviaFrom(original));
 
-		return await TryApplyAsync(document, root, invocation, changedInvocation, typeParameterName, cancellationToken).ConfigureAwait(false);
+		return await CreateFixedDocumentAsync(document, root, invocation, changedInvocation, typeParameterName, cancellationToken).ConfigureAwait(false);
 	}
 
 	static IEnumerable<TypeSyntax> FindNameofTypeSyntaxes(InvocationExpressionSyntax invocation, ITypeSymbol oldType, SemanticModel semanticModel, CancellationToken cancellationToken)
@@ -201,8 +201,8 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 		return invocation.WithArgumentList(argumentList.WithArguments(SyntaxFactory.SeparatedList<ArgumentSyntax>(items)));
 	}
 
-	// A fix that doesn't compile, or leaves the call reported, would trade one error for another.
-	static async Task<Document?> TryApplyAsync(
+	// Returns null when the fix would not compile or would leave the call reported: it would trade one error for another.
+	static async Task<Document?> CreateFixedDocumentAsync(
 		Document document,
 		SyntaxNode root,
 		InvocationExpressionSyntax originalInvocation,
