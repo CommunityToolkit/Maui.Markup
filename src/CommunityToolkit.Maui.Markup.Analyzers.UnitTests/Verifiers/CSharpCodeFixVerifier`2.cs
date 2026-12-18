@@ -26,6 +26,18 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	public static async Task VerifyAnalyzerAsync(string source, string additionalSource, params IReadOnlyList<DiagnosticResult> expected)
+	{
+		var test = new Test
+		{
+			TestCode = source
+		};
+
+		test.TestState.Sources.Add(additionalSource);
+		test.ExpectedDiagnostics.AddRange(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	public static async Task VerifyCodeFixAsync(string source, DiagnosticResult expected, string fixedSource)
 		=> await VerifyCodeFixAsync(source, [expected], fixedSource);
 
@@ -38,6 +50,19 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		};
 
 		test.ExpectedDiagnostics.AddRange(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	public static async Task VerifyCodeFixAsync(string source, DiagnosticResult expected, string fixedSource, string codeActionEquivalenceKey)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource,
+			CodeActionEquivalenceKey = codeActionEquivalenceKey
+		};
+
+		test.ExpectedDiagnostics.Add(expected);
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 

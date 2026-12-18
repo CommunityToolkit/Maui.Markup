@@ -16,6 +16,10 @@ static class TestSources
 			public string Name { get; set; } = string.Empty;
 			public System.Windows.Input.ICommand? SaveCommand { get; set; }
 			public System.Collections.ObjectModel.ObservableCollection<StoryModel> Stories { get; } = [];
+			public System.Collections.Generic.List<StoryGroup> Groups { get; } = [];
+			public HeaderInfo Header { get; set; } = new();
+			public Address Address { get; } = new();
+			public StoryModel? Selected { get; set; }
 		}
 
 		public class CompanyViewModel
@@ -23,6 +27,26 @@ static class TestSources
 			public string Name { get; set; } = string.Empty;
 			public decimal Revenue { get; set; }
 			public System.Windows.Input.ICommand? SaveCommand { get; set; }
+			public System.Collections.ObjectModel.ObservableCollection<CommentModel> Comments { get; } = [];
+		}
+
+		public class Address
+		{
+			public string Street { get; set; } = string.Empty;
+		}
+
+		public class HeaderInfo
+		{
+			public string Text { get; set; } = string.Empty;
+		}
+
+		public class ViewModelBase
+		{
+			public string Name { get; set; } = string.Empty;
+		}
+
+		public class DerivedViewModel : ViewModelBase
+		{
 		}
 
 		public class EmployeeViewModel : PersonViewModel
@@ -62,6 +86,7 @@ static class TestSources
 		using System;
 		using System.Collections;
 		using System.Collections.Generic;
+		using System.Linq;
 		using CommunityToolkit.Maui.Markup;
 		using Microsoft.Maui.Controls;
 
