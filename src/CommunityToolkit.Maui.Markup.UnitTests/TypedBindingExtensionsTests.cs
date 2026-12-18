@@ -1756,6 +1756,8 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	[TestCase("en-US", "abc")]
 	[TestCase("en-US", "-0")]
 	[TestCase("tr-TR", "-0")]
+	[TestCase("sv-SE", "-0")]
+	[TestCase("sv-SE", "\u22120")]
 	public void TwoWayDecimalBindingKeepsSourceValueForUnfinishedOrInvalidText(string uiCultureName, string typedText)
 	{
 		// Arrange
@@ -1899,6 +1901,40 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			Assert.That(entry.Text, Is.Not.Empty);
 			Assert.That(appointmentViewModel.Start, Is.EqualTo(appointment));
 		});
+	}
+
+	[TestCase("", "")]
+	[TestCase("tr-TR", "en-US")]
+	[TestCase("en-US", "en-US")]
+	public void TwoWayEntryDoesNotWriteTruncatedDateTimeBackWhenSourceOrBindingContextChanges(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+
+		var changedStart = new DateTime(2026, 12, 18, 13, 14, 15, 678, DateTimeKind.Utc);
+		var otherStart = new DateTime(2025, 12, 31, 23, 59, 59, 999, DateTimeKind.Utc);
+		var appointmentViewModel = new AppointmentViewModel { Start = new DateTime(2026, 3, 4, 10, 0, 0) };
+		var otherAppointmentViewModel = new AppointmentViewModel { Start = otherStart };
+
+		var entry = new Entry
+		{
+			BindingContext = appointmentViewModel
+		}.Bind(Entry.TextProperty, static (AppointmentViewModel vm) => vm.Start, static (vm, start) => vm.Start = start);
+
+		// Act
+		appointmentViewModel.Start = changedStart;
+
+		// Assert
+		Assert.That(appointmentViewModel.Start, Is.EqualTo(changedStart));
+		Assert.That(appointmentViewModel.Start.Kind, Is.EqualTo(DateTimeKind.Utc));
+
+		// Act
+		entry.BindingContext = otherAppointmentViewModel;
+
+		// Assert
+		Assert.That(otherAppointmentViewModel.Start, Is.EqualTo(otherStart));
+		Assert.That(otherAppointmentViewModel.Start.Kind, Is.EqualTo(DateTimeKind.Utc));
 	}
 
 	[TestCase("en-GB", "en-US")]

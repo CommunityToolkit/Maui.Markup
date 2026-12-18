@@ -484,7 +484,7 @@ public static partial class TypedBindingExtensions
 
 			if (text.EndsWith(uiCulture.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal)
 				|| !decimal.TryParse(text, NumberStyles.Number, uiCulture, out var parsedValue)
-				|| (parsedValue is 0 && text.StartsWith(uiCulture.NumberFormat.NegativeSign, StringComparison.Ordinal)))
+				|| (parsedValue is 0 && decimal.IsNegative(parsedValue)))
 			{
 				shouldSkipNextSourceWrite = true;
 				return default(TSource);
