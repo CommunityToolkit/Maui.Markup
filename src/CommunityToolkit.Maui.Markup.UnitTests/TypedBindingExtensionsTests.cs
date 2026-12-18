@@ -1561,19 +1561,17 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void CapturedValueTypedBindingIgnoresMismatchedBindingContext()
+	public void CapturedValueTypedBindingThrowsForMismatchedBindingContext()
 	{
+		// Arrange
 		var label = new Label
 		{
 			BindingContext = new object()
 		};
 
-		Assert.DoesNotThrow(() => label.Bind(Label.TextColorProperty, static (ViewModel _) => Colors.Red));
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => label.Bind(Label.TextColorProperty, static (ViewModel _) => Colors.Red));
 		Assert.That(label.TextColor, Is.Not.EqualTo(Colors.Red));
-
-		label.BindingContext = viewModel;
-
-		Assert.That(label.TextColor, Is.EqualTo(Colors.Red));
 	}
 
 	[Test]
