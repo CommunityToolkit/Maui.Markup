@@ -314,6 +314,65 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.Throws<InvalidOperationException>(() => page.BindingContext = new OtherViewModel());
 	}
 
+	[TestCaseSource(nameof(PageHosts))]
+	public void SearchHandlerOfPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var page = new ContentPage { Content = new Label() };
+		Shell.SetSearchHandler(page, new SearchHandler().Bind(SearchHandler.QueryProperty, static (ParentViewModel viewModel) => viewModel.Name));
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void BackButtonBehaviorOfPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var page = new ContentPage { Content = new Label() };
+		Shell.SetBackButtonBehavior(page, new BackButtonBehavior().Bind(BackButtonBehavior.CommandProperty, static (ParentViewModel viewModel) => viewModel.Command));
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void RowDefinitionOfGridInPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var grid = new Grid { RowDefinitions = { new RowDefinition().Bind(RowDefinition.HeightProperty, static (ParentViewModel viewModel) => viewModel.RowHeight) } };
+		var page = new ContentPage { Content = grid };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	[Test]
+	public void SearchHandler_OwnWrongBindingContext_Throws()
+	{
+		// Arrange
+		var searchHandler = new SearchHandler { BindingContext = new OtherViewModel() };
+
+		// Act & Assert
+		Assert.Throws<InvalidOperationException>(() => searchHandler.Bind(SearchHandler.QueryProperty, static (ParentViewModel viewModel) => viewModel.Name));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void SearchHandlerOfPageUnderHostWithOtherViewModel_PageSetsViewModelLater_Binds(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var page = new ContentPage { Content = new Label() };
+		var searchHandler = new SearchHandler().Bind(SearchHandler.QueryProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		Shell.SetSearchHandler(page, searchHandler);
+		createHost(page);
+
+		// Act
+		page.BindingContext = new ParentViewModel { Name = "query" };
+
+		// Assert
+		Assert.That(searchHandler.Query, Is.EqualTo("query"));
+	}
+
 	[Test]
 	public void PageBindsOwnProperty_HostHasOtherViewModel_DoesNotThrow()
 	{
@@ -432,6 +491,8 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 	class ParentViewModel : INamed
 	{
 		public string? Name { get; set; }
+
+		public GridLength RowHeight { get; set; } = new(10);
 
 		public OtherViewModel? Child { get; set; }
 

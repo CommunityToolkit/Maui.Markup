@@ -222,8 +222,8 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Remove a typed binding from a specified property.</summary>
 	/// <remarks>
-	/// Same as <see cref="BindableObject.RemoveBinding(BindableProperty)"/>: a typed binding writes back to its source through the binding itself, so removing the binding also stops the write-back.
-	/// It also stops the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, leaves that check in place.
+	/// Removes the binding, as <see cref="BindableObject.RemoveBinding(BindableProperty)"/> does; that also stops the write-back to the source.
+	/// Unlike <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, it also removes the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, leaves that check in place.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject
@@ -348,7 +348,12 @@ public static partial class TypedBindingExtensions
 	// and on Windows a ListView's BindingContext to each new cell before its item, so neither is the view model the bindings were written for.
 	static bool IsInheritedFromHost(BindableObject bindable, object bindingContext)
 	{
-		var element = bindable as Element;
+		// A Page passes its BindingContext to its SearchHandler and BackButtonBehavior, and a Grid to its row and column definitions, none of which has a Parent to walk.
+		if (bindable is not Element element)
+		{
+			return !bindable.IsSet(BindableObject.BindingContextProperty);
+		}
+
 		while (element is not null
 			&& !element.IsSet(BindableObject.BindingContextProperty)
 			&& element.Parent is Element parent
