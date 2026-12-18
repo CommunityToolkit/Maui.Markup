@@ -23,13 +23,14 @@
   </PropertyGroup>
 
   <!-- Package instead of project. The library that the app referenced as a project becomes a PackageReference of the same id. The source
-       generator project goes too: the package brings its own, as it does for every app, and a second copy would emit every
-       TextAlignmentExtensions_<Class> twice. -->
+       generator and analyzer projects go too: the package brings its own, as it does for every app, and a second copy of the generator
+       would emit every TextAlignmentExtensions_<Class> twice. -->
   <ItemGroup Condition="'$(_MarkupTrimAuditPackages)' == 'true'">
     <_MarkupTrimAuditLibrary Include="@(ProjectReference->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup'))" />
     <PackageReference Include="CommunityToolkit.Maui.Markup" Version="$(MarkupTrimAuditPackageVersion)" Condition="'@(_MarkupTrimAuditLibrary->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup'))' != ''" />
 
     <_MarkupTrimAuditLibrary Include="@(ProjectReference->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup.SourceGenerators'))" />
+    <_MarkupTrimAuditLibrary Include="@(ProjectReference->WithMetadataValue('Filename', 'CommunityToolkit.Maui.Markup.Analyzers'))" />
     <ProjectReference Remove="@(_MarkupTrimAuditLibrary)" />
   </ItemGroup>
 

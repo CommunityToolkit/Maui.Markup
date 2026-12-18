@@ -66,7 +66,15 @@
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.401" PrivateAssets="All" />
   </ItemGroup>
 
+  <!-- Build order only: a plain dotnet pack of this project must find the analyzer DLLs it packs below. Not a package dependency, not loaded into this build. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup.Analyzers\CommunityToolkit.Maui.Markup.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup.Analyzers.CodeFixes\CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
   <ItemGroup>
 		<None Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\bin\$(Configuration)\netstandard2.0\CommunityToolkit.Maui.Markup.SourceGenerators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+		<None Include="..\CommunityToolkit.Maui.Markup.Analyzers\bin\$(Configuration)\netstandard2.0\CommunityToolkit.Maui.Markup.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+		<None Include="..\CommunityToolkit.Maui.Markup.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 </Project>
