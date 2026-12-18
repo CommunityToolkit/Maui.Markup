@@ -14,6 +14,7 @@ This is the .NET MAUI Community Toolkit Markup library (a sibling of [CommunityT
 * Solution: `src/CommunityToolkit.Maui.Markup.slnx`. Pinned SDK: `global.json`.
 * Build the library: `dotnet build src/CommunityToolkit.Maui.Markup/CommunityToolkit.Maui.Markup.csproj -c Release`
 * Unit tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests` (NUnit on the Microsoft Testing Platform, as CI runs them; `dotnet test` doesn't work here). For code that touches strings, numbers or cultures also run them under Turkish: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`. There is no CLI culture switch; inside a test use NUnit `[SetCulture("tr-TR")]` and `[SetUICulture("tr-TR")]`.
+* Code coverage: run the unit tests in Release with `--coverage --coverage-output-format cobertura --coverage-output "$PWD/artifacts/coverage/ut.cobertura.xml"`, then `pwsh eng/coverage-report.ps1 -Report artifacts/coverage` writes `artifacts/coverage-report/summary.md` and `report/index.html`. CI's `Code Coverage` job publishes the same report (job summary and the `code-coverage-report` artifact).
 * Format: `dotnet format samples/CommunityToolkit.Maui.Markup.Sample.slnx --exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064`. Without the exclusions, `dotnet format` adds `[Obsolete]` to every member that uses or overrides an obsolete API.
 
 ## Trimming and NativeAOT are required
