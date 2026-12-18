@@ -52,11 +52,7 @@ static class ExpressionPathHelpers
 		return currentExpression switch
 		{
 			ParameterExpression parameterExpression when members.Count > 0 => CreateHandlers<TBindingContext>(parameterExpression, members),
-			// Getters rooted in a captured variable (`ConstantExpression`, e.g. `_ => capturedViewModel.HeightRequest`)
-			// or in a static member (`null`, e.g. `_ => Colors.Black`) do not reference the binding context.
-			// Both are intentionally treated as captured values: the binding has no handlers and evaluates
-			// the compiled getter when the binding context changes. Setters remain unsupported for these getters
-			// because there is no member of the binding context to write back to.
+			// A getter rooted in a captured variable or a static member doesn't read the binding context, so it has no handlers and no member to write back to.
 			ConstantExpression when members.Count > 0 => null,
 			null when members.Count > 0 => null,
 			_ => throw CreateInvalidGetterException()

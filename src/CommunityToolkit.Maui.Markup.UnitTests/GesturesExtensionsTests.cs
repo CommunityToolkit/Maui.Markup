@@ -1,4 +1,5 @@
-﻿using System.Windows.Input;
+﻿using System.ComponentModel;
+using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
@@ -239,7 +240,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	}
 
 	[Test]
-	public void BindTapGestureExpressionOverloadUsesNestedBindingPaths()
+	public void BindTapGestureExpressionOverloadBindsNestedCommandAndParameter()
 	{
 		// Arrange
 		var gestureElement = new TGestureElement
@@ -393,7 +394,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	}
 
 	[Test]
-	public void BindSwipeGestureExpressionOverloadUsesNestedBindingPaths()
+	public void BindSwipeGestureExpressionOverloadBindsNestedCommandAndParameter()
 	{
 		// Arrange
 		var gestureElement = new TGestureElement
@@ -636,9 +637,9 @@ class NestedCommand
 	public Guid Id { get; private set; }
 }
 
-sealed class ObservableParentViewModel : System.ComponentModel.INotifyPropertyChanged
+sealed class ObservableParentViewModel : INotifyPropertyChanged
 {
-	public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+	public event PropertyChangedEventHandler? PropertyChanged;
 
 	public ObservableChildViewModel? Child
 	{
@@ -646,14 +647,14 @@ sealed class ObservableParentViewModel : System.ComponentModel.INotifyPropertyCh
 		set
 		{
 			field = value;
-			PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Child)));
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Child)));
 		}
 	}
 }
 
-sealed class ObservableChildViewModel(ICommand command) : System.ComponentModel.INotifyPropertyChanged
+sealed class ObservableChildViewModel(ICommand command) : INotifyPropertyChanged
 {
-	public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+	public event PropertyChangedEventHandler? PropertyChanged;
 
 	public ICommand Command
 	{
@@ -661,7 +662,7 @@ sealed class ObservableChildViewModel(ICommand command) : System.ComponentModel.
 		set
 		{
 			field = value;
-			PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Command)));
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Command)));
 		}
 	} = command;
 }

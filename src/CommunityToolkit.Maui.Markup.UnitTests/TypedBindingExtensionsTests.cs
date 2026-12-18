@@ -1722,6 +1722,98 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(viewModel.Percentage, Is.EqualTo(3.5));
 	}
 
+	[TestCase("de-DE", "en-US", "2.75")]
+	[TestCase("tr-TR", "en-US", "2.75")]
+	[TestCase("en-US", "tr-TR", "2,75")]
+	[TestCase("tr-TR", "tr-TR", "2,75")]
+	[TestCase("en-US", "en-US", "2.75")]
+	public void TwoWayDecimalBindingParsesTypedTextInTheCultureItIsShownIn(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.5m));
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.75m));
+	}
+
+	[TestCase("en-US", "2.")]
+	[TestCase("tr-TR", "2,")]
+	[TestCase("en-US", "abc")]
+	public void TwoWayDecimalBindingKeepsSourceValueForUnfinishedOrInvalidText(string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(uiCultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.5m));
+	}
+
+	[Test]
+	public void TwoWayNullableDecimalBindingWritesNullForEmptyText()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.NullableAmount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.NullableAmount, static (vm, amount) => vm.NullableAmount = amount);
+
+		// Act
+		entry.Text = string.Empty;
+
+		// Assert
+		Assert.That(viewModel.NullableAmount, Is.Null);
+	}
+
+	[Test]
+	public void HandlersEntryThatSkipsALevelDoesNotThrowWhenAnIntermediateIsNull()
+	{
+		// Arrange
+		var nestedViewModel = new NestedViewModel();
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => new Label
+		{
+			BindingContext = nestedViewModel
+		}.Bind(
+			Label.TextProperty,
+			static (NestedViewModel vm) => vm.Model?.Model?.Title,
+			[
+				(static vm => vm, nameof(NestedViewModel.Model)),
+				(static vm => vm.Model!.Model, nameof(NestedViewModel.Model))
+			]));
+	}
+
 	[TestCase("tr-TR", "en-US", "1.234,50")]
 	[TestCase("en-US", "tr-TR", "1,234.50")]
 	[TestCase("de-DE", "de-DE", "1.234,50")]
@@ -2330,6 +2422,18 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			get;
 			set => SetProperty(ref field, value);
 		} = DefaultColor;
+
+		public decimal Amount
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		public decimal? NullableAmount
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
 
 		public int? Age
 		{

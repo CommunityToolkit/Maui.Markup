@@ -10,6 +10,7 @@ namespace CommunityToolkit.Maui.Markup;
 public static partial class TypedBindingExtensions
 {
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -30,6 +31,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -81,6 +83,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -108,6 +111,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -141,6 +145,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -175,6 +180,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -262,7 +268,7 @@ public static partial class TypedBindingExtensions
 		var binding = new TypedBinding<TBindingContext, TSource>(
 			bindingContext => (getter(bindingContext), true),
 			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter),
-			handlers?.Select(static handler => Tuple.Create(handler.Item1, handler.Item2)).ToArray())
+			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
 		{
 			Mode = bindingMode.Value,
 			Converter = writeBackConverter ?? converter,
@@ -279,6 +285,20 @@ public static partial class TypedBindingExtensions
 
 		return bindable;
 	}
+
+	// MAUI reads each part getter while subscribing, without the null tolerance of its own getter; 9.0.0 treated a missing level as null.
+	static Func<TBindingContext, object?> CreateSafePartGetter<TBindingContext>(Func<TBindingContext, object?> getPart)
+		=> bindingContext =>
+		{
+			try
+			{
+				return getPart(bindingContext);
+			}
+			catch (Exception ex) when (ex is NullReferenceException or KeyNotFoundException or IndexOutOfRangeException or ArgumentOutOfRangeException)
+			{
+				return null;
+			}
+		};
 
 	static bool CanWriteBack<TBindingContext, TSource>(Action<TBindingContext, TSource?>? setter, BindingMode resolvedMode, IValueConverter? converter)
 		=> setter is not null
@@ -410,9 +430,16 @@ public static partial class TypedBindingExtensions
 		{
 			shouldSkipNextSourceWrite = IsLastTargetValue(value);
 			ClearLastTargetValue();
-			if (shouldSkipNextSourceWrite || converter is null)
+			if (shouldSkipNextSourceWrite)
 			{
-				return shouldSkipNextSourceWrite ? default(TSource) : value;
+				return default(TSource);
+			}
+
+			if (converter is null)
+			{
+				return stringFormat is null && value is string text && IsDecimalSource
+					? ParseDecimalShownInUICulture(text)
+					: value;
 			}
 
 			try
@@ -429,6 +456,28 @@ public static partial class TypedBindingExtensions
 				shouldSkipNextSourceWrite = true;
 				return default(TSource);
 			}
+		}
+
+		static bool IsDecimalSource => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?);
+
+		// MAUI shows a decimal with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
+		object? ParseDecimalShownInUICulture(string text)
+		{
+			var uiCulture = CultureInfo.CurrentUICulture;
+
+			if (text.Length is 0 && default(TSource) is null)
+			{
+				return null;
+			}
+
+			if (text.EndsWith(uiCulture.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				|| !decimal.TryParse(text, NumberStyles.Number, uiCulture, out var parsedValue))
+			{
+				shouldSkipNextSourceWrite = true;
+				return default(TSource);
+			}
+
+			return parsedValue;
 		}
 
 		public bool ConsumeSkipRequest()
