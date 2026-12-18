@@ -46,6 +46,18 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.Bind(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch, static (vm, text) => vm.NumberOfTopStoriesToFetch = text),
 
 				new Label()
+					.Bind(
+						Label.TextProperty,
+						static (SettingsViewModel vm) => string.Format(CultureInfo.CurrentCulture, "{0} top stories will be fetched", vm.NumberOfTopStoriesToFetch),
+						[
+							(static vm => vm, nameof(SettingsViewModel.NumberOfTopStoriesToFetch))
+						])
+					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
+					.LayoutBounds(0, 135, 1, 40)
+					.TextCenter()
+					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark),
+
+				new Label()
 					.Text(string.Format(CultureInfo.CurrentUICulture, $"The number must be between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}."))
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 90, 1, 40)
