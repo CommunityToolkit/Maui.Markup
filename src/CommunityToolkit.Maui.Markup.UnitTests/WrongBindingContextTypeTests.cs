@@ -202,6 +202,22 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.Pass();
 	}
 
+	[Test]
+	public void Bind_BindingContextProperty_DoesNotCheckOwnBindingContext()
+	{
+		// Arrange
+		var childViewModel = new OtherViewModel { Title = "child" };
+		var container = new VerticalStackLayout().Bind(BindableObject.BindingContextProperty, static (ParentViewModel viewModel) => viewModel.Child);
+
+		var parent = new VerticalStackLayout { Children = { container } };
+
+		// Act
+		parent.BindingContext = new ParentViewModel { Child = childViewModel };
+
+		// Assert
+		Assert.That(container.BindingContext, Is.SameAs(childViewModel));
+	}
+
 	// Evidence tests: they record what happens in realistic setups and are not pass or fail targets for the design.
 	[Test]
 	public void BindableLayout_ItemTemplateTypedToItemUnderParentViewModel_RecordsOutcome()

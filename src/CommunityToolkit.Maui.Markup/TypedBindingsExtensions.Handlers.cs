@@ -269,7 +269,8 @@ public static partial class TypedBindingExtensions
 			return bindable;
 		}
 
-		if (source is null)
+		var shouldCheckBindingContextType = source is null && targetProperty != BindableObject.BindingContextProperty;
+		if (shouldCheckBindingContextType)
 		{
 			ThrowIfBindingContextHasWrongType<TBindingContext>(bindable, targetProperty);
 		}
@@ -295,7 +296,7 @@ public static partial class TypedBindingExtensions
 		bindable.SetBinding(targetProperty, binding);
 
 		RemoveBindingContextTypeCheck(bindable, targetProperty);
-		if (source is null)
+		if (shouldCheckBindingContextType)
 		{
 			AddBindingContextTypeCheck<TBindingContext>(bindable, targetProperty);
 		}
@@ -317,6 +318,7 @@ public static partial class TypedBindingExtensions
 			}
 		};
 
+	// A binding on BindingContext itself reads the parent's context, so the bindable's own BindingContext is its result and says nothing about the source type.
 	// MAUI's TypedBinding only logs a wrong-type BindingContext and shows the default value, and it swallows exceptions thrown in its getter.
 	// Throwing from the Bind call and from BindingContextChanged, which MAUI raises after it applies the bindings, makes the mistake visible.
 	static void ThrowIfBindingContextHasWrongType<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
