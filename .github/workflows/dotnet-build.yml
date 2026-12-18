@@ -29,6 +29,9 @@ env:
   PathToCommunityToolkitSampleCsproj: 'samples/CommunityToolkit.Maui.Markup.Sample/CommunityToolkit.Maui.Markup.Sample.csproj'
   PathToCommunityToolkitUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.UnitTests/CommunityToolkit.Maui.Markup.UnitTests.csproj'
   PathToCommunityToolkitSourceGeneratorsCsproj: 'src/CommunityToolkit.Maui.Markup.SourceGenerators/CommunityToolkit.Maui.Markup.SourceGenerators.csproj'
+  PathToCommunityToolkitAnalyzersCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers/CommunityToolkit.Maui.Markup.Analyzers.csproj'
+  PathToCommunityToolkitAnalyzersCodeFixCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.csproj'
+  PathToCommunityToolkitAnalyzersUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests/CommunityToolkit.Maui.Markup.Analyzers.UnitTests.csproj'
   Xcode_Version: '27.2'
   ShouldCheckDependencies: true
 
@@ -125,6 +128,12 @@ jobs:
       - name: 'Build CommunityToolkit.Maui.Markup.SourceGenerators'
         run: dotnet build ${{ env.PathToCommunityToolkitSourceGeneratorsCsproj }} -c Release
 
+      - name: 'Build CommunityToolkit.Maui.Markup.Analyzers'
+        run: dotnet build ${{ env.PathToCommunityToolkitAnalyzersCsproj }} -c Release
+
+      - name: 'Build CommunityToolkit.Maui.Markup.Analyzers.CodeFixes'
+        run: dotnet build ${{ env.PathToCommunityToolkitAnalyzersCodeFixCsproj }} -c Release
+
       - name: 'Build CommunityToolkit.Maui.Markup'
         run: dotnet build ${{ env.PathToCommunityToolkitCsproj }} -c Release
 
@@ -134,12 +143,20 @@ jobs:
       - name: Run Unit Tests
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}"
 
+      - name: Run Analyzers Unit Tests
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}"
+
       # Only collects coverage: the run above is the unit test gate, so a failure here (a test host crash, for example) neither fails
       # the job nor skips the packages. It also runs when the run above failed, so that a failing build still has a coverage report.
       - name: Run Unit Tests with code coverage (Release)
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
         continue-on-error: true
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut.cobertura.xml" --coverage-output-format cobertura
+
+      - name: Run Analyzers Unit Tests with code coverage (Release)
+        if: ${{ runner.os == 'Windows' && (success() || failure()) }}
+        continue-on-error: true
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut-analyzers.cobertura.xml" --coverage-output-format cobertura
 
       - name: Upload unit test coverage
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
@@ -255,7 +272,7 @@ jobs:
         shell: pwsh
         run: |
           ./eng/coverage-report.ps1 -Report artifacts/coverage -Output artifacts/coverage-report -Note @(
-              'Reports: `ut` is the unit tests (Release, Windows).',
+              'Reports: `ut` is the unit tests and `ut-analyzers` is the analyzer and code fix tests (Release, Windows).',
               'The generated code of the library build (obj/generated/, MAUI''s binding source generator helper, which the library never calls) counts too, and the unit tests do not run it.',
               'Not included: the Markup source generator. It runs inside the compiler, so the unit tests check its output (TextAlignmentExtensionsTests) but cannot measure it.')
 
