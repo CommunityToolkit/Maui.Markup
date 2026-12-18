@@ -143,7 +143,7 @@ The analyzer MCTM001 and its code fixes. MCTM001 is a build error for a typed `B
 
 ### CommunityToolkit.Maui.Markup.UnitTests
 
-NUnit tests for everything above: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
+NUnit tests for the library and the source generator's output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
 
 ### CommunityToolkit.Maui.Markup.Benchmarks
 

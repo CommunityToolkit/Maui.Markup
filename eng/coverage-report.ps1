@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Writes one code coverage report from the Cobertura file of the unit tests, with ReportGenerator.
+    Writes one code coverage report from the Cobertura files of the unit tests and the analyzer tests, with ReportGenerator.
 
 .DESCRIPTION
     The unit tests (Microsoft.Testing.Platform code coverage) name their files by absolute path, and the paths differ by checkout
@@ -342,7 +342,7 @@ else {
 
     $summary.Add("## Code coverage: $(Format-Flagged $total.linecoverage) of lines, $(Format-Flagged $total.branchcoverage) of branches")
     $summary.Add('')
-    $summary.Add("The Markup library, from the unit tests: $(Format-Count $total.coveredlines) of $(Format-Count $total.coverablelines) lines and $(Format-Count $total.coveredbranches) of $(Format-Count $total.totalbranches) branches.")
+    $summary.Add("$(if ($total.assemblies -eq 1) { 'The Markup assembly' } else { "All $($total.assemblies) Markup assemblies" }), every test run together: $(Format-Count $total.coveredlines) of $(Format-Count $total.coverablelines) lines and $(Format-Count $total.coveredbranches) of $(Format-Count $total.totalbranches) branches.")
     $summary.Add('')
     $summary.Add("$red below ${acceptableText}: needs work now · $yellow $acceptableText to ${commendableText}: acceptable, could be better · $blue $commendableText to ${exemplaryText}: commendable · $green $exemplaryText or more: exemplary, more tests rarely pay off. The scale of [Google's code coverage guidelines](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html), for lines and branches each.")
     $summary.Add('')

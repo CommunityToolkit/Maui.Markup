@@ -297,7 +297,7 @@ Read and follow our [Pull Request template](https://github.com/CommunityToolkit/
 
 ## Tests
 * Analyzer and code fix tests live in `src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` (NUnit and `Microsoft.CodeAnalysis.Testing`). Every pattern MCTM001 reports and every pattern it must not report needs a test, with `tr-TR` and `az-Latn-AZ` cases for what it emits.
-* Markup has no platform code, so there are no device tests. Everything is covered by NUnit unit tests in `src/CommunityToolkit.Maui.Markup.UnitTests`, which derive from `BaseTestFixture` or `BaseMarkupTestFixture<TBindable>`.
+* Markup has no platform code, so there are no device tests. Everything else is covered by NUnit unit tests in `src/CommunityToolkit.Maui.Markup.UnitTests`, which derive from `BaseTestFixture` or `BaseMarkupTestFixture<TBindable>`.
 * Name test files after the class under test (`LabelExtensionsTests.cs`) and add right-to-left variants (`...RightToLeftTests.cs`) for layout-direction behavior.
 * Run them with `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests` (`dotnet test` doesn't work here); also run them under Turkish: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
 

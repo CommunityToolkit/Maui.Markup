@@ -146,8 +146,8 @@ jobs:
       - name: Run Analyzers Unit Tests
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}"
 
-      # Only collects coverage: the run above is the unit test gate, so a failure here (a test host crash, for example) neither fails
-      # the job nor skips the packages. It also runs when the run above failed, so that a failing build still has a coverage report.
+      # Only collects coverage: the runs above are the unit test gates, so a failure here (a test host crash, for example) neither fails
+      # the job nor skips the packages. They also run when the gates failed, so that a failing build still has a coverage report.
       - name: Run Unit Tests with code coverage (Release)
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
         continue-on-error: true
