@@ -29,7 +29,8 @@
     A failing 'full' publish is a result of the audit too, not something to hide.
 
     Ported from CommunityToolkit.Maui's gate, where it is proven on GitHub Windows runners (PowerShell 7) and on Windows PowerShell 5.1.
-    Not yet run for Markup on Windows: a fork CI run proves it (update this note then).
+    Proven for Markup on GitHub Windows runners with PowerShell 7: publish and gate with GATE-EXIT=0 (fork CI and PR CI).
+    Still unproven for Markup on Windows: Windows PowerShell 5.1, and a GATE-EXIT=1 verdict (a fork CI run on a branch that plants a trim warning proves it).
 
 .EXAMPLE
     pwsh -NoProfile -File eng\trim-audit\audit-win.ps1 -Variant rootlibs -Feed D:\a\nuget -Github -Summary $env:GITHUB_STEP_SUMMARY
@@ -125,8 +126,8 @@ try {
         $feedFolder = Join-Path $OutRoot 'feed'
         New-Item -ItemType Directory -Force $feedFolder | Out-Null
         Get-ChildItem $feedFolder -File | Remove-Item -Force
-        # The library packs the generator DLL from the generator's Release output and has no ProjectReference to it, so without this build the
-        # pack fails or ships a stale DLL.
+        # A checkout from before the library referenced the generator project packs the generator DLL from its Release output,
+        # so without this build that pack fails or ships a stale DLL.
         $generator = 'CommunityToolkit.Maui.Markup.SourceGenerators'
         & dotnet build (Join-Path $sourceRepo "src\$generator\$generator.csproj") -c Release -v q -nologo
         if ($LASTEXITCODE -ne 0) { Exit-WithAuditError "packing failed: building $generator" 5 }

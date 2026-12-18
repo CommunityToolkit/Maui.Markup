@@ -147,8 +147,8 @@ if [ "$1" = pack ]; then
   feed=${4:-$feed}
   [ -f "$source_repo/src/CommunityToolkit.Maui.Markup/CommunityToolkit.Maui.Markup.csproj" ] || { echo "$source_repo is not a Markup checkout" >&2; exit 2; }
   mkdir -p "$feed"; feed=$(cd "$feed" && pwd); rm -f "$feed"/*.nupkg "$feed"/*.snupkg "$feed"/SHA256SUMS
-  # The library packs the generator DLL from the generator's Release output and has no ProjectReference to it, so without this build the
-  # pack fails or ships a stale DLL.
+  # A checkout from before the library referenced the generator project packs the generator DLL from its Release output,
+  # so without this build that pack fails or ships a stale DLL.
   dotnet build "$source_repo/src/CommunityToolkit.Maui.Markup.SourceGenerators/CommunityToolkit.Maui.Markup.SourceGenerators.csproj" -c Release -v q -nologo || exit 1
   dotnet pack "$source_repo/src/CommunityToolkit.Maui.Markup/CommunityToolkit.Maui.Markup.csproj" -c Release "-p:Version=$version" "-p:PackageVersion=$version" -o "$feed" -nologo || exit 1
   rm -f "$feed"/*.snupkg

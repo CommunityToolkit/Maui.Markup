@@ -29,7 +29,7 @@ Needs the .NET SDK and MAUI workload from `global.json`, PowerShell 7 and Python
 | `-Variant <v>` | One harness variant for every platform, in place of `-Mode`: `none`, `partial`, `full`, `rootlibs`, `aot`, `aotroot`. |
 | `-Feed <folder>` or `-Feed auto` | Use the packed nupkg and skip packing. `auto` finds the ones a CI pack step left. |
 | `-Version <v>` | The version for packing. Default: a new one per run, so that a changed library never meets a cached package. |
-| `-OutRoot <dir>` | Default `artifacts/trim-audit` (`C:\ta` on Windows). Per leg: `<platform>-<variant>/`. |
+| `-OutRoot <dir>` | Default `artifacts/trim-audit` (`C:\ta` on Windows). Per leg: `<platform>-<variant>/`. CommunityToolkit.Maui's audit uses the same `C:\ta`: pass `-OutRoot` when you run both on one machine. |
 | `-CI` | GitHub annotations, the job summary, `AUDIT-EXIT` and `GATE-EXIT` lines, no skipped platforms. |
 | `-SkipSelfTest` | Skip the gate's own tests (Windows never runs them). |
 | `-DryRun` | Print the plan only. |

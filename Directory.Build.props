@@ -6,6 +6,8 @@
     <NetVersion>net11.0</NetVersion>
     <LangVersion>preview</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The oldest Roslyn the analyzers and source generator support: a newer version stops them from loading in older compilers and IDEs (same pin as CommunityToolkit.Maui) -->
+    <CodeAnalysisVersion>5.9.0</CodeAnalysisVersion>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
@@ -22,8 +24,6 @@
     <!-- MAUI Specific -->
     <MauiPackageVersion>11.0.20</MauiPackageVersion>
     <MauiCommunityToolkitPackageVersion>18.0.0</MauiCommunityToolkitPackageVersion>
-    <!-- The oldest Roslyn the analyzers and source generator support: a newer version stops them from loading in older compilers and IDEs (same pin as CommunityToolkit.Maui) -->
-    <CodeAnalysisVersion>5.9.0</CodeAnalysisVersion>
     <MauiStrictXamlCompilation>true</MauiStrictXamlCompilation>
     <SkipValidateMauiImplicitPackageReferences>true</SkipValidateMauiImplicitPackageReferences>
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
