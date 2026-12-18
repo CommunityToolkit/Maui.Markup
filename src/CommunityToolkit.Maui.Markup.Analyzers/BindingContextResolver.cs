@@ -528,7 +528,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		foreach (var reference in methodBody.DescendantNodes().OfType<IdentifierNameSyntax>())
 		{
 			if (reference == identifier
-				|| (reference.SpanStart > chain.Outermost.Span.End && reference.FirstAncestorOrSelf<LocalFunctionStatementSyntax>() is null)
+				|| (reference.SpanStart > chain.Outermost.Span.End && !IsInLocalFunctionOf(methodBody, reference))
 				|| !string.Equals(reference.Identifier.ValueText, local.Name, StringComparison.Ordinal)
 				|| !SymbolEqualityComparer.Default.Equals(semanticModel.GetSymbolInfo(reference, cancellationToken).Symbol, local)
 				|| (latestWrite?.Left is MemberAccessExpressionSyntax writtenMember && writtenMember.Expression == reference))
@@ -544,6 +544,10 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 		return TryGetAssignedType(assignedBindingContext, BindingContextOrigin.SetOnLocal, local.Name, out context);
 	}
+
+	// A local function declared after the binding can still run before it.
+	static bool IsInLocalFunctionOf(SyntaxNode methodBody, SyntaxNode reference)
+		=> reference.Ancestors().TakeWhile(ancestor => ancestor != methodBody).Any(static ancestor => ancestor is LocalFunctionStatementSyntax);
 
 	bool IsHarmlessLocalReference(IdentifierNameSyntax reference)
 	{

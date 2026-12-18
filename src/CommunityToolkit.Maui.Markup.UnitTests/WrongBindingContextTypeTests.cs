@@ -347,6 +347,29 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.DoesNotThrow(() => createHost(page));
 	}
 
+	[TestCaseSource(nameof(PageHosts))]
+	public void BackgroundBrushOfViewInPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var border = new Border { Background = new SolidColorBrush().Bind(SolidColorBrush.ColorProperty, static (ParentViewModel viewModel) => viewModel.Accent) };
+		var page = new ContentPage { Content = border };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void GradientStopOfBackgroundInPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var gradientStop = new GradientStop().Bind(GradientStop.ColorProperty, static (ParentViewModel viewModel) => viewModel.Accent);
+		var border = new Border { Background = new LinearGradientBrush { GradientStops = { gradientStop } } };
+		var page = new ContentPage { Content = border };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
 	[Test]
 	public void SearchHandler_OwnWrongBindingContext_Throws()
 	{
@@ -493,6 +516,8 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		public string? Name { get; set; }
 
 		public GridLength RowHeight { get; set; } = new(10);
+
+		public Color Accent { get; set; } = Colors.Red;
 
 		public OtherViewModel? Child { get; set; }
 

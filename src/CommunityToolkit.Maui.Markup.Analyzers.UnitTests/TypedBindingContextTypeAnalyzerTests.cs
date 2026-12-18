@@ -92,6 +92,82 @@ public class TypedBindingContextTypeAnalyzerTests
 	}
 
 	[Test]
+	public async Task Bind_LocalInLocalFunctionWithUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				View Create(PersonViewModel person)
+				{
+					return Build();
+
+					View Build()
+					{
+						var label = new Label { BindingContext = {|#1:person|} };
+						label.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+						return label;
+					}
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+	}
+
+	[Test]
+	public async Task Bind_LocalInTemplateLambdaInLocalFunctionWithUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				DataTemplate Create(PersonViewModel person)
+				{
+					return Build();
+
+					DataTemplate Build() => new DataTemplate(() =>
+					{
+						var label = new Label { BindingContext = {|#1:person|} };
+						label.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+						return label;
+					});
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+	}
+
+	[Test]
+	public async Task Bind_ObjectInitializerReplacesContextSetInConstructor_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class SelfCard : Label
+			{
+				public SelfCard()
+				{
+					BindingContext = new CompanyViewModel();
+				}
+			}
+
+			class Views
+			{
+				View Create(PersonViewModel person) => new SelfCard { BindingContext = {|#1:person|} }.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this SelfCard"));
+	}
+
+	[Test]
 	public async Task Bind_LocalDeclaredWithUnrelatedBindingContext_ReportsError()
 	{
 		// Arrange

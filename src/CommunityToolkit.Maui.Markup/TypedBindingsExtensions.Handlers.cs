@@ -348,25 +348,28 @@ public static partial class TypedBindingExtensions
 	// and on Windows a ListView's BindingContext to each new cell before its item, so neither is the view model the bindings were written for.
 	static bool IsInheritedFromHost(BindableObject bindable, object bindingContext)
 	{
-		// A Page passes its BindingContext to its SearchHandler and BackButtonBehavior, and a Grid to its row and column definitions, none of which has a Parent to walk.
-		if (bindable is not Element element)
+		var current = bindable;
+		while (!current.IsSet(BindableObject.BindingContextProperty))
 		{
-			return !bindable.IsSet(BindableObject.BindingContextProperty);
-		}
+			// MAUI passes an owner's BindingContext to objects that never get it as their Parent: a Page's SearchHandler and BackButtonBehavior, a Grid's row and column definitions, a view's Background brush.
+			if (current is not Element { Parent: Element parent })
+			{
+				return true;
+			}
 
-		while (element is not null
-			&& !element.IsSet(BindableObject.BindingContextProperty)
-			&& element.Parent is Element parent
-			&& ReferenceEquals(parent.BindingContext, bindingContext))
-		{
+			if (!ReferenceEquals(parent.BindingContext, bindingContext))
+			{
+				return false;
+			}
+
 #pragma warning disable CS0618 // Type or member is obsolete
-			if (element is Page || (element is Cell && parent is ListView))
+			if (current is Page || (current is Cell && parent is ListView))
 #pragma warning restore CS0618 // Type or member is obsolete
 			{
 				return true;
 			}
 
-			element = parent;
+			current = parent;
 		}
 
 		return false;
