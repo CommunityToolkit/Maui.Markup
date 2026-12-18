@@ -291,7 +291,7 @@ Follow the style used by the [.NET Foundation](https://github.com/dotnet/runtime
 
 * We do **not** use the `private` keyword as it is the default accessibility level in C#.
 * We will **not** use `_` or `s_` as a prefix for internal or private field names
-* We will use `camelCaseFieldName` for naming internal or private fields in both instance and static implementations
+* We will use `camelCaseFieldName` for private and protected fields, both instance and static, and `PascalCaseFieldName` for public and internal fields, constants included
 
 Read and follow our [Pull Request template](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
 
@@ -332,7 +332,7 @@ Read and follow our [Pull Request template](https://github.com/CommunityToolkit/
 * Link every open issue a pull request fixes, one `- Fixes #N` line per issue in the PR template's issue section. A partial fix gets "Related to #N" instead. Scan the open issues before opening the pull request and again after a push that changes its scope.
 
 ## Proposals
-* A new feature or API starts as a proposal issue created with the repository's form, `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings in order, meet every required field and checkbox, and keep its labels (`new`, `proposal`) and its project (`CommunityToolkit/projects/15`). Blank issues are disabled; never bypass the form.
+* A new feature or API change starts as a Discussion; once it's approved, open a Proposal issue with the repository's form, `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings in order, meet every required field and checkbox, and keep its labels (`new`, `proposal`) and its project (`CommunityToolkit/projects/15`). Blank issues are disabled; never bypass the form.
 * Bugs use `.github/ISSUE_TEMPLATE/bug_report_template.yml` the same way.
 * Open a PR only after the Proposal is championed and approved (README, Submitting a New Feature). A pull request for a feature links its Proposal; flag one without it.
 

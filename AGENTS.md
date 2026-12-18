@@ -83,8 +83,8 @@ When a feature needs a newer OS version than the library's minimum for that plat
 
 ## Proposals
 
-* A new feature or API change starts as a Proposal issue made with the form `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings, in order, and meet every required field and checkbox. The form sets the `new` and `proposal` labels and adds the issue to the [CommunityToolkit project 15](https://github.com/orgs/CommunityToolkit/projects/15); check both.
-* Blank issues are off. `gh issue create` skips the form, so a CLI-filed issue must still use the form's exact field headings in order, pass the form's labels (`--label new,proposal`), and be added to project 15 (`gh project item-add 15 --owner CommunityToolkit --url <issue>`). Bugs use `bug_report_template.yml`.
+* A new feature or API change starts as a Discussion; once it's approved, open a Proposal issue with the form `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings, in order, and meet every required field and checkbox. The form sets the `new` and `proposal` labels and adds the issue to the [CommunityToolkit project 15](https://github.com/orgs/CommunityToolkit/projects/15); check both.
+* Blank issues are off. `gh issue create` skips the form, so a CLI-filed issue must still use the form's exact field headings in order, pass the form's labels (`--label new,proposal`), start the title with `[Proposal] `, and be added to project 15 (`gh project item-add 15 --owner CommunityToolkit --url <issue>`). Bugs use `bug_report_template.yml`.
 * Open a PR only after the Proposal is championed and approved (README, Submitting a New Feature). Link the Proposal with `Fixes #N`.
 
 ## Instructions
