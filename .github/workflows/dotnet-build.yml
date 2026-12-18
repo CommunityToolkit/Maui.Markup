@@ -63,10 +63,11 @@ jobs:
           dotnet-version: ${{ env.NET_VERSION }}
           dotnet-quality: 'ga'
 
+      # The Android SDK in MAUI workload set 11.0.101.x needs JDK 21 (XA0031 otherwise), as in CommunityToolkit.Maui.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'microsoft'
-          java-version: '17'
+          java-version: '21'
 
       - name: Install .NET MAUI Workload
         run: |
@@ -113,10 +114,11 @@ jobs:
           dotnet-version: ${{ env.NET_VERSION }}
           dotnet-quality: 'ga'
 
+      # The Android SDK in MAUI workload set 11.0.101.x needs JDK 21 (XA0031 otherwise), as in CommunityToolkit.Maui.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'microsoft'
-          java-version: '17'
+          java-version: '21'
 
       - name: Install .NET MAUI Workload
         run: |

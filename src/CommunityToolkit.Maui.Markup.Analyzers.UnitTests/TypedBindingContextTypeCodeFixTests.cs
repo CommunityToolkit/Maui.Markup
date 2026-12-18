@@ -165,12 +165,17 @@ public class TypedBindingContextTypeCodeFixTests
 			}
 			""";
 
+		// Windows checkouts turn the raw strings' line endings into CRLF, so match the source's own line ending.
+		var fixedSource = CreateSource(fixedCode);
+		var lineEnding = fixedSource.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+		var fixedSourceWithUsing = fixedSource.Replace("using Microsoft.Maui.Controls;" + lineEnding, "using Microsoft.Maui.Controls;" + lineEnding + "using Sample.Models;" + lineEnding, StringComparison.Ordinal);
+
 		// Act & Assert
 		await VerifyCodeFixAsync(
 			CreateSource(code),
 			productModel,
 			ExpectedDiagnostic("CompanyViewModel", "ProductViewModel", "set on this Label"),
-			CreateSource(fixedCode).Replace("using Microsoft.Maui.Controls;\n", "using Microsoft.Maui.Controls;\nusing Sample.Models;\n", StringComparison.Ordinal));
+			fixedSourceWithUsing);
 	}
 
 	[Test]
