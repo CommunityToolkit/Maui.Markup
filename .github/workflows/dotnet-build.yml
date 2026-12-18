@@ -132,15 +132,22 @@ jobs:
         run: dotnet build ${{ env.PathToCommunityToolkitUnitTestCsproj }} -c Release
 
       - name: Run Unit Tests
-        run:  dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/coverage.cobertura.xml" --coverage-output-format cobertura
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}"
 
-      - name: Publish Code Coverage Results
+      # Only collects coverage: the run above is the unit test gate, so a failure here (a test host crash, for example) neither fails
+      # the job nor skips the packages. It also runs when the run above failed, so that a failing build still has a coverage report.
+      - name: Run Unit Tests with code coverage (Release)
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
-        run: |
-          dotnet tool install -g dotnet-reportgenerator-globaltool
-          reportgenerator -reports:'${{ runner.temp }}\*cobertura.xml' -targetdir:CodeCoverage -reporttypes:'MarkdownSummaryGithub'
-          cat CodeCoverage/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
-        shell: bash
+        continue-on-error: true
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut.cobertura.xml" --coverage-output-format cobertura
+
+      - name: Upload unit test coverage
+        if: ${{ runner.os == 'Windows' && (success() || failure()) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-unit-tests
+          path: ${{ runner.temp }}/*.cobertura.xml
+          if-no-files-found: warn
 
       - name: Build and Pack CommunityToolkit.Maui.Markup
         run: dotnet pack -c Release ${{ env.PathToCommunityToolkitCsproj }} -p:PackageVersion=${{ env.NugetPackageVersion }} -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg
@@ -217,6 +224,48 @@ jobs:
             !${{ steps.trim_audit.outputs.out-root }}/*/publish/**
           if-no-files-found: ignore
           retention-days: 14
+
+  # Runs whatever the tests' results, so that a failing build still has a coverage report.
+  code_coverage:
+    name: Code Coverage
+    if: ${{ !cancelled() }}
+    needs: [build_library]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install .NET SDK v${{ env.NET_VERSION }}
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ env.NET_VERSION }}
+          dotnet-quality: 'ga'
+
+      - name: Download coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: coverage-*
+          path: artifacts/coverage
+          merge-multiple: true
+
+      - name: Merge coverage
+        shell: pwsh
+        run: |
+          ./eng/coverage-report.ps1 -Report artifacts/coverage -Output artifacts/coverage-report -Note @(
+              'Reports: `ut` is the unit tests (Release, Windows).',
+              'The generated code of the library build (obj/generated/, MAUI''s binding source generator helper, which the library never calls) counts too, and the unit tests do not run it.',
+              'Not included: the Markup source generator. It runs inside the compiler, so the unit tests check its output (TextAlignmentExtensionsTests) but cannot measure it.')
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: code-coverage-report
+          path: artifacts/coverage-report/
+          if-no-files-found: warn
 
   sign:
     needs: [build_library]
