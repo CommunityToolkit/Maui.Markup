@@ -234,20 +234,33 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.Pass();
 	}
 
-	[Test]
-	public void ContainerWithBoundBindingContext_ChildBoundToChildViewModel_RecordsOutcome()
+	[TestCase(true)]
+	[TestCase(false)]
+	public void ContainerWithBoundBindingContext_ChildBoundToChildViewModel_RecordsOutcome(bool isViewModelAssignedBeforeContent)
 	{
 		// Arrange
 		var parentViewModel = new ParentViewModel { Child = new OtherViewModel { Title = "child" } };
 		var label = new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
-		var container = new VerticalStackLayout { Children = { label } }
-			.Bind(BindableObject.BindingContextProperty, static (ParentViewModel viewModel) => viewModel.Child);
+		var container = new ContentView { Content = label }.Bind(BindableObject.BindingContextProperty, static (ParentViewModel viewModel) => viewModel.Child);
+		var page = new ContentPage();
 
 		// Act
-		var exception = Record.Exception(() => container.BindingContext = parentViewModel);
+		var exception = Record.Exception(() =>
+		{
+			if (isViewModelAssignedBeforeContent)
+			{
+				page.BindingContext = parentViewModel;
+				page.Content = container;
+			}
+			else
+			{
+				page.Content = container;
+				page.BindingContext = parentViewModel;
+			}
+		});
 
 		// Assert
-		Console.WriteLine($"EVIDENCE BoundContainer: {exception?.GetType().Name ?? "no exception"} {exception?.Message} Text={label.Text}");
+		Console.WriteLine($"EVIDENCE BoundContainer viewModelFirst={isViewModelAssignedBeforeContent}: {exception?.GetType().Name ?? "no exception"} {exception?.Message} Text={label.Text}");
 		Assert.Pass();
 	}
 
