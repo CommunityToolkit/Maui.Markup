@@ -52,7 +52,6 @@ case $1 in pack) ;; *) command -v "$python" > /dev/null 2>&1 || { echo "Python 3
 sha256() { if command -v shasum > /dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 file_size() { wc -c < "$1" | tr -d ' '; }
 
-# $feed holds the nupkg of the library.
 version_of() {
   local id=$1 found=() file name
   for file in "$feed/$id".[0-9]*.nupkg; do [ -e "$file" ] && found+=("$file"); done

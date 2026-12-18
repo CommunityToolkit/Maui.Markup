@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Trim audit (see Directory.Build.props next to this file and audit.sh). Only the Sample changes: it
-     references the toolkit's NuGet package instead of its project, and build with the trim settings of the chosen MarkupTrimAuditMode:
+     references the toolkit's NuGet package instead of its project, and builds with the trim settings of the chosen MarkupTrimAuditMode:
        none      no trimming at all: the baseline that tells a trim bug from a bug that every build has (Android, Mac Catalyst and Windows;
                  not run on iOS, whose SDK requires PublishTrimmed=true and wants MtouchLink=None for an untrimmed build)
        partial   the Sample's own Release settings (what CI builds and what a new MAUI app gets: the toolkit is trimmed, the app is not).
@@ -33,14 +33,14 @@
     <ProjectReference Remove="@(_MarkupTrimAuditLibrary)" />
   </ItemGroup>
 
-  <!-- The Sample floats Microsoft.Maui.Controls (Version="*"); a fixed version keeps every variant and every rerun on the same MAUI. -->
+  <!-- The Sample takes MauiPackageVersion from the repo's props. Pinning it to the version audit.sh passes (MARKUP_TRIM_AUDIT_MAUI_VERSION can override it) keeps every variant and every rerun on the same MAUI. -->
   <ItemGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMauiVersion)' != ''">
     <PackageReference Update="Microsoft.Maui.Controls" Version="$(MarkupTrimAuditMauiVersion)" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(_MarkupTrimAuditApp)' == 'true' and '$(MarkupTrimAuditMode)' != ''">
-    <!-- A consumer app does not import this repo's Directory.Build.props, which turns every IL2xxx/IL3xxx/IL4xxx warning into an error, and the
-         Sample's NoWarn hides IL2026, the warning that names each toolkit API marked RequiresUnreferencedCode. -->
+    <!-- A consumer app does not import this repo's Directory.Build.props, which turns every IL2xxx/IL3xxx/IL4xxx warning into an error, and
+         an app's NoWarn can hide IL2026, the warning that names each toolkit API marked RequiresUnreferencedCode. -->
     <WarningsAsErrors>$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsAsErrors)', 'IL[234]\d{3}', ''))</WarningsAsErrors>
     <NoWarn>$([System.Text.RegularExpressions.Regex]::Replace('$(NoWarn)', '(?&lt;![A-Za-z0-9])IL2026(?![0-9])', ''))</NoWarn>
     <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
