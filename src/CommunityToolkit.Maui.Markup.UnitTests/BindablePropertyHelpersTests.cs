@@ -123,7 +123,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		var exception = Assert.Throws<NotSupportedException>(() => InvokeGetProperty(unsupportedCase.MethodName, unsupportedBindable));
 
-		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the {unsupportedCase.PropertyName} property of {unsupportedBindable.GetType()}. If the control declares a public {unsupportedCase.PropertyName}Property, add [assembly: GenerateMarkupExtensions(typeof(Microsoft.Maui.Controls.BoxView))]."));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the {unsupportedCase.PropertyName} property of {unsupportedBindable.GetType()}."));
 	}
 
 	[Test]
@@ -134,7 +134,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		// Act & Assert
 		var exception = Assert.Throws<NotSupportedException>(() => InvokeGetProperty(getTextColorProperty, control));
-		Assert.That(exception?.Message, Does.EndWith("add [assembly: GenerateMarkupExtensions(typeof(...))]."));
+		Assert.That(exception?.Message, Does.EndWith("add [assembly: GenerateMarkupExtensions(typeof(...))] to the project that calls this method, and restart the app."));
 	}
 
 	sealed class GenericBoxView<T> : BoxView;

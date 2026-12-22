@@ -121,9 +121,17 @@ static class BindablePropertyHelpers
 
 	public static NotSupportedException CreateUnsupportedException(Type controlType, string propertyName)
 	{
+		var message = $"Markup's setters don't know the {propertyName} property of {controlType}.";
+
+		// An app can't opt in MAUI's own controls
+		if (controlType.Assembly == typeof(BindableObject).Assembly)
+		{
+			return new(message);
+		}
+
 		// typeof() can't be written with the runtime name of a generic type
 		var typeName = controlType.IsGenericType ? "..." : controlType.FullName?.Replace('+', '.');
 
-		return new($"Markup's setters don't know the {propertyName} property of {controlType}. If the control declares a public {propertyName}Property, add [assembly: GenerateMarkupExtensions(typeof({typeName}))].");
+		return new($"{message} If the control declares a public {propertyName}Property, add [assembly: GenerateMarkupExtensions(typeof({typeName}))] to the project that calls this method, and restart the app.");
 	}
 }

@@ -208,7 +208,18 @@ class ElementExtensionsTests : BaseMarkupTestFixture<Label>
 
 		// Act & Assert
 		var exception = Assert.Throws<NotSupportedException>(() => view.Text("Hello World"));
-		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the Text property of {typeof(UnsupportedTextView)}. If the control declares a public TextProperty, add [assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.UnsupportedTextView))]."));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the Text property of {typeof(UnsupportedTextView)}. If the control declares a public TextProperty, add [assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.UnsupportedTextView))] to the project that calls this method, and restart the app."));
+	}
+
+	[Test]
+	public void TextColor_MauiControl_DoesNotAskToOptItIn()
+	{
+		// Arrange
+		var toolbarItem = new ToolbarItem();
+
+		// Act & Assert
+		var exception = Assert.Throws<NotSupportedException>(() => toolbarItem.TextColor(Colors.Red));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the TextColor property of {typeof(ToolbarItem)}."));
 	}
 
 	static Label AssertDynamicResources()
