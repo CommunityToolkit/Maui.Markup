@@ -2032,7 +2032,9 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 
 	[TestCase("de-DE", "en-US", "2,75")]
 	[TestCase("en-US", "de-DE", "2.75")]
-	public void TwoWayDecimalBindingStoresNumberTypedWithTheRegionDecimalSeparatorAfterTheUICultureChanges(string cultureName, string newUICultureName, string typedText)
+	[TestCase("de-DE", "en-US", "2.75")]
+	[TestCase("en-US", "de-DE", "2,75")]
+	public void TwoWayDecimalBindingStoresNumberTypedWithEitherDecimalSeparatorAfterTheUICultureChanges(string cultureName, string newUICultureName, string typedText)
 	{
 		// Arrange
 		ArgumentNullException.ThrowIfNull(viewModel);
@@ -2070,7 +2072,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		var entry = new Entry
 		{
 			BindingContext = viewModel
-		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Rating, static (vm, amount) => vm.Rating = amount);
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Rating, static (vm, rating) => vm.Rating = rating);
 
 		// Act
 		entry.Text = typedText;
@@ -2112,6 +2114,12 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(entry.Text, Is.EqualTo(3.5m.ToString(CultureInfo.CurrentUICulture)));
+
+		// Act
+		viewModel.Amount = decimal.Parse(expectedAmount, CultureInfo.InvariantCulture);
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo(viewModel.Amount.ToString(CultureInfo.CurrentUICulture)));
 	}
 
 	[TestCase("de-DE", "en-US", "2,75")]
