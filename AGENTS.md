@@ -79,10 +79,14 @@ When a feature needs a newer OS version than the library's minimum for that plat
 * **Breaking changes.** A PR that changes public API or behavior in a way that can break existing apps gets the `breaking change` label and a "Breaking changes and release notes" section in its body that says what breaks and how to migrate. It ships only in a new major version of the library.
 * **`[Obsolete]`.** An obsolete API names its replacement and says in the `[Obsolete]` message that it will be removed in the next .NET major release. Obsolete APIs are removed only in the .NET major upgrade, with their tests, sample usage and docs mentions, and listed under breaking changes. Never in a minor or patch release.
 
+## Releases
+
+* To publish a release or write release notes, use the `maui-toolkit-release` skill in [.claude/skills/maui-toolkit-release/](.claude/skills/maui-toolkit-release/SKILL.md). The team process, with every repo-specific rule, is in [.github/release-profile.md](.github/release-profile.md). Never create a release, post or comment without the releasing maintainer's go-ahead.
+
 ## Proposals
 
-* A new feature or API change starts as a Proposal issue made with the form `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings, in order, and meet every required field and checkbox. The form sets the `new` and `proposal` labels and adds the issue to the [CommunityToolkit project 15](https://github.com/orgs/CommunityToolkit/projects/15); check both.
-* Blank issues are off. `gh issue create` skips the form, so a CLI-filed issue must still use the form's exact field headings in order, pass the form's labels (`--label new,proposal`), and be added to project 15 (`gh project item-add 15 --owner CommunityToolkit --url <issue>`). Bugs use `bug_report_template.yml`.
+* A new feature or API change starts as a Discussion; once it's approved, open a Proposal issue with the form `.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml`. Use its exact field headings, in order, and meet every required field and checkbox. The form sets the `new` and `proposal` labels and adds the issue to the [CommunityToolkit project 15](https://github.com/orgs/CommunityToolkit/projects/15); check both.
+* Blank issues are off. `gh issue create` skips the form, so a CLI-filed issue must still use the form's exact field headings in order, pass the form's labels (`--label new,proposal`), start the title with `[Proposal] `, and be added to project 15 (`gh project item-add 15 --owner CommunityToolkit --url <issue>`). Bugs use `bug_report_template.yml`.
 * Open a PR only after the Proposal is championed and approved (README, Submitting a New Feature). Link the Proposal with `Fixes #N`.
 
 ## Instructions

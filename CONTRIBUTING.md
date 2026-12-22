@@ -474,7 +474,7 @@ Follow the style used by the [.NET Foundation](https://github.com/dotnet/runtime
 
 * We do not use the `private` keyword as it is the default accessibility level in C#.
 * We will **not** use `_` or `s_` as a prefix for internal or private field names
-* We will use `camelCaseFieldName` for naming internal or private fields in both instance and static implementations
+* We will use `camelCaseFieldName` for private and protected fields, both instance and static, and `PascalCaseFieldName` for public and internal fields, constants included
 
 Read and follow our [Pull Request template](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
 
@@ -482,7 +482,7 @@ Read and follow our [Pull Request template](https://github.com/CommunityToolkit/
 
 To propose a change or new feature, review the guidance on [Submitting a New Feature](https://github.com/CommunityToolkit/Maui.Markup#submitting-a-new-feature).
 
-* Open the proposal with the [feature proposal issue form](.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml) and fill in every field, in the form's order. Blank issues are disabled.
+* A new feature or API change starts as a Discussion; once it's approved, open a Proposal issue with the [feature proposal issue form](.github/ISSUE_TEMPLATE/open-a-new-feature-proposal.yml) and fill in every field, in the form's order. Blank issues are disabled.
 * The form adds the `new` and `proposal` labels and puts the issue on the [CommunityToolkit project board](https://github.com/orgs/CommunityToolkit/projects/15). Keep both.
 * Open a PR only after the Proposal is championed and approved (README, Submitting a New Feature).
 
