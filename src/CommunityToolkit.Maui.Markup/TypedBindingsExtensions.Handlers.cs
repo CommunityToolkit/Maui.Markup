@@ -290,7 +290,7 @@ public static partial class TypedBindingExtensions
 			hasEveryNestedOwner is null
 				? bindingContext => (getter(bindingContext), true)
 				: bindingContext => hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false),
-			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter),
+			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, shouldCheckBindingContextType ? bindable : null),
 			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
 		{
 			Mode = bindingMode.Value,
@@ -414,13 +414,16 @@ public static partial class TypedBindingExtensions
 
 	// MAUI calls the setter for every change of the target; skipping values the source already holds,
 	// and sources whose getter can't be read, keeps the write-back behavior of earlier releases.
+	// A Picker or Slider can reset its value while its BindingContext changes; that value must not reach the view model it is leaving.
 	static Action<TBindingContext, TSource> CreateSourceSetter<TBindingContext, TSource>(
 		Func<TBindingContext, TSource> getter,
 		Action<TBindingContext, TSource?> setter,
-		WriteBackConverter<TSource> writeBackConverter)
+		WriteBackConverter<TSource> writeBackConverter,
+		BindableObject? bindingContextOwner)
 		=> (sourceObject, sourceValue) =>
 		{
 			if (writeBackConverter.ConsumeSkipRequest()
+				|| (bindingContextOwner is not null && !ReferenceEquals(bindingContextOwner.BindingContext, sourceObject))
 				|| !TryGetCurrentSourceValue(sourceObject, getter, out var currentSourceValue)
 				|| Equals(currentSourceValue, sourceValue))
 			{

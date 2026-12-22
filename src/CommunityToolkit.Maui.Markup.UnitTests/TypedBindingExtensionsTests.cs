@@ -3069,6 +3069,71 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(entry.Text, Is.EqualTo("0.5"));
 	}
 
+	[Test]
+	public void ReplacedContentKeepsPickerSelectionAndSliderValueInItsViewModel()
+	{
+		// Arrange
+		var sizeViewModel = new SizeViewModel("Small", "Large") { SelectedSize = "Large", Quantity = 50 };
+		var picker = CreateSizePicker();
+		var slider = new Slider()
+			.Bind(Slider.MaximumProperty, static (SizeViewModel vm) => vm.MaximumQuantity)
+			.Bind(Slider.ValueProperty, static (SizeViewModel vm) => vm.Quantity, static (vm, quantity) => vm.Quantity = quantity);
+		var host = new ContentView { BindingContext = sizeViewModel, Content = new VerticalStackLayout { Children = { picker, slider } } };
+
+		// Act
+		host.Content = new Label();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(picker.SelectedItem, Is.Null);
+			Assert.That(sizeViewModel.SelectedSize, Is.EqualTo("Large"));
+			Assert.That(sizeViewModel.Quantity, Is.EqualTo(50));
+		});
+	}
+
+	[Test]
+	public void BindingContextChangeKeepsPickerSelectionInBothViewModels()
+	{
+		// Arrange
+		var shirtViewModel = new SizeViewModel("Small", "Large") { SelectedSize = "Large" };
+		var shoeViewModel = new SizeViewModel("38", "42") { SelectedSize = "42" };
+		var picker = CreateSizePicker();
+		picker.BindingContext = shirtViewModel;
+
+		// Act
+		picker.BindingContext = shoeViewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(shirtViewModel.SelectedSize, Is.EqualTo("Large"));
+			Assert.That(shoeViewModel.SelectedSize, Is.EqualTo("42"));
+			Assert.That(picker.SelectedItem, Is.EqualTo("42"));
+		});
+
+		// Act
+		picker.SelectedItem = "38";
+
+		// Assert
+		Assert.That(shoeViewModel.SelectedSize, Is.EqualTo("38"));
+
+		// Act
+		picker.BindingContext = shirtViewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(shirtViewModel.SelectedSize, Is.EqualTo("Large"));
+			Assert.That(shoeViewModel.SelectedSize, Is.EqualTo("38"));
+			Assert.That(picker.SelectedItem, Is.EqualTo("Large"));
+		});
+	}
+
+	static Picker CreateSizePicker() => new Picker()
+		.Bind(Picker.ItemsSourceProperty, static (SizeViewModel vm) => vm.Sizes)
+		.Bind(Picker.SelectedItemProperty, static (SizeViewModel vm) => vm.SelectedSize, static (SizeViewModel vm, string? size) => vm.SelectedSize = size);
+
 	static int CountFirstChanceNullReferenceExceptions(Action bind) => CountFirstChanceExceptions<NullReferenceException>(bind);
 
 	static int CountFirstChanceExceptions<TException>(Action bind) where TException : Exception
@@ -3106,6 +3171,17 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	sealed class OtherViewModel
 	{
 		public string? Title { get; init; }
+	}
+
+	sealed class SizeViewModel(params string[] sizes)
+	{
+		public string[] Sizes { get; } = sizes;
+
+		public string? SelectedSize { get; set; }
+
+		public double MaximumQuantity { get; } = 100;
+
+		public double Quantity { get; set; }
 	}
 
 	sealed class DoNothingConvertBackConverter : IValueConverter
