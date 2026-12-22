@@ -38,6 +38,13 @@
 		<Configurations>Debug;Release</Configurations>
 	</PropertyGroup>
 
+	<PropertyGroup>
+		<EnablePackageValidation>true</EnablePackageValidation>
+		<PackageValidationBaselineVersion>9.0.0</PackageValidationBaselineVersion>
+		<!-- A renamed parameter breaks calls that use named arguments -->
+		<ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
+	</PropertyGroup>
+
   <!--  Only include this PropertyGroup when running using CI/CD on Azure Pipelines or GitHub Actions-->
   <PropertyGroup Condition="'$(TF_BUILD)' == 'true' OR '$(GITHUB_ACTIONS)' == 'true'">
     <!--  Ensure deterministic build when using Azure Pipelines or GitHub Actions-->
@@ -60,6 +67,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiPackageVersion)"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(Configuration)'=='Release' ">
