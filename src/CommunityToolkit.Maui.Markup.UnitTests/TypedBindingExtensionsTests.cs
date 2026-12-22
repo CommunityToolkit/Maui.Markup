@@ -3130,6 +3130,30 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		});
 	}
 
+	[Test]
+	public void TwoWayStepperWithSourceWritesToSourceWhenBindingContextIsAnotherObject()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var bindingContextViewModel = new ViewModel();
+		var stepper = new Stepper
+		{
+			BindingContext = bindingContextViewModel
+		}.Bind(Stepper.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, source: viewModel);
+		var initialBindingContextPercentage = bindingContextViewModel.Percentage;
+
+		// Act
+		stepper.Value = 11;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Percentage, Is.EqualTo(11));
+			Assert.That(bindingContextViewModel.Percentage, Is.EqualTo(initialBindingContextPercentage));
+		});
+	}
+
 	static Picker CreateSizePicker() => new Picker()
 		.Bind(Picker.ItemsSourceProperty, static (SizeViewModel vm) => vm.Sizes)
 		.Bind(Picker.SelectedItemProperty, static (SizeViewModel vm) => vm.SelectedSize, static (SizeViewModel vm, string? size) => vm.SelectedSize = size);
