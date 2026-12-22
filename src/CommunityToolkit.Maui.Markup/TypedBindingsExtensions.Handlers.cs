@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls.Internals;
@@ -284,7 +285,7 @@ public static partial class TypedBindingExtensions
 			ThrowIfBindingContextHasWrongType<TBindingContext>(bindable, targetProperty);
 		}
 
-		var writeBackConverter = sourceSetter is null ? null : new WriteBackConverter<TSource>(converter, stringFormat, targetNullValue, fallbackValue);
+		var writeBackConverter = sourceSetter is null ? null : new WriteBackConverter<TSource>(bindable, targetProperty, converter, stringFormat, targetNullValue, fallbackValue);
 
 		var binding = new TypedBinding<TBindingContext, TSource>(
 			hasEveryNestedOwner is null
@@ -510,9 +511,20 @@ public static partial class TypedBindingExtensions
 		public override string? ToString() => new FuncConverter<TSource, TDest, TParam>(convert, convertBack).ToString();
 	}
 
+	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
+	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
+	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
+	{
+		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
+			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
+		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
+			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
+		_ => false
+	};
+
 	// MAUI writes back every target change, including the value it just displayed; 9.0.0 never did, so a StringFormat or
 	// TargetNullValue would change the source. This converter recognizes that value and failed ConvertBack calls and skips the write.
-	sealed class WriteBackConverter<TSource>(IValueConverter? converter, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
+	sealed class WriteBackConverter<TSource>(BindableObject bindable, BindableProperty targetProperty, IValueConverter? converter, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
 	{
 		object? lastTargetValue;
 		bool hasLastTargetValue;
@@ -539,6 +551,11 @@ public static partial class TypedBindingExtensions
 			else
 			{
 				lastTypedDecimalText = null;
+			}
+
+			if (IsOutsideControlLimits(bindable, targetProperty, convertedValue))
+			{
+				Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} has a two-way binding to a value outside the control's minimum and maximum. .NET MAUI shows the nearest value the control allows and can write it to the view model. Bind the control's limits first, then set the ones that are not bound, then bind the value. Keep the view model's value between them.");
 			}
 
 			lastTargetValue = ApplyStringFormat(convertedValue);

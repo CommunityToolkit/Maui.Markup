@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -6,6 +7,7 @@ using System.Windows.Input;
 using CommunityToolkit.Maui.Converters;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
+using Switch = Microsoft.Maui.Controls.Switch;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
@@ -3049,6 +3051,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		ArgumentNullException.ThrowIfNull(viewModel);
 
 		viewModel.Percentage = 10;
+		using var warnings = new TraceWarningRecorder();
 		var stepper = new Stepper
 		{
 			BindingContext = viewModel
@@ -3062,6 +3065,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		{
 			Assert.That(stepper.Value, Is.EqualTo(11));
 			Assert.That(viewModel.Percentage, Is.EqualTo(10));
+			Assert.That(warnings.Messages, Is.Empty);
 		});
 
 		// Act
@@ -3183,6 +3187,202 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(entry.Text, Is.EqualTo("10"));
+	}
+
+	[TestCase(15)]
+	[TestCase(-5)]
+	public void TwoWayStepperTracesWarningWhenSourceValueIsOutsideItsLimits(double percentage)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 5;
+		using var warnings = new TraceWarningRecorder();
+		var stepper = new Stepper
+		{
+			Maximum = 10,
+			BindingContext = viewModel
+		}.Bind(Stepper.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, value) => vm.Percentage = value);
+
+		// Act
+		viewModel.Percentage = percentage;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Has.Count.EqualTo(1));
+			Assert.That(warnings.Messages[0], Does.Contain("Microsoft.Maui.Controls.Stepper.Value").And.Not.Contain(percentage.ToString(CultureInfo.InvariantCulture)));
+			Assert.That(stepper.Value, Is.EqualTo(Math.Clamp(percentage, 0, 10)));
+			Assert.That(viewModel.Percentage, Is.EqualTo(stepper.Value));
+		});
+	}
+
+	[Test]
+	public void TwoWayStepperTracesWarningWhenIntSourceValueIsOutsideItsLimits()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Age = 150;
+		using var warnings = new TraceWarningRecorder();
+		var stepper = new Stepper
+		{
+			BindingContext = viewModel
+		};
+
+		// Act
+		stepper.Bind(Stepper.ValueProperty, static (ViewModel vm) => vm.Age, static (vm, age) => vm.Age = age);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Has.Count.EqualTo(1));
+			Assert.That(stepper.Value, Is.EqualTo(100));
+			Assert.That(viewModel.Age, Is.EqualTo(100));
+		});
+	}
+
+	[Test]
+	public void TwoWaySliderTracesWarningWhenBoundBeforeItsMaximumIsSet()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 50;
+		using var warnings = new TraceWarningRecorder();
+		var slider = new Slider
+		{
+			BindingContext = viewModel
+		};
+
+		// Act
+		slider.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, value) => vm.Percentage = value);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Has.Count.EqualTo(1));
+			Assert.That(slider.Value, Is.EqualTo(1));
+			Assert.That(viewModel.Percentage, Is.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void TwoWaySliderTracesNothingWhenItsMaximumIsBoundFirst()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.HeightRequest = 100;
+		viewModel.Percentage = 50;
+		using var warnings = new TraceWarningRecorder();
+		var slider = new Slider()
+			.Bind(Slider.MaximumProperty, static (ViewModel vm) => vm.HeightRequest)
+			.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, value) => vm.Percentage = value);
+
+		// Act
+		slider.BindingContext = viewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Is.Empty);
+			Assert.That(slider.Value, Is.EqualTo(50));
+			Assert.That(viewModel.Percentage, Is.EqualTo(50));
+		});
+	}
+
+	[Test]
+	public void TwoWaySliderTracesNothingWhenFloatSourceStoresItsMaximum()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Rating = 0;
+		using var warnings = new TraceWarningRecorder();
+		var slider = new Slider
+		{
+			Maximum = 0.8,
+			BindingContext = viewModel
+		}.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Rating, static (vm, value) => vm.Rating = value);
+
+		// Act
+		slider.Value = 0.8;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Is.Empty);
+			Assert.That(slider.Value, Is.EqualTo(0.8));
+			Assert.That(viewModel.Rating, Is.EqualTo(0.8f));
+		});
+	}
+
+	[Test]
+	public void TwoWayDatePickerTracesWarningOnlyWhenSourceDateIsOutsideItsLimits()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var maximumDate = new DateTime(2026, 12, 22);
+		viewModel.SelectedItem = maximumDate.AddHours(10);
+		using var warnings = new TraceWarningRecorder();
+		var datePicker = new DatePicker
+		{
+			MaximumDate = maximumDate,
+			BindingContext = viewModel
+		};
+
+		// Act
+		datePicker.Bind(DatePicker.DateProperty, static (ViewModel vm) => vm.SelectedItem, static (vm, date) => vm.SelectedItem = date);
+
+		// Assert
+		Assert.That(warnings.Messages, Is.Empty);
+
+		// Act
+		viewModel.SelectedItem = maximumDate.AddDays(1);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Has.Count.EqualTo(1));
+			Assert.That(datePicker.Date, Is.EqualTo(maximumDate));
+		});
+
+		// Act
+		viewModel.SelectedItem = default(DateTime);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Has.Count.EqualTo(2));
+			Assert.That(datePicker.Date, Is.EqualTo(datePicker.MinimumDate));
+		});
+	}
+
+	[Test]
+	public void OneWaySliderTracesNothingAndShowsSourceValueOnceItsMaximumAllowsIt()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 50;
+		using var warnings = new TraceWarningRecorder();
+		var slider = new Slider
+		{
+			BindingContext = viewModel
+		}.Bind(Slider.ValueProperty, static (ViewModel vm) => vm.Percentage, mode: BindingMode.OneWay);
+
+		// Act
+		slider.Maximum = 100;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(warnings.Messages, Is.Empty);
+			Assert.That(slider.Value, Is.EqualTo(50));
+			Assert.That(viewModel.Percentage, Is.EqualTo(50));
+		});
 	}
 
 	[Test]
@@ -3410,6 +3610,37 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		{
 			ConvertBackCount++;
 			return convertBackValue;
+		}
+	}
+
+	sealed class TraceWarningRecorder : TraceListener
+	{
+		readonly List<string> messages = [];
+
+		public TraceWarningRecorder() => Trace.Listeners.Add(this);
+
+		public IReadOnlyList<string> Messages => messages;
+
+		public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? message)
+		{
+			if (eventType is TraceEventType.Warning)
+			{
+				messages.Add(message ?? string.Empty);
+			}
+		}
+
+		public override void Write(string? message)
+		{
+		}
+
+		public override void WriteLine(string? message)
+		{
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			Trace.Listeners.Remove(this);
+			base.Dispose(disposing);
 		}
 	}
 
