@@ -14,14 +14,6 @@ sealed class MarkupCoverage(INamespaceSymbol markupNamespace, Compilation compil
 	public bool Applies(string methodName, ITypeSymbol receiverType) =>
 		extensionMethods[methodName].Any(method => method.ReduceExtensionMethod(receiverType) is not null);
 
-	public bool AppliesWithOneValue(string methodName, ITypeSymbol receiverType) =>
-		extensionMethods[methodName].Any(method => method.Parameters.Length is 2 && method.ReduceExtensionMethod(receiverType) is not null);
-
-	/// <returns>The Markup method that sets <paramref name="hiddenProperty"/> when it is called on a control that hides it, or null.</returns>
-	public string? FindMethodForHiddenProperty(IPropertySymbol hiddenProperty, ITypeSymbol receiverType) => RegisteredProperties.TryGet(hiddenProperty.Name, out var registeredProperty)
-		? registeredProperty.SetterNames.FirstOrDefault(setterName => Applies(setterName, receiverType))
-		: new[] { hiddenProperty.Name, MarkupPropertyRules.GetLibraryMethodName(hiddenProperty) }.FirstOrDefault(methodName => AppliesWithOneValue(methodName, receiverType));
-
 	// A narrower parameter type counts too, because the compiler would prefer it over the generated method
 	public bool IsCovered(string methodName, ITypeSymbol parameterType, ITypeSymbol receiverType) =>
 		extensionMethods[methodName].Any(method => method.Parameters.Length is 2

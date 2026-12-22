@@ -328,6 +328,17 @@ public class HiddenPropertyAnalyzerTests
 			Diagnostic().WithLocation(0).WithMessage("Markup's Title() sets 'PickerBase<T>.Title', not 'NamePicker.Title'. Use .Set(NamePicker.TitleProperty, value)."));
 	}
 
+	// CS1955 shows that the generator emits no HeightRequest() method, and Depth() that it ran
+	[Test]
+	public async Task GeneratedMethod_ControlHidesAMauiProperty_IsNotEmittedAndMarkupsMethodReportsWarning()
+	{
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(
+			usings + "[assembly: GenerateMarkupExtensions(typeof(Tile))]\nclass Views { object Create() => new Tile().Depth(1).{|#0:Height|}(40); object Own() => new Tile().{|CS1955:HeightRequest|}(40d); }\npublic class Tile : ContentView { public static new readonly BindableProperty HeightRequestProperty = BindableProperty.Create(nameof(HeightRequest), typeof(double), typeof(Tile), 0.0); public new double HeightRequest { get => (double)GetValue(HeightRequestProperty); set => SetValue(HeightRequestProperty, value); } public int Depth { get; set; } }",
+			typeof(GenerateMarkupExtensionsGenerator),
+			Diagnostic().WithLocation(0).WithMessage("Markup's Height() sets 'VisualElement.HeightRequest', not 'Tile.HeightRequest'. Use .Set(Tile.HeightRequestProperty, value)."));
+	}
+
 	[Test]
 	public async Task GeneratedMethod_ControlOverridesTheProperty_ReportsNothing()
 	{

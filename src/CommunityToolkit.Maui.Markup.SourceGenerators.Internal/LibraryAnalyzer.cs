@@ -269,34 +269,11 @@ sealed class LibraryAnalyzer
 				&& !skips.Any(skip => IsSameType(skip.Type, type) && skip.PropertyName == property.Name))
 			.ToList();
 
-		foreach (var property in properties)
-		{
-			ReportHiddenMember(type, property, coverage, attribute);
-		}
-
 		return properties.Where(property => FindHiddenMember(type, property.Name) is null)
 			.Select(property => new LibraryMember(type, property, MarkupPropertyRules.GetLibraryMethodName(property), null, null, attribute))
 			.Where(member => !MarkupPropertyRules.HasMethodOrEvent(type, member.MethodName)
 				&& !coverage.IsCovered(member.MethodName, MarkupPropertyRules.GetParameterType(member.Property, compilation), type));
 	}
-
-	// Markup's method for the base property sets the hidden property, and the control keeps its own value
-	void ReportHiddenMember(INamedTypeSymbol type, IPropertySymbol property, MarkupCoverage coverage, AttributeData attribute)
-	{
-		if (FindHiddenMember(type, property.Name) is IPropertySymbol hiddenProperty
-			&& MarkupPropertyRules.CanBeSet(property)
-			&& MarkupPropertyRules.HasPublicBindableField(property)
-			&& (coverage.FindMethodForHiddenProperty(hiddenProperty, type) ?? FindRowMethod(hiddenProperty)) is string methodName)
-		{
-			AddDiagnostic(MarkupDiagnosticIds.HiddenMemberSkipped, attribute, type.Name, property.Name, hiddenProperty.ContainingType.Name, methodName);
-		}
-	}
-
-	// The methods of the rows aren't in the compilation that the generator reads
-	string? FindRowMethod(IPropertySymbol hiddenProperty) => rows
-		.Where(row => IsSameType(row.Type, hiddenProperty.ContainingType) && row.PropertyName == hiddenProperty.Name)
-		.Select(static row => GetNamedArgument(row.Attribute, "MethodName") ?? row.PropertyName)
-		.FirstOrDefault();
 
 	bool HasRow(INamedTypeSymbol type, string propertyName) => rows.Any(row => IsSameType(row.Type, type) && row.PropertyName == propertyName);
 

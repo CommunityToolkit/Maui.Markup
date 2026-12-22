@@ -33,19 +33,9 @@ static class MarkupDiagnostics
 		DiagnosticSeverity.Error,
 		isEnabledByDefault: true);
 
-	public static readonly DiagnosticDescriptor HiddenMemberSkipped = new(
-		MarkupDiagnosticIds.HiddenMemberSkipped,
-		"No method was generated for a hidden member",
-		"No method was generated for '{0}.{1}', because it hides '{2}.{1}' and Markup's {3}() sets the hidden property. Use .Set({0}.{1}Property, value).",
-		category,
-		DiagnosticSeverity.Info,
-		isEnabledByDefault: true,
-		helpLinkUri: helpLinkUri + MarkupDiagnosticIds.HiddenMemberSkipped.ToLowerInvariant());
-
 	public static DiagnosticDescriptor GetDescriptor(string id) => id switch
 	{
 		MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty => MarkupMethodDoesNotSetProperty,
-		MarkupDiagnosticIds.HiddenMemberSkipped => HiddenMemberSkipped,
 		MarkupDiagnosticIds.NothingGenerated => NothingGenerated,
 		MarkupDiagnosticIds.InvalidLibrarySetup => InvalidLibrarySetup,
 		_ => throw new ArgumentOutOfRangeException(nameof(id), id, "No descriptor has this id")

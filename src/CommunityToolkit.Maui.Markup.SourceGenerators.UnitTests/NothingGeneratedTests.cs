@@ -49,6 +49,7 @@ class NothingGeneratedTests
 	[TestCase("[GenerateMarkupExtensions] public class Tag : Label { }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty ContentProperty = null!; public new View? Content { get; set; } }", hidesMauiProperties)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty HorizontalOptionsProperty = null!; public new LayoutOptions HorizontalOptions { get; set; } }", hidesMauiProperties)]
+	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty HeightRequestProperty = null!; public new double HeightRequest { get; set; } }", hidesMauiProperties)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public new string BindingContext { get => (string)base.BindingContext; set => base.BindingContext = value; } }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public new Thickness Margin { get => base.Margin; set => base.Margin = value; } }", noSettableProperty)]
 	[TestCase("public class TagBase : ContentView { " + settableProperty + " } [GenerateMarkupExtensions] public class Tag : TagBase { public new int Depth { get; private set; } }", noSettableProperty)]
@@ -75,24 +76,6 @@ class NothingGeneratedTests
 
 		// Assert
 		Assert.That(diagnostics, Is.EqualTo(new[] { NothingGenerated("App", "name the control, as in [assembly: GenerateMarkupExtensions(typeof(MyControl))]") }));
-	}
-
-	// The message about the hidden property doesn't show in a build's output
-	[Test]
-	public void OnlyAHiddenProperty_ReportsIt()
-	{
-		// Arrange
-		var source = AppModeHost.App("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty HeightRequestProperty = null!; public new double HeightRequest { get; set; } }");
-
-		// Act
-		var diagnostics = AppModeHost.Diagnose(AppModeHost.Compile(source));
-
-		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(diagnostics.Select(static diagnostic => diagnostic.Id), Is.EqualTo(new[] { MarkupDiagnosticIds.HiddenMemberSkipped, MarkupDiagnosticIds.NothingGenerated }));
-			Assert.That(diagnostics[1].GetMessage(CultureInfo.InvariantCulture), Is.EqualTo("No methods were generated for 'Tag': its properties hide those of MAUI, so use .Set(property, value)"));
-		}
 	}
 
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { " + settableProperty + " }")]

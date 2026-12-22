@@ -37,6 +37,7 @@ class RealControlsTests
 	// A call that reaches Markup's method without a registration or a diagnostic, and why that is right
 	static readonly (string Property, string Reason)[] expectedSilentCalls =
 	[
+		("Popup.Margin", "hides View.Margin, so it gets no method and MCTM003 warns at the call"),
 		("Popup.Padding", "has no bindable property of its own, so Markup sets the one it shares with its base type")
 	];
 
@@ -131,8 +132,7 @@ class RealControlsTests
 			Assert.That(exceptions, Is.EquivalentTo(expectedExceptions.Select(static exception => exception.Property)));
 			Assert.That(silentCalls.Distinct(), Is.EquivalentTo(expectedSilentCalls.Select(static call => call.Property)));
 			Assert.That(registrations, Is.EqualTo(expectedRegistrations));
-			Assert.That(diagnostics.Where(static diagnostic => diagnostic.Id is MarkupDiagnosticIds.HiddenMemberSkipped).Select(static diagnostic => diagnostic.Message), Is.EqualTo(new[] { "No method was generated for 'Popup.Margin', because it hides 'View.Margin' and Markup's Margin() sets the hidden property. Use .Set(Popup.MarginProperty, value)." }));
-			Assert.That(diagnostics.Where(static diagnostic => diagnostic.Id is not MarkupDiagnosticIds.HiddenMemberSkipped), Is.EqualTo(controlsWithoutSettableProperties.Select(static control => (MarkupDiagnosticIds.NothingGenerated, $"No methods were generated for '{control}': its source declares no settable property that needs a method"))));
+			Assert.That(diagnostics, Is.EqualTo(controlsWithoutSettableProperties.Select(static control => (MarkupDiagnosticIds.NothingGenerated, $"No methods were generated for '{control}': its source declares no settable property that needs a method"))));
 		}
 	}
 

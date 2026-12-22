@@ -254,43 +254,19 @@ class DiagnosticTests
 		Assert.That(diagnostics, Is.Empty);
 	}
 
-	[Test]
-	public void PopupMargin_ReportsHiddenMember()
+	// MCTM003 warns at the call instead
+	[TestCase("HeightRequest", "double")]
+	[TestCase("BackgroundColor", "Color")]
+	public void PropertyThatHidesAMauiOne_ReportsNothing(string name, string type)
 	{
 		// Arrange
-		var source = AppModeHost.App("", "[assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Views.Popup))]");
+		var source = Control("Tag : ContentView", $"public static new readonly BindableProperty {name}Property = null!; public new {type} {name} {{ get; set; }}");
 
 		// Act
 		var diagnostics = Diagnose(source);
 
 		// Assert
-		Assert.That(diagnostics, Is.EqualTo(new[] { HiddenMember("Popup", "Margin", "View", "Margin") }));
-	}
-
-	[Test]
-	public void HiddenHeightRequest_NamesMarkupsHeight()
-	{
-		// Arrange
-		var source = Control("Tag : ContentView", "public static new readonly BindableProperty HeightRequestProperty = null!; public new double HeightRequest { get; set; }");
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Is.EqualTo(new[] { HiddenMember("Tag", "HeightRequest", "VisualElement", "Height") }));
-	}
-
-	[Test]
-	public void HiddenRegisteredName_NamesTheSetterThatLooksItUp()
-	{
-		// Arrange
-		var source = Control("Tag : Label", "public static new readonly BindableProperty FontAttributesProperty = null!; public new FontAttributes FontAttributes { get; set; }");
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Is.EqualTo(new[] { HiddenMember("Tag", "FontAttributes", "Label", "Bold") }));
+		Assert.That(diagnostics, Is.Empty);
 	}
 
 	[TestCase("public class PickerBase<T> : ContentView { public static readonly BindableProperty SizeProperty = null!; public double Size { get; set; } } [GenerateMarkupExtensions] public class NamePicker : PickerBase<string> { }", "PickerBase<string>")]
@@ -305,90 +281,6 @@ class DiagnosticTests
 
 		// Assert
 		Assert.That(diagnostics, Is.EqualTo(new[] { DoesNotSet("Size", typeName, "Size", $".Set({typeName}.SizeProperty, value)") }));
-	}
-
-	// Popup.Padding has no bindable property of its own, so Markup's Padding() still works
-	[Test]
-	public void PopupPadding_ReportsNothing()
-	{
-		// Arrange
-		var source = AppModeHost.App("", "[assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Views.Popup))]");
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Has.None.Contains("Popup.Padding"));
-	}
-
-	[Test]
-	public void HiddenPropertyOutsideMaui_ReportsNothing()
-	{
-		// Arrange
-		var source = AppModeHost.App(
-			"""
-			public class TagBase : View
-			{
-				public static readonly BindableProperty CornerRadiusProperty = null!;
-				public double CornerRadius { get; set; }
-			}
-
-			[GenerateMarkupExtensions]
-			public class Tag : TagBase
-			{
-				public static new readonly BindableProperty CornerRadiusProperty = null!;
-				public new double CornerRadius { get; set; }
-			}
-			""");
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Is.Empty);
-	}
-
-	// Markup has no method for ContentView.Content yet, so no call can set the wrong one
-	[Test]
-	public void HiddenMemberNoMarkupMethodBindsTo_ReportsNothing()
-	{
-		// Arrange
-		var source = Control("Tag : ContentView", "public static new readonly BindableProperty ContentProperty = null!; public new View? Content { get; set; }");
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Is.Empty);
-	}
-
-	// `tag.Height(1)` calls the control's method, not Markup's
-	[Test]
-	public void HiddenMemberWithTheControlsOwnMethod_ReportsNothing()
-	{
-		// Arrange
-		var source = Control("Tag : ContentView", "public static new readonly BindableProperty HeightRequestProperty = null!; public new double HeightRequest { get; set; } public new void Height(double height) { }");
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Is.Empty);
-	}
-
-	// `.Set()` couldn't set it either
-	[TestCase("public new double HeightRequest { get; private set; }")]
-	[TestCase("[System.Obsolete] public new double HeightRequest { get; set; }")]
-	public void HiddenPropertyWithoutASetter_ReportsNothing(string property)
-	{
-		// Arrange
-		var source = Control("Tag : ContentView", "public static new readonly BindableProperty HeightRequestProperty = null!; " + property);
-
-		// Act
-		var diagnostics = Diagnose(source);
-
-		// Assert
-		Assert.That(diagnostics, Is.Empty);
 	}
 
 	// A developer can't change a control from another library, only the line that opts it in
@@ -463,62 +355,6 @@ class DiagnosticTests
 		}
 	}
 
-	// Height() comes from a row, which the generator reads before its method exists
-	[Test]
-	public void LibraryMode_HiddenMembersOfAWholeType_ReportInfo()
-	{
-		// Arrange
-		var source = LibraryModeHost.Source(
-			"""
-			public class Tile : View
-			{
-				public static new readonly BindableProperty HeightRequestProperty = null!;
-				public static new readonly BindableProperty BackgroundColorProperty = null!;
-
-				public new double HeightRequest { get; set; }
-
-				public new Microsoft.Maui.Graphics.Color? BackgroundColor { get; set; }
-
-				public new double WidthRequest { get; set; }
-
-				public static new readonly BindableProperty IsVisibleProperty = null!;
-
-				public new bool IsVisible { get; set; }
-			}
-			""",
-			"""
-			[assembly: GenerateMarkupExtensions(typeof(Tile))]
-			[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.HeightRequest), MethodName = "Height")]
-			[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.WidthRequest), MethodName = "Width")]
-			[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.IsVisible))]
-			""") +
-			"""
-
-			namespace CommunityToolkit.Maui.Markup
-			{
-				public static class HandWrittenExtensions
-				{
-					public static T BackgroundColor<T>(this T element, Microsoft.Maui.Graphics.Color color) where T : VisualElement => element;
-				}
-			}
-			""";
-
-		// Act
-		var (output, result) = LibraryModeHost.Run(source);
-
-		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			AppModeHost.AssertNoErrors(output);
-			Assert.That(result.Diagnostics.Select(Describe), Is.EqualTo(new[]
-			{
-				HiddenMember("Tile", "HeightRequest", "VisualElement", "Height"),
-				HiddenMember("Tile", "BackgroundColor", "VisualElement", "BackgroundColor"),
-				HiddenMember("Tile", "IsVisible", "VisualElement", "IsVisible")
-			}));
-		}
-	}
-
 	static int GetLine(GeneratorDriverRunResult result) => result.Diagnostics.Single().Location.GetLineSpan().StartLinePosition.Line;
 
 	// Depth gets a method, because a control for which nothing is generated has a warning of its own
@@ -530,9 +366,6 @@ class DiagnosticTests
 
 	static string DoesNotSet(string methodName, string typeName, string propertyName, string alternative) =>
 		$"Warning {MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty}: Markup's {methodName}() doesn't set '{typeName}.{propertyName}'. Set the property directly or use {alternative}.";
-
-	static string HiddenMember(string typeName, string propertyName, string mauiTypeName, string methodName) =>
-		$"Info {MarkupDiagnosticIds.HiddenMemberSkipped}: No method was generated for '{typeName}.{propertyName}', because it hides '{mauiTypeName}.{propertyName}' and Markup's {methodName}() sets the hidden property. Use .Set({typeName}.{propertyName}Property, value).";
 
 	// Stands for the severity that a .editorconfig file sets
 	sealed class SuppressedIdProvider(string suppressedId) : SyntaxTreeOptionsProvider
