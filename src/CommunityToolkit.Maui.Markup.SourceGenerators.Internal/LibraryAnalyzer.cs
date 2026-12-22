@@ -305,17 +305,15 @@ sealed class LibraryAnalyzer
 		return null;
 	}
 
-	void AddError(AttributeData? attribute, string subject, string problem) => AddDiagnostic(MarkupDiagnosticIds.InvalidLibrarySetup, attribute, subject, problem);
-
-	void AddDiagnostic(string descriptorId, AttributeData? attribute, params string[] messageArguments)
+	void AddError(AttributeData? attribute, string subject, string problem)
 	{
 		var reference = attribute?.ApplicationSyntaxReference;
 
 		diagnostics.Add(new(
-			descriptorId,
+			MarkupDiagnosticIds.InvalidLibrarySetup,
 			reference?.SyntaxTree.FilePath ?? "",
 			reference?.Span ?? default,
-			ImmutableArray.Create(messageArguments)));
+			ImmutableArray.Create(subject, problem)));
 	}
 
 	static string Describe(INamedTypeSymbol type, string propertyName) => $"{type.ToDisplayString()}.{propertyName}";

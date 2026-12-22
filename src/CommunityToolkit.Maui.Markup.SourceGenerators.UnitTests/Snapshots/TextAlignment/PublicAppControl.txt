@@ -23,7 +23,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Justify"/></returns>
         public static TAssignable TextJustify<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -42,7 +42,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Start"/></returns>
         public static TAssignable TextStart<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -61,7 +61,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Center"/></returns>
         public static TAssignable TextCenterHorizontal<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -80,7 +80,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.End"/></returns>
         public static TAssignable TextEnd<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -99,7 +99,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Start"/></returns>
         public static TAssignable TextTop<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -118,7 +118,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Center"/></returns>
         public static TAssignable TextCenterVertical<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -137,7 +137,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.End"/></returns>
         public static TAssignable TextBottom<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -156,7 +156,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Center"/></returns>
         public static TAssignable TextCenter<TAssignable>(this TAssignable textAlignmentControl)
-			where TAssignable : Demo.PublicAppControl
+			where TAssignable : global::Demo.PublicAppControl
             => textAlignmentControl.TextCenterHorizontal<TAssignable>().TextCenterVertical<TAssignable>();
     }
 
@@ -179,7 +179,7 @@ namespace CommunityToolkit.Maui.Markup
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.Start"/></returns>
             public static TAssignable TextLeft<TAssignable>(this TAssignable textAlignmentControl)
-				where TAssignable : Demo.PublicAppControl
+				where TAssignable : global::Demo.PublicAppControl
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -197,7 +197,7 @@ namespace CommunityToolkit.Maui.Markup
             /// </summary>
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.End"/></returns>
-            public static TAssignable TextRight<TAssignable>(this TAssignable textAlignmentControl) where TAssignable : Demo.PublicAppControl
+            public static TAssignable TextRight<TAssignable>(this TAssignable textAlignmentControl) where TAssignable : global::Demo.PublicAppControl
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -227,7 +227,7 @@ namespace CommunityToolkit.Maui.Markup
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.End"/></returns>
             public static TAssignable TextLeft<TAssignable>(this TAssignable textAlignmentControl)
-				where TAssignable : Demo.PublicAppControl
+				where TAssignable : global::Demo.PublicAppControl
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -246,7 +246,7 @@ namespace CommunityToolkit.Maui.Markup
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.Start"/></returns>
             public static TAssignable TextRight<TAssignable>(this TAssignable textAlignmentControl)
-				where TAssignable : Demo.PublicAppControl
+				where TAssignable : global::Demo.PublicAppControl
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 

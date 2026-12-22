@@ -272,7 +272,6 @@ class MarkupPropertyRegistryTests : BaseMarkupTestFixture
 }
 
 // An ILabel like AvatarView, which is not a Label, so the setters only find its properties once it is opted in.
-// Not nested, because the text-alignment generator can't name a nested class.
 class UnregisteredLabel : View, ILabel
 {
 	string IText.Text => "";

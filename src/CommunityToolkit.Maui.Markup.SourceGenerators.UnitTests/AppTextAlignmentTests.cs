@@ -35,13 +35,16 @@ class AppTextAlignmentTests
 		Snapshot.AssertMatches($"TextAlignment/{className}.txt", generated.SourceText.ToString().Replace("\r\n", "\n"));
 	}
 
-	[Test]
-	public void AppControlWithoutANamespace_GetsAlignmentMethodsThatCompile()
+	[TestCase("", "", TestName = "AppControl_NoNamespace_GetsAlignmentMethodsThatCompile")]
+	[TestCase("namespace Maui.Demo {", "}", TestName = "AppControl_NamespaceThatStartsWithMaui_GetsAlignmentMethodsThatCompile")]
+	[TestCase("public class Outer {", "}", TestName = "AppControl_NestedInAClass_GetsAlignmentMethodsThatCompile")]
+	public void AppControl_GetsAlignmentMethodsThatCompile(string containerStart, string containerEnd)
 	{
 		// Arrange
 		var source = AppModeHost.Usings +
-			"""
-			public class GlobalAppControl : View, ITextAlignment
+			$$"""
+			{{containerStart}}
+			public class AppControl : View, ITextAlignment
 			{
 				public TextAlignment HorizontalTextAlignment { get; set; }
 
@@ -50,8 +53,9 @@ class AppTextAlignmentTests
 
 			static class Calls
 			{
-				static GlobalAppControl Align(GlobalAppControl control) => control.TextCenter();
+				static AppControl Align(AppControl control) => control.TextCenter();
 			}
+			{{containerEnd}}
 			""";
 
 		// Act
