@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
@@ -38,7 +39,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	static DiagnosticDescriptor TemplateUseRule => new TypedBindingContextTypeAnalyzer().SupportedDiagnostics[2];
 
 	[Test]
-	public void SupportedDiagnostics_TemplateSubclassRules_ShareTheIdAndAreTaggedCompilationEnd()
+	public void SupportedDiagnostics_OnlyTemplateSubclassRules_AreMCTM002AndTaggedCompilationEnd()
 	{
 		// Arrange
 		var analyzer = new TypedBindingContextTypeAnalyzer();
@@ -49,9 +50,60 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(descriptors.Select(static descriptor => descriptor.Id), Is.All.EqualTo("MCTM001"));
+			Assert.That(descriptors.Select(static descriptor => descriptor.Id), Is.EqualTo(["MCTM001", "MCTM002", "MCTM002"]));
 			Assert.That(descriptors.Select(static descriptor => descriptor.CustomTags.Contains(WellKnownDiagnosticTags.CompilationEnd)), Is.EqualTo([false, true, true]));
+			Assert.That(descriptors.Select(static descriptor => descriptor.DefaultSeverity), Is.All.EqualTo(DiagnosticSeverity.Error));
+			Assert.That(descriptors.Select(static descriptor => descriptor.Category), Is.All.EqualTo("Usage"));
+			Assert.That(descriptors.Select(static descriptor => descriptor.IsEnabledByDefault), Is.All.True);
+			Assert.That(descriptors.Skip(1).Select(static descriptor => descriptor.Title.ToString(CultureInfo.InvariantCulture)), Is.All.StartsWith("DataTemplate subclass"));
+			Assert.That(descriptors.Skip(1).Select(static descriptor => descriptor.Description.ToString(CultureInfo.InvariantCulture)), Is.All.StartsWith("A DataTemplate subclass"));
 		}
+	}
+
+	[TestCase(TypedBindingContextTypeAnalyzer.DiagnosticId, DiagnosticSeverity.Warning, DiagnosticSeverity.Error, TestName = "Bind_EditorConfigLowersMCTM001_KeepsMCTM002AnError")]
+	[TestCase(TypedBindingContextTypeAnalyzer.TemplateSubclassDiagnosticId, DiagnosticSeverity.Error, DiagnosticSeverity.Warning, TestName = "Bind_EditorConfigLowersMCTM002_KeepsMCTM001AnError")]
+	public async Task Bind_EditorConfigLowersOneId_ChangesTheSeverityOfThatIdOnly(string loweredDiagnosticId, DiagnosticSeverity mctm001Severity, DiagnosticSeverity mctm002Severity)
+	{
+		// Arrange
+		const string templates =
+			"""
+			class CommentTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:CommentModel|} item) => item.Title));
+
+			class StoryTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#7:StoryModel|} item) => item.Title));
+			""";
+
+		const string pages =
+			"""
+			class Pages(PersonViewModel person, List<StoryModel> stories, List<CommentModel> comments)
+			{
+				Label Header { get; } = new Label { BindingContext = {|#1:person|} }.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#4:new CommentTemplate()|}, ItemsSource = {|#3:stories|} } };
+				View StoryRows { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new StoryTemplate(), ItemsSource = stories } };
+				View CommentRows { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#5:new StoryTemplate()|}, ItemsSource = {|#6:comments|} } };
+			}
+			""";
+
+		var editorConfig =
+			$"""
+			root = true
+
+			[*.cs]
+			dotnet_diagnostic.{loweredDiagnosticId}.severity = warning
+			""";
+
+		DiagnosticResult[] expected =
+		[
+			CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label").WithSeverity(mctm001Severity),
+			new DiagnosticResult(TemplateBindingRule).WithLocation(2).WithLocation(3).WithLocation(4)
+				.WithArguments("Bind getter", "CommentModel", "StoryModel", "an item of the ItemsSource of the CollectionView that uses CommentTemplate in Pages", "source")
+				.WithSeverity(mctm002Severity),
+			new DiagnosticResult(TemplateUseRule).WithLocation(5).WithLocation(6).WithLocation(7)
+				.WithArguments("StoryTemplate", "Bind getter", "StoryModel", "CollectionView", "CommentModel")
+				.WithSeverity(mctm002Severity)
+		];
+
+		// Act & Assert
+		await VerifyAnalyzerWithEditorConfigAsync(CreateSource(templates), CreateOtherSource(pages), editorConfig, expected);
 	}
 
 	[Test]

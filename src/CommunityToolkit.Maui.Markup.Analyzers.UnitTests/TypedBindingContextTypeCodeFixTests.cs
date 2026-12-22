@@ -10,6 +10,19 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 public class TypedBindingContextTypeCodeFixTests
 {
 	[Test]
+	public void FixableDiagnosticIds_TypedBindingCodeFixes_ListMCTM001AndMCTM002()
+	{
+		// Arrange
+		var codeFixProvider = new TypedBindingContextTypeCodeFixProvider();
+
+		// Act
+		var fixableDiagnosticIds = codeFixProvider.FixableDiagnosticIds;
+
+		// Assert
+		Assert.That(fixableDiagnosticIds, Is.EquivalentTo(["MCTM001", "MCTM002"]));
+	}
+
+	[Test]
 	public async Task CodeFix_GetterParameterOfUnrelatedType_ChangesItToTheBindingContextType()
 	{
 		// Arrange

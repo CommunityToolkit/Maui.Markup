@@ -7,7 +7,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class TypedBindingContextTypeSourceCodeFixTests
 {
-	const string changeTypeKey = "MCTM001_ChangeBindingContextType";
+	const string changeTypeKey = "ChangeBindingContextType";
 
 	[Test]
 	public async Task PassSource_ParameterOfGetterType_AddsSourceArgument()
@@ -32,7 +32,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"), CreateSource(fixedCode), "MCTM001_PassSource_company");
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"), CreateSource(fixedCode), "PassSource_company");
 	}
 
 	[Test]
@@ -58,7 +58,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"), CreateSource(fixedCode), "MCTM001_PassSource_company");
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"), CreateSource(fixedCode), "PassSource_company");
 	}
 
 	[Test]
@@ -91,7 +91,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"), CreateSource(fixedCode), "MCTM001_PassSource_company");
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"), CreateSource(fixedCode), "PassSource_company");
 	}
 
 	[Test]
@@ -127,7 +127,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("GreetingPage", "PersonViewModel", "set in the GreetingPage constructor"), CreateSource(fixedCode), "MCTM001_PassSource_this");
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("GreetingPage", "PersonViewModel", "set in the GreetingPage constructor"), CreateSource(fixedCode), "PassSource_this");
 	}
 
 	[Test]
@@ -150,7 +150,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyNoCodeFixAsync(CreateSource(code), "MCTM001_PassSource_comment", CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"));
+		await VerifyNoCodeFixAsync(CreateSource(code), "PassSource_comment", CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"));
 	}
 
 	[Test]
@@ -167,7 +167,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyNoCodeFixAsync(CreateSource(code), "MCTM001_PassSource_person", CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyNoCodeFixAsync(CreateSource(code), "PassSource_person", CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -184,7 +184,7 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyNoCodeFixAsync(CreateSource(code), "MCTM001_PassSource_d", CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyNoCodeFixAsync(CreateSource(code), "PassSource_d", CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]

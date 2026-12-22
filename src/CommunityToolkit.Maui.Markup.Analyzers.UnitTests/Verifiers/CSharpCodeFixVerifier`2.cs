@@ -37,6 +37,19 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	public static async Task VerifyAnalyzerWithEditorConfigAsync(string source, string additionalSource, string editorConfig, params IReadOnlyList<DiagnosticResult> expected)
+	{
+		var test = new Test
+		{
+			TestCode = source
+		};
+
+		test.TestState.Sources.Add(additionalSource);
+		test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", editorConfig));
+		test.ExpectedDiagnostics.AddRange(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	public static async Task VerifyCodeFixAsync(string source, DiagnosticResult expected, string fixedSource)
 		=> await VerifyCodeFixAsync(source, [expected], fixedSource);
 

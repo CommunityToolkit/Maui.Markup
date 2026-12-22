@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeCodeFixProvider>;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
@@ -79,7 +81,7 @@ public class TypedBindingContextTypeCultureTests
 		const string template = "class InvoiceItemTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:InvoiceViewModel|} invoice) => invoice.Title));";
 		const string page = "class IdentificationPage : ContentPage { public IdentificationPage(List<IdentificationNumber> numbers) { Content = new CollectionView { ItemTemplate = {|#2:new InvoiceItemTemplate()|}, ItemsSource = {|#1:numbers|} }; } }";
 
-		var expected = Diagnostic().WithLocation(0).WithLocation(1).WithLocation(2)
+		var expected = new DiagnosticResult(TypedBindingContextTypeAnalyzer.TemplateSubclassDiagnosticId, DiagnosticSeverity.Error).WithLocation(0).WithLocation(1).WithLocation(2)
 			.WithMessage("The Bind getter takes 'InvoiceViewModel', but the BindingContext here is 'IdentificationNumber' (an item of the ItemsSource of the CollectionView that uses InvoiceItemTemplate in IdentificationPage), which can never be 'InvoiceViewModel', so the binding throws InvalidOperationException; take 'IdentificationNumber' instead, or pass the 'InvoiceViewModel' to bind to as source");
 
 		// Act & Assert
@@ -102,7 +104,7 @@ public class TypedBindingContextTypeCultureTests
 			}
 			""";
 
-		var expected = Diagnostic().WithLocation(0).WithLocation(1).WithLocation(2)
+		var expected = new DiagnosticResult(TypedBindingContextTypeAnalyzer.TemplateSubclassDiagnosticId, DiagnosticSeverity.Error).WithLocation(0).WithLocation(1).WithLocation(2)
 			.WithMessage("InvoiceItemTemplate's Bind getter takes 'InvoiceViewModel', but each item of this CollectionView's ItemsSource is 'IdentificationNumber', which can never be 'InvoiceViewModel', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take 'IdentificationNumber', or an ItemsSource of 'InvoiceViewModel' items");
 
 		// Act & Assert
@@ -118,10 +120,15 @@ public class TypedBindingContextTypeCultureTests
 		var analyzer = new TypedBindingContextTypeAnalyzer();
 
 		// Act
-		var helpLink = analyzer.SupportedDiagnostics[0].HelpLinkUri;
+		var helpLinks = analyzer.SupportedDiagnostics.Select(static descriptor => descriptor.HelpLinkUri);
 
 		// Assert
-		Assert.That(helpLink, Is.EqualTo("https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#mctm001"));
+		Assert.That(helpLinks, Is.EqualTo(
+		[
+			"https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#mctm001",
+			"https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#mctm002",
+			"https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#mctm002"
+		]));
 	}
 
 	[TestCase("tr-TR")]
@@ -149,7 +156,7 @@ public class TypedBindingContextTypeCultureTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "MCTM001_ChangeBindingContextType");
+		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "ChangeBindingContextType");
 	}
 
 	[TestCase("tr-TR")]
@@ -177,7 +184,7 @@ public class TypedBindingContextTypeCultureTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "MCTM001_PassSource_invoice");
+		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "PassSource_invoice");
 	}
 
 	[Test]
