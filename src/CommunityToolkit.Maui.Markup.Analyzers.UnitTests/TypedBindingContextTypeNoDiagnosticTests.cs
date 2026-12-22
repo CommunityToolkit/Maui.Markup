@@ -690,6 +690,65 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
+	const string bindingToCompany = ".Bind(ContentView.IsVisibleProperty, static (CompanyViewModel company) => company.Name.Length > 0)";
+	const string bindingWithExpectedError = ".Bind(ContentView.IsVisibleProperty, static ({|#0:CompanyViewModel|} company) => company.Name.Length > 0)";
+
+	// MAUI's generator writes this half of a XAML control's class when the project uses the XamlC or Runtime inflator.
+	const string cardWithXamlMissingFromItsCode =
+		"""
+		partial class CompanyCard
+		{
+			void InitializeComponent()
+			{
+				global::Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(this, typeof(CompanyCard));
+			}
+		}
+		""";
+
+	[TestCase("new CompanyCard()" + bindingToCompany)]
+	[TestCase("new LargeCompanyCard()" + bindingToCompany)]
+	[TestCase("new CompanyCard { Content = new Label()" + bindingToCompany + " }")]
+	public async Task Bind_ControlWithXamlMissingFromItsCode_ReportsNothing(string content)
+	{
+		// Arrange
+		var page = CreatePageWithCompanyCard(content);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(page, CreateOtherSource(cardWithXamlMissingFromItsCode));
+	}
+
+	[Test]
+	public async Task Bind_ObjectInitializerOfControlWithXamlMissingFromItsCode_ReportsError()
+	{
+		// Arrange
+		var page = CreatePageWithCompanyCard("new CompanyCard { BindingContext = {|#1:person|} }" + bindingWithExpectedError);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(page, CreateOtherSource(cardWithXamlMissingFromItsCode), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this CompanyCard"));
+	}
+
+	[Test]
+	public async Task Bind_ControlWithSourceGeneratedXamlThatSetsItsBindingContext_ReportsNothing()
+	{
+		// Arrange
+		var page = CreatePageWithCompanyCard("new CompanyCard()" + bindingToCompany);
+		var card = CreateCardWithSourceGeneratedXaml("__root.SetValue(global::Microsoft.Maui.Controls.BindableObject.BindingContextProperty, new CompanyViewModel());");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(page, card);
+	}
+
+	[Test]
+	public async Task Bind_ControlWithSourceGeneratedXamlThatSetsNoBindingContext_ReportsError()
+	{
+		// Arrange
+		var page = CreatePageWithCompanyCard("new CompanyCard()" + bindingWithExpectedError, pageBindingContext: "{|#1:person|}");
+		var card = CreateCardWithSourceGeneratedXaml("__root.SetValue(global::Microsoft.Maui.Controls.ContentView.ContentProperty, new Label());");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(page, card, CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+	}
+
 	[TestCase("detailsGrid.SetValue(BindableObject.BindingContextProperty, company);")]
 	[TestCase("detailsGrid.SetBinding(BindableObject.BindingContextProperty, new Binding(nameof(CompanyViewModel.Name), source: company));")]
 	public async Task Bind_ChildContextSetBetweenContentAndBindingContext_ReportsNothing(string childContextStatement)
@@ -752,6 +811,47 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
+
+	static string CreatePageWithCompanyCard(string content, string pageBindingContext = "person")
+		=> CreateSource(
+			$$"""
+			partial class CompanyCard : ContentView
+			{
+				public CompanyCard() => InitializeComponent();
+			}
+
+			class LargeCompanyCard : CompanyCard;
+
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel person)
+				{
+					BindingContext = {{pageBindingContext}};
+					Content = {{content}};
+				}
+			}
+			""");
+
+	// What MAUI's generator writes with the default SourceGen inflator. Debug builds add InitializeComponentRuntime for hot reload.
+	static string CreateCardWithSourceGeneratedXaml(string statement)
+		=> CreateOtherSource(
+			$$"""
+			partial class CompanyCard
+			{
+				private partial void InitializeComponent();
+
+				void InitializeComponentRuntime()
+				{
+					global::Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(this, typeof(CompanyCard));
+				}
+
+				private partial void InitializeComponent()
+				{
+					var __root = this;
+					{{statement}}
+				}
+			}
+			""");
 
 	static class AlignmentStandIns
 	{

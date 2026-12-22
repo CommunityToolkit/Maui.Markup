@@ -19,6 +19,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 			Type[] typesForAssembliesUnderTest =
 			[
 				typeof(Microsoft.Maui.Controls.Application), // Microsoft.Maui.Controls
+				typeof(Microsoft.Maui.Controls.Xaml.Extensions), // Microsoft.Maui.Controls.Xaml
 				typeof(Microsoft.Maui.IView), // Microsoft.Maui
 				typeof(Microsoft.Maui.Graphics.Color), // Microsoft.Maui.Graphics
 				typeof(CommunityToolkit.Maui.Markup.TypedBindingExtensions) // CommunityToolkit.Maui.Markup

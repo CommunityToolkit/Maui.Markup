@@ -998,7 +998,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return true;
 	}
 
-	/// <summary>MAUI's controls never set their own BindingContext; a type of the app's own does only if its code writes one.</summary>
+	/// <summary>MAUI's controls never set their own BindingContext; a type of the app's own does only if its code or its XAML writes one.</summary>
 	bool KeepsInheritedBindingContexts(ITypeSymbol? type)
 	{
 		for (var current = type as INamedTypeSymbol; current is not null; current = current.BaseType)
@@ -1009,7 +1009,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			}
 
 			// A compiled type from another library could set its own BindingContext, and its code can't be read here.
-			if (current.DeclaringSyntaxReferences.IsEmpty || writerCache.WritesBindingContext(current, cancellationToken))
+			if (current.DeclaringSyntaxReferences.IsEmpty || HasXamlMissingFromItsCode(current) || writerCache.WritesBindingContext(current, cancellationToken))
 			{
 				return false;
 			}
@@ -1017,6 +1017,13 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 		return false;
 	}
+
+	// With MAUI's XamlC and Runtime inflators, InitializeComponent calls LoadFromXaml, so the code never shows a BindingContext set in XAML.
+	// Only InitializeComponent counts: Debug builds with the default SourceGen inflator call LoadFromXaml too, in InitializeComponentRuntime.
+	bool HasXamlMissingFromItsCode(INamedTypeSymbol type)
+		=> type.GetMembers("InitializeComponent")
+			.SelectMany(static method => method.DeclaringSyntaxReferences)
+			.Any(reference => reference.GetSyntax(cancellationToken).DescendantNodes().OfType<IdentifierNameSyntax>().Any(static identifier => identifier.Identifier.ValueText is "LoadFromXaml"));
 
 	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
 		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
