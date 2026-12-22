@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 
-// MCTM001 reads these parameters and type parameters by name, so renaming one without updating the analyzer would silently switch the rule off.
+// MCTM001 and MCTM002 read these parameters and type parameters by name, so renaming one without updating the analyzer would silently switch them off.
 [TestFixture]
 public class TypedBindingParameterNamesTests
 {
@@ -26,7 +26,7 @@ public class TypedBindingParameterNamesTests
 		Assert.Multiple(() =>
 		{
 			Assert.That(typedBindingMethods, Is.Not.Empty);
-			Assert.That(methodsWithoutMatchingSource, Is.Empty, "MCTM001 skips a binding by its 'source' or 'parameterSource' parameter; keep the names, or update TypedBindingCall");
+			Assert.That(methodsWithoutMatchingSource, Is.Empty, "MCTM001 and MCTM002 skip a binding by its 'source' or 'parameterSource' parameter; keep the names, or update TypedBindingCall");
 		});
 	}
 
@@ -48,7 +48,7 @@ public class TypedBindingParameterNamesTests
 		Assert.Multiple(() =>
 		{
 			Assert.That(typedBindingMethods.SelectMany(static method => method.GetGenericArguments()).Select(static argument => argument.Name), Does.Contain("TBindingContext").And.Contain("TCommandBindingContext").And.Contain("TParameterBindingContext"));
-			Assert.That(unknownTypeParameterNames, Is.Empty, "MCTM001 reads the type parameters named TBindingContext, TCommandBindingContext and TParameterBindingContext");
+			Assert.That(unknownTypeParameterNames, Is.Empty, "MCTM001 and MCTM002 read the type parameters named TBindingContext, TCommandBindingContext and TParameterBindingContext");
 		});
 	}
 

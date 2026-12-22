@@ -5,14 +5,14 @@ using NUnit.Framework;
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 /// <summary>
-/// Runs the code of the MCTM001 analyzer tests in a real .NET MAUI object tree, to check the analyzer's claims:
+/// Runs the code of the MCTM001 and MCTM002 analyzer tests in a real .NET MAUI object tree, to check the analyzer's claims:
 /// each binding it reports throws at run time, and where it stays silent because the BindingContext is replaced, the binding ends up with a context of its type.
 /// </summary>
 [TestFixture]
 class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 {
-	// Deliberate mistakes: these cases check that the runtime throws where MCTM001 reports.
-#pragma warning disable MCTM001
+	// Deliberate mistakes: these cases check that the runtime throws where MCTM001 and MCTM002 report.
+#pragma warning disable MCTM001, MCTM002
 	static IEnumerable<TestCaseData> AnalyzerPositiveCases()
 	{
 		yield return Case("ObjectInitializerWithMarkupCalls", static () => new Label { BindingContext = new PersonViewModel() }.Text("Name").FontSize(12).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name));
@@ -139,7 +139,7 @@ class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		}
 	}
 
-#pragma warning restore MCTM001
+#pragma warning restore MCTM001, MCTM002
 
 	[Test]
 	public void InvokeThatSetsTheContext_LabelEndsWithTheMatchingContext()

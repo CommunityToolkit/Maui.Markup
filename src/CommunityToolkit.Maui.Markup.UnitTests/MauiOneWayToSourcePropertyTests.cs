@@ -7,7 +7,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class MauiOneWayToSourcePropertyTests : BaseMarkupTestFixture
 {
-	// MarkupSymbols lists these by name; one missing there would make MCTM001 report a binding that works.
+	// MarkupSymbols lists these by name; one missing there would make MCTM001 and MCTM002 report a binding that works.
 	static readonly string[] propertiesTheAnalyzerTreatsAsOneWayToSource =
 	[
 		"ListView.SelectedItem",
