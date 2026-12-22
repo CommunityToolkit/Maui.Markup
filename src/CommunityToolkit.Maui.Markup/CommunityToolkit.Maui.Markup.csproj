@@ -43,6 +43,7 @@
 		<PackageValidationBaselineVersion>9.0.0</PackageValidationBaselineVersion>
 		<!-- A renamed parameter breaks calls that use named arguments -->
 		<ApiCompatEnableRuleCannotChangeParameterName>true</ApiCompatEnableRuleCannotChangeParameterName>
+		<WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0022;RS0024;RS0025;RS0026;RS0027;RS0036;RS0037;RS0041;RS0050</WarningsAsErrors>
 	</PropertyGroup>
 
   <!--  Only include this PropertyGroup when running using CI/CD on Azure Pipelines or GitHub Actions-->
