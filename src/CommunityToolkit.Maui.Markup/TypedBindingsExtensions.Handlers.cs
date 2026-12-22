@@ -590,8 +590,10 @@ public static partial class TypedBindingExtensions
 				return default(TSource);
 			}
 
-			if (text.EndsWith(uiCulture.NumberFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				|| !decimal.TryParse(text, NumberStyles.Number, uiCulture, out var parsedValue)
+			var shownFormat = uiCulture.NumberFormat;
+			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
+
+			if (!TryParseTypedDecimal(text, shownFormat, typedFormat, out var parsedValue)
 				|| (parsedValue is 0 && decimal.IsNegative(parsedValue)))
 			{
 				shouldSkipNextSourceWrite = true;
@@ -600,6 +602,28 @@ public static partial class TypedBindingExtensions
 
 			return parsedValue;
 		}
+
+		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
+		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
+		{
+			parsedValue = default;
+
+			if (!DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
+			{
+				return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+					&& decimal.TryParse(text, NumberStyles.Number, shownFormat, out parsedValue);
+			}
+
+			const NumberStyles numberWithoutGroupSeparators = NumberStyles.Number & ~NumberStyles.AllowThousands;
+
+			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& (decimal.TryParse(text, numberWithoutGroupSeparators, shownFormat, out parsedValue)
+					|| decimal.TryParse(text, numberWithoutGroupSeparators, typedFormat, out parsedValue));
+		}
+
+		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)
+			=> !string.Equals(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal);
 
 		public bool ConsumeSkipRequest()
 		{

@@ -1797,6 +1797,288 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(viewModel.NullableAmount, Is.Null);
 	}
 
+	[TestCase("de-DE", "en-US", "2,75", "2.75")]
+	[TestCase("tr-TR", "en-US", "2,75", "2.75")]
+	[TestCase("az-Latn-AZ", "en-US", "2,75", "2.75")]
+	[TestCase("sv-SE", "en-US", "2,75", "2.75")]
+	[TestCase("fr-FR", "en-US", "2,75", "2.75")]
+	[TestCase("en-US", "tr-TR", "2.75", "2.75")]
+	[TestCase("en-US", "de-DE", "2.75", "2.75")]
+	[TestCase("en-US", "sv-SE", "2.75", "2.75")]
+	[TestCase("en-US", "fr-FR", "2.75", "2.75")]
+	[TestCase("en-US", "ar-SA", "2.75", "2.75")]
+	[TestCase("de-CH", "de-DE", "2.75", "2.75")]
+	[TestCase("de-DE", "de-CH", "2,75", "2.75")]
+	[TestCase("de-DE", "en-US", "-2,75", "-2.75")]
+	[TestCase("de-DE", "en-US", "-0,5", "-0.5")]
+	[TestCase("en-US", "sv-SE", "-2.75", "-2.75")]
+	public void TwoWayDecimalBindingStoresNumberTypedWithTheRegionDecimalSeparator(string cultureName, string uiCultureName, string typedText, string expectedAmount)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(decimal.Parse(expectedAmount, CultureInfo.InvariantCulture)));
+	}
+
+	[TestCase("ar-SA", "en-US")]
+	public void TwoWayDecimalBindingStoresNumberTypedWithTheArabicRegionDecimalSeparator(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		var typedText = string.Concat("2", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator, "75");
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.75m));
+	}
+
+	[TestCase("de-DE", "en-US", "2,")]
+	[TestCase("de-DE", "en-US", "2.")]
+	[TestCase("en-US", "de-DE", "2.")]
+	[TestCase("en-US", "de-DE", "2,")]
+	[TestCase("tr-TR", "en-US", "2,")]
+	[TestCase("de-DE", "en-US", "-0,")]
+	[TestCase("de-DE", "en-US", "-0")]
+	[TestCase("de-DE", "en-US", "-0,0")]
+	[TestCase("en-US", "de-DE", "-0.0")]
+	public void TwoWayDecimalBindingKeepsSourceValueForUnfinishedTextWhenRegionAndUIDecimalSeparatorsDiffer(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Amount, Is.EqualTo(2.5m));
+			Assert.That(entry.Text, Is.EqualTo(typedText));
+		});
+	}
+
+	[TestCase("de-DE", "en-US")]
+	[TestCase("en-US", "de-DE")]
+	[TestCase("tr-TR", "en-US")]
+	public void TwoWayDecimalBindingStoresEachKeyTypedWithTheRegionDecimalSeparator(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+		var regionSeparator = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = string.Empty;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.5m));
+
+		// Act
+		entry.Text += "2";
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2m));
+
+		// Act
+		entry.Text += regionSeparator;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2m));
+
+		// Act
+		entry.Text += "7";
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.7m));
+
+		// Act
+		entry.Text += "5";
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.75m));
+	}
+
+	[TestCase("de-DE", "en-US", "2,75")]
+	[TestCase("en-US", "tr-TR", "2.75")]
+	[TestCase("en-US", "de-DE", "2.75")]
+	public void TwoWayNullableDecimalBindingStoresNumberTypedWithTheRegionDecimalSeparator(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.NullableAmount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.NullableAmount, static (vm, amount) => vm.NullableAmount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.NullableAmount, Is.EqualTo(2.75m));
+
+		// Act
+		entry.Text = string.Empty;
+
+		// Assert
+		Assert.That(viewModel.NullableAmount, Is.Null);
+	}
+
+	[TestCase("en-US", "en-US")]
+	[TestCase("de-DE", "de-DE")]
+	[TestCase("tr-TR", "tr-TR")]
+	[TestCase("az-Latn-AZ", "az-Latn-AZ")]
+	[TestCase("sv-SE", "sv-SE")]
+	[TestCase("fr-FR", "fr-FR")]
+	[TestCase("de-CH", "de-CH")]
+	[TestCase("ar-SA", "ar-SA")]
+	[TestCase("de-DE", "tr-TR")]
+	[TestCase("en-GB", "en-US")]
+	public void TwoWayDecimalBindingReadsGroupSeparatorsWhenRegionAndUIDecimalSeparatorsMatch(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
+		var typedText = string.Concat("1", shownFormat.NumberGroupSeparator, "234", shownFormat.NumberDecimalSeparator, "5");
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Amount, Is.EqualTo(1234.5m));
+			Assert.That(entry.Text, Is.EqualTo(1234.5m.ToString(CultureInfo.CurrentUICulture)));
+		});
+	}
+
+	[TestCase("de-DE", "en-US", "1,000", "1")]
+	[TestCase("de-DE", "en-US", "1,234.5", "2.5")]
+	[TestCase("en-US", "de-DE", "1.234,5", "2.5")]
+	public void TwoWayDecimalBindingReadsNoGroupSeparatorsWhenRegionAndUIDecimalSeparatorsDiffer(string cultureName, string uiCultureName, string typedText, string expectedAmount)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(decimal.Parse(expectedAmount, CultureInfo.InvariantCulture)));
+	}
+
+	[TestCase("de-DE", "en-US", "2,75")]
+	[TestCase("en-US", "de-DE", "2.75")]
+	public void TwoWayDecimalBindingStoresNumberTypedWithTheRegionDecimalSeparatorAfterTheUICultureChanges(string cultureName, string newUICultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(cultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(newUICultureName);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(2.75m));
+	}
+
+	[TestCase("de-DE", "en-US", "2,75")]
+	[TestCase("en-US", "de-DE", "2.75")]
+	[TestCase("de-DE", "de-DE", "2,75")]
+	public void TwoWayFloatBindingParsesTextTypedInTheRegionCulture(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Rating = 2.5f;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Rating, static (vm, amount) => vm.Rating = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(viewModel.Rating, Is.EqualTo(2.75f));
+	}
+
 	[Test]
 	public void HandlersEntryThatSkipsALevelDoesNotThrowWhenAnIntermediateIsNull()
 	{
@@ -2614,6 +2896,12 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 			get;
 			set => SetProperty(ref field, value);
 		} = DefaultColor;
+
+		public float Rating
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
 
 		public decimal Amount
 		{
