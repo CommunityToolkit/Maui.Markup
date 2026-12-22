@@ -13,21 +13,21 @@ using Microsoft.CodeAnalysis.Simplification;
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>
-/// Offers two fixes for MCTM001: change the binding's type to the BindingContext's type, or pass an object in scope as the source to bind to.
+/// Offers two fixes for MCTM001 and MCTM002: change the binding's type to the BindingContext's type, or pass an object in scope as the source to bind to.
 /// A fix is offered only when the changed call compiles and the analyzer no longer reports it.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TypedBindingContextTypeCodeFixProvider)), Shared]
 public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 {
-	public const string ChangeBindingContextTypeEquivalenceKey = "MCTM001_ChangeBindingContextType";
-	public const string PassSourceEquivalenceKeyPrefix = "MCTM001_PassSource_";
+	public const string ChangeBindingContextTypeEquivalenceKey = "ChangeBindingContextType";
+	public const string PassSourceEquivalenceKeyPrefix = "PassSource_";
 
 	// More candidates would bury the fix that changes the type, which is the right one most often.
 	const int maximumSourceFixes = 3;
 
 	static readonly SyntaxAnnotation changedInvocationAnnotation = new(nameof(changedInvocationAnnotation));
 
-	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [TypedBindingContextTypeAnalyzer.DiagnosticId];
+	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [TypedBindingContextTypeAnalyzer.DiagnosticId, TypedBindingContextTypeAnalyzer.TemplateSubclassDiagnosticId];
 
 	public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
 

@@ -15,6 +15,7 @@ readonly record struct TypedBindingContextMismatch(TypedBindingContextUse Use, P
 public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 {
 	public const string DiagnosticId = "MCTM001";
+	public const string TemplateSubclassDiagnosticId = "MCTM002";
 	public const string TypeParameterNameProperty = "TypeParameterName";
 	public const string BindingContextTypeIdProperty = "BindingContextTypeId";
 	public const string SourceParameterNameProperty = "SourceParameterName";
@@ -26,13 +27,16 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 	static readonly LocalizableString messageFormat = new LocalizableResourceString(nameof(Resources.BindingContextTypeMessageFormat), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString description = new LocalizableResourceString(nameof(Resources.BindingContextTypeDescription), Resources.ResourceManager, typeof(Resources));
 
+	static readonly LocalizableString templateSubclassTitle = new LocalizableResourceString(nameof(Resources.TemplateSubclassTitle), Resources.ResourceManager, typeof(Resources));
+	static readonly LocalizableString templateSubclassDescription = new LocalizableResourceString(nameof(Resources.TemplateSubclassDescription), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString templateSubclassUseMessageFormat = new LocalizableResourceString(nameof(Resources.TemplateSubclassUseMessageFormat), Resources.ResourceManager, typeof(Resources));
 
 	static readonly DiagnosticDescriptor rule = new(DiagnosticId, title, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant());
 
-	// Roslyn requires the tag for what is reported when the compilation ends (RS1037), and one ID can't be shared by two analyzers (RS1019), so these are extra descriptors here.
-	static readonly DiagnosticDescriptor templateSubclassBindingRule = new(DiagnosticId, title, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
-	static readonly DiagnosticDescriptor templateSubclassUseRule = new(DiagnosticId, title, templateSubclassUseMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
+	// Roslyn requires the CompilationEnd tag here (RS1037), and editors then treat every result with the same ID as build-only.
+	// A separate ID keeps MCTM001 live.
+	static readonly DiagnosticDescriptor templateSubclassBindingRule = new(TemplateSubclassDiagnosticId, templateSubclassTitle, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: templateSubclassDescription, helpLinkUri: helpLinkUri + TemplateSubclassDiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
+	static readonly DiagnosticDescriptor templateSubclassUseRule = new(TemplateSubclassDiagnosticId, templateSubclassTitle, templateSubclassUseMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: templateSubclassDescription, helpLinkUri: helpLinkUri + TemplateSubclassDiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
 
 	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule, templateSubclassBindingRule, templateSubclassUseRule];
 
