@@ -211,6 +211,19 @@ class ElementExtensionsTests : BaseMarkupTestFixture<Label>
 		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the Text property of {typeof(UnsupportedTextView)}. If the control declares a public TextProperty, add [assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.UnsupportedTextView))] to the project that calls this method, and restart the app."));
 	}
 
+	// Without the opt-in, Markup doesn't know the property of an ILabel that isn't a Label, even to set null
+	[TestCase("Hello World")]
+	[TestCase(null)]
+	public void Text_UnregisteredLabel_NamesTheAttributeToAdd(string? text)
+	{
+		// Arrange
+		var label = new UnregisteredLabel();
+
+		// Act & Assert
+		var exception = Assert.Throws<NotSupportedException>(() => label.Text(text));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the Text property of {typeof(UnregisteredLabel)}. If the control declares a public TextProperty, add [assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.UnregisteredLabel))] to the project that calls this method, and restart the app."));
+	}
+
 	[Test]
 	public void TextColor_MauiControl_DoesNotAskToOptItIn()
 	{

@@ -129,7 +129,7 @@ class MarkupPropertyRegistryTests : BaseMarkupTestFixture
 		// Act & Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.Throws<InvalidCastException>(() => control.Text("AB"));
+			Assert.Throws<NotSupportedException>(() => control.Text("AB"));
 			Assert.Throws<NotSupportedException>(() => control.TextColor(Colors.Red));
 			Assert.Throws<NotSupportedException>(() => control.FontSize(12));
 		}
@@ -271,7 +271,7 @@ class MarkupPropertyRegistryTests : BaseMarkupTestFixture
 	}
 }
 
-// An ILabel like AvatarView, which the setters treat as a Label unless its properties are registered.
+// An ILabel like AvatarView, which is not a Label, so the setters only find its properties once it is opted in.
 // Not nested, because the text-alignment generator can't name a nested class.
 class UnregisteredLabel : View, ILabel
 {

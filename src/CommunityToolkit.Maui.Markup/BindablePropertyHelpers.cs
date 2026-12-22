@@ -64,6 +64,15 @@ static class BindablePropertyHelpers
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.FontAttributes) ?? throw CreateUnsupportedException(bindable, "FontAttributes")
 	};
 
+	public static BindableProperty GetTextProperty(BindableObject bindable) => bindable switch
+	{
+		Button => Button.TextProperty,
+		InputView => InputView.TextProperty,
+		Label => Label.TextProperty,
+		MenuItem => MenuItem.TextProperty,
+		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Text) ?? throw CreateUnsupportedException(bindable, "Text")
+	};
+
 	public static BindableProperty GetTextColorProperty(BindableObject bindable) => bindable switch
 	{
 		Button => Button.TextColorProperty,
@@ -117,10 +126,9 @@ static class BindablePropertyHelpers
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.PlaceholderColor) ?? throw CreateUnsupportedException(bindable, "PlaceholderColor")
 	};
 
-	static NotSupportedException CreateUnsupportedException(BindableObject bindable, string propertyName) => CreateUnsupportedException(bindable.GetType(), propertyName);
-
-	public static NotSupportedException CreateUnsupportedException(Type controlType, string propertyName)
+	static NotSupportedException CreateUnsupportedException(BindableObject bindable, string propertyName)
 	{
+		var controlType = bindable.GetType();
 		var message = $"Markup's setters don't know the {propertyName} property of {controlType}.";
 
 		// An app can't opt in MAUI's own controls

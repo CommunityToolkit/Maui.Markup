@@ -11,6 +11,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 	const string getFontFamilyProperty = "GetFontFamilyProperty";
 	const string getFontSizeProperty = "GetFontSizeProperty";
 	const string getFontAttributesProperty = "GetFontAttributesProperty";
+	const string getTextProperty = "GetTextProperty";
 	const string getTextColorProperty = "GetTextColorProperty";
 	const string getImageSourceProperty = "GetImageSourceProperty";
 	const string getImageAspectProperty = "GetImageAspectProperty";
@@ -76,6 +77,14 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getTextColorProperty, "SwipeItem", static () => new SwipeItem(), SwipeItem.TextColorProperty),
 		new(getTextColorProperty, "TimePicker", static () => new TimePicker(), TimePicker.TextColorProperty),
 
+		new(getTextProperty, "Button", static () => new Button(), Button.TextProperty),
+		new(getTextProperty, "Editor", static () => new Editor(), Editor.TextProperty),
+		new(getTextProperty, "Entry", static () => new Entry(), Entry.TextProperty),
+		new(getTextProperty, "SearchBar", static () => new SearchBar(), SearchBar.TextProperty),
+		new(getTextProperty, "Label", static () => new Label(), Label.TextProperty),
+		new(getTextProperty, "MenuItem", static () => new MenuItem(), MenuItem.TextProperty),
+		new(getTextProperty, "SwipeItem", static () => new SwipeItem(), MenuItem.TextProperty),
+
 		new(getImageSourceProperty, "Image", static () => new Image(), Image.SourceProperty),
 		new(getImageSourceProperty, "ImageButton", static () => new ImageButton(), ImageButton.SourceProperty),
 
@@ -100,6 +109,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getFontFamilyProperty, "FontFamily"),
 		new(getFontSizeProperty, "FontSize"),
 		new(getFontAttributesProperty, "FontAttributes"),
+		new(getTextProperty, "Text"),
 		new(getTextColorProperty, "TextColor"),
 		new(getImageSourceProperty, "Source"),
 		new(getImageAspectProperty, "Aspect"),

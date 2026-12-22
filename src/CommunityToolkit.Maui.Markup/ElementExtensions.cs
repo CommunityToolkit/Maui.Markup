@@ -1,6 +1,4 @@
-﻿using CommunityToolkit.Maui.Markup.SourceGenerators;
-
-namespace CommunityToolkit.Maui.Markup;
+﻿namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>
 /// Extension Methods for Elements
@@ -174,60 +172,7 @@ public static class ElementExtensions
 	/// <returns>Element with updated text</returns>
 	public static TBindable Text<TBindable>(this TBindable bindable, string? text) where TBindable : BindableObject, IText
 	{
-		switch (bindable)
-		{
-			case Label:
-				bindable.SetValue(Label.TextProperty, text);
-				break;
-
-			case Button:
-				bindable.SetValue(Button.TextProperty, text);
-				break;
-
-			case MenuItem:
-				bindable.SetValue(MenuItem.TextProperty, text);
-				break;
-
-			case Editor:
-				bindable.SetValue(Editor.TextProperty, text);
-				break;
-
-			case Entry:
-				bindable.SetValue(Entry.TextProperty, text);
-				break;
-
-			case SearchBar:
-				bindable.SetValue(SearchBar.TextProperty, text);
-				break;
-
-			// Before the interfaces, because a control such as CommunityToolkit.Maui's AvatarView is an ILabel with its own property
-			case BindableObject when MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Text) is BindableProperty registeredProperty:
-				bindable.SetValue(registeredProperty, text);
-				break;
-
-			case ILabel:
-				bindable.SetValue(Label.TextProperty, text);
-				break;
-
-			case IButton:
-				bindable.SetValue(Button.TextProperty, text);
-				break;
-
-			case IEditor:
-				bindable.SetValue(Editor.TextProperty, text);
-				break;
-
-			case IEntry:
-				bindable.SetValue(Entry.TextProperty, text);
-				break;
-
-			case ISearchBar:
-				bindable.SetValue(SearchBar.TextProperty, text);
-				break;
-
-			default:
-				throw BindablePropertyHelpers.CreateUnsupportedException(bindable?.GetType() ?? typeof(TBindable), "Text");
-		}
+		bindable.SetValue(BindablePropertyHelpers.GetTextProperty(bindable), text);
 
 		return bindable;
 	}
