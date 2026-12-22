@@ -2,7 +2,7 @@
 schema: "1"
 process: "publish-a-release"
 skill-version: "1.0.0"
-updated: "2026-12-18"
+updated: "2026-12-22"
 ---
 
 # Release profile: CommunityToolkit/Maui.Markup
@@ -28,7 +28,7 @@ Shared build files that count for the package: `Directory.Build.props`, `Directo
 
 ## Classification evidence
 
-- ApiCompat on the single `net11.0` target framework against nuget.org. It is not in CI; run it by hand each round.
+- ApiCompat on the single `net11.0` target framework against the last release on nuget.org: CI's `dotnet pack` runs it (package validation, parameter names included), so a break fails the build. An intended break needs an entry in `src/CommunityToolkit.Maui.Markup/CompatibilitySuppressions.xml` (`dotnet pack -p:ApiCompatGenerateSuppressionFile=true`). New and removed public API is in `PublicAPI.Unshipped.txt`.
 - Dependency diff of the nuspec (`Microsoft.Maui.Controls` floor) and the Roslyn minimum for the source generator.
 - Known item for the next release: `main` has `MauiPackageVersion` 11.0.20, while the published 9.0.0 nuspec depends on `Microsoft.Maui.Controls` 11.0.0. The next release raises the MAUI floor. That is a Setup break: apps from the template pin the older version and fail restore with NU1605. Write a Setup bullet with the exact `PackageReference`.
 - The `MauiCommunityToolkitPackageVersion` dependency is used only by the sample and tests, so it does not gate a Markup release. Check that a pending Dependabot bump for it has merged anyway.
@@ -72,6 +72,7 @@ Shared build files that count for the package: `Directory.Build.props`, `Directo
 - The tag build signs the package, then the `release` job waits at the `nuget-release-gate` environment. Approver: Gerald Versluis (@jfversluis) approves the NuGet publish at the gate and merges the docs PR. Order: create the release; mark the docs PR ready and post closing comments (if there is a docs PR); then tag him on the discussion once the run is `waiting`.
 - Coverage celebration on every release, on the release discussion, in CommunityToolkit.Maui's layout: the top comment with the package, a reply with the analyzer, code fixes and source generator, then the final reply with the scale line and "How this report is made". The source is the `code-coverage-report` artifact (`summary.md`) of the `Build` run at the target. Markup#553 (open on 2026-12-18) adds that artifact; before it merges, CI writes coverage only to the job summary.
 - After approval: check nuget.org versions and dependencies, and build a new-template app with the published package.
+- Once the package is on nuget.org, run `pwsh build/Update-PublicApi.ps1 -ShippedVersion <X.Y.Z>`, delete `CompatibilitySuppressions.xml` if there is one (a leftover entry fails the next pack), and merge the result. Without this step, a method from that release still counts as new: it could be removed later with every check green, and apps would fail with `MissingMethodException`. Before the package is on nuget.org, restore fails with NU1102.
 - After the docs merge: check the Learn pages are live and the notes' links resolve.
 - Watch new issues that mention the new version for a few days. For a major, list open PRs labeled `breaking change`.
 
