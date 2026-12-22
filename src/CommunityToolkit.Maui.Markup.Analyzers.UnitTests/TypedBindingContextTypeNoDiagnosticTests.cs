@@ -64,6 +64,7 @@ public class TypedBindingContextTypeNoDiagnosticTests
 	[TestCase("storiesView = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate }; Content = storiesView;", TestName = "Bind_ItemsViewAssignedToAFieldBeforeItBecomesTheContent_ReportsNothing")]
 	[TestCase("CollectionView stories; stories = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate }; Content = stories; stories.ItemsSource = new List<StoryModel>();", TestName = "Bind_ItemsViewAssignedToADeclaredLocal_ReportsNothing")]
 	[TestCase("StoriesView = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate }; Content = StoriesView;", TestName = "Bind_ItemsViewAssignedToAnAppProperty_ReportsNothing")]
+	[TestCase("Content = new StoriesCard { StoriesView = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate } };", TestName = "Bind_ItemsViewSetToAnAppPropertyInAnObjectInitializer_ReportsNothing")]
 	public async Task Bind_ItemsViewThatCanGetOtherItemsLater_ReportsNothing(string statements)
 	{
 		// Arrange
@@ -81,6 +82,11 @@ public class TypedBindingContextTypeNoDiagnosticTests
 				public CollectionView? StoriesView { get; set; }
 
 				public void Show(List<StoryModel> stories) => storiesView.ItemsSource = stories;
+			}
+
+			class StoriesCard : ContentView
+			{
+				public CollectionView? StoriesView { get; set; }
 			}
 			""";
 
