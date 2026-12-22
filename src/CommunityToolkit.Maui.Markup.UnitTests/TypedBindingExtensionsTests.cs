@@ -2079,6 +2079,104 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(viewModel.Rating, Is.EqualTo(2.75f));
 	}
 
+	[TestCase("de-DE", "en-US", "2,75", "2.75")]
+	[TestCase("en-US", "de-DE", "2.75", "2.75")]
+	[TestCase("en-US", "sv-SE", "-2.75", "-2.75")]
+	[TestCase("de-DE", "en-US", "2,70", "2.7")]
+	public void TwoWayDecimalBindingKeepsTheTypedTextWhenRegionAndUIDecimalSeparatorsDiffer(string cultureName, string uiCultureName, string typedText, string expectedAmount)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Amount, Is.EqualTo(decimal.Parse(expectedAmount, CultureInfo.InvariantCulture)));
+			Assert.That(entry.Text, Is.EqualTo(typedText));
+		});
+
+		// Act
+		viewModel.Amount = 3.5m;
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo(3.5m.ToString(CultureInfo.CurrentUICulture)));
+	}
+
+	[TestCase("de-DE", "en-US", "2,75")]
+	public void TwoWayNullableDecimalBindingKeepsTheTypedTextWhenRegionAndUIDecimalSeparatorsDiffer(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.NullableAmount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.NullableAmount, static (vm, amount) => vm.NullableAmount = amount);
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.NullableAmount, Is.EqualTo(2.75m));
+			Assert.That(entry.Text, Is.EqualTo(typedText));
+		});
+	}
+
+	[TestCase("en-US", "sv-SE")]
+	public void TwoWayDecimalBindingStoresEachKeyOfANegativeNumberWhenTheUICultureUsesAnotherMinusSign(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		entry.Text = string.Empty;
+
+		// Act
+		entry.Text += "-";
+		entry.Text += "2";
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(-2m));
+
+		// Act
+		entry.Text += ".";
+		entry.Text += "7";
+		entry.Text += "5";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Amount, Is.EqualTo(-2.75m));
+			Assert.That(entry.Text, Is.EqualTo("-2.75"));
+		});
+	}
+
 	[Test]
 	public void HandlersEntryThatSkipsALevelDoesNotThrowWhenAnIntermediateIsNull()
 	{

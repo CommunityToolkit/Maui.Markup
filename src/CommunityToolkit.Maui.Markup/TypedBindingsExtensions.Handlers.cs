@@ -515,6 +515,10 @@ public static partial class TypedBindingExtensions
 		bool hasLastTargetValue;
 		bool shouldSkipNextSourceWrite;
 
+		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
+		string? lastTypedDecimalText;
+		decimal lastTypedDecimalValue;
+
 		// Earlier releases showed FallbackValue for UnsetValue, and formatted TargetNullValue, on bindings that write back; MAUI does neither.
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
@@ -525,6 +529,15 @@ public static partial class TypedBindingExtensions
 			}
 
 			convertedValue ??= targetNullValue;
+
+			if (lastTypedDecimalText is string typedText && value is decimal shownValue && shownValue == lastTypedDecimalValue)
+			{
+				convertedValue = typedText;
+			}
+			else
+			{
+				lastTypedDecimalText = null;
+			}
 
 			lastTargetValue = ApplyStringFormat(convertedValue);
 			hasLastTargetValue = true;
@@ -537,6 +550,7 @@ public static partial class TypedBindingExtensions
 		{
 			shouldSkipNextSourceWrite = IsLastTargetValue(value);
 			ClearLastTargetValue();
+			lastTypedDecimalText = null;
 			if (shouldSkipNextSourceWrite)
 			{
 				return default(TSource);
@@ -598,6 +612,12 @@ public static partial class TypedBindingExtensions
 			{
 				shouldSkipNextSourceWrite = true;
 				return default(TSource);
+			}
+
+			if (DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
+			{
+				lastTypedDecimalText = text;
+				lastTypedDecimalValue = parsedValue;
 			}
 
 			return parsedValue;
