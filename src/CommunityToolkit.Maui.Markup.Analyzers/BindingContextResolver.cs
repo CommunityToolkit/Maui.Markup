@@ -271,6 +271,9 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		=> semanticModel.GetDeclaredSymbol(typeDeclaration, cancellationToken)?.InstanceConstructors
 			.FirstOrDefault(constructor => constructor.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax(cancellationToken) == typeDeclaration));
 
+	bool IsControlsProperty(ExpressionSyntax propertyReference)
+		=> semanticModel.GetSymbolInfo(propertyReference, cancellationToken).Symbol is IPropertySymbol property && symbols.IsControlsType(property.ContainingType);
+
 	bool IsChildContentProperty(ExpressionSyntax propertyReference)
 		=> semanticModel.GetSymbolInfo(propertyReference, cancellationToken).Symbol is IPropertySymbol property && symbols.IsChildContentProperty(property);
 
@@ -787,6 +790,9 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			{
 				switch ((member.Left as IdentifierNameSyntax)?.Identifier.ValueText)
 				{
+					// An app's own control, such as a calendar, can wrap each item before it hands it to the template.
+					case "ItemsSource" or "ItemTemplate" when !IsControlsProperty(member.Left):
+						return false;
 					case "ItemTemplate":
 						templateCount++;
 						break;

@@ -321,6 +321,63 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		await VerifyAnalyzerAsync(CreateSource(storiesPage), CreateOtherSource(commentsPage));
 	}
 
+	[TestCase("class CommentCards : FlexLayout { public List<StoryModel> ItemsSource { set => BindableLayout.SetItemsSource(this, value.Select(static story => new CommentModel { Text = story.Title }).ToList()); } public DataTemplate ItemTemplate { set => BindableLayout.SetItemTemplate(this, value); } }", TestName = "Bind_AppLayoutThatWrapsItsItems_ReportsNothing")]
+	[TestCase("class CommentCards : CollectionView { public new List<StoryModel> ItemsSource { set => base.ItemsSource = value.Select(static story => new CommentModel { Text = story.Title }).ToList(); } }", TestName = "Bind_AppCollectionViewThatWrapsItsItems_ReportsNothing")]
+	public async Task Bind_AppControlWithItsOwnItemsSource_ReportsNothing(string commentCards)
+	{
+		// Arrange
+		const string template = "class CommentTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text));";
+		var page = $"class NewsPage : ContentPage {{ public NewsPage(List<StoryModel> stories) {{ Content = new CommentCards {{ ItemTemplate = new CommentTemplate(), ItemsSource = stories }}; }} }} {commentCards}";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page));
+	}
+
+	[Test]
+	public async Task Bind_AppLayoutThatPlacesItsItemTemplateInAnotherView_ReportsNothing()
+	{
+		// Arrange
+		const string template = "class CommentTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text));";
+		const string page =
+			"""
+			class NewsPage : ContentPage
+			{
+				public NewsPage(List<StoryModel> stories)
+				{
+					Content = new CommentCards { ItemTemplate = new CommentTemplate() }.ItemsSource(stories);
+				}
+			}
+
+			class CommentCards : FlexLayout
+			{
+				public DataTemplate ItemTemplate
+				{
+					set => BindableLayout.SetItemTemplate(this, new DataTemplate(() => new ContentView
+					{
+						BindingContext = new CommentModel(),
+						Content = (View)value.CreateContent()
+					}));
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page));
+	}
+
+	[Test]
+	public async Task Bind_AppCollectionViewThatInheritsItsItemsSource_ReportsBindingThatCannotTakeTheItems()
+	{
+		// Arrange
+		const string page = "class NewsPage : ContentPage { public NewsPage(List<StoryModel> stories) { Content = new StoriesView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }; } } class StoriesView : CollectionView { public StoriesView() => ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem; }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(
+			CreateSource(commentTemplate),
+			CreateOtherSource(page),
+			CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", "an item of the ItemsSource of the StoriesView that uses StoryDataTemplate in NewsPage"));
+	}
+
 	[Test]
 	public async Task Bind_TemplateSubclassForADerivedItemTypeOfTheItems_ReportsNothing()
 	{

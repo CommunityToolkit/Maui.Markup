@@ -207,6 +207,35 @@ public class TypedBindingContextTypeNoDiagnosticTests
 	}
 
 	[Test]
+	public async Task Bind_AppLayoutWithItsOwnItemsSourceThatWrapsItsItems_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				public Views(List<StoryModel> stories)
+				{
+					Content = new CommentCards
+					{
+						ItemsSource = stories,
+						ItemTemplate = new DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))
+					};
+				}
+			}
+
+			class CommentCards : FlexLayout
+			{
+				public List<StoryModel> ItemsSource { set => BindableLayout.SetItemsSource(this, value.Select(static story => new CommentModel { Text = story.Title }).ToList()); }
+				public DataTemplate ItemTemplate { set => BindableLayout.SetItemTemplate(this, value); }
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
 	public async Task Bind_GroupHeaderTemplateAndGroupedItems_ReportsNothing()
 	{
 		// Arrange
