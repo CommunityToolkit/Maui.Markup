@@ -73,6 +73,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getTextColorProperty, "RadioButton", static () => new RadioButton(), RadioButton.TextColorProperty),
 		new(getTextColorProperty, "SearchHandler", static () => new SearchHandler(), SearchHandler.TextColorProperty),
 		new(getTextColorProperty, "Span", static () => new Span(), Span.TextColorProperty),
+		new(getTextColorProperty, "SwipeItem", static () => new SwipeItem(), SwipeItem.TextColorProperty),
 		new(getTextColorProperty, "TimePicker", static () => new TimePicker(), TimePicker.TextColorProperty),
 
 		new(getImageSourceProperty, "Image", static () => new Image(), Image.SourceProperty),

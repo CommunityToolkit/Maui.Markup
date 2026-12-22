@@ -149,6 +149,8 @@ The source generator that runs only on Markup's own build and is never packed. I
 
 The analyzer for MCTM001 and MCTM002, and their code fixes. Both are build errors for a typed `Bind`, `BindCommand`, `BindTapGesture` or `BindSwipeGesture` whose BindingContext the code proves can never be the type the binding takes, because the binding throws `InvalidOperationException` at run time. The analyzer reports only what the code proves; in doubt it stays silent. MCTM002 checks a `DataTemplate` subclass against the items of each place that uses it when the compilation ends, because the two are usually in different files. Its descriptors carry the `CompilationEnd` tag, and Roslyn lists a tagged ID as build-only for editors, so it has its own ID. The analyzer runs in the developer's build, so its messages and fixes must be culture-invariant. It reads the typed overloads' `getter`, `source`, `parameterGetter` and `parameterSource` parameters and their `TBindingContext`, `TCommandBindingContext` and `TParameterBindingContext` type parameters by name: keep them, or update the analyzer. Tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests`.
 
+MCTM003 is a warning for a call to a Markup method that sets a property the control hides with `new`. `MarkupMethodProperties` lists the methods that aren't named after the one property they set. When you add such a method, add its line there: `FindSetProperties_EveryMarkupMethodOnEveryMauiType_FindsWhatTheMethodSets` fails until you do.
+
 ### CommunityToolkit.Maui.Markup.UnitTests
 
 NUnit tests for the library and the source generators' output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.

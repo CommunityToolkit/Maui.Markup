@@ -1,0 +1,86 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers;
+
+/// <summary>Knows which properties of its receiver a Markup method sets.</summary>
+static class MarkupMethodProperties
+{
+	/// <returns>The properties, as original definitions, or none for a method that sets something else, such as an attached property.</returns>
+	public static ImmutableArray<IPropertySymbol> FindSetProperties(IMethodSymbol method, INamedTypeSymbol receiverType, MarkupSymbols symbols)
+	{
+		var receiverParameterType = (method.ReducedFrom ?? method).OriginalDefinition.Parameters[0].Type;
+		var constraintTypes = receiverParameterType is ITypeParameterSymbol typeParameter ? typeParameter.ConstraintTypes : [receiverParameterType];
+		if (constraintTypes.FirstOrDefault(static type => type.TypeKind is TypeKind.Class) is not ITypeSymbol constraintClass)
+		{
+			return [];
+		}
+
+		var isForInterface = constraintTypes.Any(static type => type.TypeKind is TypeKind.Interface);
+		var properties = FindProperties(GetPropertyNames(method, symbols));
+
+		// Size sets WidthRequest and HeightRequest on a VisualElement, but Size on a FontImageSource
+		return properties.IsEmpty ? FindProperties([method.Name]) : properties;
+
+		ImmutableArray<IPropertySymbol> FindProperties(ImmutableArray<string> names)
+			=> [.. names.Select(name => FindProperty(constraintClass, name) ?? (isForInterface ? FindLookedUpProperty(name) : null)).OfType<IPropertySymbol>()];
+
+		// A method for an interface, such as ITextStyle, sets the property of MAUI's class, or else the one that the control registered
+		IPropertySymbol? FindLookedUpProperty(string name) => FindProperty(FindMauiType(receiverType, symbols), name) ?? symbols.FindRegisteredProperty(receiverType, name);
+	}
+
+	// Only the methods that aren't named after the one property they set. A test runs every Markup method and fails when one is missing here.
+	static ImmutableArray<string> GetPropertyNames(IMethodSymbol method, MarkupSymbols symbols) => (method.Name, GetValueCount(method)) switch
+	{
+		(string name, 2) when name.EndsWith("Command", StringComparison.Ordinal) => [name, name + "Parameter"],
+		_ when symbols.IsGeneratedForApp(method) => [method.Name],
+		("Height", 1) => ["HeightRequest"],
+		("Width", 1) => ["WidthRequest"],
+		("Size", 1 or 2) => ["WidthRequest", "HeightRequest"],
+		("MinHeight", 1) => ["MinimumHeightRequest"],
+		("MinWidth", 1) => ["MinimumWidthRequest"],
+		("MinSize", 1 or 2) => ["MinimumWidthRequest", "MinimumHeightRequest"],
+		("Anchor", 2) => ["AnchorX", "AnchorY"],
+		("Scale", 1 or 2) => ["ScaleX", "ScaleY"],
+		("Margins", 4) => ["Margin"],
+		("Paddings", 4) => ["Padding"],
+		("Text", 2) => ["Text", "TextColor"],
+		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
+		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
+		("Bold" or "Italic", 0) => ["FontAttributes"],
+		("ScrollBarVisibility", 1) => ["HorizontalScrollBarVisibility", "VerticalScrollBarVisibility"],
+		("Center" or "Fill", 0) => ["HorizontalOptions", "VerticalOptions"],
+		("Start" or "CenterHorizontal" or "FillHorizontal" or "End" or "Left" or "Right", 0) => ["HorizontalOptions"],
+		("Top" or "CenterVertical" or "FillVertical" or "Bottom", 0) => ["VerticalOptions"],
+		("TextCenter", 0) => ["HorizontalTextAlignment", "VerticalTextAlignment"],
+		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
+		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
+		_ => [method.Name]
+	};
+
+	static int GetValueCount(IMethodSymbol method) => method.ReducedFrom is null ? method.Parameters.Length - 1 : method.Parameters.Length;
+
+	static INamedTypeSymbol? FindMauiType(INamedTypeSymbol type, MarkupSymbols symbols)
+	{
+		var current = type;
+		while (current is not null && !symbols.IsControlsType(current))
+		{
+			current = current.BaseType;
+		}
+
+		return current;
+	}
+
+	static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
+	{
+		for (var current = type; current is not null; current = current.BaseType)
+		{
+			if (current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(static property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsOverride: false }) is IPropertySymbol property)
+			{
+				return property.OriginalDefinition;
+			}
+		}
+
+		return null;
+	}
+}

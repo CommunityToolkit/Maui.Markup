@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests" />
+    <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.Analyzers.UnitTests" />
   </ItemGroup>
 
 </Project>

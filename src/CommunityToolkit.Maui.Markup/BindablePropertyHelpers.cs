@@ -75,6 +75,7 @@ static class BindablePropertyHelpers
 		RadioButton => RadioButton.TextColorProperty,
 		SearchHandler => SearchHandler.TextColorProperty,
 		Span => Span.TextColorProperty,
+		SwipeItem => SwipeItem.TextColorProperty,
 		TimePicker => TimePicker.TextColorProperty,
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.TextColor) ?? throw CreateUnsupportedException(bindable, "TextColor")
 	};

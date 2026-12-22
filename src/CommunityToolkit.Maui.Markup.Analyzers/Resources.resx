@@ -51,4 +51,19 @@
   <data name="BindingContextTypeTitle" xml:space="preserve">
     <value>Typed binding's BindingContext can never be the getter's type</value>
   </data>
+  <data name="HiddenPropertyAdviceAssign" xml:space="preserve">
+    <value>Set the property directly</value>
+  </data>
+  <data name="HiddenPropertyAdviceSet" xml:space="preserve">
+    <value>Use .Set({0}.{1}, value)</value>
+  </data>
+  <data name="HiddenPropertyDescription" xml:space="preserve">
+    <value>A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value.</value>
+  </data>
+  <data name="HiddenPropertyMessageFormat" xml:space="preserve">
+    <value>Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}.</value>
+  </data>
+  <data name="HiddenPropertyTitle" xml:space="preserve">
+    <value>Markup method sets a property that the control hides</value>
+  </data>
 </root>

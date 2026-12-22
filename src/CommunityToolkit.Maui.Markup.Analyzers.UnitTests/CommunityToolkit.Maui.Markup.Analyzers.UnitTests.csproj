@@ -27,8 +27,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Microsoft.Maui.Dispatching" />
+    <Compile Include="..\CommunityToolkit.Maui.Markup.UnitTests\Mocks\MockDispatcherProvider.cs" Link="Mocks\MockDispatcherProvider.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CommunityToolkit.Maui.Markup\CommunityToolkit.Maui.Markup.csproj" />
     <ProjectReference Include="..\CommunityToolkit.Maui.Markup.Analyzers.CodeFixes\CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.csproj" />
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\CommunityToolkit.Maui.Markup.SourceGenerators.csproj" />
   </ItemGroup>
 
 </Project>

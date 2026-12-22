@@ -176,5 +176,50 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the property directly
+        /// </summary>
+        internal static string HiddenPropertyAdviceAssign {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceAssign", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use .Set({0}.{1}, value)
+        /// </summary>
+        internal static string HiddenPropertyAdviceSet {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceSet", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value.
+        /// </summary>
+        internal static string HiddenPropertyDescription {
+            get {
+                return ResourceManager.GetString("HiddenPropertyDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}.
+        /// </summary>
+        internal static string HiddenPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("HiddenPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup method sets a property that the control hides
+        /// </summary>
+        internal static string HiddenPropertyTitle {
+            get {
+                return ResourceManager.GetString("HiddenPropertyTitle", resourceCulture);
+            }
+        }
     }
 }
