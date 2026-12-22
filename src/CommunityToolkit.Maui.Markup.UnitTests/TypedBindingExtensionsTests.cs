@@ -2788,6 +2788,102 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void HasValueGetter_SetsFalseWhileTheNullableIsNull()
+	{
+		// Arrange
+		var viewModel = new ViewModel { Age = null };
+		var button = new Button { BindingContext = viewModel };
+
+		// Act
+		button.Bind(Button.IsEnabledProperty, static (ViewModel vm) => vm.Age.HasValue);
+
+		// Assert
+		Assert.That(button.IsEnabled, Is.False);
+
+		// Act
+		viewModel.Age = 5;
+
+		// Assert
+		Assert.That(button.IsEnabled, Is.True);
+
+		// Act
+		viewModel.Age = null;
+
+		// Assert
+		Assert.That(button.IsEnabled, Is.False);
+	}
+
+	[Test]
+	public void HasValueGetterWithValueConverter_ConvertsFalseWhileTheNullableIsNull()
+	{
+		// Arrange
+		var label = new Label { BindingContext = new ViewModel { Age = null } };
+		var converter = new FuncConverter<bool, string>(static hasAge => hasAge ? "known" : "unknown");
+
+		// Act
+		label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Age.HasValue, converter: converter, fallbackValue: "fallback");
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("unknown"));
+	}
+
+	[Test]
+	public void NestedHasValueGetter_ShowsFallbackOnlyWhileTheOwnerOfTheNullableIsNull()
+	{
+		// Arrange
+		var nestedViewModel = new NestedViewModel();
+		var label = new Label { BindingContext = nestedViewModel };
+
+		// Act
+		var firstChanceNullReferenceExceptionCount = CountFirstChanceNullReferenceExceptions(() =>
+			label.Bind(Label.TextProperty, static (NestedViewModel vm) => vm.Model!.Age.HasValue, convert: static (bool hasAge) => hasAge ? "known" : "unknown", fallbackValue: "fallback"));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstChanceNullReferenceExceptionCount, Is.Zero);
+			Assert.That(label.Text, Is.EqualTo("fallback"));
+		});
+
+		// Act
+		nestedViewModel.Model = new NestedViewModel { Age = null };
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("unknown"));
+
+		// Act
+		nestedViewModel.Model.Age = 5;
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("known"));
+	}
+
+	[Test]
+	public void NullableValueGetter_ShowsFallbackWithoutFirstChanceInvalidOperationExceptionWhileTheNullableIsNull()
+	{
+		// Arrange
+		var viewModel = new ViewModel { Age = null };
+		var label = new Label { BindingContext = viewModel };
+
+		// Act
+		var firstChanceInvalidOperationExceptionCount = CountFirstChanceExceptions<InvalidOperationException>(() =>
+			label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Age!.Value, convert: static (int age) => $"{age} years", fallbackValue: "fallback"));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstChanceInvalidOperationExceptionCount, Is.Zero);
+			Assert.That(label.Text, Is.EqualTo("fallback"));
+		});
+
+		// Act
+		viewModel.Age = 5;
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("5 years"));
+	}
+
+	[Test]
 	public void SecondOneWayBindReplacesTwoWayBindingWithSetter()
 	{
 		// Arrange
@@ -2973,26 +3069,28 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(entry.Text, Is.EqualTo("0.5"));
 	}
 
-	static int CountFirstChanceNullReferenceExceptions(Action bind)
+	static int CountFirstChanceNullReferenceExceptions(Action bind) => CountFirstChanceExceptions<NullReferenceException>(bind);
+
+	static int CountFirstChanceExceptions<TException>(Action bind) where TException : Exception
 	{
 		var exceptionCount = 0;
 		var testThreadId = Environment.CurrentManagedThreadId;
-		void countNullReferenceExceptions(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs eventArgs)
+		void countExceptions(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs eventArgs)
 		{
-			if (eventArgs.Exception is NullReferenceException && Environment.CurrentManagedThreadId == testThreadId)
+			if (eventArgs.Exception is TException && Environment.CurrentManagedThreadId == testThreadId)
 			{
 				exceptionCount++;
 			}
 		}
 
-		AppDomain.CurrentDomain.FirstChanceException += countNullReferenceExceptions;
+		AppDomain.CurrentDomain.FirstChanceException += countExceptions;
 		try
 		{
 			bind();
 		}
 		finally
 		{
-			AppDomain.CurrentDomain.FirstChanceException -= countNullReferenceExceptions;
+			AppDomain.CurrentDomain.FirstChanceException -= countExceptions;
 		}
 
 		return exceptionCount;

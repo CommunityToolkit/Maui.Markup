@@ -208,7 +208,7 @@ public static partial class TypedBindingExtensions
 	{
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
-		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(handlers);
+		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(getter, handlers);
 		var converter = CreateTypedBindingFuncConverter(convert, convertBack);
 
 		return SetTypedBinding(
@@ -247,7 +247,7 @@ public static partial class TypedBindingExtensions
 	{
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
-		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(handlers);
+		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(getter, handlers);
 
 		return SetTypedBinding(
 			bindable,

@@ -60,14 +60,21 @@ static class ExpressionPathHelpers
 	}
 
 	// An expression getter can't use ?., so without this check a null owner throws a NullReferenceException that MAUI catches on every apply.
-	public static Func<TBindingContext, bool>? CreateHasEveryNestedOwner<TBindingContext>((Func<TBindingContext, object?>, string)[]? handlers)
+	public static Func<TBindingContext, bool>? CreateHasEveryNestedOwner<TBindingContext, TSource>(Expression<Func<TBindingContext, TSource>> getter, (Func<TBindingContext, object?>, string)[]? handlers)
 	{
-		if (handlers is null || handlers.Length < 2)
+		if (handlers is null)
 		{
 			return null;
 		}
 
-		var nestedOwnerGetters = handlers[1..].Select(static handler => handler.Item1).ToArray();
+		// HasValue of a null Nullable<T> is false, so its owner may be null.
+		var handlersWithRequiredOwner = IsNullableHasValue(getter.Body) ? handlers[..^1] : handlers;
+		if (handlersWithRequiredOwner.Length < 2)
+		{
+			return null;
+		}
+
+		var nestedOwnerGetters = handlersWithRequiredOwner[1..].Select(static handler => handler.Item1).ToArray();
 		return bindingContext =>
 		{
 			foreach (var getNestedOwner in nestedOwnerGetters)
@@ -106,6 +113,10 @@ static class ExpressionPathHelpers
 	// so a nested owner getter only runs after every owner before it returned an object.
 	static Func<TBindingContext, object?> CompileOwnerGetter<TBindingContext>(Expression ownerExpression, ParameterExpression parameterExpression)
 		=> Expression.Lambda<Func<TBindingContext, object?>>(Expression.Convert(ownerExpression, typeof(object)), parameterExpression).Compile(preferInterpretation: true);
+
+	static bool IsNullableHasValue(Expression getterBody)
+		=> UnwrapConvertExpression(getterBody) is MemberExpression { Member.Name: nameof(Nullable<int>.HasValue), Expression: Expression owner }
+			&& Nullable.GetUnderlyingType(owner.Type) is not null;
 
 	static Expression? UnwrapConvertExpression(Expression? expression)
 	{
