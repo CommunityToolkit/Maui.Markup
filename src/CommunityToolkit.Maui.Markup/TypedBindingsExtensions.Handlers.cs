@@ -508,7 +508,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	// MAUI writes back every target change, including the value it just displayed; 9.0.0 never did, so a StringFormat or
-	// TargetNullValue would change the source. This converter recognizes that echo and failed ConvertBack calls and skips the write.
+	// TargetNullValue would change the source. This converter recognizes that value and failed ConvertBack calls and skips the write.
 	sealed class WriteBackConverter<TSource>(IValueConverter? converter, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
 	{
 		object? lastTargetValue;
