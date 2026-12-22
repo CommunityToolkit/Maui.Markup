@@ -12,6 +12,7 @@ public static class MarkupPropertyRegistry
 	/// <param name="findProperty">
 	/// Returns the bindable property that a type itself declares under a name, or <see langword="null"/> for every type and name that it doesn't know.
 	/// Markup calls it on the thread of the setter that needs the property: first with the type of the control, then with each of its base types.
+	/// Once it has returned a property for a type and name, it must keep returning that property, because Markup may remember it.
 	/// </param>
 	/// <exception cref="ArgumentNullException"><paramref name="findProperty"/> is <see langword="null"/>.</exception>
 	// Runs while the app launches, so it only keeps the function

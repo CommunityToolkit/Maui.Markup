@@ -6,7 +6,7 @@ public static partial class BindableObjectExtensions
 	/// <typeparam name="TBindable">The type of the <paramref name="bindable"/>.</typeparam>
 	/// <param name="bindable">The object to change.</param>
 	/// <param name="property">The property to set, for example <c>Expander.ContentProperty</c>.</param>
-	/// <param name="value">The new value.</param>
+	/// <param name="value">The new value. Pass the property's own type, such as <c>0.5f</c> for a <see langword="float"/> property: .NET MAUI converts some other types, and can ignore a value that it can't convert, without an exception.</param>
 	/// <returns>The same <paramref name="bindable"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="property"/> is <see langword="null"/>.</exception>
 	public static TBindable Set<TBindable>(this TBindable bindable, BindableProperty property, object? value)
