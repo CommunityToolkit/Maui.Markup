@@ -11,7 +11,7 @@ static class MarkupPropertyRules
 
 	static readonly SymbolDisplayFormat annotatedTypeNameFormat = SymbolDisplayFormat.FullyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
-	public static bool IsPublicDeclaration(IPropertySymbol property) => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsIndexer: false, IsOverride: false };
+	public static bool IsPublicDeclaration(IPropertySymbol property) => property is { Name.Length: > 0, DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsIndexer: false, IsOverride: false };
 
 	// A delegate-typed property is left out because `control.Property(value)` would invoke the delegate
 	public static bool HasUsableSetter(IPropertySymbol property) =>
@@ -111,7 +111,7 @@ static class MarkupPropertyRules
 		var parameterType = GetParameterType(property, compilation);
 
 		// Code without nullable annotations doesn't say that null is rejected
-		if (parameterType is { IsReferenceType: true, NullableAnnotation: NullableAnnotation.None })
+		if (parameterType.IsReferenceType && (parameterType.NullableAnnotation is NullableAnnotation.None || AllowsNull(property)))
 		{
 			parameterType = parameterType.WithNullableAnnotation(NullableAnnotation.Annotated);
 		}
@@ -147,17 +147,9 @@ static class MarkupPropertyRules
 	[
 		.. symbols.SelectMany(static symbol => symbol.GetAttributes())
 			.Where(static attribute => IsAttribute(attribute, "System.Runtime.Versioning", "SupportedOSPlatformAttribute") || IsAttribute(attribute, "System.Runtime.Versioning", "UnsupportedOSPlatformAttribute"))
-			.Select(static attribute => $"[{GetTypeName(attribute.AttributeClass!)}({string.Join(", ", attribute.ConstructorArguments.Select(static argument => argument.Value is string text ? SymbolDisplay.FormatLiteral(text, true) : "null"))})]")
+			.Select(static attribute => $"[{attribute.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}({string.Join(", ", attribute.ConstructorArguments.Select(static argument => argument.Value is string text ? SymbolDisplay.FormatLiteral(text, true) : "null"))})]")
 			.Distinct(StringComparer.Ordinal)
 	];
-
-	static bool IsAttribute(AttributeData attribute, string namespaceName, string typeName) =>
-		attribute.AttributeClass is INamedTypeSymbol attributeClass && attributeClass.Name == typeName && attributeClass.ContainingNamespace.ToDisplayString() == namespaceName;
-
-	static bool IsMauiWindow(INamedTypeSymbol type) => type.Name is "Window" && type.ContainingNamespace.ToDisplayString() is "Microsoft.Maui.Controls";
-
-	static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
-		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
 
 	public static bool IsUnusableType(ITypeSymbol type) => type switch
 	{
@@ -165,6 +157,18 @@ static class MarkupPropertyRules
 		INamedTypeSymbol namedType => IsObsoleteError(namedType) || namedType.TypeArguments.Any(IsUnusableType),
 		_ => false
 	};
+
+	static bool IsAttribute(AttributeData attribute, string namespaceName, string typeName) =>
+		attribute.AttributeClass is INamedTypeSymbol attributeClass && attributeClass.Name == typeName && attributeClass.ContainingNamespace.ToDisplayString() == namespaceName;
+
+	// The compiler writes a property's [AllowNull] to its setter's parameter, so a control from a package has it only there
+	static bool AllowsNull(IPropertySymbol property) => property.GetAttributes().Concat(property.SetMethod?.Parameters.Last().GetAttributes() ?? [])
+		.Any(static attribute => IsAttribute(attribute, "System.Diagnostics.CodeAnalysis", "AllowNullAttribute"));
+
+	static bool IsMauiWindow(INamedTypeSymbol type) => type.Name is "Window" && type.ContainingNamespace.ToDisplayString() is "Microsoft.Maui.Controls";
+
+	static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
+		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
 
 	// [Obsolete(error: true)] is an error that the generated file's #pragma can't suppress
 	static bool IsObsoleteError(ISymbol symbol) => symbol.GetAttributes()

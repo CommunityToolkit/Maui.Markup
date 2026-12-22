@@ -12,6 +12,8 @@ class NothingGeneratedTests
 	const string inaccessibleType = "generated code can't access it, so make it public or internal";
 	const string noSettableProperty = "its source declares no settable property that needs a method";
 
+	const string hidesMauiProperties = "its properties hide those of MAUI, so use .Set(property, value)";
+
 	const string settableProperty = "public int Depth { get; set; }";
 
 	[TestCase("typeof(Button)", "Button", mauiControl)]
@@ -45,6 +47,10 @@ class NothingGeneratedTests
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public int Depth { get; private set; } }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : Label { }", noSettableProperty)]
+	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty ContentProperty = null!; public new View? Content { get; set; } }", hidesMauiProperties)]
+	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty HorizontalOptionsProperty = null!; public new LayoutOptions HorizontalOptions { get; set; } }", hidesMauiProperties)]
+	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public new string BindingContext { get => (string)base.BindingContext; set => base.BindingContext = value; } }", noSettableProperty)]
+	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public new Thickness Margin { get => base.Margin; set => base.Margin = value; } }", noSettableProperty)]
 	[TestCase("public class TagBase : ContentView { " + settableProperty + " } [GenerateMarkupExtensions] public class Tag : TagBase { public new int Depth { get; private set; } }", noSettableProperty)]
 	public void ClassAttribute_ReportsWhyNothingWasGenerated(string declaration, string reason)
 	{

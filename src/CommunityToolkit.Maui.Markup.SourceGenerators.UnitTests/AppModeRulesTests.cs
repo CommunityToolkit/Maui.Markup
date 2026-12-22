@@ -84,6 +84,52 @@ class AppModeRulesTests
 	}
 
 	[Test]
+	public void PropertyMarkedAllowNull_TakesNull()
+	{
+		// Arrange
+		var source = AllowNullControls;
+
+		// Act & Assert
+		AppModeHost.AssertCalls(source,
+			("new Banner().Title(null)", "Demo_Banner_MarkupExtensions"),
+			("new CommunityToolkit.Maui.Views.RatingView().FillColor(null)", "CommunityToolkit_Maui_Views_RatingView_MarkupExtensions"));
+	}
+
+	[Test]
+	public void PropertyNotMarkedAllowNull_WarnsOnNull()
+	{
+		// Arrange
+		var calls = AppModeHost.Usings + "static class Calls { static void Call() { new Demo.Banner().Caption(null); } }";
+		var compilation = AppModeHost.Compile(AllowNullControls).AddSyntaxTrees(GeneratorTestHost.Parse(calls, "Calls.cs"));
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(compilation);
+
+		// Assert
+		var callDiagnostics = output.GetDiagnostics().Where(static diagnostic => diagnostic.Location.SourceTree?.FilePath is "Calls.cs" && diagnostic.Severity >= DiagnosticSeverity.Warning);
+		Assert.That(callDiagnostics.Select(static diagnostic => diagnostic.Id), Is.EqualTo(new[] { "CS8625" }));
+	}
+
+	// An app's code has no names like these only while the developer is typing
+	[TestCase("[GenerateMarkupExtensions] public class Typing : ContentView { public int { get; set; } }")]
+	[TestCase("[GenerateMarkupExtensions] public class : ContentView { public int Depth { get; set; } }")]
+	public void DeclarationWithoutAName_KeepsTheOtherControlsMethods(string unfinishedDeclaration)
+	{
+		// Arrange
+		var source = AppModeHost.App($"[GenerateMarkupExtensions] public class Complete : ContentView {{ public int Count {{ get; set; }} }}\n{unfinishedDeclaration}");
+
+		// Act
+		var (_, result) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result.Results.Select(static generatorResult => generatorResult.Exception), Is.All.Null);
+			Assert.That(AppModeHost.GetMarkupFiles(result).Select(static file => file.HintName), Has.Member("Demo_Complete_MarkupExtensions.g.cs"));
+		}
+	}
+
+	[Test]
 	public void InterfaceCoveredText_IsSkipped()
 	{
 		// Arrange
@@ -959,6 +1005,21 @@ class AppModeRulesTests
 		""";
 
 	static string TextControl => AppModeHost.App(textControlDeclaration);
+
+	static string AllowNullControls => AppModeHost.App(
+		"""
+		[GenerateMarkupExtensions]
+		public class Banner : ContentView
+		{
+			string title = "";
+
+			[System.Diagnostics.CodeAnalysis.AllowNull]
+			public string Title { get => title; set => title = value ?? ""; }
+
+			public string Caption { get; set; } = "";
+		}
+		""",
+		"[assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Views.RatingView))]");
 
 	static IReadOnlyList<GeneratedSourceResult> Generate(string source)
 	{

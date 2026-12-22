@@ -86,7 +86,7 @@ sealed partial class AppControlAnalyzer
 
 		if (GeneratesNothing() && !diagnostics.Any(static diagnostic => diagnostic.DescriptorId is MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty))
 		{
-			diagnostics.Add(new(MarkupDiagnosticIds.NothingGenerated, ImmutableArray.Create(control.Name, diagnostics.Count is 0 ? NothingGeneratedReasons.NoSettableProperty : NothingGeneratedReasons.HidesMauiProperties)));
+			diagnostics.Add(new(MarkupDiagnosticIds.NothingGenerated, ImmutableArray.Create(control.Name, HidesMauiProperty() ? NothingGeneratedReasons.HidesMauiProperties : NothingGeneratedReasons.NoSettableProperty)));
 		}
 
 		return diagnostics.ToImmutable();
@@ -95,11 +95,16 @@ sealed partial class AppControlAnalyzer
 	// A class that another assembly already provides still gives the control its methods
 	bool GeneratesNothing() => members.Values.All(static typeMembers => typeMembers.All(static member => member.IsBlocked)) && !declarations.Values.SelectMany(static properties => properties).Any(CanBeRegistered);
 
+	bool HidesMauiProperty() => declarations.Keys.Any(name => FindHiddenMauiMember(name) is IPropertySymbol && FindSettableBindableProperty(name) is not null);
+
+	IPropertySymbol? FindSettableBindableProperty(string name) =>
+		declarations[name].FirstOrDefault(static property => MarkupPropertyRules.CanBeSet(property) && MarkupPropertyRules.HasPublicBindableField(property));
+
 	// Markup's method for the MAUI property sets the hidden property, and the control keeps its own value
 	MarkupDiagnosticModel? GetHiddenMemberDiagnostic(string name, ISymbol hiddenMember)
 	{
 		if (hiddenMember is not IPropertySymbol hiddenProperty
-			|| declarations[name].FirstOrDefault(static property => MarkupPropertyRules.CanBeSet(property) && MarkupPropertyRules.HasPublicBindableField(property)) is not IPropertySymbol property
+			|| FindSettableBindableProperty(name) is not IPropertySymbol property
 			|| coverage.FindMethodForHiddenProperty(hiddenProperty, control) is not string methodName
 			|| MarkupPropertyRules.HasMethodOrEvent(control, methodName))
 		{
@@ -131,11 +136,14 @@ sealed partial class AppControlAnalyzer
 			return null;
 		}
 
-		var alternative = MarkupPropertyRules.HasPublicBindableField(property) ? $".Set({property.ContainingType.Name}.{name}Property, value)" : invokeAlternative;
+		var alternative = MarkupPropertyRules.HasPublicBindableField(property) ? $".Set({GetDisplayName(property.ContainingType)}.{name}Property, value)" : invokeAlternative;
 
 		return CreateDoesNotSetDiagnostic(name, property, alternative);
 	}
 
 	static MarkupDiagnosticModel CreateDoesNotSetDiagnostic(string methodName, IPropertySymbol property, string alternative) =>
-		new(MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty, ImmutableArray.Create(methodName, property.ContainingType.Name, property.Name, alternative));
+		new(MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty, ImmutableArray.Create(methodName, GetDisplayName(property.ContainingType), property.Name, alternative));
+
+	// The advised .Set(...) must compile for a generic or nested type too
+	static string GetDisplayName(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
 }

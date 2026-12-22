@@ -1,6 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
@@ -12,7 +13,9 @@ static class SourceDocumentation
 	{
 		foreach (var reference in property.DeclaringSyntaxReferences)
 		{
-			var lines = reference.GetSyntax(token).GetLeadingTrivia().ToFullString()
+			// The text of an inactive #if can document another property
+			var activeTrivia = reference.GetSyntax(token).GetLeadingTrivia().Where(static trivia => !trivia.IsKind(SyntaxKind.DisabledTextTrivia));
+			var lines = string.Concat(activeTrivia.Select(static trivia => trivia.ToFullString()))
 				.Split('\n')
 				.Select(static line => line.Trim())
 				.Where(static line => line.StartsWith("///", StringComparison.Ordinal) && !line.StartsWith("////", StringComparison.Ordinal))
@@ -31,7 +34,7 @@ static class SourceDocumentation
 	{
 		try
 		{
-			var summary = XElement.Parse($"<documentation>{documentation}</documentation>", LoadOptions.PreserveWhitespace).Element("summary");
+			var summary = XElement.Parse($"<documentation>{documentation}</documentation>", LoadOptions.PreserveWhitespace).Elements("summary").LastOrDefault();
 			if (summary is null)
 			{
 				return null;

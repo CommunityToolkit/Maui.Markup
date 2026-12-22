@@ -293,6 +293,20 @@ class DiagnosticTests
 		Assert.That(diagnostics, Is.EqualTo(new[] { HiddenMember("Tag", "FontAttributes", "Label", "Bold") }));
 	}
 
+	[TestCase("public class PickerBase<T> : ContentView { public static readonly BindableProperty SizeProperty = null!; public double Size { get; set; } } [GenerateMarkupExtensions] public class NamePicker : PickerBase<string> { }", "PickerBase<string>")]
+	[TestCase("public class Outer { [GenerateMarkupExtensions] public class Badge : ContentView { public static readonly BindableProperty SizeProperty = null!; public double Size { get; set; } } }", "Outer.Badge")]
+	public void GenericOrNestedType_IsNamedSoThatTheAdviceCompiles(string declaration, string typeName)
+	{
+		// Arrange
+		var source = AppModeHost.App(declaration);
+
+		// Act
+		var diagnostics = Diagnose(source);
+
+		// Assert
+		Assert.That(diagnostics, Is.EqualTo(new[] { DoesNotSet("Size", typeName, "Size", $".Set({typeName}.SizeProperty, value)") }));
+	}
+
 	// Popup.Padding has no bindable property of its own, so Markup's Padding() still works
 	[Test]
 	public void PopupPadding_ReportsNothing()

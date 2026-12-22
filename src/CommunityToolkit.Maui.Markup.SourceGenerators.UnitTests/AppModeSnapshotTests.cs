@@ -351,6 +351,50 @@ class AppModeSnapshotTests
 			("new MyDocumented().Plain(1)", "Demo_Documented_MarkupExtensions"));
 	}
 
+	[TestCase(DocumentationMode.None)]
+	[TestCase(DocumentationMode.Diagnose)]
+	public void DocComment_OfAnotherDeclaration_IsNotUsed(DocumentationMode documentationMode)
+	{
+		// Arrange
+		var parseOptions = GeneratorTestHost.ParseOptions.WithDocumentationMode(documentationMode);
+		var source = AppModeHost.App(
+			"""
+			[GenerateMarkupExtensions]
+			public class Card : View
+			{
+			#if WINDOWS
+				/// <summary>The tint.</summary>
+				public Color? Tint { get; set; }
+			#endif
+				/// <summary>The corner radius.</summary>
+				public int Corner { get; set; }
+
+			#if WINDOWS
+				/// <summary>The glow.</summary>
+				public Color? Glow { get; set; }
+			#endif
+				public int Elevation { get; set; }
+
+				/// <summary>The old size.</summary>
+				// public int Size { get; set; }
+
+				/// <summary>The depth.</summary>
+				public int Depth { get; set; }
+			}
+			""");
+
+		// Act
+		var generated = AppModeHost.Generate(source, parseOptions: parseOptions);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(generated, Does.Contain("<summary>Sets <see cref=\"global::Demo.Card.Corner\"/>. The corner radius.</summary>"));
+			Assert.That(generated, Does.Contain("<summary>Sets <see cref=\"global::Demo.Card.Elevation\"/>.</summary>"));
+			Assert.That(generated, Does.Contain("<summary>Sets <see cref=\"global::Demo.Card.Depth\"/>. The depth.</summary>"));
+		}
+	}
+
 	[Test]
 	public void AssemblyAttributeForCommunityToolkitExpander_GetsItsMethods()
 	{

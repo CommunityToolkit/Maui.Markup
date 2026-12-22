@@ -43,8 +43,8 @@ sealed partial class AppControlAnalyzer
 
 	public static ControlAnalysis Analyze(INamedTypeSymbol control, Compilation compilation, MarkupCoverage coverage, CancellationToken token)
 	{
-		// The compiler already reports a type that doesn't exist
-		if (!control.IsUnboundGenericType && ContainsError(control))
+		// The compiler already reports a type that doesn't exist or has no name yet
+		if (control.Name.Length is 0 || (!control.IsUnboundGenericType && ContainsError(control)))
 		{
 			return ControlAnalysis.Empty;
 		}
