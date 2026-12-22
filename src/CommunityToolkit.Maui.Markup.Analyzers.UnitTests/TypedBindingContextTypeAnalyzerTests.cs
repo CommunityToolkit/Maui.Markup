@@ -35,7 +35,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -52,7 +52,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -69,7 +69,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -114,7 +114,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
 	}
 
 	[Test]
@@ -140,7 +140,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
 	}
 
 	[Test]
@@ -164,7 +164,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this SelfCard"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this SelfCard"));
 	}
 
 	[Test]
@@ -186,7 +186,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
 	}
 
 	[Test]
@@ -212,7 +212,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the Views constructor"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the Views constructor"));
 	}
 
 	[Test]
@@ -235,7 +235,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
 	}
 
 	[Test]
@@ -268,7 +268,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
 	}
 
 	[Test]
@@ -294,7 +294,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonView constructor"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonView constructor"));
 	}
 
 	[Test]
@@ -314,7 +314,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
 	}
 
 	[Test]
@@ -340,7 +340,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "inherited from the ContentPage"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "inherited from the ContentPage"));
 	}
 
 	[Test]
@@ -357,7 +357,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand getter"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand getter"));
 	}
 
 	[Test]
@@ -374,7 +374,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"));
 	}
 
 	[Test]
@@ -391,7 +391,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label", "BindTapGesture getter"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label", "BindTapGesture getter"));
 	}
 
 	[Test]
@@ -408,7 +408,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -425,7 +425,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "DateTime", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "DateTime", "set on this Label"));
 	}
 
 	[Test]
@@ -452,7 +452,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"));
 	}
 
 	[Test]
@@ -475,7 +475,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"));
 	}
 
 	[Test]
@@ -496,7 +496,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CommentModel", "StoryModel", "an item of the VerticalStackLayout's ItemsSource"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the VerticalStackLayout's ItemsSource"));
 	}
 
 	[Test]
@@ -522,7 +522,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CommentModel", "StoryModel", "an item of the ListView's ItemsSource"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the ListView's ItemsSource"));
 	}
 
 	[Test]
@@ -546,7 +546,7 @@ public class TypedBindingContextTypeAnalyzerTests
 		try
 		{
 			// Act & Assert
-			await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"));
+			await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"));
 		}
 		finally
 		{
@@ -633,7 +633,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -863,7 +863,7 @@ public class TypedBindingContextTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BaseContentPage<PersonViewModel> constructor", "BindCommand getter"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BaseContentPage<PersonViewModel> constructor", "BindCommand getter"));
 	}
 
 	[Test]

@@ -32,7 +32,7 @@ public class TypedBindingContextTypeCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"), CreateSource(fixedCode));
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"), CreateSource(fixedCode));
 	}
 
 	[Test]
@@ -66,7 +66,7 @@ public class TypedBindingContextTypeCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"), CreateSource(fixedCode));
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"), CreateSource(fixedCode));
 	}
 
 	[Test]
@@ -92,7 +92,7 @@ public class TypedBindingContextTypeCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"), CreateSource(fixedCode));
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"), CreateSource(fixedCode));
 	}
 
 	[Test]
@@ -130,7 +130,7 @@ public class TypedBindingContextTypeCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"), CreateSource(fixedCode));
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CommentModel", "StoryModel", "an item of the CollectionView's ItemsSource"), CreateSource(fixedCode));
 	}
 
 	[Test]
@@ -174,7 +174,7 @@ public class TypedBindingContextTypeCodeFixTests
 		await VerifyCodeFixAsync(
 			CreateSource(code),
 			productModel,
-			ExpectedDiagnostic("CompanyViewModel", "ProductViewModel", "set on this Label"),
+			CreateExpectedDiagnostic("CompanyViewModel", "ProductViewModel", "set on this Label"),
 			fixedSourceWithUsing);
 	}
 
@@ -274,7 +274,7 @@ public class TypedBindingContextTypeCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyNoCodeFixAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyNoCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]
@@ -307,7 +307,7 @@ public class TypedBindingContextTypeCodeFixTests
 		try
 		{
 			// Act & Assert
-			await VerifyCodeFixAsync(CreateSource(code), ExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"), CreateSource(fixedCode));
+			await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("INamed", "SealedPersonViewModel", "set on this Label"), CreateSource(fixedCode));
 		}
 		finally
 		{

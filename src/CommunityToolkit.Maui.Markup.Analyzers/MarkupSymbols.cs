@@ -111,9 +111,6 @@ sealed class MarkupSymbols
 			: (firstName, secondName);
 	}
 
-	static string GetQualifiedDisplayName(ITypeSymbol type)
-		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-
 	public bool IsTypedBindingExtensionsType(INamedTypeSymbol type)
 		=> SymbolEqualityComparer.Default.Equals(type, TypedBindingExtensions)
 			|| SymbolEqualityComparer.Default.Equals(type, TypedGesturesExtensions);
@@ -180,6 +177,9 @@ sealed class MarkupSymbols
 		=> symbol is IFieldSymbol field
 			&& string.Equals(field.Name, "ItemsSourceProperty", StringComparison.Ordinal)
 			&& (IsDeclaredBy(field, ItemsView) || IsDeclaredBy(field, GenericItemsView) || IsDeclaredBy(field, BindableLayout));
+
+	static string GetQualifiedDisplayName(ITypeSymbol type)
+		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
 
 	static IPropertySymbol GetOverriddenRoot(IPropertySymbol property)
 	{

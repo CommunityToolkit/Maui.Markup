@@ -99,7 +99,7 @@ public class TypedBindingContextTypeBindingCreatedTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"));
 	}
 
 	[Test]
@@ -122,7 +122,7 @@ public class TypedBindingContextTypeBindingCreatedTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"));
 	}
 
 	[Test]
@@ -139,7 +139,7 @@ public class TypedBindingContextTypeBindingCreatedTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Entry"));
 	}
 
 	[Test]
@@ -214,7 +214,7 @@ public class TypedBindingContextTypeBindingCreatedTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Button", "BindCommand parameterGetter", "parameterSource"));
 	}
 
 	[Test]
@@ -238,7 +238,7 @@ public class TypedBindingContextTypeBindingCreatedTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Badge"));
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Badge"));
 	}
 
 	[Test]

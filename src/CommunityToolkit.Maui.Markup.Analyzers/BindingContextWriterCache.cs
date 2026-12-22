@@ -15,16 +15,8 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	readonly ConcurrentDictionary<INamedTypeSymbol, bool> typesThatWriteBindingContext = new(SymbolEqualityComparer.Default);
 	readonly ConcurrentDictionary<INamedTypeSymbol, BindingContextWriters> membersThatWriteBindingContext = new(SymbolEqualityComparer.Default);
 	readonly ConcurrentDictionary<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> factsByConstructor = new();
-	readonly ConcurrentDictionary<(ConstructorDeclarationSyntax Constructor, AssignmentExpressionSyntax? BaseConstructorWrite), bool> canChangeByConstructorAndBaseWrite = new();
+	readonly ConcurrentDictionary<(ConstructorDeclarationSyntax Constructor, AssignmentExpressionSyntax? BaseConstructorWrite), bool> constructorsWhereBindingContextCanChange = new();
 	readonly ConcurrentDictionary<MethodDeclarationSyntax, ImmutableArray<IMethodSymbol>> templateSubclassConstructorsByViewFactory = new();
-
-	// Every binding in one constructor asks the same questions, so a long constructor would otherwise be scanned once per binding.
-	public ConstructorBindingContextFacts GetOrAddConstructorFacts(ConstructorDeclarationSyntax constructor, Func<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> scanConstructor)
-		=> factsByConstructor.GetOrAdd(constructor, scanConstructor);
-
-	// Every binding a view factory creates asks for the same constructors.
-	public ImmutableArray<IMethodSymbol> GetOrAddTemplateSubclassConstructors(MethodDeclarationSyntax viewFactory, Func<MethodDeclarationSyntax, ImmutableArray<IMethodSymbol>> findConstructors)
-		=> templateSubclassConstructorsByViewFactory.GetOrAdd(viewFactory, findConstructors);
 
 	public static bool ContainsBindingContextWrite(SyntaxNode node) => CountBindingContextWrites(node, null) > 0;
 
@@ -34,13 +26,13 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	public static bool ReferencesBindingContextMembers(SyntaxNode node)
 		=> node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(static identifier => identifier.Identifier.ValueText is "BindingContextProperty" or "SetInheritedBindingContext");
 
-	static int CountBindingContextWrites(SyntaxNode node, SyntaxNode? allowedWrite)
-		=> node.DescendantNodesAndSelf().Count(descendant => descendant switch
-		{
-			AssignmentExpressionSyntax assignment => assignment != allowedWrite && IsBindingContextWriteSyntax(assignment),
-			IdentifierNameSyntax { Identifier.ValueText: "BindingContextProperty" or "SetInheritedBindingContext" } => true,
-			_ => false
-		});
+	// Every binding in one constructor asks the same questions, so a long constructor would otherwise be scanned once per binding.
+	public ConstructorBindingContextFacts GetOrAddConstructorFacts(ConstructorDeclarationSyntax constructor, Func<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> scanConstructor)
+		=> factsByConstructor.GetOrAdd(constructor, scanConstructor);
+
+	// Every binding a view factory creates asks for the same constructors.
+	public ImmutableArray<IMethodSymbol> GetOrAddTemplateSubclassConstructors(MethodDeclarationSyntax viewFactory, Func<MethodDeclarationSyntax, ImmutableArray<IMethodSymbol>> findConstructors)
+		=> templateSubclassConstructorsByViewFactory.GetOrAdd(viewFactory, findConstructors);
 
 	/// <summary>Whether any code of this type, not counting its base types, changes a BindingContext.</summary>
 	public bool WritesBindingContext(INamedTypeSymbol type, CancellationToken cancellationToken)
@@ -75,7 +67,27 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	/// <param name="constructor">That constructor.</param>
 	/// <param name="baseConstructorWrite">The base constructor's assignment that sets the context, which doesn't count as a change.</param>
 	public bool CanChangeBindingContextDuringConstructor(INamedTypeSymbol? type, ConstructorDeclarationSyntax constructor, AssignmentExpressionSyntax? baseConstructorWrite, CancellationToken cancellationToken)
-		=> canChangeByConstructorAndBaseWrite.GetOrAdd((constructor, baseConstructorWrite), _ => ComputeCanChangeBindingContextDuringConstructor(type, constructor, baseConstructorWrite, cancellationToken));
+		=> constructorsWhereBindingContextCanChange.GetOrAdd((constructor, baseConstructorWrite), _ => ComputeCanChangeBindingContextDuringConstructor(type, constructor, baseConstructorWrite, cancellationToken));
+
+	static int CountBindingContextWrites(SyntaxNode node, SyntaxNode? allowedWrite)
+		=> node.DescendantNodesAndSelf().Count(descendant => descendant switch
+		{
+			AssignmentExpressionSyntax assignment => assignment != allowedWrite && IsBindingContextWriteSyntax(assignment),
+			IdentifierNameSyntax { Identifier.ValueText: "BindingContextProperty" or "SetInheritedBindingContext" } => true,
+			_ => false
+		});
+
+	static bool IsObjectInitializerMember(AssignmentExpressionSyntax assignment)
+		=> assignment.Left is IdentifierNameSyntax && assignment.Parent is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression);
+
+	static string? GetAssignedMemberName(ExpressionSyntax target)
+		=> target switch
+		{
+			IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
+			MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
+			ConditionalAccessExpressionSyntax { WhenNotNull: MemberBindingExpressionSyntax memberBinding } => memberBinding.Name.Identifier.ValueText,
+			_ => null
+		};
 
 	bool ComputeCanChangeBindingContextDuringConstructor(INamedTypeSymbol? type, ConstructorDeclarationSyntax constructor, AssignmentExpressionSyntax? baseConstructorWrite, CancellationToken cancellationToken)
 	{
@@ -110,18 +122,6 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 
 		return true;
 	}
-
-	static bool IsObjectInitializerMember(AssignmentExpressionSyntax assignment)
-		=> assignment.Left is IdentifierNameSyntax && assignment.Parent is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression);
-
-	static string? GetAssignedMemberName(ExpressionSyntax target)
-		=> target switch
-		{
-			IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-			MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
-			ConditionalAccessExpressionSyntax { WhenNotNull: MemberBindingExpressionSyntax memberBinding } => memberBinding.Name.Identifier.ValueText,
-			_ => null
-		};
 
 	BindingContextWriters GetMembersThatWriteBindingContext(INamedTypeSymbol type, CancellationToken cancellationToken)
 		=> membersThatWriteBindingContext.GetOrAdd(type, type =>
@@ -166,10 +166,10 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 			return new BindingContextWriters(includesOverrideOrUnnamedMember, names);
 		});
 
-	readonly record struct BindingContextWriters(bool IncludesOverrideOrUnnamedMember, IReadOnlyCollection<string> MemberNames);
-
 	/// <summary>What a constructor's syntax says about the statement that sets its BindingContext.</summary>
 	/// <param name="WritesBindingContextAtMostOnceInTopLevelStatement">False when the constructor writes the context in a way that can't be followed, for example twice or inside a nested block.</param>
 	/// <param name="BindingContextStatement">The top-level statement that sets the context, or null when the constructor sets none.</param>
 	public readonly record struct ConstructorBindingContextFacts(bool WritesBindingContextAtMostOnceInTopLevelStatement, ExpressionStatementSyntax? BindingContextStatement);
+
+	readonly record struct BindingContextWriters(bool IncludesOverrideOrUnnamedMember, IReadOnlyCollection<string> MemberNames);
 }

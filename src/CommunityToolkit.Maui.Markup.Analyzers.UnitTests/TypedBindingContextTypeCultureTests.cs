@@ -149,7 +149,7 @@ public class TypedBindingContextTypeCultureTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, ExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "MCTM001_ChangeBindingContextType");
+		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "MCTM001_ChangeBindingContextType");
 	}
 
 	[TestCase("tr-TR")]
@@ -177,7 +177,7 @@ public class TypedBindingContextTypeCultureTests
 			""";
 
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, ExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "MCTM001_PassSource_invoice");
+		await VerifyCodeFixAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "set on this Label"), CreateSource(fixedCode) + invoiceModels, "MCTM001_PassSource_invoice");
 	}
 
 	[Test]

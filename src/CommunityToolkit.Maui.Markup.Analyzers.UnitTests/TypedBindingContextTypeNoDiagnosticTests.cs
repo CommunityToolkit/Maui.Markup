@@ -557,7 +557,7 @@ public class TypedBindingContextTypeNoDiagnosticTests
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), AlignmentStandIns.ReturningTheLabel, ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+		await VerifyAnalyzerAsync(CreateSource(code), AlignmentStandIns.ReturningTheLabel, CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
 	}
 
 	[Test]

@@ -41,6 +41,18 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 	/// </summary>
 	public ImmutableArray<IMethodSymbol> TemplateSubclassConstructors { get; private set; } = [];
 
+	public static bool IsProvableType(ITypeSymbol? type)
+		=> type is not null
+			&& type.SpecialType is not SpecialType.System_Object
+			&& type.TypeKind is not (TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter or TypeKind.Pointer or TypeKind.FunctionPointer)
+			&& !ContainsTypeParameter(type);
+
+	/// <summary>Whether this syntax places a new template as an ItemTemplate. It skips the many object creations that aren't templates before any semantic work.</summary>
+	public static bool IsItemTemplatePlacement(ObjectCreationExpressionSyntax creation)
+		=> FluentChain.GetContainingNode(creation, out _) is
+			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "ItemTemplate" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } }
+			or ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } } };
+
 	public bool TryGetBindingContext(InvocationExpressionSyntax bindingCall, out ProvenBindingContext context)
 	{
 		context = default;
@@ -60,18 +72,6 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			_ => false
 		};
 	}
-
-	public static bool IsProvableType(ITypeSymbol? type)
-		=> type is not null
-			&& type.SpecialType is not SpecialType.System_Object
-			&& type.TypeKind is not (TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter or TypeKind.Pointer or TypeKind.FunctionPointer)
-			&& !ContainsTypeParameter(type);
-
-	/// <summary>Whether this syntax places a new template as an ItemTemplate. It skips the many object creations that aren't templates before any semantic work.</summary>
-	public static bool IsItemTemplatePlacement(ObjectCreationExpressionSyntax creation)
-		=> FluentChain.GetContainingNode(creation, out _) is
-			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "ItemTemplate" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } }
-			or ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } } };
 
 	/// <summary>The constructor that this new DataTemplate subclass calls. A plain DataTemplate is checked in its own file, so it returns false.</summary>
 	public bool TryGetPlacedTemplateSubclassConstructor(ObjectCreationExpressionSyntax templateCreation, [NotNullWhen(true)] out IMethodSymbol? constructor)
@@ -124,6 +124,11 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 		return null;
 	}
+
+	// With two returns, the constructor's arguments can decide which view the template creates, as in () => CreateView(isCompact).
+	static bool AlwaysReturnsTheSameView(MethodDeclarationSyntax viewFactory)
+		=> viewFactory.Body is null
+			|| viewFactory.Body.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).OfType<ReturnStatementSyntax>().Count() is 1;
 
 	bool TryGetContextOfCreatedObject(BaseObjectCreationExpressionSyntax creation, FluentChain chain, int? bindingCallIndex, int depth, out ProvenBindingContext context)
 	{
@@ -229,11 +234,6 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 				.OfType<IMethodSymbol>()
 		];
 	}
-
-	// With two returns, the constructor's arguments can decide which view the template creates, as in () => CreateView(isCompact).
-	static bool AlwaysReturnsTheSameView(MethodDeclarationSyntax viewFactory)
-		=> viewFactory.Body is null
-			|| viewFactory.Body.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).OfType<ReturnStatementSyntax>().Count() is 1;
 
 	bool PassesOnly(ArgumentListSyntax baseArguments, IMethodSymbol viewFactory)
 	{
