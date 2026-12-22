@@ -110,7 +110,7 @@ class AppModeRulesTests
 		Assert.That(callDiagnostics.Select(static diagnostic => diagnostic.Id), Is.EqualTo(new[] { "CS8625" }));
 	}
 
-	// An app's code has no names like these only while the developer is typing
+	// A declaration has no name only while the developer is typing it
 	[TestCase("[GenerateMarkupExtensions] public class Typing : ContentView { public int { get; set; } }")]
 	[TestCase("[GenerateMarkupExtensions] public class : ContentView { public int Depth { get; set; } }")]
 	public void DeclarationWithoutAName_KeepsTheOtherControlsMethods(string unfinishedDeclaration)
