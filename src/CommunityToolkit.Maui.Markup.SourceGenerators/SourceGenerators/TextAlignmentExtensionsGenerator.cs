@@ -42,13 +42,23 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 
 		var appClassNames = userGeneratedClassesProvider.SelectMany(static (metadata, _) => metadata is TextAlignmentClassMetadata classMetadata ? ImmutableArray.Create(classMetadata.ClassName) : []).Collect();
 
+		// Every other app would compile a few hundred lines that nothing calls
+		var doesCodeNameAForwarderClass = context.SyntaxProvider.CreateSyntaxProvider(
+				static (syntaxNode, _) => IsForwarderClassReference(syntaxNode),
+				static (_, _) => true)
+			.Collect()
+			.Select(static (references, _) => !references.IsEmpty);
+
 		// An app class of the same name gets a TextAlignmentExtensions_<Name> class of its own, and MAUI may remove a type
 		var forwardedTypeNames = context.CompilationProvider
 			.Select(static (compilation, _) => TextAlignmentEmitter.TypeNamesOfNineDotZero
 				.Where(name => compilation.GetTypeByMetadataName($"{mauiControlsAssembly}.{name}") is not null)
 				.ToImmutableArray())
 			.Combine(appClassNames)
-			.Select(static (pair, _) => pair.Left.Except(pair.Right, StringComparer.Ordinal).ToImmutableArray().AsEquatableArray())
+			.Combine(doesCodeNameAForwarderClass)
+			.Select(static (pair, _) => pair.Right
+				? pair.Left.Left.Except(pair.Left.Right, StringComparer.Ordinal).ToImmutableArray().AsEquatableArray()
+				: ImmutableArray<string>.Empty.AsEquatableArray())
 			.WithTrackingName("Forwarders");
 
 		context.RegisterSourceOutput(forwardedTypeNames, static (output, typeNames) =>
@@ -59,6 +69,28 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 				output.AddSource("TextAlignmentForwarders.g.cs", SourceText.From(source, Encoding.UTF8));
 			}
 		});
+	}
+
+	static bool IsForwarderClassReference(SyntaxNode syntaxNode) => syntaxNode switch
+	{
+		IdentifierNameSyntax identifierName => TextAlignmentEmitter.IsForwarderClassName(identifierName.Identifier.ValueText),
+		// Syntax providers don't visit doc comments, where a cref to a missing class is a new warning
+		MemberDeclarationSyntax { HasLeadingTrivia: true } member => DoesDocumentationReferenceAForwarderClass(member),
+		_ => false
+	};
+
+	static bool DoesDocumentationReferenceAForwarderClass(MemberDeclarationSyntax member)
+	{
+		foreach (var trivia in member.GetLeadingTrivia())
+		{
+			if (trivia.GetStructure() is DocumentationCommentTriviaSyntax documentation
+				&& documentation.DescendantNodes().OfType<IdentifierNameSyntax>().Any(static identifierName => TextAlignmentEmitter.IsForwarderClassName(identifierName.Identifier.ValueText)))
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	static bool ShouldGenerateTextAlignmentExtension(INamedTypeSymbol classSymbol, INamedTypeSymbol iTextAlignmentInterfaceSymbol)

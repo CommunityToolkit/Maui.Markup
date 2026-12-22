@@ -11,6 +11,10 @@ static class TextAlignmentEmitter
 	// 9.0.0 generated methods for these types, so the list of forwarders never grows
 	public static readonly string[] TypeNamesOfNineDotZero = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
 
+	const string forwarderClassNamePrefix = "TextAlignmentExtensions_";
+
+	static readonly HashSet<string> forwarderClassNames = new(TypeNamesOfNineDotZero.Select(static typeName => forwarderClassNamePrefix + typeName), StringComparer.Ordinal);
+
 	static readonly AlignmentMethod[] mainMethods =
 	[
 		new("TextStart", "Start", null),
@@ -40,6 +44,8 @@ static class TextAlignmentEmitter
 
 		return source.ToString();
 	}
+
+	public static bool IsForwarderClassName(string name) => forwarderClassNames.Contains(name);
 
 	public static string EmitForwarders(EquatableArray<string> typeNames, string diagnosticId)
 	{
@@ -150,7 +156,7 @@ static class TextAlignmentEmitter
 			.Append($"\t{MarkupEmitter.GeneratedCodeAttribute}\n")
 			.Append("\t[global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]\n")
 			.Append("\t[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]\n")
-			.Append($"\tinternal static class TextAlignmentExtensions_{typeName}\n\t{{\n");
+			.Append($"\tinternal static class {forwarderClassNamePrefix}{typeName}\n\t{{\n");
 
 		var separator = "";
 		foreach (var method in methods)

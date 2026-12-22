@@ -173,6 +173,29 @@ class CachingTests
 		Assert.That(offenders, Is.Empty);
 	}
 
+	[TestCase("class Unrelated { }")]
+	[TestCase("class Unrelated { const string Name = nameof(CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label); }")]
+	public void UnrelatedEdit_ReusesTheTextAlignmentOutputs(string namingSource)
+	{
+		// Arrange
+		var compilation = AppModeHost.Compile(AppModeHost.App("public class Badge : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }"))
+			.AddSyntaxTrees(GeneratorTestHost.Parse(namingSource, "Naming.cs"), GeneratorTestHost.Parse("class Other { }", unrelatedFileName));
+		var unrelatedTree = compilation.SyntaxTrees.Single(static tree => tree.FilePath is unrelatedFileName);
+		var driver = GeneratorTestHost.CreateDriver().RunGenerators(compilation);
+
+		// Act
+		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(unrelatedTree, GeneratorTestHost.Parse("class Other { void Run() { } }", unrelatedFileName)));
+
+		// Assert
+		var result = driver.GetRunResult().Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(TextAlignmentExtensionsGenerator));
+
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetReasons(result.TrackedSteps["Forwarders"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+		}
+	}
+
 	[TestCase("Unrelated.cs", "class Unrelated { void Run() { } }")]
 	[TestCase("Library.cs", null)]
 	public void LibraryMode_AnEditThatKeepsTheRows_ReusesEveryCachedOutput(string editedFileName, string? editedSource)

@@ -221,6 +221,9 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		[Test]
 		public void AccessModifierForMauiControlsShouldNotBePublic()
 		{
+			// Naming the class makes the generator emit the forwarders, without which no MAUI control is checked
+			Assert.That(typeof(TextAlignmentExtensions_Label).IsPublic, Is.False);
+
 			foreach (var (generatedType, control) in GetGeneratedTextAlignmentExtensionTypes())
 			{
 				if (control.Assembly == typeof(Button).Assembly)

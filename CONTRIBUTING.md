@@ -139,7 +139,7 @@ The source generator that ships in the package and runs in the developer's build
 
 * a `TextAlignmentExtensions_<ClassName>` class for every app class that implements `ITextAlignment` directly,
 * `internal` Markup methods for every control that `[GenerateMarkupExtensions]` names, and
-* `[Obsolete]` forwarders for the text alignment class names of 9.0.0.
+* `[Obsolete]` forwarders for the text alignment class names of 9.0.0, only in a project whose code names one.
 
 ### CommunityToolkit.Maui.Markup.SourceGenerators.Internal
 

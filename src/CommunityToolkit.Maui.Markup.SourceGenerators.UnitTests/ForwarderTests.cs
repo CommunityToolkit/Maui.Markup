@@ -7,12 +7,13 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 
-// The TextAlignmentExtensions_<MauiType> classes that 9.0.0 generated into every app, which now call the DLL
+// The TextAlignmentExtensions_<MauiType> classes of 9.0.0, which now call the DLL, for code that still names one
 [TestFixture]
 class ForwarderTests
 {
 	const string forwarderFileName = "TextAlignmentForwarders.g.cs";
 	const string markupNamespaceName = "CommunityToolkit.Maui.Markup";
+	const string forwarderClassReference = $"static class NamesAForwarderClass {{ const string Name = nameof({markupNamespaceName}.TextAlignmentExtensions_Label); }}\n";
 
 	static readonly string[] controlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
 
@@ -75,7 +76,7 @@ class ForwarderTests
 	public void ForwarderList_MatchesNineDotZero()
 	{
 		// Act
-		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(""));
+		var (output, _) = GeneratorTestHost.Run(CompileNamingAForwarderClass(""));
 
 		// Assert
 		var expected = ForwardersOfNineDotZeroList.Select(static forwarder => $"{forwarder.NamespaceName}.TextAlignmentExtensions_{forwarder.ControlName}.{forwarder.MethodName}");
@@ -88,7 +89,7 @@ class ForwarderTests
 	public void Forwarders_AreNotExtensionMethods()
 	{
 		// Act
-		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(""));
+		var (output, _) = GeneratorTestHost.Run(CompileNamingAForwarderClass(""));
 
 		// Assert
 		var methods = GetForwarderMethods(output).ToList();
@@ -107,7 +108,7 @@ class ForwarderTests
 	public void Forwarders_CallTheDllMethodOfTheSameName()
 	{
 		// Act
-		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(""));
+		var (output, _) = GeneratorTestHost.Run(CompileNamingAForwarderClass(""));
 
 		// Assert
 		var expected = ForwardersOfNineDotZeroList.Select(static forwarder =>
@@ -147,7 +148,7 @@ class ForwarderTests
 		var otherControlName = name is "Label" ? "Entry" : "Label";
 
 		// Act
-		var (output, result) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+		var (output, result) = GeneratorTestHost.Run(CompileNamingAForwarderClass(source));
 
 		// Assert
 		var forwardedClassNames = GetForwarderMethods(output).Select(static method => method.ContainingType.Name).Distinct().ToList();
@@ -160,9 +161,10 @@ class ForwarderTests
 			Assert.That(output.GetTypeByMetadataName($"{markupNamespaceName}.{className}")?.DeclaredAccessibility.ToString().ToLowerInvariant(), Is.EqualTo(accessibility));
 		}
 
-		// The app's control, MAUI's control of the same name, and another of MAUI's
+		// The app's control by method and by class name, MAUI's control of the same name, and another of MAUI's
 		AppModeHost.AssertCalls(source,
 			($"new Demo.{name}().TextCenter()", className),
+			($"{className}.TextCenter(new Demo.{name}())", className),
 			($"new Microsoft.Maui.Controls.{name}().TextCenter()", $"{name}Extensions"),
 			($"new Microsoft.Maui.Controls.{otherControlName}().TextCenter()", $"{otherControlName}Extensions"));
 	}
@@ -175,7 +177,7 @@ class ForwarderTests
 		var source = AppModeHost.App("public class Label : Microsoft.Maui.Controls.Label { }");
 
 		// Act
-		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+		var (output, _) = GeneratorTestHost.Run(CompileNamingAForwarderClass(source));
 
 		// Assert
 		AppModeHost.AssertNoErrors(output);
@@ -189,12 +191,103 @@ class ForwarderTests
 	{
 		// Arrange
 		var source = AppModeHost.Usings
-			+ $"namespace Demo {{ }}\nnamespace {markupNamespaceName} {{ static class {className} {{ public static void Limit(this {controlName} control) {{ }} }} }}\n";
+			+ $"namespace Demo {{ }}\nnamespace {markupNamespaceName} {{ static class {className} {{ public static void Limit(this {controlName} control) {{ }} }} }}\n"
+			+ forwarderClassReference;
 
 		// Act & Assert
 		AppModeHost.AssertCalls(source,
 			($"new {controlName}().Limit()", className),
 			($"new {controlName}().TextCenter()", $"{controlName}Extensions"));
+	}
+
+	[TestCase("")]
+	[TestCase("// TextAlignmentExtensions_Label.TextCenter(label)")]
+	[TestCase("class Text { const string Name = \"TextAlignmentExtensions_Label\"; }")]
+	[TestCase("/// <summary>Not <c>TextAlignmentExtensions_Label</c></summary>\nclass Documented { }")]
+	[TestCase("static class TextAlignmentExtensions_Gauge { static string Name => nameof(TextAlignmentExtensions_Gauge); }")]
+	[TestCase("namespace Demo { class Label : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } } }")]
+	public void CodeThatNamesNoClassOfNineDotZero_GetsNoForwarders(string declaration)
+	{
+		// Arrange
+		var parseOptions = GeneratorTestHost.ParseOptions.WithDocumentationMode(DocumentationMode.Diagnose);
+		var compilation = AppModeHost.Compile(AppModeHost.Usings + declaration, parseOptions: parseOptions);
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(compilation, parseOptions);
+
+		// Assert
+		AppModeHost.AssertNoErrors(output);
+		Assert.That(output.SyntaxTrees.Where(static tree => tree.FilePath.EndsWith(forwarderFileName, StringComparison.Ordinal)), Is.Empty);
+	}
+
+	[TestCase("", "TextAlignmentExtensions_Label.TextCenter(new Label())", "")]
+	[TestCase("", "global::CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label.TextCenter(new Label())", "")]
+	[TestCase("", "@TextAlignmentExtensions_Label.TextCenter(new Label())", "")]
+	[TestCase("using static CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label;", "TextCenter(new Label())", "")]
+	[TestCase("global using static CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label;", "TextCenter(new Label())", "")]
+	[TestCase("using Alignment = CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label;", "Alignment.TextCenter(new Label())", "")]
+	[TestCase("", "CommunityToolkit.Maui.Markup.LeftToRight.TextAlignmentExtensions_Label.TextLeft(new Label())", ".LeftToRight")]
+	[TestCase("", "CommunityToolkit.Maui.Markup.RightToLeft.TextAlignmentExtensions_Label.TextRight(new Label())", ".RightToLeft")]
+	[TestCase("using static CommunityToolkit.Maui.Markup.RightToLeft.TextAlignmentExtensions_Label;", "TextLeft(new Label())", ".RightToLeft")]
+	public void CodeThatNamesAClassOfNineDotZero_CompilesWithEveryForwarder(string usingDirective, string call, string namespaceSuffix)
+	{
+		// Arrange
+		// A global using has to come before every other one
+		var source = $"{usingDirective}\n{AppModeHost.Usings}static class Calls {{ static void Call() => {call}; }}\n";
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+
+		// Assert
+		var callTree = output.SyntaxTrees.Single(static tree => tree.FilePath is "App.cs");
+		var invocation = callTree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>().Single();
+		var target = output.GetSemanticModel(callTree).GetSymbolInfo(invocation).Symbol;
+
+		using (Assert.EnterMultipleScope())
+		{
+			AppModeHost.AssertNoErrors(output);
+			Assert.That(GetForwarderMethods(output).Count(), Is.EqualTo(72));
+			Assert.That(target?.ContainingType.ToDisplayString(), Is.EqualTo($"{markupNamespaceName}{namespaceSuffix}.TextAlignmentExtensions_Label"));
+			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Id == MarkupDiagnosticIds.TextAlignmentForwarder), Has.Exactly(1).Items);
+		}
+	}
+
+	// A cref to a missing class is a new warning, which fails a build that treats warnings as errors
+	[TestCase("/// <see cref=\"TextAlignmentExtensions_Label\"/>\nclass Documented { }")]
+	[TestCase("/** <see cref=\"TextAlignmentExtensions_Label.TextCenter{TAssignable}(TAssignable)\"/> */\nclass Documented { }")]
+	[TestCase("class Documented\n{\n\t/// <seealso cref=\"CommunityToolkit.Maui.Markup.RightToLeft.TextAlignmentExtensions_Entry.TextLeft\"/>\n\tvoid Run() { }\n}")]
+	public void CrefThatNamesAClassOfNineDotZero_Resolves(string declaration)
+	{
+		// Arrange
+		var parseOptions = GeneratorTestHost.ParseOptions.WithDocumentationMode(DocumentationMode.Diagnose);
+		var compilation = AppModeHost.Compile(AppModeHost.Usings + declaration, parseOptions: parseOptions);
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(compilation, parseOptions);
+
+		// Assert
+		var appTree = output.SyntaxTrees.Single(static tree => tree.FilePath is "App.cs");
+
+		Assert.That(output.GetDiagnostics().Where(diagnostic => diagnostic.Location.SourceTree == appTree && diagnostic.Severity >= DiagnosticSeverity.Warning), Is.Empty);
+	}
+
+	[Test]
+	public void NameInAFileAddedLater_AddsTheForwarders()
+	{
+		// Arrange
+		var compilation = AppModeHost.Compile("");
+		var driver = GeneratorTestHost.CreateDriver().RunGenerators(compilation);
+		var treeCountWithoutAName = driver.GetRunResult().GeneratedTrees.Count(static tree => tree.FilePath.EndsWith(forwarderFileName, StringComparison.Ordinal));
+		var namingTree = CreateTreeThatNamesAForwarderClass();
+
+		// Act
+		driver = driver.RunGenerators(compilation.AddSyntaxTrees(namingTree));
+		var treeCountWithAName = driver.GetRunResult().GeneratedTrees.Count(static tree => tree.FilePath.EndsWith(forwarderFileName, StringComparison.Ordinal));
+		driver = driver.RunGenerators(compilation);
+		var treeCountAfterRemovingIt = driver.GetRunResult().GeneratedTrees.Count(static tree => tree.FilePath.EndsWith(forwarderFileName, StringComparison.Ordinal));
+
+		// Assert
+		Assert.That((treeCountWithoutAName, treeCountWithAName, treeCountAfterRemovingIt), Is.EqualTo((0, 1, 0)));
 	}
 
 	[Test]
@@ -217,7 +310,7 @@ class ForwarderTests
 
 		var compilation = CSharpCompilation.Create(
 			"App",
-			[GeneratorTestHost.Parse(stubs.ToString(), "Stubs.cs")],
+			[GeneratorTestHost.Parse(stubs.ToString(), "Stubs.cs"), CreateTreeThatNamesAForwarderClass()],
 			GeneratorTestHost.References.Where(static reference => !Path.GetFileName(reference.Display)!.StartsWith("Microsoft.Maui", StringComparison.Ordinal)
 				&& !Path.GetFileName(reference.Display)!.StartsWith("CommunityToolkit", StringComparison.Ordinal)),
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
@@ -232,29 +325,9 @@ class ForwarderTests
 			Is.EquivalentTo(remainingControlNames.Select(static name => $"TextAlignmentExtensions_{name}")));
 	}
 
-	[Test]
-	public void UnrelatedEdit_ReusesTheForwarders()
-	{
-		// Arrange
-		var compilation = AppModeHost.Compile(AppModeHost.App("public class Badge : View { }"))
-			.AddSyntaxTrees(GeneratorTestHost.Parse("class Unrelated { }", "Unrelated.cs"));
-		var unrelatedTree = compilation.SyntaxTrees.Single(static tree => tree.FilePath is "Unrelated.cs");
-		var driver = GeneratorTestHost.CreateDriver().RunGenerators(compilation);
+	static SyntaxTree CreateTreeThatNamesAForwarderClass() => GeneratorTestHost.Parse(forwarderClassReference, "Naming.cs");
 
-		// Act
-		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(unrelatedTree, GeneratorTestHost.Parse("class Unrelated { void Run() { } }", "Unrelated.cs")));
-
-		// Assert
-		var result = driver.GetRunResult().Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(TextAlignmentExtensionsGenerator));
-		var outputs = result.TrackedSteps["Forwarders"].SelectMany(static step => step.Outputs).ToList();
-
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(outputs.Select(static output => output.Reason), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
-			Assert.That(result.TrackedOutputSteps["SourceOutput"].SelectMany(static step => step.Outputs).Select(static output => output.Reason),
-				Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
-		}
-	}
+	static CSharpCompilation CompileNamingAForwarderClass(string source) => AppModeHost.Compile(source).AddSyntaxTrees(CreateTreeThatNamesAForwarderClass());
 
 	static string DescribeForwardedCall(Compilation output, IMethodSymbol forwarder)
 	{
