@@ -4,6 +4,7 @@ using CommunityToolkit.Maui.Views;
 
 // The attribute can't go on a class from another library, so it names the control
 [assembly: GenerateMarkupExtensions(typeof(Expander))]
+[assembly: GenerateMarkupExtensions(typeof(AvatarView))]
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
@@ -26,8 +27,12 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 					.Amount(9.99)
 					.Currency("EUR")
 					.TextCenterHorizontal()
-					// Attached properties have no method of their own
-					.Set(ToolTipProperties.TextProperty, "Order total")
+					// Markup has no method for this attached property
+					.Set(ToolTipProperties.TextProperty, "Order total"),
+
+				new AvatarView()
+					.Text("AB")
+					.TextColor(Colors.White)
 			}
 		}.Padding(16);
 	}
