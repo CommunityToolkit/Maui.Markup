@@ -34,4 +34,30 @@ class AppTextAlignmentTests
 		// The template is a raw string literal, so a checkout with CRLF line ends emits CRLF
 		Snapshot.AssertMatches($"TextAlignment/{className}.txt", generated.SourceText.ToString().Replace("\r\n", "\n"));
 	}
+
+	[Test]
+	public void AppControlWithoutANamespace_GetsAlignmentMethodsThatCompile()
+	{
+		// Arrange
+		var source = AppModeHost.Usings +
+			"""
+			public class GlobalAppControl : View, ITextAlignment
+			{
+				public TextAlignment HorizontalTextAlignment { get; set; }
+
+				public TextAlignment VerticalTextAlignment { get; set; }
+			}
+
+			static class Calls
+			{
+				static GlobalAppControl Align(GlobalAppControl control) => control.TextCenter();
+			}
+			""";
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+
+		// Assert
+		AppModeHost.AssertNoErrors(output);
+	}
 }

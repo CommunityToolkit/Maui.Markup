@@ -143,7 +143,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Justify"/></returns>
         public static TAssignable TextJustify{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -162,7 +162,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Start"/></returns>
         public static TAssignable TextStart{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -181,7 +181,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Center"/></returns>
         public static TAssignable TextCenterHorizontal{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -200,7 +200,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.End"/></returns>
         public static TAssignable TextEnd{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -219,7 +219,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Start"/></returns>
         public static TAssignable TextTop{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -238,7 +238,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Center"/></returns>
         public static TAssignable TextCenterVertical{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -257,7 +257,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.End"/></returns>
         public static TAssignable TextBottom{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
         {
             ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -276,7 +276,7 @@ namespace CommunityToolkit.Maui.Markup
         /// <param name="textAlignmentControl"></param>
         /// <returns><typeparamref name="TAssignable"/> with added <see cref="TextAlignment.Center"/></returns>
         public static TAssignable TextCenter{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-			where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+			where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
             => textAlignmentControl.TextCenterHorizontal{{genericTypeParameters}}().TextCenterVertical{{genericTypeParameters}}();
     }
 
@@ -299,7 +299,7 @@ namespace CommunityToolkit.Maui.Markup
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.Start"/></returns>
             public static TAssignable TextLeft{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-				where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+				where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -317,7 +317,7 @@ namespace CommunityToolkit.Maui.Markup
             /// </summary>
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.End"/></returns>
-            public static TAssignable TextRight{{genericTypeParameters}}(this TAssignable textAlignmentControl) where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+            public static TAssignable TextRight{{genericTypeParameters}}(this TAssignable textAlignmentControl) where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -347,7 +347,7 @@ namespace CommunityToolkit.Maui.Markup
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.End"/></returns>
             public static TAssignable TextLeft{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-				where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+				where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -366,7 +366,7 @@ namespace CommunityToolkit.Maui.Markup
             /// <param name="textAlignmentControl"></param>
             /// <returns><typeparamref name="TAssignable"/> with <see cref="TextAlignment.Start"/></returns>
             public static TAssignable TextRight{{genericTypeParameters}}(this TAssignable textAlignmentControl)
-				where TAssignable : {{textAlignmentClassMetadata.Namespace}}.{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
+				where TAssignable : {{textAlignmentClassMetadata.NamespacePrefix}}{{textAlignmentClassMetadata.ClassName}}{{genericArguments}}{{textAlignmentClassMetadata.GenericConstraints}}
             {
                 ArgumentNullException.ThrowIfNull(textAlignmentControl);
 
@@ -418,8 +418,12 @@ namespace CommunityToolkit.Maui.Markup
 			? "internal"
 			: GetClassAccessModifier(namedTypeSymbol);
 
-		return new(namedTypeSymbol.Name, accessModifier, namedTypeSymbol.ContainingNamespace.ToDisplayString(), namedTypeSymbol.TypeArguments.GetGenericTypeArgumentsString(), namedTypeSymbol.GetGenericTypeConstraintsAsString());
+		var namespacePrefix = namedTypeSymbol.ContainingNamespace.IsGlobalNamespace
+			? "global::"
+			: $"{namedTypeSymbol.ContainingNamespace.ToDisplayString()}.";
+
+		return new(namedTypeSymbol.Name, accessModifier, namespacePrefix, namedTypeSymbol.TypeArguments.GetGenericTypeArgumentsString(), namedTypeSymbol.GetGenericTypeConstraintsAsString());
 	}
 
-	record TextAlignmentClassMetadata(string ClassName, string ClassAcessModifier, string Namespace, string GenericArguments, string GenericConstraints);
+	record TextAlignmentClassMetadata(string ClassName, string ClassAcessModifier, string NamespacePrefix, string GenericArguments, string GenericConstraints);
 }
