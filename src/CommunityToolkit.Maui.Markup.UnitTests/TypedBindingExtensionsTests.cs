@@ -3043,6 +3043,149 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void TwoWayStepperKeepsEditThatSourceCapsUntilSourceRaisesPropertyChanged()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 10;
+		var stepper = new Stepper
+		{
+			BindingContext = viewModel
+		}.Bind(Stepper.ValueProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = Math.Min(percentage, 10));
+
+		// Act
+		stepper.Value = 11;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(stepper.Value, Is.EqualTo(11));
+			Assert.That(viewModel.Percentage, Is.EqualTo(10));
+		});
+
+		// Act
+		viewModel.RaiseAllPropertiesChanged();
+
+		// Assert
+		Assert.That(stepper.Value, Is.EqualTo(10));
+	}
+
+	[Test]
+	public void TwoWaySwitchShowsSourceValueWhenSetterIgnoresEditAndRaisesPropertyChanged()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var toggle = new Switch
+		{
+			BindingContext = viewModel
+		}.Bind(Switch.IsToggledProperty, static (ViewModel vm) => vm.IsSubscribed, static (vm, _) => vm.RaiseAllPropertiesChanged());
+
+		// Act
+		((ISwitch)toggle).IsOn = true;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(toggle.IsToggled, Is.False);
+			Assert.That(viewModel.IsSubscribed, Is.False);
+		});
+	}
+
+	[Test]
+	public void TwoWayEntryKeepsSpaceTypedBetweenWordsWhenSourceTrims()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Title, static (vm, title) => vm.Title = title?.Trim());
+
+		// Act
+		foreach (var key in "ab cd")
+		{
+			entry.Text += key;
+		}
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo("ab cd"));
+			Assert.That(viewModel.Title, Is.EqualTo("ab cd"));
+		});
+	}
+
+	[Test]
+	public void TwoWayEntryStoresNumberWhoseFirstDigitIsBelowTheMinimumOfTheSource()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		viewModel.Percentage = 10;
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = Math.Max(percentage, 10));
+
+		// Act
+		entry.Text = "2";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo("2"));
+			Assert.That(viewModel.Percentage, Is.EqualTo(10));
+		});
+
+		// Act
+		entry.Text = "25";
+
+		// Assert
+		Assert.That(viewModel.Percentage, Is.EqualTo(25));
+	}
+
+	[Test]
+	public void TwoWayEntryShowsCappedValueOnlyWhenSourceRaisesPropertyChanged()
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		var doesSourceRaisePropertyChanged = false;
+		viewModel.Percentage = 10;
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, (vm, percentage) =>
+		{
+			vm.Percentage = Math.Min(percentage, 10);
+			if (doesSourceRaisePropertyChanged)
+			{
+				vm.RaiseAllPropertiesChanged();
+			}
+		});
+
+		// Act
+		entry.Text = "15";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entry.Text, Is.EqualTo("15"));
+			Assert.That(viewModel.Percentage, Is.EqualTo(10));
+		});
+
+		// Act
+		doesSourceRaisePropertyChanged = true;
+		entry.Text = "155";
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo("10"));
+	}
+
+	[Test]
 	public void ThrowingSetterDoesNotThrowFromTargetChange()
 	{
 		// Arrange
@@ -3339,6 +3482,12 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		}
 
 		public string? Title
+		{
+			get;
+			set => SetProperty(ref field, value);
+		}
+
+		public bool IsSubscribed
 		{
 			get;
 			set => SetProperty(ref field, value);
