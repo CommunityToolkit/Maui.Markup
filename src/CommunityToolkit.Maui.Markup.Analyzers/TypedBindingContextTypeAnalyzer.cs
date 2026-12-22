@@ -34,7 +34,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 	static readonly DiagnosticDescriptor rule = new(DiagnosticId, title, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant());
 
 	// Roslyn requires the CompilationEnd tag here (RS1037), and lists the whole ID of a tagged descriptor as build-only for editors.
-	// A separate ID keeps MCTM001 live.
+	// A separate ID keeps MCTM001 off that list.
 	static readonly DiagnosticDescriptor templateSubclassBindingRule = new(TemplateSubclassDiagnosticId, templateSubclassTitle, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: templateSubclassDescription, helpLinkUri: helpLinkUri + TemplateSubclassDiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
 	static readonly DiagnosticDescriptor templateSubclassUseRule = new(TemplateSubclassDiagnosticId, templateSubclassTitle, templateSubclassUseMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: templateSubclassDescription, helpLinkUri: helpLinkUri + TemplateSubclassDiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
 
