@@ -799,10 +799,11 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return true;
 	}
 
-	static bool IsPlacedWhereNothingElseCanReachIt(ExpressionSyntax placedExpression)
+	// A view kept in a field, a local or a property of the app's own can get other items later; the page's Content statement keeps it only in the page.
+	bool IsPlacedWhereNothingElseCanReachIt(ExpressionSyntax placedExpression)
 		=> FluentChain.GetContainingNode(placedExpression, out var expression) switch
 		{
-			AssignmentExpressionSyntax assignment => assignment.Right == expression && (IsObjectInitializerMember(assignment) || (assignment.Parent is ExpressionStatementSyntax && IsThisMember(assignment.Left))),
+			AssignmentExpressionSyntax assignment => assignment.Right == expression && (IsObjectInitializerMember(assignment) || (assignment.Parent is ExpressionStatementSyntax && IsThisMember(assignment.Left) && IsChildContentProperty(assignment.Left))),
 			InitializerExpressionSyntax initializer => initializer.IsKind(SyntaxKind.CollectionInitializerExpression),
 			LambdaExpressionSyntax lambda => lambda.ExpressionBody == expression,
 			_ => false

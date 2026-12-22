@@ -61,6 +61,33 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
+	[TestCase("storiesView = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate }; Content = storiesView;", TestName = "Bind_ItemsViewAssignedToAFieldBeforeItBecomesTheContent_ReportsNothing")]
+	[TestCase("CollectionView stories; stories = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate }; Content = stories; stories.ItemsSource = new List<StoryModel>();", TestName = "Bind_ItemsViewAssignedToADeclaredLocal_ReportsNothing")]
+	[TestCase("StoriesView = new CollectionView { ItemsSource = Array.Empty<string>(), ItemTemplate = itemTemplate }; Content = StoriesView;", TestName = "Bind_ItemsViewAssignedToAnAppProperty_ReportsNothing")]
+	public async Task Bind_ItemsViewThatCanGetOtherItemsLater_ReportsNothing(string statements)
+	{
+		// Arrange
+		var code = $$"""
+			class Views : ContentPage
+			{
+				CollectionView storiesView;
+
+				public Views()
+				{
+					{{statements.Replace("itemTemplate", "new DataTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title))", StringComparison.Ordinal)}}
+					storiesView ??= new CollectionView();
+				}
+
+				public CollectionView? StoriesView { get; set; }
+
+				public void Show(List<StoryModel> stories) => storiesView.ItemsSource = stories;
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	[Test]
 	public async Task Bind_ItemsViewReturnedFromMethod_ReportsNothing()
 	{
