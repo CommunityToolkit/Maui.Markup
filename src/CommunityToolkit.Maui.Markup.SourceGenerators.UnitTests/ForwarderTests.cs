@@ -131,7 +131,41 @@ class ForwarderTests
 	[TestCase("public", "Editor")]
 	[TestCase("internal", "Picker")]
 	[TestCase("internal", "SearchBar")]
-	public void AppControlNamedLikeAMauiControl_GetsItsOwnClass(string accessibility, string name) => AssertAppControlGetsItsOwnClass(accessibility, name);
+	public void AppControlNamedLikeAMauiControl_GetsItsOwnClass(string accessibility, string name)
+	{
+		// Arrange
+		var source = AppModeHost.App(
+			$$"""
+			{{accessibility}} class {{name}} : View, ITextAlignment
+			{
+				public TextAlignment HorizontalTextAlignment { get; set; }
+
+				public TextAlignment VerticalTextAlignment { get; set; }
+			}
+			""");
+		var className = $"TextAlignmentExtensions_{name}";
+		var otherControlName = name is "Label" ? "Entry" : "Label";
+
+		// Act
+		var (output, result) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+
+		// Assert
+		var forwardedClassNames = GetForwarderMethods(output).Select(static method => method.ContainingType.Name).Distinct().ToList();
+
+		using (Assert.EnterMultipleScope())
+		{
+			AppModeHost.AssertNoErrors(output);
+			Assert.That(result.Results.Select(static generatorResult => generatorResult.Exception), Is.All.Null);
+			Assert.That(forwardedClassNames, Has.Count.EqualTo(controlNames.Length - 1).And.No.Member(className));
+			Assert.That(output.GetTypeByMetadataName($"{markupNamespaceName}.{className}")?.DeclaredAccessibility.ToString().ToLowerInvariant(), Is.EqualTo(accessibility));
+		}
+
+		// The app's control, MAUI's control of the same name, and another of MAUI's
+		AppModeHost.AssertCalls(source,
+			($"new Demo.{name}().TextCenter()", className),
+			($"new Microsoft.Maui.Controls.{name}().TextCenter()", $"{name}Extensions"),
+			($"new Microsoft.Maui.Controls.{otherControlName}().TextCenter()", $"{otherControlName}Extensions"));
+	}
 
 	// An app that has a class of that name, but gets no methods for it, keeps the forwarder
 	[Test]
@@ -220,42 +254,6 @@ class ForwarderTests
 			Assert.That(result.TrackedOutputSteps["SourceOutput"].SelectMany(static step => step.Outputs).Select(static output => output.Reason),
 				Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 		}
-	}
-
-	static void AssertAppControlGetsItsOwnClass(string accessibility, string name)
-	{
-		// Arrange
-		var source = AppModeHost.App(
-			$$"""
-			{{accessibility}} class {{name}} : View, ITextAlignment
-			{
-				public TextAlignment HorizontalTextAlignment { get; set; }
-
-				public TextAlignment VerticalTextAlignment { get; set; }
-			}
-			""");
-		var className = $"TextAlignmentExtensions_{name}";
-		var otherControlName = name is "Label" ? "Entry" : "Label";
-
-		// Act
-		var (output, result) = GeneratorTestHost.Run(AppModeHost.Compile(source));
-
-		// Assert
-		var forwardedClassNames = GetForwarderMethods(output).Select(static method => method.ContainingType.Name).Distinct().ToList();
-
-		using (Assert.EnterMultipleScope())
-		{
-			AppModeHost.AssertNoErrors(output);
-			Assert.That(result.Results.Select(static generatorResult => generatorResult.Exception), Is.All.Null);
-			Assert.That(forwardedClassNames, Has.Count.EqualTo(controlNames.Length - 1).And.No.Member(className));
-			Assert.That(output.GetTypeByMetadataName($"{markupNamespaceName}.{className}")?.DeclaredAccessibility.ToString().ToLowerInvariant(), Is.EqualTo(accessibility));
-		}
-
-		// The app's control, MAUI's control of the same name, and another of MAUI's
-		AppModeHost.AssertCalls(source,
-			($"new Demo.{name}().TextCenter()", className),
-			($"new Microsoft.Maui.Controls.{name}().TextCenter()", $"{name}Extensions"),
-			($"new Microsoft.Maui.Controls.{otherControlName}().TextCenter()", $"{otherControlName}Extensions"));
 	}
 
 	static string DescribeForwardedCall(Compilation output, IMethodSymbol forwarder)

@@ -160,12 +160,6 @@ sealed class MarkupSymbols
 		return null;
 	}
 
-	// The generator writes each registered field into this class. When a referenced library has one too, what it registers is unknown.
-	static ImmutableHashSet<string> FindRegisteredFieldNames(Compilation compilation)
-		=> compilation.GetTypesByMetadataName($"{markupNamespace}.MarkupPropertyRegistrations") is [INamedTypeSymbol registrations]
-			? [.. registrations.DeclaringSyntaxReferences.SelectMany(static declaration => declaration.GetSyntax().DescendantNodes()).OfType<MemberAccessExpressionSyntax>().Select(static field => field.ToString())]
-			: [];
-
 	static bool ReturnsItsReceiver(IMethodSymbol method)
 	{
 		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
@@ -210,6 +204,12 @@ sealed class MarkupSymbols
 		=> symbol is IFieldSymbol field
 			&& string.Equals(field.Name, "ItemsSourceProperty", StringComparison.Ordinal)
 			&& (IsDeclaredBy(field, ItemsView) || IsDeclaredBy(field, GenericItemsView) || IsDeclaredBy(field, BindableLayout));
+
+	// The generator writes each registered field into this class. When a referenced library has one too, what it registers is unknown.
+	static ImmutableHashSet<string> FindRegisteredFieldNames(Compilation compilation)
+		=> compilation.GetTypesByMetadataName($"{markupNamespace}.MarkupPropertyRegistrations") is [INamedTypeSymbol registrations]
+			? [.. registrations.DeclaringSyntaxReferences.SelectMany(static declaration => declaration.GetSyntax().DescendantNodes()).OfType<MemberAccessExpressionSyntax>().Select(static field => field.ToString())]
+			: [];
 
 	static string GetQualifiedDisplayName(ITypeSymbol type)
 		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);

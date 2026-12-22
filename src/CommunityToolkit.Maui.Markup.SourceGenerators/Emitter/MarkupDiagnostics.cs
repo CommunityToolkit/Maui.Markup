@@ -33,15 +33,6 @@ static class MarkupDiagnostics
 		DiagnosticSeverity.Error,
 		isEnabledByDefault: true);
 
-	public static DiagnosticDescriptor GetDescriptor(string id) => id switch
-	{
-		MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty => MarkupMethodDoesNotSetProperty,
-		MarkupDiagnosticIds.HiddenMemberSkipped => HiddenMemberSkipped,
-		MarkupDiagnosticIds.NothingGenerated => NothingGenerated,
-		MarkupDiagnosticIds.InvalidLibrarySetup => InvalidLibrarySetup,
-		_ => throw new ArgumentOutOfRangeException(nameof(id), id, "No descriptor has this id")
-	};
-
 	public static readonly DiagnosticDescriptor HiddenMemberSkipped = new(
 		MarkupDiagnosticIds.HiddenMemberSkipped,
 		"No method was generated for a hidden member",
@@ -50,4 +41,13 @@ static class MarkupDiagnostics
 		DiagnosticSeverity.Info,
 		isEnabledByDefault: true,
 		helpLinkUri: helpLinkUri + MarkupDiagnosticIds.HiddenMemberSkipped.ToLowerInvariant());
+
+	public static DiagnosticDescriptor GetDescriptor(string id) => id switch
+	{
+		MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty => MarkupMethodDoesNotSetProperty,
+		MarkupDiagnosticIds.HiddenMemberSkipped => HiddenMemberSkipped,
+		MarkupDiagnosticIds.NothingGenerated => NothingGenerated,
+		MarkupDiagnosticIds.InvalidLibrarySetup => InvalidLibrarySetup,
+		_ => throw new ArgumentOutOfRangeException(nameof(id), id, "No descriptor has this id")
+	};
 }

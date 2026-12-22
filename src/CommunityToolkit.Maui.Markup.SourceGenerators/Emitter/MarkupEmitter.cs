@@ -47,9 +47,12 @@ static class MarkupEmitter
 			.Append(GetFindPropertySignature("FindProperty")).Append("controlType.FullName switch\n\t{\n");
 
 		// Names first, because a type test loads the type: only a type that no name matches is worth that
-		foreach (var control in controls.Where(static control => control.Key.ReflectionName is not null))
+		foreach (var control in controls)
 		{
-			source.Append($"\t\t{SymbolDisplay.FormatLiteral(control.Key.ReflectionName!, true)} => FindPropertyOf_{control.Key.Identifier}(controlType, propertyName),\n");
+			if (control.Key.ReflectionName is string reflectionName)
+			{
+				source.Append($"\t\t{SymbolDisplay.FormatLiteral(reflectionName, true)} => FindPropertyOf_{control.Key.Identifier}(controlType, propertyName),\n");
+			}
 		}
 
 		source.Append("\t\t_ => ").Append(typeTests.Count is 0 ? "null" : string.Join("\n\t\t\t?? ", typeTests)).Append("\n\t};\n");

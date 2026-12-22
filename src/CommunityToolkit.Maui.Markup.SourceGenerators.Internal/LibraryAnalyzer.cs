@@ -13,7 +13,7 @@ sealed class LibraryAnalyzer
 	readonly CancellationToken token;
 
 	readonly List<(INamedTypeSymbol Type, string PropertyName, AttributeData Attribute)> rows = [];
-	readonly List<(INamedTypeSymbol Type, AttributeData Attribute)> wholeTypes = [];
+	readonly List<(INamedTypeSymbol Type, INamespaceSymbol MarkupNamespace, AttributeData Attribute)> wholeTypes = [];
 	readonly List<(INamedTypeSymbol Type, string PropertyName)> skips = [];
 	readonly List<(INamedTypeSymbol Type, string? PropertyName, string DiagnosticId)> obsoletions = [];
 	readonly List<DiagnosticInfo> diagnostics = [];
@@ -88,7 +88,7 @@ sealed class LibraryAnalyzer
 					obsoletions.Add((type, GetNamedArgument(attribute, "PropertyName"), secondArgument));
 					break;
 				case "GenerateMarkupExtensionsAttribute":
-					wholeTypes.Add((type, attribute));
+					wholeTypes.Add((type, attribute.AttributeClass.ContainingNamespace, attribute));
 					break;
 			}
 		}
@@ -98,9 +98,9 @@ sealed class LibraryAnalyzer
 	{
 		var members = new List<LibraryMember>();
 
-		foreach (var (type, attribute) in wholeTypes)
+		foreach (var (type, markupNamespace, attribute) in wholeTypes)
 		{
-			members.AddRange(GetWholeTypeMembers(type, attribute));
+			members.AddRange(GetWholeTypeMembers(type, markupNamespace, attribute));
 		}
 
 		// Two identical rows emit two identical methods, which the compiler rejects
@@ -266,9 +266,9 @@ sealed class LibraryAnalyzer
 
 	// Every property that the type declares and that Markup has nothing for yet. A row for a member takes its place.
 	// An open generic type, typeof(Chart<>), has no members, so it gets no method: calls to one would not compile.
-	IEnumerable<LibraryMember> GetWholeTypeMembers(INamedTypeSymbol type, AttributeData attribute)
+	IEnumerable<LibraryMember> GetWholeTypeMembers(INamedTypeSymbol type, INamespaceSymbol markupNamespace, AttributeData attribute)
 	{
-		var coverage = new MarkupCoverage(attribute.AttributeClass!.ContainingNamespace, compilation);
+		var coverage = new MarkupCoverage(markupNamespace, compilation);
 
 		var properties = type.GetMembers().OfType<IPropertySymbol>()
 			.Where(property => MarkupPropertyRules.IsPublicDeclaration(property)

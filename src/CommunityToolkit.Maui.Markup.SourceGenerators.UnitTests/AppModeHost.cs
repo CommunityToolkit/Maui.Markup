@@ -21,7 +21,6 @@ static class AppModeHost
 
 		""";
 
-	// A file of the app, in the namespace Demo
 	public static string App(string declarations, string assemblyAttributes = "") => $"{Usings}{assemblyAttributes}\nnamespace Demo;\n\n{declarations}\n";
 
 	public static CSharpCompilation Compile(string source, IEnumerable<MetadataReference>? additionalReferences = null, CSharpParseOptions? parseOptions = null, string assemblyName = "App") =>

@@ -7,25 +7,10 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 [TestFixture]
 class AppTextAlignmentTests
 {
-	[Test]
-	public void PublicAppControl_KeepsTheAlignmentMethodsOf9_0_0() => AssertMatchesSnapshot(
-		"PublicAppControl",
-		"public class PublicAppControl",
-		"");
-
-	[Test]
-	public void InternalAppControl_KeepsTheAlignmentMethodsOf9_0_0() => AssertMatchesSnapshot(
-		"InternalAppControl",
-		"class InternalAppControl",
-		"");
-
-	[Test]
-	public void GenericAppControl_KeepsTheAlignmentMethodsOf9_0_0() => AssertMatchesSnapshot(
-		"GenericAppControl",
-		"public class GenericAppControl<TItem, TValue>",
-		" where TItem : class where TValue : struct");
-
-	static void AssertMatchesSnapshot(string className, string declaration, string constraints)
+	[TestCase("PublicAppControl", "public class PublicAppControl", "")]
+	[TestCase("InternalAppControl", "class InternalAppControl", "")]
+	[TestCase("GenericAppControl", "public class GenericAppControl<TItem, TValue>", " where TItem : class where TValue : struct")]
+	public void AppControl_KeepsTheAlignmentMethodsOf9_0_0(string className, string declaration, string constraints)
 	{
 		// Arrange
 		var source = AppModeHost.App(

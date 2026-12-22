@@ -40,7 +40,7 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 
 		context.RegisterSourceOutput(userGeneratedClassesProvider, Execute);
 
-		var appClassNames = userGeneratedClassesProvider.Select(static (metadata, _) => metadata!.ClassName).Collect();
+		var appClassNames = userGeneratedClassesProvider.SelectMany(static (metadata, _) => metadata is TextAlignmentClassMetadata classMetadata ? ImmutableArray.Create(classMetadata.ClassName) : []).Collect();
 
 		// An app class of the same name gets a TextAlignmentExtensions_<Name> class of its own, and MAUI may remove a type
 		var forwardedTypeNames = context.CompilationProvider
