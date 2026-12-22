@@ -115,7 +115,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or its base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant..
+        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or its base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. A DataTemplate subclass is checked against the items of each place that uses it when the project builds. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant..
         /// </summary>
         internal static string BindingContextTypeDescription {
             get {
@@ -138,6 +138,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string BindingContextTypeTitle {
             get {
                 return ResourceManager.GetString("BindingContextTypeTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
+        /// </summary>
+        internal static string BindingContextOriginTemplateSubclassItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items.
+        /// </summary>
+        internal static string TemplateSubclassUseMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
             }
         }
     }

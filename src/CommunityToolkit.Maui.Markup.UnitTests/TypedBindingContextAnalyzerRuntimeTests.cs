@@ -54,6 +54,12 @@ class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		yield return Case("BindableLayoutItemTemplate", static () => new VerticalStackLayout()
 			.ItemTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))
 			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("TemplateSubclassPassesViewFactory", static () => new VerticalStackLayout()
+			.ItemTemplate(new CommentDataTemplate())
+			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("TemplateSubclassPassesLambda", static () => new VerticalStackLayout()
+			.ItemTemplate(new CommentLambdaDataTemplate())
+			.ItemsSource(new[] { new StoryModel() }));
 #pragma warning disable CS0618 // ListView is obsolete in .NET MAUI 11, but apps still use it and the analyzer checks its templates.
 		yield return Case("ListViewViewCellTemplate", static () =>
 		{
@@ -75,6 +81,16 @@ class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 	}
 
 	static TestCaseData Case(string name, Action runCase) => new TestCaseData(runCase).SetName(name);
+
+	sealed class CommentDataTemplate() : DataTemplate(CreateLayout)
+	{
+		static VerticalStackLayout CreateLayout() => new()
+		{
+			new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text)
+		};
+	}
+
+	sealed class CommentLambdaDataTemplate() : DataTemplate(static () => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text));
 
 	sealed class NestedContentPersonPage : ContentPage
 	{

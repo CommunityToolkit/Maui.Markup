@@ -11,9 +11,8 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 	where TAnalyzer : DiagnosticAnalyzer, new()
 	where TCodeFix : CodeFixProvider, new()
 {
-	/// <inheritdoc cref="CodeFixVerifier{TAnalyzer, TCodeFix, TTest, TVerifier}.Diagnostic()"/>
-	public static DiagnosticResult Diagnostic()
-		=> CSharpCodeFixVerifier<TAnalyzer, TCodeFix, DefaultVerifier>.Diagnostic();
+	/// <summary>The rule the analyzer reports while the developer types: its first descriptor. The testing library's own <c>Diagnostic()</c> accepts only an analyzer with a single descriptor.</summary>
+	public static DiagnosticResult Diagnostic() => new(new TAnalyzer().SupportedDiagnostics[0]);
 
 	public static async Task VerifyAnalyzerAsync(string source, params IReadOnlyList<DiagnosticResult> expected)
 	{
@@ -77,6 +76,24 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		test.TestState.Sources.Add(otherSource);
 		test.FixedState.Sources.Add(otherSource);
 		test.ExpectedDiagnostics.Add(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	/// <summary>Verifies fixes for diagnostics that are reported when the compilation ends. An unchanged source verifies that no fix is offered.</summary>
+	public static async Task VerifyCompilationEndCodeFixAsync(string source, string otherSource, IReadOnlyList<DiagnosticResult> expected, string fixedSource)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource,
+
+			// The testing library otherwise rejects a fix for a diagnostic that one file alone can't produce, because an editor offers it only once the whole project is analyzed.
+			CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck
+		};
+
+		test.TestState.Sources.Add(otherSource);
+		test.FixedState.Sources.Add(otherSource);
+		test.ExpectedDiagnostics.AddRange(expected);
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 

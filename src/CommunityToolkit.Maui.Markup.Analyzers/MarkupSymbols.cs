@@ -101,6 +101,19 @@ sealed class MarkupSymbols
 	public static string GetDisplayName(ITypeSymbol? type)
 		=> type?.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? string.Empty;
 
+	// An app and the API it calls often both have a Story, and "'Story' can never be 'Story'" would not say which one to change.
+	public static (string First, string Second) GetDistinctDisplayNames(ITypeSymbol first, ITypeSymbol second)
+	{
+		var (firstName, secondName) = (GetDisplayName(first), GetDisplayName(second));
+
+		return string.Equals(firstName, secondName, StringComparison.Ordinal)
+			? (GetQualifiedDisplayName(first), GetQualifiedDisplayName(second))
+			: (firstName, secondName);
+	}
+
+	static string GetQualifiedDisplayName(ITypeSymbol type)
+		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+
 	public bool IsTypedBindingExtensionsType(INamedTypeSymbol type)
 		=> SymbolEqualityComparer.Default.Equals(type, TypedBindingExtensions)
 			|| SymbolEqualityComparer.Default.Equals(type, TypedGesturesExtensions);

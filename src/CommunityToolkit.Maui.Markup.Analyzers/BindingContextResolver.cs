@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -34,6 +35,12 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		"ItemsSource", "ItemTemplate", "ItemTemplateSelector", "IsGrouped", "IsGroupingEnabled"
 	};
 
+	/// <summary>
+	/// The DataTemplate subclass constructors that build the bound view, when <see cref="TryGetBindingContext"/> stops at their template.
+	/// Its items are known only where the app uses the template, so the binding is checked when the compilation ends.
+	/// </summary>
+	public ImmutableArray<IMethodSymbol> TemplateSubclassConstructors { get; private set; } = [];
+
 	public bool TryGetBindingContext(InvocationExpressionSyntax bindingCall, out ProvenBindingContext context)
 	{
 		context = default;
@@ -59,6 +66,28 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			&& type.SpecialType is not SpecialType.System_Object
 			&& type.TypeKind is not (TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter or TypeKind.Pointer or TypeKind.FunctionPointer)
 			&& !ContainsTypeParameter(type);
+
+	/// <summary>Whether this syntax places a new template as an ItemTemplate. It skips the many object creations that aren't templates before any semantic work.</summary>
+	public static bool IsItemTemplatePlacement(ObjectCreationExpressionSyntax creation)
+		=> FluentChain.GetContainingNode(creation, out _) is
+			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "ItemTemplate" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } }
+			or ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } } };
+
+	/// <summary>The constructor that this new DataTemplate subclass calls. A plain DataTemplate is checked in its own file, so it returns false.</summary>
+	public bool TryGetPlacedTemplateSubclassConstructor(ObjectCreationExpressionSyntax templateCreation, [NotNullWhen(true)] out IMethodSymbol? constructor)
+	{
+		constructor = semanticModel.GetSymbolInfo(templateCreation, cancellationToken).Symbol as IMethodSymbol;
+		return constructor is not null && !SymbolEqualityComparer.Default.Equals(constructor.ContainingType, symbols.DataTemplate);
+	}
+
+	/// <summary>Finds the item type that a new DataTemplate subclass gets as the only ItemTemplate of an ItemsView or BindableLayout.</summary>
+	public bool TryGetItemContextOfPlacedTemplateSubclass(ObjectCreationExpressionSyntax templateCreation, out ProvenBindingContext itemContext)
+	{
+		itemContext = default;
+
+		// An object initializer can replace LoadTemplate.
+		return templateCreation.Initializer is null && TryGetItemContextOfTemplate(templateCreation, depth: 0, out itemContext);
+	}
 
 	static bool ContainsTypeParameter(ITypeSymbol type)
 		=> type switch
@@ -161,10 +190,86 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			case LambdaExpressionSyntax lambda when lambda.ExpressionBody == expression:
 				return TryGetTemplateItemContext(lambda, depth, out context);
 
+			case ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax method }:
+				TemplateSubclassConstructors = GetTemplateSubclassConstructors(method);
+				return false;
+
+			case ReturnStatementSyntax { Parent: BlockSyntax { Parent: MethodDeclarationSyntax method } }:
+				TemplateSubclassConstructors = GetTemplateSubclassConstructors(method);
+				return false;
+
 			default:
 				return false;
 		}
 	}
+
+	/// <summary>
+	/// The constructors that pass this method to <c>DataTemplate(Func&lt;object&gt;)</c>, as in <c>class StoryDataTemplate() : DataTemplate(CreateGrid)</c> or <c>base(() => CreateGrid())</c>.
+	/// Only those in the method's own class declaration count, because this file's semantic model can't bind a partial class's other files.
+	/// </summary>
+	ImmutableArray<IMethodSymbol> GetTemplateSubclassConstructors(MethodDeclarationSyntax viewFactory)
+		=> writerCache.GetOrAddTemplateSubclassConstructors(viewFactory, FindTemplateSubclassConstructors);
+
+	ImmutableArray<IMethodSymbol> FindTemplateSubclassConstructors(MethodDeclarationSyntax viewFactory)
+	{
+		if (viewFactory.Parent is not TypeDeclarationSyntax typeDeclaration
+			|| !AlwaysReturnsTheSameView(viewFactory)
+			|| semanticModel.GetDeclaredSymbol(viewFactory, cancellationToken) is not IMethodSymbol viewFactoryMethod)
+		{
+			return [];
+		}
+
+		var primaryConstructorBaseCalls = typeDeclaration.BaseList?.Types.OfType<PrimaryConstructorBaseTypeSyntax>() ?? [];
+		var constructorBaseCalls = typeDeclaration.Members.OfType<ConstructorDeclarationSyntax>().Select(static constructor => constructor.Initializer).OfType<ConstructorInitializerSyntax>();
+
+		return
+		[
+			.. primaryConstructorBaseCalls.Where(baseCall => PassesOnly(baseCall.ArgumentList, viewFactoryMethod)).Select(GetTemplateSubclassConstructor)
+				.Concat(constructorBaseCalls.Where(baseCall => PassesOnly(baseCall.ArgumentList, viewFactoryMethod)).Select(GetTemplateSubclassConstructor))
+				.OfType<IMethodSymbol>()
+		];
+	}
+
+	// With two returns, the constructor's arguments can decide which view the template creates, as in () => CreateView(isCompact).
+	static bool AlwaysReturnsTheSameView(MethodDeclarationSyntax viewFactory)
+		=> viewFactory.Body is null
+			|| viewFactory.Body.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).OfType<ReturnStatementSyntax>().Count() is 1;
+
+	bool PassesOnly(ArgumentListSyntax baseArguments, IMethodSymbol viewFactory)
+	{
+		if (baseArguments.Arguments is not [var templateArgument])
+		{
+			return false;
+		}
+
+		var viewFactoryReference = FluentChain.StripParentheses(templateArgument.Expression) switch
+		{
+			ParenthesizedLambdaExpressionSyntax { ExpressionBody: InvocationExpressionSyntax viewFactoryCall } => viewFactoryCall,
+			var methodGroup => methodGroup
+		};
+
+		return SymbolEqualityComparer.Default.Equals(semanticModel.GetSymbolInfo(viewFactoryReference, cancellationToken).Symbol, viewFactory);
+	}
+
+	/// <summary>
+	/// The constructor of a class that derives directly from DataTemplate, given its base call. Its body must be empty:
+	/// the view factory can't reach the template, so only that body could replace LoadTemplate or set values on every view.
+	/// </summary>
+	IMethodSymbol? GetTemplateSubclassConstructor(SyntaxNode baseCall)
+	{
+		var constructor = baseCall switch
+		{
+			PrimaryConstructorBaseTypeSyntax { Parent.Parent: TypeDeclarationSyntax typeDeclaration } => GetPrimaryConstructor(typeDeclaration),
+			ConstructorInitializerSyntax { RawKind: (int)SyntaxKind.BaseConstructorInitializer, Parent: ConstructorDeclarationSyntax { Body.Statements.Count: 0 } declaration } => semanticModel.GetDeclaredSymbol(declaration, cancellationToken),
+			_ => null
+		};
+
+		return SymbolEqualityComparer.Default.Equals(constructor?.ContainingType.BaseType, symbols.DataTemplate) ? constructor : null;
+	}
+
+	IMethodSymbol? GetPrimaryConstructor(TypeDeclarationSyntax typeDeclaration)
+		=> semanticModel.GetDeclaredSymbol(typeDeclaration, cancellationToken)?.InstanceConstructors
+			.FirstOrDefault(constructor => constructor.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax(cancellationToken) == typeDeclaration));
 
 	bool IsChildContentProperty(ExpressionSyntax propertyReference)
 		=> semanticModel.GetSymbolInfo(propertyReference, cancellationToken).Symbol is IPropertySymbol property && symbols.IsChildContentProperty(property);
@@ -604,6 +709,12 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		if (lambda is not ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: 0 }
 			|| FluentChain.GetContainingNode(lambda, out _) is not ArgumentSyntax { Parent: ArgumentListSyntax { Parent: SyntaxNode argumentOwner } })
 		{
+			return false;
+		}
+
+		if (argumentOwner is PrimaryConstructorBaseTypeSyntax or ConstructorInitializerSyntax)
+		{
+			TemplateSubclassConstructors = GetTemplateSubclassConstructor(argumentOwner) is IMethodSymbol constructor ? [constructor] : [];
 			return false;
 		}
 

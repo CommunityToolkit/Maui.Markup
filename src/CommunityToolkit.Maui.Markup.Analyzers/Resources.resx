@@ -24,6 +24,9 @@
   <data name="BindingContextOriginItem" xml:space="preserve">
     <value>an item of the {0}'s ItemsSource</value>
   </data>
+  <data name="BindingContextOriginTemplateSubclassItem" xml:space="preserve">
+    <value>an item of the ItemsSource of the {0} that uses {1} in {2}</value>
+  </data>
   <data name="BindingContextOriginSetOnLocal" xml:space="preserve">
     <value>set on '{0}'</value>
   </data>
@@ -31,10 +34,13 @@
     <value>set on this {0}</value>
   </data>
   <data name="BindingContextTypeDescription" xml:space="preserve">
-    <value>A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or its base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.</value>
+    <value>A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or its base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. A DataTemplate subclass is checked against the items of each place that uses it when the project builds. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.</value>
   </data>
   <data name="BindingContextTypeMessageFormat" xml:space="preserve">
     <value>The {0} takes '{1}', but the BindingContext here is '{2}' ({3}), which can never be '{1}', so the binding throws InvalidOperationException; take '{2}' instead, or pass the '{1}' to bind to as {4}</value>
+  </data>
+  <data name="TemplateSubclassUseMessageFormat" xml:space="preserve">
+    <value>{0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items</value>
   </data>
   <data name="BindingContextTypeTitle" xml:space="preserve">
     <value>Typed binding's BindingContext can never be the getter's type</value>

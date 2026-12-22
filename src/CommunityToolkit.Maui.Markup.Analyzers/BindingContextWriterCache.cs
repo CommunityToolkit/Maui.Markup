@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -15,10 +16,15 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	readonly ConcurrentDictionary<INamedTypeSymbol, BindingContextWriters> membersThatWriteBindingContext = new(SymbolEqualityComparer.Default);
 	readonly ConcurrentDictionary<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> factsByConstructor = new();
 	readonly ConcurrentDictionary<(ConstructorDeclarationSyntax Constructor, AssignmentExpressionSyntax? BaseConstructorWrite), bool> canChangeByConstructorAndBaseWrite = new();
+	readonly ConcurrentDictionary<MethodDeclarationSyntax, ImmutableArray<IMethodSymbol>> templateSubclassConstructorsByViewFactory = new();
 
 	// Every binding in one constructor asks the same questions, so a long constructor would otherwise be scanned once per binding.
 	public ConstructorBindingContextFacts GetOrAddConstructorFacts(ConstructorDeclarationSyntax constructor, Func<ConstructorDeclarationSyntax, ConstructorBindingContextFacts> scanConstructor)
 		=> factsByConstructor.GetOrAdd(constructor, scanConstructor);
+
+	// Every binding a view factory creates asks for the same constructors.
+	public ImmutableArray<IMethodSymbol> GetOrAddTemplateSubclassConstructors(MethodDeclarationSyntax viewFactory, Func<MethodDeclarationSyntax, ImmutableArray<IMethodSymbol>> findConstructors)
+		=> templateSubclassConstructorsByViewFactory.GetOrAdd(viewFactory, findConstructors);
 
 	public static bool ContainsBindingContextWrite(SyntaxNode node) => CountBindingContextWrites(node, null) > 0;
 

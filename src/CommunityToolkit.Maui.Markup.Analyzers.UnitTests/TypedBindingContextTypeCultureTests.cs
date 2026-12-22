@@ -72,6 +72,45 @@ public class TypedBindingContextTypeCultureTests
 
 	[TestCase("tr-TR")]
 	[TestCase("az-Latn-AZ")]
+	public async Task Bind_TemplateSubclassWithDottedAndDotlessI_ReportsNamesUnchanged(string cultureName)
+	{
+		// Arrange
+		using var culture = new CultureScope(cultureName);
+		const string template = "class InvoiceItemTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:InvoiceViewModel|} invoice) => invoice.Title));";
+		const string page = "class IdentificationPage : ContentPage { public IdentificationPage(List<IdentificationNumber> numbers) { Content = new CollectionView { ItemTemplate = {|#2:new InvoiceItemTemplate()|}, ItemsSource = {|#1:numbers|} }; } }";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1).WithLocation(2)
+			.WithMessage("The Bind getter takes 'InvoiceViewModel', but the BindingContext here is 'IdentificationNumber' (an item of the ItemsSource of the CollectionView that uses InvoiceItemTemplate in IdentificationPage), which can never be 'InvoiceViewModel', so the binding throws InvalidOperationException; take 'IdentificationNumber' instead, or pass the 'InvoiceViewModel' to bind to as source");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template) + invoiceModels, CreateOtherSource(page), expected);
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task Bind_TemplateSubclassUseWithDottedAndDotlessI_ReportsNamesUnchanged(string cultureName)
+	{
+		// Arrange
+		using var culture = new CultureScope(cultureName);
+		const string template = "class InvoiceItemTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:InvoiceViewModel|} invoice) => invoice.Title));";
+		const string pages =
+			"""
+			class Pages(List<InvoiceViewModel> invoices, List<IdentificationNumber> numbers)
+			{
+				View Invoices { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new InvoiceItemTemplate(), ItemsSource = invoices } };
+				View Numbers { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#0:new InvoiceItemTemplate()|}, ItemsSource = {|#1:numbers|} } };
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1).WithLocation(2)
+			.WithMessage("InvoiceItemTemplate's Bind getter takes 'InvoiceViewModel', but each item of this CollectionView's ItemsSource is 'IdentificationNumber', which can never be 'InvoiceViewModel', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take 'IdentificationNumber', or an ItemsSource of 'InvoiceViewModel' items");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template) + invoiceModels, CreateOtherSource(pages), expected);
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
 	public void HelpLink_InCultureWithDotlessI_IsLowercaseInvariant(string cultureName)
 	{
 		// Arrange

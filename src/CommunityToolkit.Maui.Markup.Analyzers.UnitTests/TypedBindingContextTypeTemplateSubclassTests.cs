@@ -1,0 +1,532 @@
+using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Testing;
+using NUnit.Framework;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeCodeFixProvider>;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
+
+// The template and the page that uses it are in different files, like the Sample's StoryDataTemplate and NewsPage.
+[TestFixture]
+public class TypedBindingContextTypeTemplateSubclassTests
+{
+	const string commentTemplate =
+		"""
+		class StoryDataTemplate() : DataTemplate(CreateLabel)
+		{
+			static Label CreateLabel() => new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Title);
+		}
+		""";
+
+	const string newsPage =
+		"""
+		class NewsPage : ContentPage
+		{
+			public NewsPage()
+			{
+				Content = new CollectionView()
+					.ItemTemplate({|#2:new StoryDataTemplate()|})
+					.Bind(ItemsView.ItemsSourceProperty, {|#1:static (PersonViewModel vm) => vm.Stories|});
+			}
+		}
+		""";
+
+	const string newsPageOrigin = "an item of the ItemsSource of the CollectionView that uses StoryDataTemplate in NewsPage";
+
+	static DiagnosticDescriptor TemplateBindingRule => new TypedBindingContextTypeAnalyzer().SupportedDiagnostics[1];
+	static DiagnosticDescriptor TemplateUseRule => new TypedBindingContextTypeAnalyzer().SupportedDiagnostics[2];
+
+	[Test]
+	public void SupportedDiagnostics_TemplateSubclassRules_ShareTheIdAndAreTaggedCompilationEnd()
+	{
+		// Arrange
+		var analyzer = new TypedBindingContextTypeAnalyzer();
+
+		// Act
+		var descriptors = analyzer.SupportedDiagnostics;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(descriptors.Select(static descriptor => descriptor.Id), Is.All.EqualTo("MCTM001"));
+			Assert.That(descriptors.Select(static descriptor => descriptor.CustomTags.Contains(WellKnownDiagnosticTags.CompilationEnd)), Is.EqualTo([false, true, true]));
+		}
+	}
+
+	[Test]
+	public async Task Bind_PrimaryConstructorPassesViewFactory_ReportsBindingThatCannotTakeTheItems()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate() : DataTemplate(CreateGrid)
+			{
+				static Grid CreateGrid() => new()
+				{
+					RowSpacing = 1,
+					Children =
+					{
+						new Label { MaxLines = 1 }.Row(0).Font(size: 16)
+							.Bind(Label.TextProperty, static ({|#0:CommentModel|} comment) => comment.Title, mode: BindingMode.OneTime),
+						new Label().Row(1).Bind(Label.TextProperty, static (StoryModel story) => story.Title, mode: BindingMode.OneTime)
+					}
+				};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(newsPage), ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin));
+	}
+
+	[TestCase("class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Text));")]
+	[TestCase("class StoryDataTemplate : DataTemplate { public StoryDataTemplate() : base(() => new ContentView { Content = new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Text) }) { } }")]
+	[TestCase("class StoryDataTemplate : DataTemplate { public StoryDataTemplate() : base(CreateView) { } static View CreateView() { const int spacing = 8; return new VerticalStackLayout { Spacing = spacing, Children = { new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Text) } }; } }")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(() => CreateCell()) { static ViewCell CreateCell() => new() { View = new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Text) }; }")]
+	public async Task Bind_EachWayAConstructorCreatesItsView_ReportsBindingThatCannotTakeTheItems(string template)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(newsPage), ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin));
+	}
+
+	[TestCase("CollectionView", "new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }")]
+	[TestCase("CarouselView", "new CarouselView { ItemsSource = {|#1:stories|} }.ItemTemplate({|#2:new StoryDataTemplate()|})")]
+	[TestCase("ListView", "new ListView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }")]
+	[TestCase("VerticalStackLayout", "new VerticalStackLayout().ItemTemplate({|#2:new StoryDataTemplate()|}).ItemsSource({|#1:stories|})")]
+	public async Task Bind_EachPlacementOfATemplateSubclass_ReportsBindingThatCannotTakeTheItems(string itemsViewType, string itemsView)
+	{
+		// Arrange
+		var page = $$"""
+			class StoriesView
+			{
+				View Create(List<StoryModel> stories) => new ContentView { Content = {{itemsView}} };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(commentTemplate), CreateOtherSource(page),
+			ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", $"an item of the ItemsSource of the {itemsViewType} that uses StoryDataTemplate in StoriesView"));
+	}
+
+	[TestCase("BindCommand getter", "source", "new Button().BindCommand(static ({|#0:CompanyViewModel|} vm) => vm.SaveCommand!)")]
+	[TestCase("BindCommand parameterGetter", "parameterSource", "new Button().BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, source: new PersonViewModel(), parameterGetter: static ({|#0:CompanyViewModel|} vm) => vm.Name)")]
+	[TestCase("BindTapGesture getter", "source", "new Label().BindTapGesture(static ({|#0:CompanyViewModel|} vm) => vm.SaveCommand!)")]
+	public async Task Bind_CommandAndGestureBindingsInATemplateSubclass_NameTheMethodAndGetter(string methodAndGetter, string sourceParameterName, string view)
+	{
+		// Arrange
+		var template = $"class StoryDataTemplate() : DataTemplate(CreateView) {{ static View CreateView() => {view}; }}";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(newsPage), ExpectedTemplateBindingDiagnostic("CompanyViewModel", "StoryModel", newsPageOrigin, methodAndGetter, sourceParameterName));
+	}
+
+	[Test]
+	public async Task Bind_TwoConstructorsShareAViewFactoryAndEachIsUsed_ReportsTheBindingOnceWithBothUses()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate : DataTemplate
+			{
+				public StoryDataTemplate() : base(() => CreateLabel(1))
+				{
+				}
+
+				public StoryDataTemplate(int maxLines) : base(() => CreateLabel(maxLines))
+				{
+				}
+
+				static Label CreateLabel(int maxLines) => new Label { MaxLines = maxLines }.Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Title);
+			}
+			""";
+
+		const string pages =
+			"""
+			class NewsPage(List<StoryModel> stories)
+			{
+				View Top { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} } };
+				View All { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#4:new StoryDataTemplate(3)|}, ItemsSource = {|#3:stories|} } };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages),
+			ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin).WithLocation(3).WithLocation(4));
+	}
+
+	[Test]
+	public async Task Bind_GenericTemplateSubclassWithConcreteGetterType_ReportsBindingThatCannotTakeTheItems()
+	{
+		// Arrange
+		const string template =
+			"""
+			class ItemTemplate<TItem>() : DataTemplate(CreateLabel)
+			{
+				static Label CreateLabel() => new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Title);
+			}
+			""";
+
+		var page = newsPage.Replace("StoryDataTemplate", "ItemTemplate<StoryModel>", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page),
+			ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", "an item of the ItemsSource of the CollectionView that uses ItemTemplate<StoryModel> in NewsPage"));
+	}
+
+	[Test]
+	public async Task Bind_TemplateSubclassWithItemsOfAnotherTypeInOnePlace_ReportsThatPlaceOnce()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate() : DataTemplate(CreateLayout)
+			{
+				static VerticalStackLayout CreateLayout() => new()
+				{
+					new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} story) => story.Title),
+					new Label().Bind(Label.TextProperty, static ({|#3:StoryModel|} story) => story.Title)
+				};
+			}
+			""";
+
+		const string pages =
+			"""
+			class Pages(List<StoryModel> stories, List<CommentModel> comments)
+			{
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories } };
+				View Comments { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#0:new StoryDataTemplate()|}, ItemsSource = {|#1:comments|} } };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages), ExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel").WithLocation(3));
+	}
+
+	[TestCase("View Stories(List<StoryModel> stories) => new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories };", TestName = "Bind_AnotherPlaceReturnsItsItemsView_ReportsOnlyThePlaceWithTheWrongItems")]
+	[TestCase("void Show(CollectionView storiesView) => storiesView.ItemTemplate = new StoryDataTemplate();", TestName = "Bind_AnotherPlaceSetsItemTemplateInAStatement_ReportsOnlyThePlaceWithTheWrongItems")]
+	public async Task Bind_TemplateSubclassAlsoPlacedWhereItsItemsAreUnknown_ReportsThePlaceNotTheBinding(string otherPlacement)
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} story) => story.Title));";
+		var pages = $$"""
+			class Pages(List<CommentModel> comments)
+			{
+				View Comments { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#0:new StoryDataTemplate()|}, ItemsSource = {|#1:comments|} } };
+				{{otherPlacement}}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages), ExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel"));
+	}
+
+	[Test]
+	public async Task Bind_TemplateRootWithItsOwnBindingContext_ReportsOnlyAgainstThatContext()
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label { BindingContext = {|#1:new PersonViewModel()|} }.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name));";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(WithoutMarkers(newsPage)), ExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[TestCase("static (StoryModel item) => item.Title")]
+	[TestCase("static (object item) => item.ToString()")]
+	[TestCase("static (INamed item) => item.Name")]
+	[TestCase("static (CommentModel item) => item.Title, source: new CommentModel()")]
+	[TestCase("static (CommentModel item) => item.Title, mode: BindingMode.OneWayToSource")]
+	public async Task Bind_TemplateSubclassBindingThatCanTakeTheItems_ReportsNothing(string getterAndOptions)
+	{
+		// Arrange
+		var template = $"class StoryDataTemplate() : DataTemplate(CreateLabel) {{ static Label CreateLabel() => new Label().Bind(Label.TextProperty, {getterAndOptions}); }}";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(WithoutMarkers(newsPage)));
+	}
+
+	[TestCase("class StoryDataTemplate : DataTemplate { public StoryDataTemplate() : base(CreateLabel) { LoadTemplate = static () => new Label(); } static Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }", TestName = "Bind_ConstructorBodyReplacesLoadTemplate_ReportsNothing")]
+	[TestCase("class StoryDataTemplate : DataTemplate { public StoryDataTemplate() : base(CreateLabel) { SetValue(BindableObject.BindingContextProperty, new CommentModel()); } static Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }", TestName = "Bind_ConstructorBodySetsTheBindingContextOfEveryView_ReportsNothing")]
+	[TestCase("class StoryDataTemplate : DataTemplate { public StoryDataTemplate() : this(static () => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text)) { } StoryDataTemplate(Func<object> unused) : base(static () => new Label()) { } }", TestName = "Bind_ConstructorCallsAnotherConstructorOfTheTemplate_ReportsNothing")]
+	[TestCase("class StoryDataTemplate(bool isComment = false) : DataTemplate(() => CreateLabel(isComment)) { static Label CreateLabel(bool isComment) { if (isComment) { return new Label(); } return new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); } }", TestName = "Bind_ViewFactoryWithTwoReturns_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(() => Wrap(CreateLabel())) { static Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); static View Wrap(View view) => new Border { Content = view, BindingContext = new CommentModel() }; }", TestName = "Bind_ViewFactoryWhoseViewIsWrapped_ReportsNothing")]
+	[TestCase("class BaseTemplate(Func<object> unused) : DataTemplate(static () => new Label()); class StoryDataTemplate() : BaseTemplate(CreateLabel) { static Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }", TestName = "Bind_TemplateOfAnAppBaseClass_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(CreateLabel) { static Label CreateLabel() => new Label().Bind(BindableObject.BindingContextProperty, static (StoryModel story) => story.Title).Bind(Label.TextProperty, static (CommentModel item) => item.Text); }", TestName = "Bind_TemplateRootBindsItsBindingContext_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(CreateView) { static View CreateView() => new ContentView { Content = new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text) }.Bind(BindableObject.BindingContextProperty, static (StoryModel story) => story.Title); }", TestName = "Bind_ParentInTheTemplateBindsItsBindingContext_ReportsNothing")]
+	[TestCase("class StoryDataTemplate(bool isComment = false) : DataTemplate(() => CreateLabel(isComment)) { static Label CreateLabel(bool isComment) => isComment ? new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text) : new Label(); }", TestName = "Bind_ViewFactoryChoosesBetweenTwoViews_ReportsNothing")]
+	[TestCase("class StoryDataTemplate(bool isComment = false) : DataTemplate(isComment ? CreateComment : CreateStory) { static Label CreateComment() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); static Label CreateStory() => new Label(); }", TestName = "Bind_ConstructorChoosesBetweenTwoViewFactories_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(CreateLabel) { static Label CreateLabel() => new Label(); static Label CreateLabel(int maxLines) => new Label { MaxLines = maxLines }.Bind(Label.TextProperty, static (CommentModel item) => item.Text); }", TestName = "Bind_UnusedOverloadOfTheViewFactory_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(() => { return new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); });", TestName = "Bind_LambdaWithABlockBody_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(CreateLabel) { static Label CreateLabel() { var label = new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); return label; } }", TestName = "Bind_ViewFactoryKeepsTheViewInALocal_ReportsNothing")]
+	[TestCase("class StoryDataTemplate() : DataTemplate(typeof(CommentCell)); class CommentCell : ViewCell { public CommentCell() => View = new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }", TestName = "Bind_TemplateOfAViewType_ReportsNothing")]
+	[TestCase("class StoryDataTemplate : DataTemplateSelector { static readonly DataTemplate commentTemplate = new(() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text)); protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => commentTemplate; }", TestName = "Bind_TemplateSelector_ReportsNothing")]
+	public async Task Bind_TemplateSubclassWhoseViewTheCodeDoesNotProve_ReportsNothing(string template)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(WithoutMarkers(newsPage)));
+	}
+
+	[TestCase("Content = new CollectionView { ItemTemplate = new StoryDataTemplate { LoadTemplate = static () => new Label() }, ItemsSource = stories };", TestName = "Bind_ObjectInitializerOnTheNewTemplate_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = Configure(new StoryDataTemplate()), ItemsSource = stories }; static DataTemplate Configure(DataTemplate template) => template;", TestName = "Bind_TemplateSubclassPassedToAHelper_ReportsNothing")]
+	[TestCase("var template = new StoryDataTemplate(); Content = new CollectionView { ItemTemplate = template, ItemsSource = stories };", TestName = "Bind_TemplateSubclassInALocal_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories }.Assign(out CollectionView storiesView);", TestName = "Bind_ItemsViewOfTheTemplateSubclassIsAssignedToALocal_ReportsNothing")]
+	[TestCase("CollectionView storiesView; storiesView = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories }; storiesView.ItemsSource = new List<CommentModel>(); Content = storiesView;", TestName = "Bind_ItemsViewOfTheTemplateSubclassGetsOtherItemsInALaterStatement_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = stories.Count > 0 ? new StoryDataTemplate() : new DataTemplate(() => new Label()), ItemsSource = stories };", TestName = "Bind_ConditionalItemTemplate_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories }.ItemTemplate(new DataTemplate(() => new Label()));", TestName = "Bind_SecondItemTemplate_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), IsGrouped = true, ItemsSource = stories };", TestName = "Bind_GroupedItemsOfTheTemplateSubclass_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = (IEnumerable)stories };", TestName = "Bind_UntypedItemsSourceOfTheTemplateSubclass_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = new StoryDataTemplate() }.Bind(ItemsView.ItemsSourceProperty, static (PersonViewModel vm) => vm.Stories, convert: static (System.Collections.ObjectModel.ObservableCollection<StoryModel>? stories) => stories ?? []);", TestName = "Bind_ConvertedItemsSourceOfTheTemplateSubclass_ReportsNothing")]
+	[TestCase("Content = new CollectionView { ItemTemplate = new(), ItemsSource = stories };", TestName = "Bind_TargetTypedNewItemTemplate_ReportsNothing")]
+	public async Task Bind_TemplateSubclassPlacementTheCodeDoesNotProve_ReportsNothing(string statement)
+	{
+		// Arrange
+		var page = $"class NewsPage : ContentPage {{ public NewsPage(List<StoryModel> stories) {{ {statement} }} }}";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(WithoutMarkers(commentTemplate)), CreateOtherSource(page));
+	}
+
+	[Test]
+	public async Task Bind_TemplateSubclassesInsideTemplateSubclasses_ReportsNothing()
+	{
+		// Arrange
+		const string templates =
+			"""
+			class PeopleTemplate() : DataTemplate(CreateLayout)
+			{
+				static VerticalStackLayout CreateLayout() => new()
+				{
+					new Label().Bind(Label.TextProperty, static (PersonViewModel person) => person.Name),
+					new CollectionView { ItemTemplate = new StoryDataTemplate() }.Bind(ItemsView.ItemsSourceProperty, static (PersonViewModel person) => person.Stories),
+					new VerticalStackLayout().ItemTemplate(new StoryDataTemplate()).Bind(BindableLayout.ItemsSourceProperty, static (PersonViewModel person) => person.Stories)
+				};
+			}
+
+			class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title));
+			""";
+
+		const string page = "class PeoplePage(List<EmployeeViewModel> people) { View List { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new PeopleTemplate(), ItemsSource = people } }; }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(templates), CreateOtherSource(page));
+	}
+
+	[Test]
+	public async Task Bind_TwoPagesEachWithATemplateSubclassOfTheSameName_ReportsNothing()
+	{
+		// Arrange
+		const string storiesPage = "class StoriesPage(List<StoryModel> stories) { View List { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new RowTemplate(), ItemsSource = stories } }; class RowTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title)); }";
+		const string commentsPage = "class CommentsPage(List<CommentModel> comments) { View List { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new RowTemplate(), ItemsSource = comments } }; class RowTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text)); }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(storiesPage), CreateOtherSource(commentsPage));
+	}
+
+	[Test]
+	public async Task Bind_TemplateSubclassForADerivedItemTypeOfTheItems_ReportsNothing()
+	{
+		// Arrange
+		const string template = "class EmployeeTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (EmployeeViewModel employee) => employee.Name));";
+		const string page = "class PeoplePage(List<PersonViewModel> people) { View List { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new EmployeeTemplate(), ItemsSource = people } }; }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page));
+	}
+
+	[Test]
+	public async Task Bind_ItemTypeWithTheSameNameAsTheGetterType_ReportsQualifiedNames()
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:StoryModel|} story) => story.Title));";
+		const string page = "class NewsPage : ContentPage { public NewsPage(List<Api.StoryModel> stories) { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }; } } static class Api { public class StoryModel; }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page), ExpectedTemplateBindingDiagnostic("Sample.StoryModel", "Sample.Api.StoryModel", newsPageOrigin));
+	}
+
+	[Test]
+	public async Task Bind_PlaceWhoseItemTypeHasTheSameNameAsTheGetterType_ReportsQualifiedNames()
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} story) => story.Title));";
+		const string pages =
+			"""
+			class Pages(List<StoryModel> stories, List<Api.StoryModel> apiStories)
+			{
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories } };
+				View ApiStories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#0:new StoryDataTemplate()|}, ItemsSource = {|#1:apiStories|} } };
+			}
+
+			static class Api { public class StoryModel; }
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages), ExpectedTemplateUseDiagnostic("StoryDataTemplate", "Sample.StoryModel", "Sample.Api.StoryModel"));
+	}
+
+	[Test]
+	public async Task Bind_PlacementCallsAConstructorThatCreatesAnotherView_ReportsNothing()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate : DataTemplate
+			{
+				public StoryDataTemplate() : base(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title))
+				{
+				}
+
+				public StoryDataTemplate(int maxLines) : base(() => new Label { MaxLines = maxLines }.Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))
+				{
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(WithoutMarkers(newsPage)));
+	}
+
+	[Test]
+	public async Task Bind_PartialTemplateSubclassWithItsConstructorInAnotherFile_ReportsNothing()
+	{
+		// Arrange
+		const string viewFactory = "partial class StoryDataTemplate { static Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text); }";
+		const string constructorAndPage = "partial class StoryDataTemplate() : DataTemplate(CreateLabel); class NewsPage : ContentPage { public NewsPage(List<StoryModel> stories) { Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories }; } }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(viewFactory), CreateOtherSource(constructorAndPage));
+	}
+
+	[TestCase("class StoryDataTemplate() : DataTemplate({|CS0103:CreateLabels|}) { static Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }")]
+	[TestCase("class StoryDataTemplate() : DataTemplate({|CS1503:CreateLabel|}) { Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }")]
+	[TestCase("class StoryDataTemplate : DataTemplate { public {|CS0501:StoryDataTemplate|}() : base(CreateLabel) {|CS1002:static|} Label CreateLabel() => new Label().Bind(Label.TextProperty, static (CommentModel item) => item.Text); }")]
+	public async Task Bind_TemplateSubclassThatDoesNotCompile_ReportsNothing(string template)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(WithoutMarkers(newsPage)));
+	}
+
+	[Test]
+	public async Task Bind_HundredTemplateSubclassesWithMatchingItems_ReportsNothing()
+	{
+		// Arrange
+		var templates = string.Concat(Enumerable.Range(0, 100).Select(static index =>
+			$$"""
+			class StoryTemplate{{index}}() : DataTemplate(CreateGrid)
+			{
+				static Grid CreateGrid() => new()
+				{
+					Children =
+					{
+						new Label().Row(0).Bind(Label.TextProperty, static (StoryModel story) => story.Title, mode: BindingMode.OneTime),
+						new Label().Row(1).Bind(Label.TextProperty, static (StoryModel story) => story.Title)
+					}
+				};
+			}
+
+			"""));
+
+		var pages = string.Concat(Enumerable.Range(0, 100).Select(static index =>
+			$$"""
+			class Page{{index}} : ContentPage
+			{
+				public Page{{index}}()
+				{
+					Content = new CollectionView()
+						.ItemTemplate(new StoryTemplate{{index}}())
+						.Bind(ItemsView.ItemsSourceProperty, static (PersonViewModel vm) => vm.Stories);
+				}
+			}
+
+			"""));
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(templates), CreateOtherSource(pages));
+	}
+
+	[Test]
+	public async Task CodeFix_TemplateSubclassBinding_ChangesTypeInTheTemplateFile()
+	{
+		// Arrange
+		var fixedTemplate = WithoutMarkers(commentTemplate).Replace("CommentModel", "StoryModel", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(commentTemplate), CreateOtherSource(newsPage), [ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin)], CreateSource(fixedTemplate));
+	}
+
+	[Test]
+	public async Task CodeFix_TwoWrongBindingsInATemplateSubclass_FixAllChangesBoth()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate() : DataTemplate(CreateGrid)
+			{
+				static Grid CreateGrid() => new()
+				{
+					Children =
+					{
+						new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} item) => item.Title),
+						new Label().Bind(Label.TextProperty, static ({|#3:CommentModel|} item) => item.Title)
+					}
+				};
+			}
+			""";
+
+		var fixedTemplate = WithoutMarkers(template).Replace("CommentModel", "StoryModel", StringComparison.Ordinal);
+
+		DiagnosticResult[] expected =
+		[
+			ExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin),
+			new DiagnosticResult(TemplateBindingRule).WithLocation(3).WithLocation(1).WithLocation(2).WithArguments("Bind getter", "CommentModel", "StoryModel", newsPageOrigin, "source")
+		];
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(newsPage), expected, CreateSource(fixedTemplate));
+	}
+
+	[Test]
+	public async Task CodeFix_TemplateSubclassWithItemsOfTwoTypesThatNeverFit_OffersNoFix()
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:HeaderInfo|} item) => item.ToString()));";
+		const string pages =
+			"""
+			class NewsPage(List<StoryModel> stories, List<CommentModel> comments)
+			{
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} } };
+				View Comments { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#4:new StoryDataTemplate()|}, ItemsSource = {|#3:comments|} } };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(pages),
+			[ExpectedTemplateBindingDiagnostic("HeaderInfo", "StoryModel", newsPageOrigin).WithLocation(3).WithLocation(4)], CreateSource(template));
+	}
+
+	[Test]
+	public async Task CodeFix_PlaceThatGivesATemplateSubclassTheWrongItems_OffersNoFix()
+	{
+		// Arrange
+		var template = CreateOtherSource("class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} item) => item.Title));");
+		var pages = CreateSource(
+			"""
+			class Pages(List<StoryModel> stories, List<CommentModel> comments)
+			{
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = new StoryDataTemplate(), ItemsSource = stories } };
+				View Comments { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#0:new StoryDataTemplate()|}, ItemsSource = {|#1:comments|} } };
+			}
+			""");
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(pages, template, [ExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel")], pages);
+	}
+
+	static DiagnosticResult ExpectedTemplateBindingDiagnostic(string getterType, string itemType, string origin, string methodAndGetter = "Bind getter", string sourceParameterName = "source")
+		=> new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(methodAndGetter, getterType, itemType, origin, sourceParameterName);
+
+	static DiagnosticResult ExpectedTemplateUseDiagnostic(string templateType, string getterType, string itemType)
+		=> new DiagnosticResult(TemplateUseRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(templateType, "Bind getter", getterType, "CollectionView", itemType);
+
+	static string WithoutMarkers(string source)
+		=> Regex.Replace(source, @"\{\|#\d+:|\|\}", string.Empty);
+}

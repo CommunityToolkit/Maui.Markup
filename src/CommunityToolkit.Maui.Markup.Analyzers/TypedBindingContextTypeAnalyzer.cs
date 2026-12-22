@@ -26,9 +26,15 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 	static readonly LocalizableString messageFormat = new LocalizableResourceString(nameof(Resources.BindingContextTypeMessageFormat), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString description = new LocalizableResourceString(nameof(Resources.BindingContextTypeDescription), Resources.ResourceManager, typeof(Resources));
 
+	static readonly LocalizableString templateSubclassUseMessageFormat = new LocalizableResourceString(nameof(Resources.TemplateSubclassUseMessageFormat), Resources.ResourceManager, typeof(Resources));
+
 	static readonly DiagnosticDescriptor rule = new(DiagnosticId, title, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant());
 
-	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule];
+	// Roslyn requires the tag for what is reported when the compilation ends (RS1037), and one ID can't be shared by two analyzers (RS1019), so these are extra descriptors here.
+	static readonly DiagnosticDescriptor templateSubclassBindingRule = new(DiagnosticId, title, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
+	static readonly DiagnosticDescriptor templateSubclassUseRule = new(DiagnosticId, title, templateSubclassUseMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri + DiagnosticId.ToLowerInvariant(), customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule, templateSubclassBindingRule, templateSubclassUseRule];
 
 	public override void Initialize(AnalysisContext context)
 	{
@@ -42,12 +48,18 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			}
 
 			var writerCache = new BindingContextWriterCache(symbols);
-			compilationContext.RegisterSyntaxNodeAction(nodeContext => AnalyzeInvocation(nodeContext, symbols, writerCache), SyntaxKind.InvocationExpression);
+			var templateSubclassChecker = new TemplateSubclassChecker();
+			compilationContext.RegisterSyntaxNodeAction(nodeContext => AnalyzeInvocation(nodeContext, symbols, writerCache, templateSubclassChecker), SyntaxKind.InvocationExpression);
+			compilationContext.RegisterSyntaxNodeAction(nodeContext => AddTemplateSubclassPlacement(nodeContext, symbols, writerCache, templateSubclassChecker), SyntaxKind.ObjectCreationExpression);
+			compilationContext.RegisterCompilationEndAction(endContext => ReportTemplateSubclassMismatches(endContext, templateSubclassChecker));
 		});
 	}
 
 	/// <summary>Finds each binding of a typed Bind call whose BindingContext is proven to be a type the binding can never accept. The analyzer and its code fixes share it, so a fix is offered only for what the analyzer reports.</summary>
 	internal static IReadOnlyList<TypedBindingContextMismatch> FindMismatches(InvocationExpressionSyntax invocation, SemanticModel semanticModel, MarkupSymbols symbols, BindingContextWriterCache writerCache, CancellationToken cancellationToken)
+		=> FindMismatches(invocation, semanticModel, symbols, writerCache, null, cancellationToken);
+
+	static IReadOnlyList<TypedBindingContextMismatch> FindMismatches(InvocationExpressionSyntax invocation, SemanticModel semanticModel, MarkupSymbols symbols, BindingContextWriterCache writerCache, TemplateSubclassChecker? templateSubclassChecker, CancellationToken cancellationToken)
 	{
 		if (invocation.Expression is not MemberAccessExpressionSyntax memberAccess
 			|| !TypedBindingCall.IsCandidateName(memberAccess.Name.Identifier.ValueText)
@@ -69,6 +81,11 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 		var resolver = new BindingContextResolver(semanticModel, symbols, writerCache, cancellationToken);
 		if (!resolver.TryGetBindingContext(invocation, out var bindingContext))
 		{
+			if (!resolver.TemplateSubclassConstructors.IsEmpty)
+			{
+				uses.ForEach(use => templateSubclassChecker?.AddBinding(new(resolver.TemplateSubclassConstructors, method.Name, use)));
+			}
+
 			return [];
 		}
 
@@ -79,10 +96,10 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			.ToList();
 	}
 
-	static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, MarkupSymbols symbols, BindingContextWriterCache writerCache)
+	static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, MarkupSymbols symbols, BindingContextWriterCache writerCache, TemplateSubclassChecker templateSubclassChecker)
 	{
 		var invocation = (InvocationExpressionSyntax)context.Node;
-		var mismatches = FindMismatches(invocation, context.SemanticModel, symbols, writerCache, context.CancellationToken);
+		var mismatches = FindMismatches(invocation, context.SemanticModel, symbols, writerCache, templateSubclassChecker, context.CancellationToken);
 		if (mismatches.Count is 0)
 		{
 			return;
@@ -92,23 +109,104 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 		foreach (var (use, bindingContext) in mismatches)
 		{
-			var properties = ImmutableDictionary<string, string?>.Empty
-				.Add(TypeParameterNameProperty, use.TypeParameterName)
-				.Add(BindingContextTypeIdProperty, DocumentationCommentId.CreateReferenceId(bindingContext.Type))
-				.Add(SourceParameterNameProperty, use.SourceParameterName);
-
-			context.ReportDiagnostic(Diagnostic.Create(
-				rule,
-				use.TypeLocation,
-				[bindingContext.Source],
-				properties,
-				string.Concat(methodName, " ", use.GetterParameterName),
-				MarkupSymbols.GetDisplayName(use.BindingContextType),
-				MarkupSymbols.GetDisplayName(bindingContext.Type),
-				DescribeOrigin(bindingContext),
-				use.SourceParameterName));
+			context.ReportDiagnostic(CreateBindingDiagnostic(rule, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true));
 		}
 	}
+
+	static void AddTemplateSubclassPlacement(SyntaxNodeAnalysisContext context, MarkupSymbols symbols, BindingContextWriterCache writerCache, TemplateSubclassChecker templateSubclassChecker)
+	{
+		var templateCreation = (ObjectCreationExpressionSyntax)context.Node;
+		if (!BindingContextResolver.IsItemTemplatePlacement(templateCreation))
+		{
+			return;
+		}
+
+		var resolver = new BindingContextResolver(context.SemanticModel, symbols, writerCache, context.CancellationToken);
+		if (!resolver.TryGetPlacedTemplateSubclassConstructor(templateCreation, out var constructor))
+		{
+			return;
+		}
+
+		if (!resolver.TryGetItemContextOfPlacedTemplateSubclass(templateCreation, out var itemContext))
+		{
+			templateSubclassChecker.AddPlacementWithUnprovenItems(constructor);
+			return;
+		}
+
+		var placedIn = context.SemanticModel.GetEnclosingSymbol(templateCreation.SpanStart, context.CancellationToken);
+		var placedInType = placedIn as INamedTypeSymbol ?? placedIn?.ContainingType;
+		templateSubclassChecker.AddPlacement(new(constructor, templateCreation.GetLocation(), MarkupSymbols.GetDisplayName(placedInType), itemContext));
+	}
+
+	static void ReportTemplateSubclassMismatches(CompilationAnalysisContext context, TemplateSubclassChecker templateSubclassChecker)
+	{
+		var (wrongBindings, wrongPlacements) = templateSubclassChecker.FindMismatches(context.Compilation, context.CancellationToken);
+
+		foreach (var (binding, placements) in wrongBindings)
+		{
+			var firstPlacement = placements[0];
+			var itemType = firstPlacement.ItemContext.Type;
+			var origin = string.Format(
+				CultureInfo.InvariantCulture,
+				Resources.BindingContextOriginTemplateSubclassItem,
+				firstPlacement.ItemContext.OwnerName,
+				MarkupSymbols.GetDisplayName(firstPlacement.Constructor.ContainingType),
+				firstPlacement.PlacedInTypeName);
+
+			context.ReportDiagnostic(CreateBindingDiagnostic(
+				templateSubclassBindingRule,
+				binding.MethodName,
+				binding.Use,
+				itemType,
+				origin,
+				placements.SelectMany(static placement => new[] { placement.ItemContext.Source, placement.CreationLocation }),
+				canChangeType: placements.All(placement => SymbolEqualityComparer.Default.Equals(placement.ItemContext.Type, itemType))));
+		}
+
+		foreach (var (placement, bindings) in wrongPlacements)
+		{
+			var firstBinding = bindings[0];
+			var (getterTypeName, itemTypeName) = MarkupSymbols.GetDistinctDisplayNames(firstBinding.Use.BindingContextType, placement.ItemContext.Type);
+
+			context.ReportDiagnostic(Diagnostic.Create(
+				templateSubclassUseRule,
+				placement.CreationLocation,
+				[placement.ItemContext.Source, .. bindings.Select(static binding => binding.Use.TypeLocation)],
+				MarkupSymbols.GetDisplayName(placement.Constructor.ContainingType),
+				DescribeGetter(firstBinding.MethodName, firstBinding.Use),
+				getterTypeName,
+				placement.ItemContext.OwnerName,
+				itemTypeName));
+		}
+	}
+
+	static Diagnostic CreateBindingDiagnostic(DiagnosticDescriptor descriptor, string methodName, TypedBindingContextUse use, ITypeSymbol bindingContextType, string origin, IEnumerable<Location> bindingContextLocations, bool canChangeType)
+	{
+		var properties = ImmutableDictionary<string, string?>.Empty
+			.Add(TypeParameterNameProperty, use.TypeParameterName)
+			.Add(SourceParameterNameProperty, use.SourceParameterName);
+
+		// Without the type, the code fix offers nothing: no single type fits all the items a template gets.
+		if (canChangeType)
+		{
+			properties = properties.Add(BindingContextTypeIdProperty, DocumentationCommentId.CreateReferenceId(bindingContextType));
+		}
+
+		var (getterTypeName, bindingContextTypeName) = MarkupSymbols.GetDistinctDisplayNames(use.BindingContextType, bindingContextType);
+
+		return Diagnostic.Create(
+			descriptor,
+			use.TypeLocation,
+			bindingContextLocations,
+			properties,
+			DescribeGetter(methodName, use),
+			getterTypeName,
+			bindingContextTypeName,
+			origin,
+			use.SourceParameterName);
+	}
+
+	static string DescribeGetter(string methodName, TypedBindingContextUse use) => string.Concat(methodName, " ", use.GetterParameterName);
 
 	static string DescribeOrigin(ProvenBindingContext bindingContext)
 	{

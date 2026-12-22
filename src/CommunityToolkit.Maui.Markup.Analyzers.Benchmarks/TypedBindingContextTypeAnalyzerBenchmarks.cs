@@ -7,6 +7,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.Benchmarks;
 public class TypedBindingContextTypeAnalyzerBenchmarks
 {
 	readonly TypedBindingContextTypeAnalyzerTests typedBindingContextTypeAnalyzerTests = new();
+	readonly TypedBindingContextTypeTemplateSubclassTests typedBindingContextTypeTemplateSubclassTests = new();
 
 	[Benchmark]
 	public Task ConstructorSetsUnrelatedBindingContextAndBuildsContent()
@@ -31,4 +32,8 @@ public class TypedBindingContextTypeAnalyzerBenchmarks
 	[Benchmark]
 	public Task BaseContentPageWithHundredMatchingBindings()
 		=> typedBindingContextTypeAnalyzerTests.Bind_BaseContentPageWithHundredMatchingBindings_ReportsNothing();
+
+	[Benchmark]
+	public Task HundredTemplateSubclassesWithMatchingItems()
+		=> typedBindingContextTypeTemplateSubclassTests.Bind_HundredTemplateSubclassesWithMatchingItems_ReportsNothing();
 }
