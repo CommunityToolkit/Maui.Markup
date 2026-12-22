@@ -33,6 +33,7 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 				new AvatarView()
 					.Text("AB")
 					.TextColor(Colors.White)
+					.BackgroundColor(Colors.DarkSlateBlue)
 			}
 		}.Padding(16);
 	}
