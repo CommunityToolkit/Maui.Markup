@@ -127,7 +127,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var element = CreateElement(alignmentMethod);
 		var (horizontal, vertical) = GetAlignment(alignmentMethod);
 
-		// A starting value that differs from the expected one
+		// Otherwise the test passes even when the method sets nothing
 		var horizontalBefore = horizontal is TextAlignment.Start ? TextAlignment.End : TextAlignment.Start;
 		var verticalBefore = vertical is TextAlignment.Start ? TextAlignment.End : TextAlignment.Start;
 		SetProperty(element, nameof(ITextAlignment.HorizontalTextAlignment), horizontalBefore);
@@ -265,7 +265,6 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		return renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
 	}
 
-	// Any value that differs from the current one
 	static object CreateNewValue(Type type, object? currentValue) => type switch
 	{
 		_ when type == typeof(bool) => currentValue is not true,
