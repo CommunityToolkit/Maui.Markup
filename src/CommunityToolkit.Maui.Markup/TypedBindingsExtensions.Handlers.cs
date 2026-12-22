@@ -347,7 +347,7 @@ public static partial class TypedBindingExtensions
 		}
 
 		throw new InvalidOperationException(
-			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for a BindingContext of type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}. Give it a {typeof(TBindingContext)} BindingContext, or pass the binding a source. If the view model comes later, set BindingContext to null on the view that will receive it, before you add that view. If you removed or replaced this binding, remove it with {nameof(RemoveTypedBinding)} first.");
+			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for a BindingContext of type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}. Give it a {typeof(TBindingContext)} BindingContext, or pass the binding a source. When you add or swap in a view with another view model, set that view's own BindingContext, not its parent's, before you add it (null if the view model comes later). If you removed or replaced this binding, remove it with {nameof(RemoveTypedBinding)} first.");
 	}
 
 	// Windows' CollectionView gives a HeaderTemplate or FooterTemplate view an empty string, or with the older handler the DataTemplate itself, until Header or Footer is set.

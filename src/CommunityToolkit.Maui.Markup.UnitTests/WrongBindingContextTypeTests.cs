@@ -572,6 +572,139 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.Throws<InvalidOperationException>(() => page.Content = container);
 	}
 
+	static IEnumerable<TestCaseData> ContentHosts()
+	{
+		yield return CreateContentHost<ContentView>(static (host, content) => host.Content = content);
+		yield return CreateContentHost<ContentPage>(static (host, content) => host.Content = content);
+		yield return CreateContentHost<Border>(static (host, content) => host.Content = content);
+		yield return CreateContentHost<ScrollView>(static (host, content) => host.Content = content);
+
+		static TestCaseData CreateContentHost<THost>(Action<THost, View?> setContent) where THost : VisualElement, new()
+			=> new TestCaseData(new Func<VisualElement>(static () => new THost()), new Action<VisualElement, View?>((host, content) => setContent((THost)host, content))).SetArgDisplayNames(typeof(THost).Name);
+	}
+
+	[TestCaseSource(nameof(ContentHosts))]
+	public void ContentAndViewModelSwapped_NewViewHasOwnBindingContext_ShowsNewViewModel(Func<VisualElement> createHost, Action<VisualElement, View?> setContent)
+	{
+		// Arrange
+		var newLabel = CreateLabelForOtherViewModel();
+		var host = createHost();
+		host.BindingContext = new ParentViewModel();
+		setContent(host, CreateLabelForParentViewModel());
+
+		// Act
+		newLabel.BindingContext = new OtherViewModel { Title = "new" };
+		setContent(host, newLabel);
+
+		// Assert
+		Assert.That(newLabel.Text, Is.EqualTo("new"));
+	}
+
+	[TestCaseSource(nameof(ContentHosts))]
+	public void ContentAndViewModelSwapped_OldContentRemovedFirst_ShowsNewViewModel(Func<VisualElement> createHost, Action<VisualElement, View?> setContent)
+	{
+		// Arrange
+		var newLabel = CreateLabelForOtherViewModel();
+		var host = createHost();
+		host.BindingContext = new ParentViewModel();
+		setContent(host, CreateLabelForParentViewModel());
+
+		// Act
+		setContent(host, null);
+		host.BindingContext = new OtherViewModel { Title = "new" };
+		setContent(host, newLabel);
+
+		// Assert
+		Assert.That(newLabel.Text, Is.EqualTo("new"));
+	}
+
+	[TestCaseSource(nameof(ContentHosts))]
+	public void ContentAndViewModelSwapped_BindingContextSetToNullFirst_ShowsNewViewModel(Func<VisualElement> createHost, Action<VisualElement, View?> setContent)
+	{
+		// Arrange
+		var newLabel = CreateLabelForOtherViewModel();
+		var host = createHost();
+		host.BindingContext = new ParentViewModel();
+		setContent(host, CreateLabelForParentViewModel());
+
+		// Act
+		host.BindingContext = null;
+		setContent(host, newLabel);
+		host.BindingContext = new OtherViewModel { Title = "new" };
+
+		// Assert
+		Assert.That(newLabel.Text, Is.EqualTo("new"));
+	}
+
+	[Test]
+	public void ContentAndViewModelSwapped_ViewModelChangedFirst_ThrowsFromOldContent()
+	{
+		// Arrange
+		var host = new ContentView { BindingContext = new ParentViewModel(), Content = CreateLabelForParentViewModel() };
+
+		// Act & Assert
+		var exception = Assert.Throws<InvalidOperationException>(() => host.BindingContext = new OtherViewModel());
+		Assert.That(exception?.Message, Does.Contain($"for a BindingContext of type {typeof(ParentViewModel)}").And.Contain("set that view's own BindingContext, not its parent's"));
+	}
+
+	[Test]
+	public void ContentAndViewModelSwapped_ContentChangedFirst_ThrowsFromNewContent()
+	{
+		// Arrange
+		var host = new ContentView { BindingContext = new ParentViewModel(), Content = CreateLabelForParentViewModel() };
+
+		// Act & Assert
+		var exception = Assert.Throws<InvalidOperationException>(() => host.Content = CreateLabelForOtherViewModel());
+		Assert.That(exception?.Message, Does.Contain($"for a BindingContext of type {typeof(OtherViewModel)}").And.Contain("set that view's own BindingContext, not its parent's"));
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void EmptyHostInPageWithOtherViewModel_FirstContentAdded_ShowsItsViewModel(bool hasContentItsOwnBindingContext)
+	{
+		// Arrange
+		var label = CreateLabelForOtherViewModel();
+		var viewModel = new OtherViewModel { Title = "first" };
+		var host = new ContentView();
+		_ = new ContentPage { BindingContext = new ParentViewModel(), Content = host };
+		View viewModelOwner = hasContentItsOwnBindingContext ? label : host;
+
+		// Act
+		viewModelOwner.BindingContext = viewModel;
+		host.Content = label;
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("first"));
+	}
+
+	[Test]
+	public void ContentCreatedInOnBindingContextChanged_ReplacedBeforeBaseCall_ShowsNewViewModel()
+	{
+		// Arrange
+		var host = new ContentFromViewModelView { BindingContext = new ParentViewModel { Name = "old" } };
+
+		// Act
+		host.BindingContext = new OtherViewModel { Title = "new" };
+
+		// Assert
+		Assert.That((host.Content as Label)?.Text, Is.EqualTo("new"));
+	}
+
+	static Label CreateLabelForParentViewModel() => new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+
+	static Label CreateLabelForOtherViewModel() => new Label().Bind(Label.TextProperty, static (OtherViewModel viewModel) => viewModel.Title);
+
+	class ContentFromViewModelView : ContentView
+	{
+		protected override void OnBindingContextChanged()
+		{
+			// The base call passes the new view model to the content, so the old content has to be gone by then.
+			Content = BindingContext is ParentViewModel ? CreateLabelForParentViewModel() : CreateLabelForOtherViewModel();
+
+			base.OnBindingContextChanged();
+		}
+	}
+
 	interface INamed
 	{
 		string? Name { get; }
