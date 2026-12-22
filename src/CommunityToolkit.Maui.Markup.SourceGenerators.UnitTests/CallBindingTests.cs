@@ -143,7 +143,7 @@ class CallBindingTests
 		var (output, _) = GeneratorTestHost.Run(compilation);
 
 		var errors = output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error).Select(static diagnostic => diagnostic.ToString()).ToList();
-		Assert.That(errors, Is.Empty);
+		Assert.That(errors, Is.Empty, "Each call in Snapshots/CallShapes.txt must keep compiling, because apps can make it too. Change one only for a method that hasn't shipped, or for a planned breaking change.");
 
 		var calls = new Call?[statements.Count];
 		foreach (var syntaxTree in output.SyntaxTrees.Where(static tree => tree.FilePath.StartsWith("Calls", StringComparison.Ordinal) && tree.FilePath.EndsWith(".cs", StringComparison.Ordinal) && tree.FilePath != "CallFixtures.cs"))

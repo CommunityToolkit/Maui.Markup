@@ -27,7 +27,7 @@ sealed class LibraryAnalyzer
 		ReadAttributes();
 	}
 
-	public static LibraryModel Analyze(Compilation compilation, MauiDocumentation? documentation, ShippedApi? shippedApi, CancellationToken token)
+	public static LibraryModel Analyze(Compilation compilation, MauiDocumentation? documentation, CancellationToken token)
 	{
 		var analyzer = new LibraryAnalyzer(compilation, token);
 		var classes = ImmutableArray<MarkupClassModel>.Empty;
@@ -38,13 +38,9 @@ sealed class LibraryAnalyzer
 			{
 				analyzer.AddError(null, "Every method", "Microsoft.Maui.Controls.xml isn't in AdditionalFiles");
 			}
-			else if (shippedApi is null)
-			{
-				analyzer.AddError(null, "Every method", "PublicAPI.Shipped.txt isn't in AdditionalFiles");
-			}
 			else
 			{
-				classes = analyzer.CreateClasses(documentation, shippedApi);
+				classes = analyzer.CreateClasses(documentation);
 			}
 		}
 
@@ -94,7 +90,7 @@ sealed class LibraryAnalyzer
 		}
 	}
 
-	ImmutableArray<MarkupClassModel> CreateClasses(MauiDocumentation documentation, ShippedApi shippedApi)
+	ImmutableArray<MarkupClassModel> CreateClasses(MauiDocumentation documentation)
 	{
 		var members = new List<LibraryMember>();
 
@@ -127,12 +123,12 @@ sealed class LibraryAnalyzer
 			var cref = MarkupPropertyRules.GetCref(member.Type);
 			var description = GetNamedArgument(member.Attribute, "Description") ?? documentation.GetSummary(member.Property);
 			var summary = MarkupPropertyRules.CreateSummary(cref, member.Property.Name, description);
-			AddSetter(setters, shippedApi, member, summary, member);
+			AddSetter(setters, member, summary, member);
 
 			if (MarkupPropertyRules.IsCommand(member.Property)
 				&& members.FirstOrDefault(other => IsSameType(other.Type, member.Type) && other.Property.Name == member.Property.Name + MarkupPropertyRules.CommandParameterSuffix) is LibraryMember parameter)
 			{
-				AddSetter(setters, shippedApi, member, MarkupPropertyRules.CreatePairSummary(cref, member.Property.Name, parameter.Property.Name), member, parameter);
+				AddSetter(setters, member, MarkupPropertyRules.CreatePairSummary(cref, member.Property.Name, parameter.Property.Name), member, parameter);
 			}
 		}
 
@@ -216,7 +212,7 @@ sealed class LibraryAnalyzer
 		.Concat(namespaceSymbol.GetNamespaceMembers().SelectMany(GetPublicClasses));
 
 	// The names come from the member that the method is named after; each value has the names of its own member
-	void AddSetter(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters, ShippedApi shippedApi, LibraryMember member, string summary, params LibraryMember[] values)
+	void AddSetter(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters, LibraryMember member, string summary, params LibraryMember[] values)
 	{
 		var type = member.Type;
 		var className = type.Name + "Extensions";
@@ -225,12 +221,6 @@ sealed class LibraryAnalyzer
 
 		if (obsoleteMember is not null)
 		{
-			// A new method for an obsolete property would be obsolete on the day it ships
-			if (!shippedApi.Contains(className, member.MethodName))
-			{
-				return;
-			}
-
 			var propertyName = obsoleteMember.Property.Name;
 			var obsoletion = obsoletions.Where(row => IsSameType(row.Type, type) && (row.PropertyName is null || row.PropertyName == propertyName))
 				.Select(static row => row.DiagnosticId)
@@ -238,7 +228,7 @@ sealed class LibraryAnalyzer
 
 			if (obsoletion is null)
 			{
-				AddError(member.Attribute, Describe(type, propertyName), "the method shipped and MAUI has made the property obsolete, so it needs a MarkupObsoletion row");
+				AddError(member.Attribute, Describe(type, propertyName), "MAUI has made it obsolete. If the method has shipped, add a MarkupObsoletion row to keep it. If not, remove its MarkupSetter row or add a MarkupSkip row.");
 				return;
 			}
 
@@ -266,13 +256,15 @@ sealed class LibraryAnalyzer
 
 	// Every property that the type declares and that Markup has nothing for yet. A row for a member takes its place.
 	// An open generic type, typeof(Chart<>), has no members, so it gets no method: calls to one would not compile.
+	// An obsolete property is included even when MAUI hides it from IntelliSense, because its method may have shipped.
 	IEnumerable<LibraryMember> GetWholeTypeMembers(INamedTypeSymbol type, INamespaceSymbol markupNamespace, AttributeData attribute)
 	{
 		var coverage = new MarkupCoverage(markupNamespace, compilation);
 
 		var properties = type.GetMembers().OfType<IPropertySymbol>()
 			.Where(property => MarkupPropertyRules.IsPublicDeclaration(property)
-				&& MarkupPropertyRules.CanBeSetWhenShipped(property)
+				&& MarkupPropertyRules.HasUsableSetter(property)
+				&& (MarkupPropertyRules.IsObsolete(property) || MarkupPropertyRules.CanBeSet(property))
 				&& !HasRow(type, property.Name)
 				&& !skips.Any(skip => IsSameType(skip.Type, type) && skip.PropertyName == property.Name))
 			.ToList();

@@ -236,8 +236,7 @@ class TextAlignmentLibraryTests
 		var compilation = LibraryModeHost.Compile(LibraryModeHost.Source("", $"{rowOn}\n{entryCellRow}"))
 			.AddSyntaxTrees(LibraryModeHost.Parse("class Unrelated { }", "Unrelated.cs"));
 		var unrelatedTree = compilation.SyntaxTrees.Single(static tree => tree.FilePath is "Unrelated.cs");
-		var additionalTexts = LibraryModeHost.CreateAdditionalTexts(LibraryModeHost.EmptyDocumentation, LibraryModeHost.EmptyShippedApi);
-		var driver = LibraryModeHost.CreateDriver(additionalTexts).RunGenerators(compilation);
+		var driver = LibraryModeHost.CreateDriver().RunGenerators(compilation);
 
 		// Act
 		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(unrelatedTree, LibraryModeHost.Parse("class Unrelated { void Run() { } }", "Unrelated.cs")));
@@ -289,8 +288,7 @@ class TextAlignmentLibraryTests
 
 		compilation = compilation.WithReferences([.. references, MetadataReference.CreateFromImage(assembly.ToArray())])
 			.AddSyntaxTrees(LibraryModeHost.Parse(handWrittenSource, "HandWritten.cs"));
-		var additionalTexts = LibraryModeHost.CreateAdditionalTexts(LibraryModeHost.EmptyDocumentation, LibraryModeHost.EmptyShippedApi);
-		var driver = LibraryModeHost.CreateDriver(additionalTexts).RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+		var driver = LibraryModeHost.CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
 
 		return (output, driver.GetRunResult().Results.Single());
 	}

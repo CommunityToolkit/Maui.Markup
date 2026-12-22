@@ -187,7 +187,6 @@ class CachingTests
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(GetReasons(result.TrackedSteps["Documentation"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
-			Assert.That(GetReasons(result.TrackedSteps["ShippedApi"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 			Assert.That(GetReasons(result.TrackedSteps["Classes"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 		}
@@ -219,7 +218,7 @@ class CachingTests
 
 		// Assert
 		var offenders = new List<string>();
-		foreach (var stepName in new[] { "Documentation", "ShippedApi", "Library", "Classes", "TextAlignment", "Diagnostics" })
+		foreach (var stepName in new[] { "Documentation", "Library", "Classes", "TextAlignment", "Diagnostics" })
 		{
 			Assert.That(result.TrackedSteps[stepName], Is.Not.Empty);
 
@@ -236,9 +235,8 @@ class CachingTests
 	{
 		var compilation = LibraryModeHost.Compile(source).AddSyntaxTrees(LibraryModeHost.Parse("class Unrelated { }", "Unrelated.cs"));
 		var editedTree = compilation.SyntaxTrees.Single(tree => tree.FilePath == editedFileName);
-		var additionalTexts = LibraryModeHost.CreateAdditionalTexts(LibraryModeHost.EmptyDocumentation, LibraryModeHost.EmptyShippedApi);
 
-		var driver = LibraryModeHost.CreateDriver(additionalTexts).RunGenerators(compilation);
+		var driver = LibraryModeHost.CreateDriver().RunGenerators(compilation);
 		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(editedTree, LibraryModeHost.Parse(editedSource, editedFileName)));
 
 		var result = driver.GetRunResult().Results.Single();

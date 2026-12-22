@@ -17,7 +17,11 @@ static class MarkupPropertyRules
 	public static bool HasUsableSetter(IPropertySymbol property) =>
 		property is { SetMethod: { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }, Type.TypeKind: not (TypeKind.Delegate or TypeKind.Pointer or TypeKind.FunctionPointer) };
 
-	public static bool CanBeSet(IPropertySymbol property) => !IsObsolete(property) && CanBeSetWhenShipped(property);
+	public static bool CanBeSet(IPropertySymbol property) =>
+		HasUsableSetter(property)
+		&& !IsObsolete(property)
+		&& !IsNeverBrowsable(property)
+		&& !IsUnusableType(property.Type);
 
 	// CommunityToolkit.Maui's generator adds the field of a [BindableProperty] partial property, which this compilation can't see yet
 	public static bool HasPublicBindableField(IPropertySymbol property) =>
@@ -25,12 +29,6 @@ static class MarkupPropertyRules
 			.Any(static field => field is { IsStatic: true, DeclaredAccessibility: Accessibility.Public } && !IsObsoleteError(field) && field.Type.ToDisplayString() is "Microsoft.Maui.Controls.BindableProperty")
 		|| (property is { IsPartialDefinition: true, SetMethod.DeclaredAccessibility: Accessibility.Public }
 			&& property.GetAttributes().Any(static attribute => IsAttribute(attribute, "CommunityToolkit.Maui", "BindablePropertyAttribute")));
-
-	// A method that shipped stays when MAUI obsoletes its property
-	public static bool CanBeSetWhenShipped(IPropertySymbol property) =>
-		HasUsableSetter(property)
-		&& !IsNeverBrowsable(property)
-		&& !IsUnusableType(property.Type);
 
 	// Library mode only: apps always get the property's own name
 	public static string GetLibraryMethodName(IPropertySymbol property) => property.Name switch

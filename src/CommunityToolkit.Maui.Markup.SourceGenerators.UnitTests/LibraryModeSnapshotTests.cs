@@ -47,9 +47,6 @@ class LibraryModeSnapshotTests
 
 				public Action? Draw { get; set; }
 
-				[Obsolete]
-				public int Old { get; set; }
-
 				[System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 				public int Secret { get; set; }
 
@@ -165,7 +162,7 @@ class LibraryModeSnapshotTests
 		// Act & Assert
 		AssertSnapshot(source);
 		LibraryModeHost.AssertCalls(source, "new Dial().Notches(notches: 1).Angle(angle: 2)");
-		Assert.That(LibraryModeHost.CompileCalls(source, LibraryModeHost.EmptyShippedApi, "new Dial().Ticks(1)"), Is.Not.Empty);
+		Assert.That(LibraryModeHost.CompileCalls(source, "new Dial().Ticks(1)"), Is.Not.Empty);
 	}
 
 	[Test]

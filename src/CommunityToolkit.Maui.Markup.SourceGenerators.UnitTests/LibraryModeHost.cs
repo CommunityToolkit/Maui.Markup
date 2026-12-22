@@ -20,8 +20,6 @@ sealed class InMemoryAdditionalText(string path, string text) : AdditionalText
 // Compiles source the way Markup's own build does, with the library-mode generator
 static class LibraryModeHost
 {
-	public const string EmptyShippedApi = "#nullable enable\n";
-
 	public const string EmptyDocumentation = "<doc><members></members></doc>";
 
 	// Diagnose, so that a cref that doesn't resolve is reported, as in a build that writes the documentation file
@@ -64,31 +62,15 @@ static class LibraryModeHost
 
 	public static SyntaxTree Parse(string source, string path) => CSharpSyntaxTree.ParseText(source, ParseOptions, path);
 
-	public static ImmutableArray<AdditionalText> CreateAdditionalTexts(string? documentation, string? shippedApi)
-	{
-		var texts = ImmutableArray.CreateBuilder<AdditionalText>();
-		if (documentation is not null)
-		{
-			texts.Add(new InMemoryAdditionalText("Microsoft.Maui.Controls.xml", documentation));
-		}
-
-		if (shippedApi is not null)
-		{
-			texts.Add(new InMemoryAdditionalText("PublicAPI.Shipped.txt", shippedApi));
-		}
-
-		return texts.ToImmutable();
-	}
-
-	public static GeneratorDriver CreateDriver(ImmutableArray<AdditionalText> additionalTexts) => CSharpGeneratorDriver.Create(
+	public static GeneratorDriver CreateDriver(string? documentation = EmptyDocumentation) => CSharpGeneratorDriver.Create(
 		[new MarkupLibraryGenerator().AsSourceGenerator()],
-		additionalTexts,
+		documentation is null ? [] : [new InMemoryAdditionalText("Microsoft.Maui.Controls.xml", documentation)],
 		ParseOptions,
 		driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
 
-	public static (Compilation Output, GeneratorRunResult Result) Run(string source, string? documentation = EmptyDocumentation, string? shippedApi = EmptyShippedApi)
+	public static (Compilation Output, GeneratorRunResult Result) Run(string source, string? documentation = EmptyDocumentation)
 	{
-		var driver = CreateDriver(CreateAdditionalTexts(documentation, shippedApi)).RunGeneratorsAndUpdateCompilation(Compile(source), out var output, out _);
+		var driver = CreateDriver(documentation).RunGeneratorsAndUpdateCompilation(Compile(source), out var output, out _);
 
 		var result = driver.GetRunResult().Results.Single();
 		Assert.That(result.Exception, Is.Null);
@@ -97,9 +79,9 @@ static class LibraryModeHost
 	}
 
 	/// <summary>The generated files, each under a line with its name. Fails when the generator reports anything or a file has a warning.</summary>
-	public static string Generate(string source, string documentation = EmptyDocumentation, string shippedApi = EmptyShippedApi)
+	public static string Generate(string source, string documentation = EmptyDocumentation)
 	{
-		var (output, result) = Run(source, documentation, shippedApi);
+		var (output, result) = Run(source, documentation);
 
 		using (Assert.EnterMultipleScope())
 		{
@@ -112,16 +94,16 @@ static class LibraryModeHost
 	}
 
 	/// <summary>The diagnostics that compiling the source and <paramref name="calls"/> reports at the calls.</summary>
-	public static IReadOnlyList<Diagnostic> CompileCalls(string source, string shippedApi, params string[] calls)
+	public static IReadOnlyList<Diagnostic> CompileCalls(string source, params string[] calls)
 	{
-		var (output, _) = Run(source, EmptyDocumentation, shippedApi);
+		var (output, _) = Run(source);
 		var methods = string.Concat(calls.Select(static (call, i) => $"static void Call{i}() {{ {call}; }}\n"));
 		var callTree = Parse($"using CommunityToolkit.Maui.Markup;\nusing Demo;\nusing Microsoft.Maui.Controls;\nstatic class Calls\n{{\n{methods}}}\n", "Calls.cs");
 
 		return [.. output.AddSyntaxTrees(callTree).GetDiagnostics().Where(diagnostic => diagnostic.Location.SourceTree == callTree && diagnostic.Severity >= DiagnosticSeverity.Warning)];
 	}
 
-	public static void AssertCalls(string source, params string[] calls) => Assert.That(CompileCalls(source, EmptyShippedApi, calls), Is.Empty);
+	public static void AssertCalls(string source, params string[] calls) => Assert.That(CompileCalls(source, calls), Is.Empty);
 
 	static bool IsGenerated(Diagnostic diagnostic, GeneratorRunResult result) =>
 		result.GeneratedSources.Any(generated => generated.SyntaxTree == diagnostic.Location.SourceTree);

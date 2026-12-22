@@ -74,23 +74,10 @@ class LibraryModeSetupTests
 	}
 
 	[Test]
-	public void MissingShippedApiFile_ReportsAnError()
-	{
-		// Arrange
-		var source = LibraryModeHost.Source(controls, "[assembly: MarkupSetter(typeof(Gauge), nameof(Gauge.Level))]");
-
-		// Act
-		var (_, result) = LibraryModeHost.Run(source, shippedApi: null);
-
-		// Assert
-		AssertError(result, "PublicAPI.Shipped.txt isn't in AdditionalFiles");
-	}
-
-	[Test]
-	public void NoRows_ReportsNothingWithoutTheFiles()
+	public void NoRows_ReportsNothingWithoutTheDocumentationFile()
 	{
 		// Act
-		var (_, result) = LibraryModeHost.Run(LibraryModeHost.Source(controls), documentation: null, shippedApi: null);
+		var (_, result) = LibraryModeHost.Run(LibraryModeHost.Source(controls), documentation: null);
 
 		// Assert
 		using (Assert.EnterMultipleScope())

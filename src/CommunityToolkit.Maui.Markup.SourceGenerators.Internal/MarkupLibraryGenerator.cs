@@ -9,7 +9,6 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 sealed class MarkupLibraryGenerator : IIncrementalGenerator
 {
 	const string documentationFileName = "Microsoft.Maui.Controls.xml";
-	const string shippedApiFileName = "PublicAPI.Shipped.txt";
 
 	public void Initialize(IncrementalGeneratorInitializationContext context)
 	{
@@ -18,15 +17,9 @@ sealed class MarkupLibraryGenerator : IIncrementalGenerator
 			.Select(static (file, token) => file.GetText(token) is SourceText text ? MauiDocumentation.Parse(text.ToString()) : null)
 			.WithTrackingName("Documentation");
 
-		var shippedApi = context.AdditionalTextsProvider
-			.Where(static file => HasName(file, shippedApiFileName))
-			.Select(static (file, token) => file.GetText(token) is SourceText text ? ShippedApi.Parse(text.ToString()) : null)
-			.WithTrackingName("ShippedApi");
-
 		var library = context.CompilationProvider
 			.Combine(documentation.Collect())
-			.Combine(shippedApi.Collect())
-			.Select(static (input, token) => LibraryAnalyzer.Analyze(input.Left.Left, input.Left.Right.FirstOrDefault(), input.Right.FirstOrDefault(), token))
+			.Select(static (input, token) => LibraryAnalyzer.Analyze(input.Left, input.Right.FirstOrDefault(), token))
 			.WithTrackingName("Library");
 
 		var classes = library.SelectMany(static (model, _) => model.Classes.AsImmutableArray()).WithTrackingName("Classes");
