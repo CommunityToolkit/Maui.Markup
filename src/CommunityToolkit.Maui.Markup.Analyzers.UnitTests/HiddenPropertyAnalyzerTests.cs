@@ -227,6 +227,32 @@ public class HiddenPropertyAnalyzerTests
 			Diagnostic().WithLocation(0).WithMessage("Markup's TextColor() sets 'Microsoft.Maui.Controls.Label.TextColor', not 'Demo.Label.TextColor'. Use .Set(Demo.Label.TextColorProperty, value)."));
 	}
 
+	// Look-alikes of labels that declare their own font properties, such as HorusStudio's MaterialLabel
+	const string fontLabels =
+		"""
+		class IconLabel : Label { public static new readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(IconLabel)); public new string? FontFamily { get => (string?)GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); } }
+		class ScaledLabel : Label { public static new readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(ScaledLabel), 0.0); public new double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); } }
+		""";
+
+	[TestCase("new IconLabel().Font(size: 12)")]
+	[TestCase("new IconLabel().Font(bold: true)")]
+	[TestCase("new ScaledLabel().Font(family: \"Icons\")")]
+	public async Task Call_FontLeavesOutTheHiddenProperty_ReportsNothing(string call)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource($"{fontLabels} class Views {{ object Create() => {call}; }}"));
+	}
+
+	[TestCase("new IconLabel().{|#0:Font|}(family: \"Icons\")", "FontFamily", "IconLabel")]
+	[TestCase("new ScaledLabel().{|#0:Font|}(size: 12)", "FontSize", "ScaledLabel")]
+	public async Task Call_FontSetsTheHiddenProperty_ReportsWarning(string call, string property, string control)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(
+			CreateSource($"{fontLabels} class Views {{ object Create() => {call}; }}"),
+			Diagnostic().WithLocation(0).WithMessage($"Markup's Font() sets 'Label.{property}', not '{control}.{property}'. Use .Set({control}.{property}Property, value)."));
+	}
+
 	// Look-alikes of Syncfusion's ButtonBase, SfChip, SfButton and ToggleButton
 	const string buttons =
 		"""

@@ -49,12 +49,21 @@ public sealed class HiddenPropertyAnalyzer : DiagnosticAnalyzer
 
 		foreach (var setProperty in MarkupMethodProperties.FindSetProperties(invocation.TargetMethod, receiverType, symbols))
 		{
-			if (FindHidingProperty(receiverType, setProperty, symbols) is IPropertySymbol hidingProperty
+			if (!IsLeftOutOfFontCall(invocation, setProperty.Name)
+				&& FindHidingProperty(receiverType, setProperty, symbols) is IPropertySymbol hidingProperty
 				&& !ChecksForType(invocation.TargetMethod, hidingProperty.ContainingType, symbols))
 			{
 				context.ReportDiagnostic(CreateDiagnostic(invocation, setProperty, hidingProperty));
 			}
 		}
+	}
+
+	// Font() sets only the properties whose arguments the call passes. An app's Font(value) has none of these parameters
+	static bool IsLeftOutOfFontCall(IInvocationOperation invocation, string propertyName)
+	{
+		var arguments = invocation.Arguments.Where(argument => (propertyName, argument.Parameter?.Name) is ("FontFamily", "family") or ("FontSize", "size") or ("FontAttributes", "bold" or "italic")).ToList();
+
+		return invocation.TargetMethod.Name is "Font" && arguments.Count > 0 && arguments.All(static argument => argument.ArgumentKind is ArgumentKind.DefaultValue);
 	}
 
 	// A cast in the code stays: it says that the base type's property is meant
