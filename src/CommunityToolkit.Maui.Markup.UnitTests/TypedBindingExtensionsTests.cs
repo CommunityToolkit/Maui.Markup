@@ -2422,6 +2422,28 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(appointmentViewModel.Start, Is.EqualTo(new DateTime(2026, 3, 5, 10, 0, 0)));
 	}
 
+	[TestCase("en-GB", "en-US", "05/03/2026")]
+	[TestCase("tr-TR", "en-US", "05.03.2026")]
+	public void TwoWayDateTimeBindingWithStringFormatParsesTypedTextInTheRegionCulture(string cultureName, string uiCultureName, string typedText)
+	{
+		// Arrange
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+
+		var appointmentViewModel = new AppointmentViewModel { Start = new DateTime(2026, 3, 4) };
+
+		var entry = new Entry
+		{
+			BindingContext = appointmentViewModel
+		}.Bind(Entry.TextProperty, static (AppointmentViewModel vm) => vm.Start, static (vm, start) => vm.Start = start, stringFormat: "{0:d}");
+
+		// Act
+		entry.Text = typedText;
+
+		// Assert
+		Assert.That(appointmentViewModel.Start, Is.EqualTo(new DateTime(2026, 3, 5)));
+	}
+
 	[TestCase("de-DE", "en-US", "2.75")]
 	[TestCase("en-US", "tr-TR", "2,75")]
 	public void TwoWayNullableDecimalBindingParsesTypedTextInTheCultureItIsShownIn(string cultureName, string uiCultureName, string typedText)
@@ -2725,29 +2747,11 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var nestedViewModel = new NestedViewModel();
-		var firstChanceNullReferenceExceptionCount = 0;
-		var testThreadId = Environment.CurrentManagedThreadId;
-		void countNullReferenceExceptions(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs eventArgs)
-		{
-			if (eventArgs.Exception is NullReferenceException && Environment.CurrentManagedThreadId == testThreadId)
-			{
-				firstChanceNullReferenceExceptionCount++;
-			}
-		}
-
-		AppDomain.CurrentDomain.FirstChanceException += countNullReferenceExceptions;
+		var label = new Label { BindingContext = nestedViewModel };
 
 		// Act
-		Label label;
-		try
-		{
-			label = new Label { BindingContext = nestedViewModel }
-				.Bind(Label.TextProperty, static (NestedViewModel vm) => vm.Model!.Title, convert: static (string? title) => title, fallbackValue: "fallback");
-		}
-		finally
-		{
-			AppDomain.CurrentDomain.FirstChanceException -= countNullReferenceExceptions;
-		}
+		var firstChanceNullReferenceExceptionCount = CountFirstChanceNullReferenceExceptions(() =>
+			label.Bind(Label.TextProperty, static (NestedViewModel vm) => vm.Model!.Title, convert: static (string? title) => title, fallbackValue: "fallback"));
 
 		// Assert
 		Assert.Multiple(() =>
@@ -2761,6 +2765,26 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(label.Text, Is.EqualTo("nested"));
+	}
+
+	[Test]
+	public void NestedPathWithNullOwnerAndValueConverter_ShowsFallbackWithoutFirstChanceNullReferenceException()
+	{
+		// Arrange
+		var nestedViewModel = new NestedViewModel();
+		var label = new Label { BindingContext = nestedViewModel };
+		var converter = new FuncConverter<string, string>(static title => title ?? string.Empty);
+
+		// Act
+		var firstChanceNullReferenceExceptionCount = CountFirstChanceNullReferenceExceptions(() =>
+			label.Bind(Label.TextProperty, static (NestedViewModel vm) => vm.Model!.Title, converter: converter, fallbackValue: "fallback"));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstChanceNullReferenceExceptionCount, Is.Zero);
+			Assert.That(label.Text, Is.EqualTo("fallback"));
+		});
 	}
 
 	[Test]
@@ -2947,6 +2971,31 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		// Act & Assert
 		Assert.DoesNotThrow(() => entry.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Percentage, static (vm, percentage) => vm.Percentage = percentage, stringFormat: "{0:F1"));
 		Assert.That(entry.Text, Is.EqualTo("0.5"));
+	}
+
+	static int CountFirstChanceNullReferenceExceptions(Action bind)
+	{
+		var exceptionCount = 0;
+		var testThreadId = Environment.CurrentManagedThreadId;
+		void countNullReferenceExceptions(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs eventArgs)
+		{
+			if (eventArgs.Exception is NullReferenceException && Environment.CurrentManagedThreadId == testThreadId)
+			{
+				exceptionCount++;
+			}
+		}
+
+		AppDomain.CurrentDomain.FirstChanceException += countNullReferenceExceptions;
+		try
+		{
+			bind();
+		}
+		finally
+		{
+			AppDomain.CurrentDomain.FirstChanceException -= countNullReferenceExceptions;
+		}
+
+		return exceptionCount;
 	}
 
 	sealed class ThrowingConvertConverter : IValueConverter
