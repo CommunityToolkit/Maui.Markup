@@ -231,12 +231,14 @@ public class HiddenPropertyAnalyzerTests
 	const string fontLabels =
 		"""
 		class IconLabel : Label { public static new readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(IconLabel)); public new string? FontFamily { get => (string?)GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); } }
+		class BoldLabel : Label { public static new readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(BoldLabel), FontAttributes.None); public new FontAttributes FontAttributes { get => (FontAttributes)GetValue(FontAttributesProperty); set => SetValue(FontAttributesProperty, value); } }
 		class ScaledLabel : Label { public static new readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(ScaledLabel), 0.0); public new double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); } }
 		""";
 
 	[TestCase("new IconLabel().Font(size: 12)")]
 	[TestCase("new IconLabel().Font(bold: true)")]
 	[TestCase("new ScaledLabel().Font(family: \"Icons\")")]
+	[TestCase("new BoldLabel().Font(size: 12)")]
 	public async Task Call_FontLeavesOutTheHiddenProperty_ReportsNothing(string call)
 	{
 		// Act & Assert
@@ -245,6 +247,8 @@ public class HiddenPropertyAnalyzerTests
 
 	[TestCase("new IconLabel().{|#0:Font|}(family: \"Icons\")", "FontFamily", "IconLabel")]
 	[TestCase("new ScaledLabel().{|#0:Font|}(size: 12)", "FontSize", "ScaledLabel")]
+	[TestCase("new BoldLabel().{|#0:Font|}(bold: true)", "FontAttributes", "BoldLabel")]
+	[TestCase("new BoldLabel().{|#0:Font|}(italic: true)", "FontAttributes", "BoldLabel")]
 	public async Task Call_FontSetsTheHiddenProperty_ReportsWarning(string call, string property, string control)
 	{
 		// Act & Assert
@@ -337,6 +341,16 @@ public class HiddenPropertyAnalyzerTests
 			usings + "[assembly: GenerateMarkupExtensions(typeof(Tile))]\nclass Views { object Create() => new Tile().Depth(1).{|#0:Height|}(40); object Own() => new Tile().{|CS1955:HeightRequest|}(40d); }\npublic class Tile : ContentView { public static new readonly BindableProperty HeightRequestProperty = BindableProperty.Create(nameof(HeightRequest), typeof(double), typeof(Tile), 0.0); public new double HeightRequest { get => (double)GetValue(HeightRequestProperty); set => SetValue(HeightRequestProperty, value); } public int Depth { get; set; } }",
 			typeof(GenerateMarkupExtensionsGenerator),
 			Diagnostic().WithLocation(0).WithMessage("Markup's Height() sets 'VisualElement.HeightRequest', not 'Tile.HeightRequest'. Use .Set(Tile.HeightRequestProperty, value)."));
+	}
+
+	[Test]
+	public async Task GeneratedMethod_NamedFont_ReportsWarning()
+	{
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(
+			usings + "[assembly: GenerateMarkupExtensions(typeof(Chart))]\nclass Views { object Create() => new BigChart().{|#0:Font|}(default); }\npublic class Chart : ContentView { public Microsoft.Maui.Font Font { get; set; } }\npublic class BigChart : Chart { public new Microsoft.Maui.Font Font { get; set; } }",
+			typeof(GenerateMarkupExtensionsGenerator),
+			Diagnostic().WithLocation(0).WithMessage("Markup's Font() sets 'Chart.Font', not 'BigChart.Font'. Set the property directly."));
 	}
 
 	[Test]
