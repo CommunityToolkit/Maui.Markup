@@ -72,7 +72,12 @@ Shared build files that count for the package: `Directory.Build.props`, `Directo
 - The tag build signs the package, then the `release` job waits at the `nuget-release-gate` environment. Approver: Gerald Versluis (@jfversluis) approves the NuGet publish at the gate and merges the docs PR. Order: create the release; mark the docs PR ready and post closing comments (if there is a docs PR); then tag him on the discussion once the run is `waiting`.
 - Coverage celebration on every release, on the release discussion, in CommunityToolkit.Maui's layout: the top comment with the package, a reply with the analyzer, code fixes and source generator, then the final reply with the scale line and "How this report is made". The source is the `code-coverage-report` artifact (`summary.md`) of the `Build` run at the target. Markup#553 (open on 2026-12-18) adds that artifact; before it merges, CI writes coverage only to the job summary.
 - After approval: check nuget.org versions and dependencies, and build a new-template app with the published package.
-- Once the package is on nuget.org, run `pwsh build/Update-PublicApi.ps1 -ShippedVersion <X.Y.Z>`, delete `CompatibilitySuppressions.xml` if there is one (a leftover entry fails the next pack), and merge the result. Without this step, a method from that release still counts as new: it could be removed later with every check green, and apps would fail with `MissingMethodException`. Before the package is on nuget.org, restore fails with NU1102.
+- Once the package is on nuget.org, record the released API and merge the result. `main` may have moved past the tag, so:
+  1. `git fetch --tags`, then `git restore --source <X.Y.Z> -- src/CommunityToolkit.Maui.Markup/PublicAPI.Unshipped.txt`.
+  2. `pwsh build/Update-PublicApi.ps1 -ShippedVersion <X.Y.Z>` marks only the released API as shipped.
+  3. `pwsh build/Update-PublicApi.ps1` records again what changed after the tag.
+  4. In `CompatibilitySuppressions.xml`, if there is one, delete the entries it had at the tag (a leftover entry fails the next pack) and keep any added later.
+  - Without this, a method from that release still counts as new: it could be removed later with every check green, and apps would fail with `MissingMethodException`. Before the package is on nuget.org, restore fails with NU1102.
 - After the docs merge: check the Learn pages are live and the notes' links resolve.
 - Watch new issues that mention the new version for a few days. For a major, list open PRs labeled `breaking change`.
 
