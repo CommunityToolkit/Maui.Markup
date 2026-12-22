@@ -517,7 +517,6 @@ public static partial class TypedBindingExtensions
 
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
-		decimal lastTypedDecimalValue;
 
 		// Earlier releases showed FallbackValue for UnsetValue, and formatted TargetNullValue, on bindings that write back; MAUI does neither.
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -530,7 +529,7 @@ public static partial class TypedBindingExtensions
 
 			convertedValue ??= targetNullValue;
 
-			if (lastTypedDecimalText is string typedText && value is decimal shownValue && shownValue == lastTypedDecimalValue)
+			if (lastTypedDecimalText is string typedText && value is decimal sourceValue && DoesTypedTextStillReadAs(typedText, sourceValue))
 			{
 				convertedValue = typedText;
 			}
@@ -617,13 +616,13 @@ public static partial class TypedBindingExtensions
 			if (DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
 			{
 				lastTypedDecimalText = text;
-				lastTypedDecimalValue = parsedValue;
 			}
 
 			return parsedValue;
 		}
 
 		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
+		// Both cultures parse the text because each can accept a minus sign that the other rejects.
 		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
 		{
 			parsedValue = default;
@@ -638,8 +637,19 @@ public static partial class TypedBindingExtensions
 
 			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
 				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				&& (decimal.TryParse(text, numberWithoutGroupSeparators, shownFormat, out parsedValue)
-					|| decimal.TryParse(text, numberWithoutGroupSeparators, typedFormat, out parsedValue));
+				&& (decimal.TryParse(text.Replace(typedFormat.NumberDecimalSeparator, shownFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, shownFormat, out parsedValue)
+					|| decimal.TryParse(text.Replace(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, typedFormat, out parsedValue));
+		}
+
+		// The app can change its cultures after the text was typed. Once the separators match, "0.0" can still read as 0, but the next key would make it 005.
+		static bool DoesTypedTextStillReadAs(string typedText, decimal sourceValue)
+		{
+			var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
+			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
+
+			return DoDecimalSeparatorsDiffer(shownFormat, typedFormat)
+				&& TryParseTypedDecimal(typedText, shownFormat, typedFormat, out var typedValue)
+				&& typedValue == sourceValue;
 		}
 
 		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)

@@ -2148,8 +2148,11 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		});
 	}
 
-	[TestCase("en-US", "sv-SE")]
-	public void TwoWayDecimalBindingStoresEachKeyOfANegativeNumberWhenTheUICultureUsesAnotherMinusSign(string cultureName, string uiCultureName)
+	[TestCase("en-US", "sv-SE", "en-US")]
+	[TestCase("ar-EG", "en-US", "ar-EG")]
+	[TestCase("ar-MA", "en-US", "ar-MA")]
+	[TestCase("en-US", "ar-EG", "ar-EG")]
+	public void TwoWayDecimalBindingStoresEachKeyOfANegativeNumberWhenTheCulturesUseDifferentMinusSigns(string cultureName, string uiCultureName, string typedSeparatorCultureName)
 	{
 		// Arrange
 		ArgumentNullException.ThrowIfNull(viewModel);
@@ -2157,6 +2160,8 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
 		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
 		viewModel.Amount = 2.5m;
+
+		var typedSeparator = new CultureInfo(typedSeparatorCultureName).NumberFormat.NumberDecimalSeparator;
 
 		var entry = new Entry
 		{
@@ -2173,7 +2178,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.That(viewModel.Amount, Is.EqualTo(-2m));
 
 		// Act
-		entry.Text += ".";
+		entry.Text += typedSeparator;
 		entry.Text += "7";
 		entry.Text += "5";
 
@@ -2181,8 +2186,67 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.Multiple(() =>
 		{
 			Assert.That(viewModel.Amount, Is.EqualTo(-2.75m));
-			Assert.That(entry.Text, Is.EqualTo("-2.75"));
+			Assert.That(entry.Text, Is.EqualTo($"-2{typedSeparator}75"));
 		});
+	}
+
+	[TestCase("en-US", "sv-SE")]
+	[TestCase("en-US", "ar-EG")]
+	public void TwoWayDecimalBindingStoresEditOfANegativeSourceValueWhenTheUICultureUsesAnotherMinusSign(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = -2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		// Act
+		entry.Text = entry.Text[..^1];
+		entry.Text = entry.Text[..^1];
+		entry.Text += CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+		entry.Text += "7";
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(-2.7m));
+	}
+
+	[TestCase("de-DE", "en-US", "de-DE", "2.75", "2.75", "2.755")]
+	[TestCase("en-US", "de-DE", "en-US", "2,75", "2.75", "2.755")]
+	[TestCase("de-DE", "en-US", "de-DE", "0.0", "0.0", "0.05")]
+	public void TwoWayDecimalBindingShowsTheNewUIFormatWhenTheSourceRefreshesAfterTheUICultureChanges(string cultureName, string uiCultureName, string newUICultureName, string typedText, decimal typedAmount, decimal nextAmount)
+	{
+		// Arrange
+		ArgumentNullException.ThrowIfNull(viewModel);
+
+		Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName);
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(uiCultureName);
+		viewModel.Amount = 2.5m;
+
+		var entry = new Entry
+		{
+			BindingContext = viewModel
+		}.Bind(Entry.TextProperty, static (ViewModel vm) => vm.Amount, static (vm, amount) => vm.Amount = amount);
+
+		entry.Text = typedText;
+
+		// Act
+		Thread.CurrentThread.CurrentUICulture = new CultureInfo(newUICultureName);
+		viewModel.RaiseAllPropertiesChanged();
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo(typedAmount.ToString(CultureInfo.CurrentUICulture)));
+
+		// Act
+		entry.Text += "5";
+
+		// Assert
+		Assert.That(viewModel.Amount, Is.EqualTo(nextAmount));
 	}
 
 	[Test]
@@ -3050,6 +3114,8 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 
 			OnPropertyChanged(propertyName);
 		}
+
+		public void RaiseAllPropertiesChanged() => OnPropertyChanged(string.Empty);
 
 		void OnPropertyChanged([CallerMemberName] string propertyName = "") =>
 			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
