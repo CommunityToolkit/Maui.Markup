@@ -11,6 +11,16 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 class GenerateMarkupExtensionsTests : BaseMarkupTestFixture
 {
+	[Test]
+	public void AssemblyAttribute_IsNotCompiledIntoTheApp()
+	{
+		// Act
+		var attributes = typeof(GenerateMarkupExtensionsTests).Assembly.GetCustomAttributesData();
+
+		// Assert
+		Assert.That(attributes.Select(static attribute => attribute.AttributeType), Does.Not.Contain(typeof(GenerateMarkupExtensionsAttribute)));
+	}
+
 	[TestCase(true)]
 	[TestCase(false)]
 	public void Expander_IsExpanded_SetsTheValue(bool isExpanded)
