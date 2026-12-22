@@ -71,7 +71,7 @@
 	/// <summary>
 	/// Extensions for View
 	/// </summary>
-	public static class ViewExtensions
+	public static partial class ViewExtensions
 	{
 		/// <summary>
 		/// <see cref="View.HorizontalOptions"/> = <see cref="LayoutOptions.Start"/>
@@ -186,19 +186,6 @@
 		/// <returns>TView with <see cref="LayoutOptions.Fill"/></returns>
 		public static TView Fill<TView>(this TView view) where TView : View
 			=> view.FillHorizontal().FillVertical();
-
-		/// <summary>
-		/// Set <see cref="View.Margin"/>
-		/// </summary>
-		/// <typeparam name="TView"></typeparam>
-		/// <param name="view"></param>
-		/// <param name="margin"></param>
-		/// <returns>TView with added <see cref="View.Margin"/></returns>
-		public static TView Margin<TView>(this TView view, Thickness margin) where TView : View
-		{
-			view.Margin = margin;
-			return view;
-		}
 
 		/// <summary>
 		/// Set <see cref="View.Margin"/>

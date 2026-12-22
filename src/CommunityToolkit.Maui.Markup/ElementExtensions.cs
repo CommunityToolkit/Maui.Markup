@@ -1,4 +1,6 @@
-﻿namespace CommunityToolkit.Maui.Markup;
+﻿using CommunityToolkit.Maui.Markup.SourceGenerators;
+
+namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>
 /// Extension Methods for Elements
@@ -158,11 +160,6 @@ public static class ElementExtensions
 	/// <returns>Element with updated text color</returns>
 	public static TBindable TextColor<TBindable>(this TBindable bindable, Color? textColor) where TBindable : BindableObject, ITextStyle
 	{
-		if (bindable is MenuItem)
-		{
-			throw new NotSupportedException($"{typeof(MenuItem)} is not supported");
-		}
-
 		bindable.SetValue(BindablePropertyHelpers.GetTextColorProperty(bindable), textColor);
 
 		return bindable;
@@ -179,16 +176,41 @@ public static class ElementExtensions
 	{
 		switch (bindable)
 		{
+			case Label:
+				bindable.SetValue(Label.TextProperty, text);
+				break;
+
+			case Button:
+				bindable.SetValue(Button.TextProperty, text);
+				break;
+
+			case MenuItem:
+				bindable.SetValue(MenuItem.TextProperty, text);
+				break;
+
+			case Editor:
+				bindable.SetValue(Editor.TextProperty, text);
+				break;
+
+			case Entry:
+				bindable.SetValue(Entry.TextProperty, text);
+				break;
+
+			case SearchBar:
+				bindable.SetValue(SearchBar.TextProperty, text);
+				break;
+
+			// Before the interfaces, because a control such as CommunityToolkit.Maui's AvatarView is an ILabel with its own property
+			case BindableObject when MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Text) is BindableProperty registeredProperty:
+				bindable.SetValue(registeredProperty, text);
+				break;
+
 			case ILabel:
 				bindable.SetValue(Label.TextProperty, text);
 				break;
 
 			case IButton:
 				bindable.SetValue(Button.TextProperty, text);
-				break;
-
-			case MenuItem:
-				bindable.SetValue(MenuItem.TextProperty, text);
 				break;
 
 			case IEditor:
@@ -204,7 +226,7 @@ public static class ElementExtensions
 				break;
 
 			default:
-				throw new NotSupportedException($"{typeof(TBindable)} is not supported");
+				throw BindablePropertyHelpers.CreateUnsupportedException(bindable?.GetType() ?? typeof(TBindable), "Text");
 		}
 
 		return bindable;

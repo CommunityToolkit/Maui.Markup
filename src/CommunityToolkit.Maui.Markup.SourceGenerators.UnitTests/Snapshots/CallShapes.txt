@@ -1,0 +1,396 @@
+// One C# statement per line. CallBindings.txt records the method each one calls.
+// A line in [brackets] adds that using directive to the statements under it.
+// VisualElementExtensions
+label.Anchor(0.5, 0.5);
+label.AnchorX(0.5);
+label.AnchorX(anchorX: 1);
+label.AnchorY(0.5);
+label.AnchorY(anchorY: 1);
+label.AutomationId("id");
+label.Background(brush);
+label.Background(backgroundBrush: null!);
+label.Background(Brush.Blue);
+label.BackgroundColor(Colors.Red);
+label.BackgroundColor(color: Colors.Red);
+label.Behaviors();
+label.Behaviors(new CommunityToolkit.Maui.Behaviors.TextValidationBehavior());
+label.Clip(geometry);
+label.Clip(clip: geometry);
+label.FlowDirection(FlowDirection.LeftToRight);
+label.FlowDirection(flowDirection: FlowDirection.RightToLeft);
+label.Height(5);
+label.Height(heightRequest: 5);
+label.Height<Label>(5);
+myLabel.Height(5);
+label.InputTransparent(true);
+label.InputTransparent(inputTransparent: false);
+label.IsEnabled(true);
+label.IsEnabled(isEnabled: false);
+label.IsVisible(true);
+label.IsVisible(isVisible: false);
+label.MinHeight(5);
+label.MinHeight(minimumHeightRequest: 5);
+label.MinSize(5);
+label.MinSize(5, 6);
+label.MinWidth(5);
+label.MinWidth(minimumWidthRequest: 5);
+label.Opacity(1);
+label.Opacity(opacity: 0.5);
+label.Rotation(1);
+label.Rotation(rotation: 1);
+label.RotationX(1);
+label.RotationX(rotationX: 1);
+label.RotationY(1);
+label.RotationY(rotationY: 1);
+label.Scale(2);
+label.Scale(2, 3);
+label.ScaleX(2);
+label.ScaleX(scaleX: 2);
+label.ScaleY(2);
+label.ScaleY(scaleY: 2);
+label.Size(5);
+label.Size(5, 6);
+label.Style(mauiStyle);
+label.Style(markupStyle);
+label.TranslationX(2);
+label.TranslationX(translationX: 2);
+label.TranslationY(2);
+label.TranslationY(translationY: 2);
+label.Width(5);
+label.Width(widthRequest: 5);
+boxView.Width(5);
+label.ZIndex(2);
+label.ZIndex(zIndex: 2);
+Func<double, Label> setMinWidth = label.MinWidth;
+Func<Label> centerLabel = label.Center;
+
+// ViewExtensions
+label.Bottom();
+label.Center();
+label.CenterHorizontal();
+label.CenterVertical();
+label.End();
+label.Fill();
+label.FillHorizontal();
+label.FillVertical();
+label.Margin(12);
+label.Margin(new Thickness(1, 2, 3, 4));
+label.Margin(margin: 12);
+label.Margin(1, 2);
+label.Margin(horizontal: 1, vertical: 2);
+label.Margins();
+label.Margins(left: 1, bottom: 2);
+label.Start();
+label.Top();
+
+// ItemsViewExtensions
+collectionView.EmptyView("empty");
+collectionView.EmptyView(view: null!);
+collectionView.EmptyViewTemplate(dataTemplate);
+collectionView.EmptyViewTemplate(view: dataTemplate);
+collectionView.HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
+collectionView.HorizontalScrollBarVisibility(visibility: ScrollBarVisibility.Never);
+collectionView.ItemTemplate(dataTemplate);
+collectionView.ItemTemplate(template: dataTemplate);
+collectionView.ItemsSource(list);
+collectionView.ItemsSource(itemsSource: list);
+collectionView.ItemsSource(null!);
+collectionView.ItemsSource("text");
+collectionView.ItemsSource<CollectionView>(list);
+myCollectionView.ItemsSource(list);
+collectionView.ItemsUpdatingScrollMode(ItemsUpdatingScrollMode.KeepItemsInView);
+collectionView.ItemsUpdatingScrollMode(mode: ItemsUpdatingScrollMode.KeepItemsInView);
+collectionView.RemainingItemsThreshold(1);
+collectionView.RemainingItemsThreshold(threshold: 1);
+collectionView.RemainingItemsThresholdReachedCommand(command);
+collectionView.RemainingItemsThresholdReachedCommand(command: command);
+collectionView.RemainingItemsThresholdReachedCommand(command, 1);
+collectionView.RemainingItemsThresholdReachedCommand(command: command, parameter: 1);
+collectionView.RemainingItemsThresholdReachedCommandParameter(1);
+collectionView.RemainingItemsThresholdReachedCommandParameter(parameter: null);
+collectionView.ScrollBarVisibility(ScrollBarVisibility.Never);
+collectionView.VerticalScrollBarVisibility(ScrollBarVisibility.Never);
+collectionView.VerticalScrollBarVisibility(visibility: ScrollBarVisibility.Never);
+
+// BindableLayoutExtensions
+grid.EmptyView("empty");
+grid.EmptyViewTemplate(dataTemplate);
+grid.EmptyViewTemplate(() => new Label());
+grid.ItemTemplate(dataTemplate);
+grid.ItemTemplate(() => new Label());
+stackLayout.ItemTemplateSelector(templateSelector);
+grid.ItemsSource(list);
+grid.ItemsSource(null!);
+
+// ElementExtensions
+label.Text("a");
+label.Text(null);
+label.Text<Label>("a");
+myLabel.Text("a");
+label.Text("a", Colors.Red);
+label.Text(text: "a", textColor: null);
+label.TextColor(Colors.Red);
+label.TextColor(null);
+label.FontSize(12);
+label.FontSize(size: 12);
+span.FontSize(12);
+searchHandler.FontSize(12);
+label.Bold();
+span.Bold();
+searchHandler.Bold();
+label.Italic();
+span.Italic();
+searchHandler.Italic();
+label.Font(family: "a");
+label.Font("a", 12, true, true);
+span.Font(family: "a");
+searchHandler.Font(family: "a");
+grid.Padding(8);
+grid.Padding(1, 2);
+grid.Paddings(left: 1);
+page.Padding(8);
+page.Padding(1, 2);
+page.Paddings(left: 1);
+basePage.Padding(8);
+basePage.Padding(1, 2);
+basePage.Paddings(left: 1);
+label.Effects();
+label.RemoveDynamicResources(Label.TextProperty);
+
+// FlexLayoutExtensions
+boxView.AlignSelf(FlexAlignSelf.Center);
+boxView.Basis(FlexBasis.Auto);
+boxView.Basis(0.5f, true);
+boxView.Grow(1);
+boxView.Order(1);
+boxView.Shrink(1);
+
+// GridExtensions
+label.Row(1);
+label.Row(1, 2);
+label.Row(RowName.First);
+label.Row(RowName.First, RowName.Second);
+label.RowSpan(2);
+label.Column(1);
+label.Column(1, 2);
+label.Column(ColumnName.First);
+label.Column(ColumnName.First, ColumnName.Second);
+label.ColumnSpan(2);
+
+// GridRowsColumns
+Stars(2);
+All<RowName>();
+Last<RowName>();
+Rows.Define(Auto, Star);
+Rows.Define((RowName.First, Auto));
+Columns.Define(Auto, Star);
+Columns.Define((ColumnName.First, Auto));
+
+// AbsoluteLayoutExtensions
+label.ClearLayoutFlags();
+label.LayoutBounds(new Point(1, 2));
+label.LayoutBounds(new Point(1, 2), new Size(3, 4));
+label.LayoutBounds(new Point(1, 2), 3, 4);
+label.LayoutBounds(new Rect(1, 2, 3, 4));
+label.LayoutBounds(1, 2);
+label.LayoutBounds(1, 2, 3, 4);
+label.LayoutBounds(1, 2, new Size(3, 4));
+label.LayoutFlags(AbsoluteLayoutFlags.All);
+label.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.YProportional);
+
+// ImageExtensions
+image.Aspect(Aspect.Center);
+image.IsOpaque(true);
+image.Source("a.png");
+image.Source(null);
+
+// PlaceholderExtensions
+entry.Placeholder("a");
+entry.Placeholder("a", Colors.Red);
+entry.Placeholder(text: "a", textColor: Colors.Red);
+entry.PlaceholderColor(Colors.Red);
+searchHandler.Placeholder("a");
+searchHandler.Placeholder("a", Colors.Red);
+searchHandler.PlaceholderColor(Colors.Red);
+
+// Semantic and automation properties
+label.SemanticDescription("a");
+label.SemanticHeadingLevel(SemanticHeadingLevel.Level1);
+label.SemanticHint("a");
+label.AutomationExcludedWithChildren(true);
+label.AutomationIsInAccessibleTree(true);
+
+// Other helpers
+label.Assign(out Label assigned);
+label.Invoke(l => l.Text = "a");
+label.FormattedText(new Span());
+label.DynamicResource(Label.TextProperty, "a");
+label.DynamicResources((Label.TextProperty, "a"));
+builder.UseMauiCommunityToolkitMarkup();
+DefaultBindableProperties.Register(Label.TextProperty);
+DefaultBindableProperties.RegisterForCommand((Button.CommandProperty, Button.CommandParameterProperty));
+hotReloadHandler.OnHotReload([]);
+new FuncConverter<string>().Convert(null, null, null, null);
+new FuncConverter<string>().ConvertBack(null, null, null, null);
+new FuncMultiConverter<string, object>(convert: static values => "").Convert([], typeof(string), null, null!);
+new FuncMultiConverter<string, object>(convert: static values => "").ConvertBack(null, [], null, null!);
+
+// Style<T>
+markupStyle.Add(Label.TextProperty, "a");
+markupStyle.Add((Label.TextProperty, "a"), (Label.TextColorProperty, Colors.Red));
+markupStyle.Add(new CommunityToolkit.Maui.Behaviors.TextValidationBehavior());
+markupStyle.Add(new Trigger(typeof(Label)));
+markupStyle.AddAppThemeBinding(Label.TextColorProperty, Colors.Black, Colors.White);
+markupStyle.AddAppThemeBindings((Label.TextColorProperty, Colors.Black, Colors.White));
+markupStyle.ApplyToDerivedTypes(true);
+markupStyle.BasedOn(mauiStyle);
+markupStyle.CanCascade(true);
+
+// BindableObjectExtensions
+label.AppThemeBinding(Label.TextProperty, "light", "dark");
+label.AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White);
+label.Bind("Name");
+label.Bind();
+label.Bind(Label.TextProperty, "Name");
+label.Bind(Label.TextProperty, binding);
+label.Bind("Name", converter: converter);
+label.Bind("Name", convert: (string? name) => name);
+label.Bind(Label.TextProperty, "Name", convert: (string? name) => name);
+label.Bind("Name", convert: (string? name, int parameter) => name, converterParameter: 1);
+label.Bind(Label.TextProperty, "Name", convert: (string? name, int parameter) => name, converterParameter: 1);
+button.BindCommand("Command");
+label.Set(Label.TextProperty, "a");
+label.Set(Label.TextProperty, null);
+myLabel.Set(Label.TextProperty, "a");
+
+// MarkupPropertyRegistry
+MarkupPropertyRegistry.Register((controlType, propertyName) => null);
+
+// BindableObjectMultiBindExtensions
+label.Bind(Label.TextProperty, new List<BindingBase> { binding }, multiConverter);
+label.Bind(Label.TextProperty, binding, binding, ((string?, string?) values) => values.Item1);
+label.Bind(Label.TextProperty, binding, binding, ((string?, string?) values, int parameter) => values.Item1, converterParameter: 1);
+label.Bind(Label.TextProperty, binding, binding, binding, ((string?, string?, string?) values) => values.Item1);
+label.Bind(Label.TextProperty, binding, binding, binding, ((string?, string?, string?) values, int parameter) => values.Item1, converterParameter: 1);
+label.Bind(Label.TextProperty, binding, binding, binding, binding, ((string?, string?, string?, string?) values) => values.Item1);
+label.Bind(Label.TextProperty, binding, binding, binding, binding, ((string?, string?, string?, string?) values, int parameter) => values.Item1, converterParameter: 1);
+
+// TypedBindingExtensions
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name);
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString());
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count, int parameter) => count.ToString(), converterParameter: 1);
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString(), source: viewModel);
+label.Bind(Label.TextProperty, getter: static (ViewModel vm) => vm.Name, setter: static (ViewModel vm, string? name) => vm.Name = name!);
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, [(static vm => vm, nameof(ViewModel.Name))]);
+label.Bind(Label.TextProperty, (Func<ViewModel, int>)(static vm => vm.Count), [(static vm => vm, nameof(ViewModel.Count))], convert: static (int count) => count.ToString());
+label.Bind(Label.TextProperty, (Func<ViewModel, int>)(static vm => vm.Count), [(static vm => vm, nameof(ViewModel.Count))], convert: static (int count, int parameter) => count.ToString(), converterParameter: 1);
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: converter, targetNullValue: "");
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: converter, converterParameter: 1, targetNullValue: "");
+label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, targetNullValue: "");
+label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, converterParameter: 1, targetNullValue: "");
+button.BindCommand(static (ViewModel vm) => vm.Command);
+button.BindCommand(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
+button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
+button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);
+label.RemoveTypedBinding(Label.TextProperty);
+
+// Gestures
+label.TapGesture(() => { });
+label.TapGesture(() => { }, 2);
+label.SwipeGesture();
+label.PanGesture();
+label.PinchGesture();
+label.BindTapGesture("Command");
+label.BindSwipeGesture("Command");
+label.BindTapGesture(static (ViewModel vm) => vm.Command);
+label.BindTapGesture(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
+label.BindTapGesture((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
+label.BindTapGesture((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);
+label.BindSwipeGesture(static (ViewModel vm) => vm.Command);
+label.BindSwipeGesture(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
+label.BindSwipeGesture((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
+label.BindSwipeGesture((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);
+
+// Text alignment of MAUI's controls
+editor.TextStart();
+editor.TextCenterHorizontal();
+editor.TextEnd();
+editor.TextJustify();
+editor.TextTop();
+editor.TextCenterVertical();
+editor.TextBottom();
+editor.TextCenter();
+entry.TextStart();
+entry.TextCenterHorizontal();
+entry.TextEnd();
+entry.TextJustify();
+entry.TextTop();
+entry.TextCenterVertical();
+entry.TextBottom();
+entry.TextCenter();
+entryCell.TextStart();
+entryCell.TextCenterHorizontal();
+entryCell.TextEnd();
+entryCell.TextJustify();
+entryCell.TextTop();
+entryCell.TextCenterVertical();
+entryCell.TextBottom();
+entryCell.TextCenter();
+label.TextStart();
+label.TextCenterHorizontal();
+label.TextEnd();
+label.TextJustify();
+label.TextTop();
+label.TextCenterVertical();
+label.TextBottom();
+label.TextCenter();
+myLabel.TextCenter();
+TextAlignmentExtensions_Label.TextCenter(label);
+picker.TextStart();
+picker.TextCenterHorizontal();
+picker.TextEnd();
+picker.TextJustify();
+picker.TextTop();
+picker.TextCenterVertical();
+picker.TextBottom();
+picker.TextCenter();
+searchBar.TextStart();
+searchBar.TextCenterHorizontal();
+searchBar.TextEnd();
+searchBar.TextJustify();
+searchBar.TextTop();
+searchBar.TextCenterVertical();
+searchBar.TextBottom();
+searchBar.TextCenter();
+
+[using CommunityToolkit.Maui.Markup.LeftToRight;]
+label.Left();
+label.Right();
+editor.TextLeft();
+editor.TextRight();
+entry.TextLeft();
+entry.TextRight();
+entryCell.TextLeft();
+entryCell.TextRight();
+label.TextLeft();
+label.TextRight();
+picker.TextLeft();
+picker.TextRight();
+searchBar.TextLeft();
+searchBar.TextRight();
+
+[using CommunityToolkit.Maui.Markup.RightToLeft;]
+label.Left();
+label.Right();
+editor.TextLeft();
+editor.TextRight();
+entry.TextLeft();
+entry.TextRight();
+entryCell.TextLeft();
+entryCell.TextRight();
+label.TextLeft();
+label.TextRight();
+picker.TextLeft();
+picker.TextRight();
+searchBar.TextLeft();
+searchBar.TextRight();

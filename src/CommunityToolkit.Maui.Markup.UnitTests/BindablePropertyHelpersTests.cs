@@ -122,8 +122,21 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		var exception = Assert.Throws<NotSupportedException>(() => InvokeGetProperty(unsupportedCase.MethodName, unsupportedBindable));
 
-		Assert.That(exception?.Message, Is.EqualTo($"{unsupportedBindable.GetType()} does not expose a public {unsupportedCase.PropertyName} bindable property."));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the {unsupportedCase.PropertyName} property of {unsupportedBindable.GetType()}. If the control declares a public {unsupportedCase.PropertyName}Property, add [assembly: GenerateMarkupExtensions(typeof(Microsoft.Maui.Controls.BoxView))]."));
 	}
+
+	[Test]
+	public void UnsupportedGenericControl_LeavesTheTypeOutOfTheAttributeExample()
+	{
+		// Arrange
+		var control = new GenericBoxView<int>();
+
+		// Act & Assert
+		var exception = Assert.Throws<NotSupportedException>(() => InvokeGetProperty(getTextColorProperty, control));
+		Assert.That(exception?.Message, Does.EndWith("add [assembly: GenerateMarkupExtensions(typeof(...))]."));
+	}
+
+	sealed class GenericBoxView<T> : BoxView;
 
 	/// <remarks>
 	/// <see cref="ElementExtensions"/>, <see cref="ImageExtensions"/> and <see cref="PlaceholderExtensions"/> constrain their

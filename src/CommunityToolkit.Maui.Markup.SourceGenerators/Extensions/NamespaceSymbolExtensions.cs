@@ -4,29 +4,6 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
 static class NamespaceSymbolExtensions
 {
-	public static IEnumerable<INamedTypeSymbol> GetNamedTypeSymbols(this INamespaceSymbol namespaceSymbol)
-	{
-		var stack = new Stack<INamespaceSymbol>();
-		stack.Push(namespaceSymbol);
-
-		while (stack.Count > 0)
-		{
-			var namespaceSymbolFromStack = stack.Pop();
-
-			foreach (var member in namespaceSymbolFromStack.GetMembers())
-			{
-				if (member is INamespaceSymbol memberAsNamespace)
-				{
-					stack.Push(memberAsNamespace);
-				}
-				else if (member is INamedTypeSymbol memberAsNamedTypeSymbol)
-				{
-					yield return memberAsNamedTypeSymbol;
-				}
-			}
-		}
-	}
-
 	public static string GetFullTypeString(this INamedTypeSymbol type) =>
 		$"{type.Name}{(type.NullableAnnotation == NullableAnnotation.Annotated ? "?" : string.Empty)}{type.TypeArguments.GetGenericTypeArgumentsString()}";
 

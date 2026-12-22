@@ -5,6 +5,8 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<IsAotCompatible>true</IsAotCompatible>
+		<!-- Writes the generated methods under obj/, where CI picks them up for review -->
+		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
 		<!-- Microsoft.Maui.Controls turns the trim analyzer off unless TrimMode is full (xamarin/xamarin-macios#21351).
 		     TrimMode only changes analysis and feature-switch defaults here; none of it reaches the package. -->
 		<TrimMode>full</TrimMode>
@@ -60,6 +62,17 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiPackageVersion)"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\Emitter\RegisteredPropertyNames.cs" Link="RegisteredPropertyNames.cs" />
+    <Compile Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\Emitter\MarkupDiagnosticIds.cs" Link="MarkupDiagnosticIds.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup.SourceGenerators.Internal\CommunityToolkit.Maui.Markup.SourceGenerators.Internal.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <!-- The compiler returns no documentation for referenced assemblies in a command-line build -->
+    <AdditionalFiles Include="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))microsoft.maui.controls.core/$(MauiPackageVersion)/lib/$(TargetFramework)/Microsoft.Maui.Controls.xml" Visible="false" />
   </ItemGroup>
 
   <ItemGroup Condition=" '$(Configuration)'=='Release' ">

@@ -38,23 +38,27 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 
 			}).Where(static m => m is not null);
 
-		// Get Microsoft.Maui.Controls Symbols that implements the desired interfaces
-		var mauiControlsAssemblySymbolProvider = context.CompilationProvider.Select(
-			static (compilation, token) =>
-			{
-				var iTextAlignmentInterfaceSymbol = compilation.GetTypeByMetadataName(iTextAlignmentInterface) ?? throw new Exception("There's no .NET MAUI referenced in the project.");
-				var mauiAssembly = compilation.SourceModule.ReferencedAssemblySymbols.Single(q => q.Name == mauiControlsAssembly);
-
-				return GetMauiInterfaceImplementors(mauiAssembly, iTextAlignmentInterfaceSymbol).ToImmutableArray().AsEquatableArray();
-			});
-
-
-		// Here we Collect all the Classes candidates from the first pipeline
-		// Then we merge them with the Maui.Controls that implements the desired interfaces
-		// Then we make sure they are unique and the user control doesn't inherit from any Maui control that implements the desired interface already
-		// Then we transform the ISymbol to be a type that we can compare and preserve the Incremental behavior of this Source Generator
 		context.RegisterSourceOutput(userGeneratedClassesProvider, Execute);
-		context.RegisterSourceOutput(mauiControlsAssemblySymbolProvider, ExecuteArray);
+
+		var appClassNames = userGeneratedClassesProvider.Select(static (metadata, _) => metadata!.ClassName).Collect();
+
+		// An app class of the same name gets a TextAlignmentExtensions_<Name> class of its own, and MAUI may remove a type
+		var forwardedTypeNames = context.CompilationProvider
+			.Select(static (compilation, _) => TextAlignmentEmitter.TypeNamesOfNineDotZero
+				.Where(name => compilation.GetTypeByMetadataName($"{mauiControlsAssembly}.{name}") is not null)
+				.ToImmutableArray())
+			.Combine(appClassNames)
+			.Select(static (pair, _) => pair.Left.Except(pair.Right, StringComparer.Ordinal).ToImmutableArray().AsEquatableArray())
+			.WithTrackingName("Forwarders");
+
+		context.RegisterSourceOutput(forwardedTypeNames, static (output, typeNames) =>
+		{
+			if (!typeNames.IsEmpty)
+			{
+				var source = TextAlignmentEmitter.EmitForwarders(typeNames, MarkupDiagnosticIds.TextAlignmentForwarder);
+				output.AddSource("TextAlignmentForwarders.g.cs", SourceText.From(source, Encoding.UTF8));
+			}
+		});
 	}
 
 	static bool ShouldGenerateTextAlignmentExtension(INamedTypeSymbol classSymbol, INamedTypeSymbol iTextAlignmentInterfaceSymbol)
@@ -67,14 +71,6 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 
 		static bool DoesNotImplementInterface(INamedTypeSymbol? classSymbol, INamedTypeSymbol iTextAlignmentInterfaceSymbol)
 			=> classSymbol is null || !classSymbol.AllInterfaces.Any(i => i.Equals(iTextAlignmentInterfaceSymbol, SymbolEqualityComparer.Default));
-	}
-
-	static void ExecuteArray(SourceProductionContext context, EquatableArray<TextAlignmentClassMetadata> metadataArray)
-	{
-		foreach (var metadata in metadataArray.AsImmutableArray())
-		{
-			Execute(context, metadata);
-		}
 	}
 
 	static void Execute(SourceProductionContext context, [NotNull] TextAlignmentClassMetadata? textAlignmentClassMetadata)
@@ -355,11 +351,6 @@ namespace CommunityToolkit.Maui.Markup
 }
 """;
 		context.AddSource($"{textAlignmentClassMetadata.ClassName}TextAlignmentExtensions.g.cs", SourceText.From(source, Encoding.UTF8));
-	}
-
-	static IEnumerable<TextAlignmentClassMetadata> GetMauiInterfaceImplementors(IAssemblySymbol mauiControlsAssemblySymbolProvider, INamedTypeSymbol itextAlignmentSymbol)
-	{
-		return mauiControlsAssemblySymbolProvider.GlobalNamespace.GetNamedTypeSymbols().Where(x => ShouldGenerateTextAlignmentExtension(x, itextAlignmentSymbol)).Select(GenerateMetadata);
 	}
 
 	static string GetClassAccessModifier(INamedTypeSymbol namedTypeSymbol) => namedTypeSymbol.DeclaredAccessibility switch

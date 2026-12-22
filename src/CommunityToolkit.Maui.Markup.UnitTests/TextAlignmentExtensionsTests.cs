@@ -281,7 +281,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			Bindable.TextEnd();
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.End));
 
-			LeftToRight.TextAlignmentExtensions_Picker.TextLeft(Bindable);
+			LeftToRight.PickerTextAlignmentExtensions.TextLeft(Bindable);
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.Start));
 		}
 
@@ -290,7 +290,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		{
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.Start));
 
-			LeftToRight.TextAlignmentExtensions_Picker.TextRight(Bindable);
+			LeftToRight.PickerTextAlignmentExtensions.TextRight(Bindable);
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.End));
 		}
 
@@ -349,7 +349,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			Bindable.TextEnd();
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.End));
 
-			RightToLeft.TextAlignmentExtensions_Picker.TextRight(Bindable);
+			RightToLeft.PickerTextAlignmentExtensions.TextRight(Bindable);
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.Start));
 		}
 
@@ -358,7 +358,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		{
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.Start));
 
-			RightToLeft.TextAlignmentExtensions_Picker.TextLeft(Bindable);
+			RightToLeft.PickerTextAlignmentExtensions.TextLeft(Bindable);
 			Assert.That(Bindable.HorizontalTextAlignment, Is.EqualTo(TextAlignment.End));
 		}
 

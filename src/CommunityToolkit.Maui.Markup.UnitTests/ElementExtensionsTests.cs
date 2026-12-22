@@ -200,6 +200,17 @@ class ElementExtensionsTests : BaseMarkupTestFixture<Label>
 	public void TextOnUnsupportedTextElementThrowsNotSupportedException()
 		=> Assert.Throws<NotSupportedException>(() => new UnsupportedTextView().Text("Hello World"));
 
+	[Test]
+	public void Text_UnsupportedTextElement_NamesTheAttributeToAdd()
+	{
+		// Arrange
+		var view = new UnsupportedTextView();
+
+		// Act & Assert
+		var exception = Assert.Throws<NotSupportedException>(() => view.Text("Hello World"));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the Text property of {typeof(UnsupportedTextView)}. If the control declares a public TextProperty, add [assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.UnsupportedTextView))]."));
+	}
+
 	static Label AssertDynamicResources()
 	{
 		var label = new Label

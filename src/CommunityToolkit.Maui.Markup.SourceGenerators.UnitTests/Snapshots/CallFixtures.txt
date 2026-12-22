@@ -1,0 +1,67 @@
+// The members that the statements of CallShapes.txt use
+global using System;
+global using System.Collections.Generic;
+global using System.Windows.Input;
+global using CommunityToolkit.Maui.Markup;
+global using Microsoft.Maui;
+global using Microsoft.Maui.Controls;
+global using Microsoft.Maui.Controls.Shapes;
+global using Microsoft.Maui.Graphics;
+global using Microsoft.Maui.Hosting;
+global using Microsoft.Maui.Layouts;
+global using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+global using Font = Microsoft.Maui.Font;
+global using Path = Microsoft.Maui.Controls.Shapes.Path;
+
+enum RowName { First, Second }
+enum ColumnName { First, Second }
+
+class ViewModel
+{
+	public string Name { get; set; } = "";
+	public int Count { get; set; }
+	public ICommand Command { get; } = new Command(() => { });
+}
+
+class MyLabel : Label;
+class MyCollectionView : CollectionView;
+
+static partial class Calls
+{
+	static readonly Label label = new();
+	static readonly MyLabel myLabel = new();
+	static readonly Button button = new();
+	static readonly Entry entry = new();
+	static readonly Editor editor = new();
+#pragma warning disable CS0618
+	static readonly EntryCell entryCell = new();
+#pragma warning restore CS0618
+	static readonly Picker picker = new();
+	static readonly SearchBar searchBar = new();
+	static readonly Image image = new();
+	static readonly Grid grid = new();
+	static readonly FlexLayout flexLayout = new();
+	static readonly VerticalStackLayout stackLayout = new();
+	static readonly CollectionView collectionView = new();
+	static readonly MyCollectionView myCollectionView = new();
+	static readonly ContentPage page = new();
+	static readonly Page basePage = page;
+	static readonly Span span = new();
+	static readonly SearchHandler searchHandler = new();
+	static readonly Border border = new();
+	static readonly BoxView boxView = new();
+	static readonly ViewModel viewModel = new();
+	static readonly List<string> list = [];
+	static readonly ICommand command = new Command(() => { });
+	static readonly BindingBase binding = new Binding("Name");
+	static readonly IValueConverter converter = new ToStringConverter();
+	static readonly IMultiValueConverter multiConverter = new FuncMultiConverter<string, object>(convert: static values => "");
+	static readonly DataTemplate dataTemplate = new();
+	static readonly DataTemplateSelector templateSelector = null!;
+	static readonly Brush brush = Brush.Red;
+	static readonly Geometry geometry = new EllipseGeometry();
+	static readonly Microsoft.Maui.Controls.Style mauiStyle = new(typeof(Label));
+	static readonly CommunityToolkit.Maui.Markup.Style<Label> markupStyle = new((Label.TextProperty, "a"));
+	static readonly MauiAppBuilder builder = MauiApp.CreateBuilder();
+	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
+}

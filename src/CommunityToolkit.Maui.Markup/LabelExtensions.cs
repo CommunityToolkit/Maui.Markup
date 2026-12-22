@@ -3,7 +3,7 @@
 /// <summary>
 /// Extension Methods for Label
 /// </summary>
-public static class LabelExtensions
+public static partial class LabelExtensions
 {
 	/// <summary>
 	/// Sets Formatted Text
