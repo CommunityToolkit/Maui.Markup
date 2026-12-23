@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators;
@@ -192,20 +193,30 @@ static class TextAlignmentEmitter
 
 	static void AppendAppMethod(StringBuilder source, AppTextAlignmentModel control, AlignmentMethod method)
 	{
-		const string receiver = "textAlignmentControl";
-		const string crefTypeName = "global::Microsoft.Maui.ITextAlignment";
-
 		var typeParameterNames = control.TypeParameterNames.AsImmutableArray();
-		var receiverType = control.FullTypeName;
-		var constraints = control.Constraints;
 
 		// A sealed class can't be a constraint
-		if (!control.IsSealed)
+		if (control.IsSealed)
 		{
-			receiverType = "TAssignable";
-			typeParameterNames = typeParameterNames.Insert(0, receiverType);
-			constraints = $"\n\t\t\twhere {receiverType} : {control.FullTypeName}{constraints}";
+			AppendAppSignature(source, method, control.FullTypeName, typeParameterNames, control.Constraints);
+			return;
 		}
+
+		const string assignableTypeName = "TAssignable";
+		AppendAppSignature(source, method, assignableTypeName, typeParameterNames.Insert(0, assignableTypeName), $"\n\t\t\twhere {assignableTypeName} : {control.FullTypeName}{control.Constraints}");
+
+		// C# can't infer a class's type arguments from a constraint
+		if (!typeParameterNames.IsEmpty)
+		{
+			source.Append('\n');
+			AppendAppSignature(source, method, control.FullTypeName, typeParameterNames, control.Constraints);
+		}
+	}
+
+	static void AppendAppSignature(StringBuilder source, AlignmentMethod method, string receiverType, ImmutableArray<string> typeParameterNames, string constraints)
+	{
+		const string receiver = "textAlignmentControl";
+		const string crefTypeName = "global::Microsoft.Maui.ITextAlignment";
 
 		var typeParameterList = typeParameterNames.IsEmpty ? "" : $"<{string.Join(", ", typeParameterNames)}>";
 

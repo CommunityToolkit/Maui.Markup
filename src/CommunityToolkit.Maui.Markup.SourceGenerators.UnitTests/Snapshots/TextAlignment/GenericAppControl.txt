@@ -19,11 +19,31 @@ namespace CommunityToolkit.Maui.Markup
 			return textAlignmentControl;
 		}
 
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Start"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextStart<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Start;
+			return textAlignmentControl;
+		}
+
 		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Center"/>.</summary>
 		/// <param name="textAlignmentControl">The control to change.</param>
 		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
 		public static TAssignable TextCenterHorizontal<TAssignable, TItem, TValue>(this TAssignable textAlignmentControl)
 			where TAssignable : global::Demo.GenericAppControl<TItem, TValue> where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
+			return textAlignmentControl;
+		}
+
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Center"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextCenterHorizontal<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
 		{
 			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
 			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
@@ -41,11 +61,31 @@ namespace CommunityToolkit.Maui.Markup
 			return textAlignmentControl;
 		}
 
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.End"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextEnd<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.End;
+			return textAlignmentControl;
+		}
+
 		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Justify"/>.</summary>
 		/// <param name="textAlignmentControl">The control to change.</param>
 		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
 		public static TAssignable TextJustify<TAssignable, TItem, TValue>(this TAssignable textAlignmentControl)
 			where TAssignable : global::Demo.GenericAppControl<TItem, TValue> where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Justify;
+			return textAlignmentControl;
+		}
+
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Justify"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextJustify<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
 		{
 			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
 			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Justify;
@@ -63,11 +103,31 @@ namespace CommunityToolkit.Maui.Markup
 			return textAlignmentControl;
 		}
 
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.VerticalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Start"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextTop<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.VerticalTextAlignment = global::Microsoft.Maui.TextAlignment.Start;
+			return textAlignmentControl;
+		}
+
 		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.VerticalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Center"/>.</summary>
 		/// <param name="textAlignmentControl">The control to change.</param>
 		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
 		public static TAssignable TextCenterVertical<TAssignable, TItem, TValue>(this TAssignable textAlignmentControl)
 			where TAssignable : global::Demo.GenericAppControl<TItem, TValue> where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.VerticalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
+			return textAlignmentControl;
+		}
+
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.VerticalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Center"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextCenterVertical<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
 		{
 			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
 			textAlignmentControl.VerticalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
@@ -85,11 +145,32 @@ namespace CommunityToolkit.Maui.Markup
 			return textAlignmentControl;
 		}
 
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.VerticalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.End"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextBottom<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.VerticalTextAlignment = global::Microsoft.Maui.TextAlignment.End;
+			return textAlignmentControl;
+		}
+
 		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> and <see cref="global::Microsoft.Maui.ITextAlignment.VerticalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Center"/>.</summary>
 		/// <param name="textAlignmentControl">The control to change.</param>
 		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
 		public static TAssignable TextCenter<TAssignable, TItem, TValue>(this TAssignable textAlignmentControl)
 			where TAssignable : global::Demo.GenericAppControl<TItem, TValue> where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
+			textAlignmentControl.VerticalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
+			return textAlignmentControl;
+		}
+
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> and <see cref="global::Microsoft.Maui.ITextAlignment.VerticalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Center"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextCenter<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
 		{
 			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
 			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Center;
@@ -116,11 +197,31 @@ namespace CommunityToolkit.Maui.Markup.LeftToRight
 			return textAlignmentControl;
 		}
 
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Start"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextLeft<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Start;
+			return textAlignmentControl;
+		}
+
 		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.End"/>.</summary>
 		/// <param name="textAlignmentControl">The control to change.</param>
 		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
 		public static TAssignable TextRight<TAssignable, TItem, TValue>(this TAssignable textAlignmentControl)
 			where TAssignable : global::Demo.GenericAppControl<TItem, TValue> where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.End;
+			return textAlignmentControl;
+		}
+
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.End"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextRight<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
 		{
 			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
 			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.End;
@@ -146,11 +247,31 @@ namespace CommunityToolkit.Maui.Markup.RightToLeft
 			return textAlignmentControl;
 		}
 
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.End"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextLeft<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.End;
+			return textAlignmentControl;
+		}
+
 		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Start"/>.</summary>
 		/// <param name="textAlignmentControl">The control to change.</param>
 		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
 		public static TAssignable TextRight<TAssignable, TItem, TValue>(this TAssignable textAlignmentControl)
 			where TAssignable : global::Demo.GenericAppControl<TItem, TValue> where TItem : class where TValue : struct
+		{
+			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
+			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Start;
+			return textAlignmentControl;
+		}
+
+		/// <summary>Sets <see cref="global::Microsoft.Maui.ITextAlignment.HorizontalTextAlignment"/> to <see cref="global::Microsoft.Maui.TextAlignment.Start"/>.</summary>
+		/// <param name="textAlignmentControl">The control to change.</param>
+		/// <returns>The same <paramref name="textAlignmentControl"/>, so calls chain.</returns>
+		public static global::Demo.GenericAppControl<TItem, TValue> TextRight<TItem, TValue>(this global::Demo.GenericAppControl<TItem, TValue> textAlignmentControl) where TItem : class where TValue : struct
 		{
 			global::System.ArgumentNullException.ThrowIfNull(textAlignmentControl);
 			textAlignmentControl.HorizontalTextAlignment = global::Microsoft.Maui.TextAlignment.Start;

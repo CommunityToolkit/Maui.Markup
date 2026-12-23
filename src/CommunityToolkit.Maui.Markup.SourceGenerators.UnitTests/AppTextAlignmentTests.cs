@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.Maui;
 using NUnit.Framework;
@@ -37,6 +38,10 @@ class AppTextAlignmentTests
 		CreateCase("PartialWithTheBaseListOnTheSecondDeclaration", $"namespace Demo {{ public partial class Badge {{ }} public partial class Badge : View, ITextAlignment {settableProperties} }}", new CalledControl("Demo.Badge")),
 		CreateCase("PartialWithABaseListOnEachDeclaration", $"namespace Demo {{ public partial class Badge : View {{ }} public partial class Badge : ITextAlignment {settableProperties} }}", new CalledControl("Demo.Badge")),
 		CreateCase("BothPropertiesNullable", "namespace Demo { public class Badge : View, ITextAlignment { public TextAlignment? HorizontalTextAlignment { get; set; } public TextAlignment? VerticalTextAlignment { get; set; } TextAlignment ITextAlignment.HorizontalTextAlignment => HorizontalTextAlignment ?? TextAlignment.Justify; TextAlignment ITextAlignment.VerticalTextAlignment => VerticalTextAlignment ?? TextAlignment.Justify; } }", new CalledControl("Demo.Badge")),
+		CreateCase("UnsealedGeneric", $"namespace Demo {{ public class Box<T> : View, ITextAlignment {settableProperties} }}", new CalledControl("Demo.Box<int>")),
+		CreateCase("SubclassOfAnUnsealedGeneric", $"namespace Demo {{ public class Box<T> : View, ITextAlignment {settableProperties} public class IntBox : Box<int> {{ }} }}", new CalledControl("Demo.IntBox")),
+		CreateCase("UnsealedGenericWithTwoTypeParameters", $"namespace Demo {{ public class Pair<TKey, TValue> : View, ITextAlignment {settableProperties} }}", new CalledControl("Demo.Pair<string, int>")),
+		CreateCase("UnsealedGenericWithConstraints", $"namespace Demo {{ public class Choice<T, TBase> : View, ITextAlignment where T : class, TBase, IComparable<T> where TBase : class {settableProperties} }}", new CalledControl("Demo.Choice<string, object>")),
 		CreateCase("OnePropertyNullable", "namespace Demo { public class Badge : View, ITextAlignment { public TextAlignment? HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } TextAlignment ITextAlignment.HorizontalTextAlignment => HorizontalTextAlignment ?? TextAlignment.Justify; } }", new CalledControl("Demo.Badge"))
 	];
 
@@ -83,6 +88,28 @@ class AppTextAlignmentTests
 			Assert.That(alignedControls.Select(static control => (control.Centered?.HorizontalTextAlignment, control.Centered?.VerticalTextAlignment)), Is.All.EqualTo((TextAlignment.Center, TextAlignment.Center)));
 			Assert.That(alignedControls.Select(static control => control.LeftInLeftToRight?.HorizontalTextAlignment), Is.All.EqualTo(TextAlignment.Start));
 			Assert.That(alignedControls.Select(static control => control.LeftInRightToLeft?.HorizontalTextAlignment), Is.All.EqualTo(TextAlignment.End));
+		}
+	}
+
+	[TestCase("new Demo.Box<int>().TextCenter()", "Demo.Box<int>", TestName = "{m}(GenericControl)")]
+	[TestCase("new Demo.IntBox().TextCenter()", "Demo.Box<int>", TestName = "{m}(Subclass)")]
+	[TestCase("new Demo.IntBox().TextCenter<Demo.IntBox, int>()", "Demo.IntBox", TestName = "{m}(SubclassWithTypeArguments)")]
+	public void CallOnAnUnsealedGenericControl_ReturnsTheTypeOfTheMethodItBindsTo(string call, string expectedTypeName)
+	{
+		// Arrange
+		var source = AppModeHost.App($"public class Box<T> : View, ITextAlignment {settableProperties} public class IntBox : Box<int> {{ }} static class Calls {{ static object Align() => {call}; }}");
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+		var callingTree = output.SyntaxTrees.Single(static tree => tree.ToString().Contains("static class Calls", StringComparison.Ordinal));
+		var invocation = callingTree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>().Single();
+		var returnType = output.GetSemanticModel(callingTree).GetTypeInfo(invocation).Type;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			AppModeHost.AssertNoErrors(output);
+			Assert.That(returnType?.ToDisplayString(), Is.EqualTo(expectedTypeName));
 		}
 	}
 

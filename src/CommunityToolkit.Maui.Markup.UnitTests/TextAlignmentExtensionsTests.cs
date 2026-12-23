@@ -281,7 +281,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		{
 			return from type in Assembly.GetExecutingAssembly().GetTypes()
 				   where type.Name.StartsWith("TextAlignmentExtensions_")
-				   let method = type.GetMethods().Single(m => m.Name.StartsWith("TextLeft") || m.Name.StartsWith("TextStart"))
+				   let method = type.GetMethods().First(m => m.Name.StartsWith("TextLeft") || m.Name.StartsWith("TextStart"))
 				   let parameterType = method.GetParameters()[0].ParameterType
 				   let control = parameterType.IsGenericParameter ? parameterType.BaseType : parameterType
 				   select (type, control);
