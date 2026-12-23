@@ -57,7 +57,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 				new Label()
 					.Bind(
 						Label.TextProperty,
-						static (SettingsViewModel vm) => string.Format(CultureInfo.CurrentCulture, "{0} top stories will be fetched", vm.NumberOfTopStoriesToFetch),
+						static (SettingsViewModel vm) => string.Format(CultureInfo.CurrentCulture, "{0} top stories will be fetched\nLong press here to reset", vm.NumberOfTopStoriesToFetch),
 						[
 							(static vm => vm, nameof(SettingsViewModel.NumberOfTopStoriesToFetch))
 						])
@@ -65,6 +65,9 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.LayoutBounds(0, 135, 1, 40)
 					.TextCenter()
 					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					// BindCommand() with no property named uses the recognizer's default command property
+					.Invoke(label => label.GestureRecognizers.Add(new LongPressGestureRecognizer()
+						.BindCommand(static (SettingsViewModel vm) => vm.ResetNumberOfTopStoriesToFetchCommand, mode: BindingMode.OneTime)))
 			}
 		};
 	}

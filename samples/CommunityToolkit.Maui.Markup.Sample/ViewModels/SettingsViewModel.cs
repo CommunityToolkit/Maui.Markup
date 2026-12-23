@@ -11,4 +11,7 @@ sealed partial class SettingsViewModel(SettingsService settingsService) : BaseVi
 	{
 		settingsService.NumberOfTopStoriesToFetch = value;
 	}
+
+	[RelayCommand]
+	void ResetNumberOfTopStoriesToFetch() => NumberOfTopStoriesToFetch = SettingsService.DefaultStoriesToFetch;
 }
