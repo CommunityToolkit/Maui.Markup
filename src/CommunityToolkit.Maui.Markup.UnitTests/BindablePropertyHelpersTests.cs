@@ -11,6 +11,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 	const string getFontFamilyProperty = "GetFontFamilyProperty";
 	const string getFontSizeProperty = "GetFontSizeProperty";
 	const string getFontAttributesProperty = "GetFontAttributesProperty";
+	const string getTextProperty = "GetTextProperty";
 	const string getTextColorProperty = "GetTextColorProperty";
 	const string getImageSourceProperty = "GetImageSourceProperty";
 	const string getImageAspectProperty = "GetImageAspectProperty";
@@ -73,7 +74,16 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getTextColorProperty, "RadioButton", static () => new RadioButton(), RadioButton.TextColorProperty),
 		new(getTextColorProperty, "SearchHandler", static () => new SearchHandler(), SearchHandler.TextColorProperty),
 		new(getTextColorProperty, "Span", static () => new Span(), Span.TextColorProperty),
+		new(getTextColorProperty, "SwipeItem", static () => new SwipeItem(), SwipeItem.TextColorProperty),
 		new(getTextColorProperty, "TimePicker", static () => new TimePicker(), TimePicker.TextColorProperty),
+
+		new(getTextProperty, "Button", static () => new Button(), Button.TextProperty),
+		new(getTextProperty, "Editor", static () => new Editor(), Editor.TextProperty),
+		new(getTextProperty, "Entry", static () => new Entry(), Entry.TextProperty),
+		new(getTextProperty, "SearchBar", static () => new SearchBar(), SearchBar.TextProperty),
+		new(getTextProperty, "Label", static () => new Label(), Label.TextProperty),
+		new(getTextProperty, "MenuItem", static () => new MenuItem(), MenuItem.TextProperty),
+		new(getTextProperty, "SwipeItem", static () => new SwipeItem(), MenuItem.TextProperty),
 
 		new(getImageSourceProperty, "Image", static () => new Image(), Image.SourceProperty),
 		new(getImageSourceProperty, "ImageButton", static () => new ImageButton(), ImageButton.SourceProperty),
@@ -99,6 +109,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getFontFamilyProperty, "FontFamily"),
 		new(getFontSizeProperty, "FontSize"),
 		new(getFontAttributesProperty, "FontAttributes"),
+		new(getTextProperty, "Text"),
 		new(getTextColorProperty, "TextColor"),
 		new(getImageSourceProperty, "Source"),
 		new(getImageAspectProperty, "Aspect"),
@@ -122,8 +133,21 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		var exception = Assert.Throws<NotSupportedException>(() => InvokeGetProperty(unsupportedCase.MethodName, unsupportedBindable));
 
-		Assert.That(exception?.Message, Is.EqualTo($"{unsupportedBindable.GetType()} does not expose a public {unsupportedCase.PropertyName} bindable property."));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the {unsupportedCase.PropertyName} property of {unsupportedBindable.GetType()}."));
 	}
+
+	[Test]
+	public void UnsupportedGenericControl_LeavesTheTypeOutOfTheAttributeExample()
+	{
+		// Arrange
+		var control = new GenericBoxView<int>();
+
+		// Act & Assert
+		var exception = Assert.Throws<NotSupportedException>(() => InvokeGetProperty(getTextColorProperty, control));
+		Assert.That(exception?.Message, Does.EndWith("add [assembly: GenerateMarkupExtensions(typeof(...))] to the project that calls this method, and restart the app."));
+	}
+
+	sealed class GenericBoxView<T> : BoxView;
 
 	/// <remarks>
 	/// <see cref="ElementExtensions"/>, <see cref="ImageExtensions"/> and <see cref="PlaceholderExtensions"/> constrain their

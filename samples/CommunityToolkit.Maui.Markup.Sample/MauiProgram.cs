@@ -37,6 +37,7 @@ public class MauiProgram
 		builder.Services.AddTransient<NewsPage, NewsViewModel>();
 		builder.Services.AddTransient<SettingsPage, SettingsViewModel>();
 		builder.Services.AddTransient<NewsDetailPage, NewsDetailViewModel>();
+		builder.Services.AddTransient<AnyControlPage, AnyControlViewModel>();
 
 		// C# Hot Reload Handler
 		builder.Services.AddSingleton<ICommunityToolkitHotReloadHandler, HotReloadHandler>();

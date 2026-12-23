@@ -11,7 +11,7 @@ Any code that reads or formats with `CurrentCulture`/`CurrentUICulture`, or take
 * Keywords, enum names, URLs, URI and file schemes, generated C#, XML/JSON, expression tokens, binding paths and dictionary keys use `StringComparison.Ordinal`/`OrdinalIgnoreCase`, `ToLowerInvariant()`/`ToUpperInvariant()`, `CultureInfo.InvariantCulture` and `FormattableString.Invariant`.
 * Do not use `ToUpper()`, `ToLower()`, `char.ToUpper/ToLower`, `StartsWith(string)`, `EndsWith(string)`, `IndexOf(string)`, `string.Compare` or `RegexOptions.IgnoreCase` on machine strings without an explicit ordinal or invariant choice.
 * Only user-visible text uses the passed or current culture.
-* Source generators and analyzers run in the developer's culture, so everything they emit must be invariant text. This includes `CommunityToolkit.Maui.Markup.SourceGenerators` and `CommunityToolkit.Maui.Markup.Analyzers` (the messages of MCTM001 and MCTM002 and the titles of their code fixes): the code and text they emit (type, class and method names built from the user's type names) must not depend on the culture.
+* Source generators and analyzers run in the developer's culture, so everything they emit must be invariant text. This includes `CommunityToolkit.Maui.Markup.SourceGenerators` and `CommunityToolkit.Maui.Markup.Analyzers` (the messages of MCTM001, MCTM002 and MCTM003 and the titles of the code fixes): the code and text they emit (type, class and method names built from the user's type names) must not depend on the culture.
 
 ## Markup's culture-taking APIs
 * `FuncConverter` and `FuncMultiConverter` pass the binding engine's `CultureInfo` to the caller's function (`Func<TSource?, TParam?, CultureInfo?, TDest?>`). Use that culture, not `CurrentCulture`; a helper that formats on its own uses `CultureInfo.InvariantCulture`, as the string-format `FuncConverter` does.
@@ -29,6 +29,6 @@ Any code that reads or formats with `CurrentCulture`/`CurrentUICulture`, or take
   * th-TH: Thai Buddhist calendar (2026 formats as 2569)
 
 ## Running the tests in another culture
-* On macOS and Linux: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`. The NUnit runner has no `--culture` switch.
+* On macOS and Linux: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`, and the same for `src/CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests` and `src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests`. The NUnit runner has no `--culture` switch.
 * Inside a test, use NUnit `[SetCulture("tr-TR")]` and `[SetUICulture("tr-TR")]`; `BaseTestFixture` restores both cultures after each test.
 * Run the whole suite once under Turkish before pushing a change that touches strings, numbers or cultures.

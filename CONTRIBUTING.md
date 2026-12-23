@@ -135,15 +135,29 @@ The library: C# fluent extension methods for building .NET MAUI UIs in code, wit
 
 ### CommunityToolkit.Maui.Markup.SourceGenerators
 
-The source generator that emits a `TextAlignmentExtensions_<ClassName>` class for every class that implements `ITextAlignment` directly. It runs in the developer's build, so what it emits must be culture-invariant.
+The source generator that ships in the package and runs in the developer's build, so what it emits must be culture-invariant. It emits:
+
+* a `TextAlignmentExtensions_<ClassName>` class for every app class that implements `ITextAlignment` directly,
+* `internal` Markup methods for every control that `[GenerateMarkupExtensions]` names, and
+* `[Obsolete]` forwarders for the text alignment class names of 9.0.0, only in a project whose code names one.
+
+### CommunityToolkit.Maui.Markup.SourceGenerators.Internal
+
+The source generator that runs only on Markup's own build and is never packed. It turns the rows of `MarkupSetters.cs` into public, documented methods in `CommunityToolkit.Maui.Markup.dll`. It compiles the same `Emitter` files as the packed generator.
 
 ### CommunityToolkit.Maui.Markup.Analyzers and CommunityToolkit.Maui.Markup.Analyzers.CodeFixes
 
 The analyzer for MCTM001 and MCTM002, and their code fixes. Both are build errors for a typed `Bind`, `BindCommand`, `BindTapGesture` or `BindSwipeGesture` whose BindingContext the code proves can never be the type the binding takes, because the binding throws `InvalidOperationException` at run time. The analyzer reports only what the code proves; in doubt it stays silent. MCTM002 checks a `DataTemplate` subclass against the items of each place that uses it when the compilation ends, because the two are usually in different files. Its descriptors carry the `CompilationEnd` tag, and Roslyn lists a tagged ID as build-only for editors, so it has its own ID. The analyzer runs in the developer's build, so its messages and fixes must be culture-invariant. It reads the typed overloads' `getter`, `source`, `parameterGetter` and `parameterSource` parameters and their `TBindingContext`, `TCommandBindingContext` and `TParameterBindingContext` type parameters by name: keep them, or update the analyzer. Tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests`.
 
+MCTM003 is a warning for a call to a Markup method that sets a property the control hides with `new`. `MarkupMethodProperties` lists the methods that aren't named after the one property they set. When you add such a method, add its line there: `FindSetProperties_EveryMarkupMethodOnEveryMauiType_FindsWhatTheMethodSets` fails until you do.
+
 ### CommunityToolkit.Maui.Markup.UnitTests
 
-NUnit tests for the library and the source generator's output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
+NUnit tests for the library and the source generators' output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
+
+### CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests
+
+NUnit tests for both generators: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests`, and the same command under `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8`. `UPDATE_MARKUP_SNAPSHOTS=1` rewrites the checked-in snapshots; review the diff before committing it.
 
 ### CommunityToolkit.Maui.Markup.Benchmarks
 
@@ -166,7 +180,12 @@ These come from the existing code in `src/CommunityToolkit.Maui.Markup`. Follow 
 * **Extend the most general interface or base type that every control with the property shares** (`ITextStyle`, `IText`, `BindableObject`, `VisualElement`, `ItemsView`), not one control at a time. Add a non-generic overload only for a type that doesn't share the interface, as `Span` and `SearchHandler` do for `FontSize`.
 * **No `Set` or `With` prefix.** The method is named after the property it sets (`FontSize`, `Row`, `Column`), so a chain reads like a property list.
 * **Typed bindings.** `Bind` and `BindCommand` take an `Expression<Func<TBindingContext, TSource>>` getter, or a `Func` getter plus `handlers` that name the properties to watch. They build .NET MAUI's `TypedBinding<TSource, TProperty>` in `SetTypedBinding`. Each `handlers` entry names one property to watch and returns the object that owns it: one entry per level of a nested path. The multi-bind methods take `BindingBase` arguments plus `Func` converters. The string-path overloads carry `[RequiresUnreferencedCode]` because they are not trim safe (they are not `[Obsolete]`); don't add new ones. The analyzer for MCTM001 and MCTM002 reads the typed overloads' `getter`, `source`, `parameterGetter` and `parameterSource` parameters and their `TBindingContext`, `TCommandBindingContext` and `TParameterBindingContext` type parameters by name: keep them, or update the analyzer (a test fails when one changes).
-* **Source-generated alignment helpers.** For each class that implements `ITextAlignment` directly (in the app's own code and in `Microsoft.Maui.Controls`) the generator emits a `static partial class TextAlignmentExtensions_<ClassName>` with `TextJustify`, `TextStart`, `TextEnd`, `TextTop`, `TextBottom`, `TextCenter`, `TextCenterHorizontal`, `TextCenterVertical`. The class is `internal` for controls in `Microsoft.Maui.Controls`; for app classes it is `public` or `internal`, as the app class is. `TextLeft` and `TextRight` exist only in the `CommunityToolkit.Maui.Markup.LeftToRight` and `.RightToLeft` namespaces, with opposite mappings, like `ViewExtensions`' `Left` and `Right`. Each method sets `HorizontalTextAlignment` or `VerticalTextAlignment`, or both (`TextCenter`), and returns the control. Change the generator, never its output.
+* **Generated setters.** A setter for one MAUI property is not hand-written. Add an `[assembly: MarkupSetter(...)]` row to `MarkupSetters.cs` (for every property of a type, `[assembly: GenerateMarkupExtensions(typeof(...))]`); the build generates the method and its XML docs. Combined setters, value shortcuts and setters that extend an interface stay hand-written.
+  * Method, receiver and parameter names are public API. Set them on the row where they differ from the property's, and never change them after they ship.
+  * A hand-written class that gets generated methods is `partial`.
+  * After you add a row, update `GeneratedMethodTests`: the method counts and, when the row needs them, a derived class in `CreateElement` for a new control type, a value in `CreateNewValue` for a new parameter type, and an entry in `renamedProperties` for a method that isn't named after its property.
+  * Every new public Markup method, hand-written or generated, needs a call in the generator tests' `Snapshots/CallShapes.txt`, or `CallShapes_CoverEveryPublicMethod` fails.
+* **Generated text alignment.** The methods for MAUI's controls are public in the DLL: `TextJustify`, `TextStart`, `TextEnd`, `TextTop`, `TextBottom`, `TextCenter`, `TextCenterHorizontal` and `TextCenterVertical` in `<Type>Extensions`, and `TextLeft` and `TextRight` in `<Type>TextAlignmentExtensions`, which exists only in the `CommunityToolkit.Maui.Markup.LeftToRight` and `.RightToLeft` namespaces, with opposite mappings, like `ViewExtensions`' `Left` and `Right`. Each method sets `HorizontalTextAlignment` or `VerticalTextAlignment`, or both (`TextCenter`), and returns the control. For app classes that implement `ITextAlignment` directly, the packed generator emits `TextAlignmentExtensions_<ClassName>`, `public` or `internal` as the class is. Change the generator, never its output.
 * **Keep legacy overloads apart.** String-path bindings sit in `BindableObjectExtensions.Obsolete.cs` and `StringGesturesExtensions.cs`. They carry `[RequiresUnreferencedCode]`, not `[Obsolete]`, so apps that call them get IL2026 when they publish trimmed. Never call them from new code.
 * **Return the same instance.** Hand-written methods don't null-check the object they extend. Delegate arguments they store or call get `ArgumentNullException.ThrowIfNull` (`Invoke`, `Bind`, `BindCommand`), or go to a MAUI constructor that throws (`TapGesture`, `ItemTemplate`), and the generated text-alignment methods also check the control.
 
@@ -420,9 +439,9 @@ Every layout level costs a measure and an arrange pass each time the layout chan
 Always test Turkish (`tr-TR`), Azerbaijani (`az-Latn-AZ`) and a comma-decimal culture. Turkish case-maps `i`/`I` to `İ`/`ı`, so culture-default casing and comparison corrupt ASCII keywords, and its comma decimal turns `"3.5"` into 35.
 
 * Machine strings (keywords, enum names, binding paths, URLs, generated code, dictionary keys) use `Ordinal`/`OrdinalIgnoreCase`, `ToLowerInvariant`/`ToUpperInvariant`, `CultureInfo.InvariantCulture` and `FormattableString.Invariant`. Only user-visible text uses the current culture.
-* The source generator runs in the developer's culture, so everything it emits must be invariant.
+* Both source generators run in the developer's culture, so everything they emit must be invariant.
 * Every culture-taking API gets tr-TR test cases, both with a passed culture and with `CurrentCulture`/`CurrentUICulture` set and restored.
-* Before every push that touches strings, numbers or cultures, run the whole unit-test suite once more under Turkish. On macOS or Linux: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`. There is no CLI culture switch; inside a test use NUnit `[SetCulture("tr-TR")]` and `[SetUICulture("tr-TR")]` (`BaseTestFixture` restores both cultures).
+* Before every push that touches strings, numbers or cultures, run all three test projects once more under Turkish. On macOS or Linux: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project <test project>` for `src/CommunityToolkit.Maui.Markup.UnitTests`, `.SourceGenerators.UnitTests` and `.Analyzers.UnitTests`. There is no CLI culture switch; inside a test use NUnit `[SetCulture("tr-TR")]` and `[SetUICulture("tr-TR")]` (`BaseTestFixture` restores both cultures).
 * See [.github/instructions/culture.instructions.md](.github/instructions/culture.instructions.md).
 
 ### Obsolete APIs

@@ -29,6 +29,7 @@ env:
   PathToCommunityToolkitSampleCsproj: 'samples/CommunityToolkit.Maui.Markup.Sample/CommunityToolkit.Maui.Markup.Sample.csproj'
   PathToCommunityToolkitUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.UnitTests/CommunityToolkit.Maui.Markup.UnitTests.csproj'
   PathToCommunityToolkitSourceGeneratorsCsproj: 'src/CommunityToolkit.Maui.Markup.SourceGenerators/CommunityToolkit.Maui.Markup.SourceGenerators.csproj'
+  PathToCommunityToolkitSourceGeneratorsUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests/CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests.csproj'
   PathToCommunityToolkitAnalyzersCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers/CommunityToolkit.Maui.Markup.Analyzers.csproj'
   PathToCommunityToolkitAnalyzersCodeFixCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.csproj'
   PathToCommunityToolkitAnalyzersUnitTestCsproj: 'src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests/CommunityToolkit.Maui.Markup.Analyzers.UnitTests.csproj'
@@ -142,8 +143,22 @@ jobs:
       - name: 'Build CommunityToolkit.Maui.Markup.UnitTests'
         run: dotnet build ${{ env.PathToCommunityToolkitUnitTestCsproj }} -c Release
 
+      - name: 'Build CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests'
+        run: dotnet build ${{ env.PathToCommunityToolkitSourceGeneratorsUnitTestCsproj }} -c Release
+
+      # The methods that Markup's generator adds to the DLL, for review
+      - name: Upload Generated Files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: generated-markup-${{ matrix.os }}
+          if-no-files-found: error
+          path: src/CommunityToolkit.Maui.Markup/obj/**/generated/**/*.cs
+
       - name: Run Unit Tests
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}"
+
+      - name: Run Source Generator Unit Tests
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitSourceGeneratorsUnitTestCsproj }} --results-directory "${{ runner.temp }}"
 
       - name: Run Analyzers Unit Tests
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}"
@@ -154,6 +169,11 @@ jobs:
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
         continue-on-error: true
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut.cobertura.xml" --coverage-output-format cobertura
+
+      - name: Run Source Generator Unit Tests with code coverage (Release)
+        if: ${{ runner.os == 'Windows' && (success() || failure()) }}
+        continue-on-error: true
+        run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitSourceGeneratorsUnitTestCsproj }} --results-directory "${{ runner.temp }}" --coverage --coverage-output "${{ runner.temp }}/ut-generators.cobertura.xml" --coverage-output-format cobertura
 
       - name: Run Analyzers Unit Tests with code coverage (Release)
         if: ${{ runner.os == 'Windows' && (success() || failure()) }}
@@ -274,9 +294,8 @@ jobs:
         shell: pwsh
         run: |
           ./eng/coverage-report.ps1 -Report artifacts/coverage -Output artifacts/coverage-report -Note @(
-              'Reports: `ut` is the unit tests and `ut-analyzers` is the analyzer and code fix tests (Release, Windows).',
-              'The generated code of the library build (obj/generated/, MAUI''s binding source generator helper, which the library never calls) counts too, and the unit tests do not run it.',
-              'Not included: the Markup source generator. It runs inside the compiler, so the unit tests check its output (TextAlignmentExtensionsTests) but cannot measure it.')
+              'Reports: `ut` is the unit tests, `ut-generators` is the source generator tests and `ut-analyzers` is the analyzer and code fix tests (Release, Windows).',
+              'The generated code of the library build (obj/generated/) counts too: Markup''s generated methods, and MAUI''s binding source generator helper, which the library never calls and the tests do not run.')
 
       - name: Upload coverage report
         if: ${{ !cancelled() }}

@@ -1,0 +1,217 @@
+using System.Collections;
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using CommunityToolkit.Maui.Markup.UnitTests.Mocks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.Maui;
+using Microsoft.Maui.Controls;
+using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Graphics;
+using NUnit.Framework;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
+
+[TestFixture]
+public class MarkupMethodPropertiesTests
+{
+	static readonly CSharpCompilation compilation = CSharpCompilation.Create(
+		"App",
+		references: ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(System.IO.Path.PathSeparator).Select(static path => MetadataReference.CreateFromFile(path)));
+
+	delegate TBindable MethodWithItems<TBindable, TItem>(TBindable bindable, ReadOnlySpan<TItem> items);
+
+	// ListView and TabbedPage need a dispatcher
+	[OneTimeSetUp]
+	public void SetDispatcherProvider() => DispatcherProvider.SetCurrent(new MockDispatcherProvider());
+
+	[OneTimeTearDown]
+	public void ResetDispatcherProvider() => DispatcherProvider.SetCurrent(null);
+
+	// Runs each method, so that a new Markup method can't be missing from the names in MarkupMethodProperties, or wrong there
+	[Test]
+	public void FindSetProperties_EveryMarkupMethodOnEveryMauiType_FindsWhatTheMethodSets()
+	{
+		// Arrange
+		Assert.That(MarkupSymbols.TryCreate(compilation, out var symbols), Is.True);
+		var bindableTypes = typeof(BindableObject).Assembly.GetExportedTypes().Where(CanCreate).Select(static type => (Type: type, Symbol: GetSymbol(type), Properties: GetBindableProperties(type))).ToList();
+		var differences = new SortedSet<string>(StringComparer.Ordinal);
+		var methodsThatNeverRan = new SortedSet<string>(StringComparer.Ordinal);
+
+		// Act
+		foreach (var method in GetMarkupMethods())
+		{
+			var methodSymbol = GetSymbol(method.DeclaringType!).GetMembers(method.Name).OfType<IMethodSymbol>().Single(symbol => symbol.MetadataToken == method.MetadataToken);
+			var ran = false;
+
+			foreach (var (bindableType, typeSymbol, bindableProperties) in bindableTypes)
+			{
+				if (methodSymbol.ReduceExtensionMethod(typeSymbol) is not IMethodSymbol reducedMethod)
+				{
+					continue;
+				}
+
+				// A method for a property without a setter, such as Behaviors, adds to its collection
+				string[] foundNames = [.. MarkupMethodProperties.FindSetProperties(reducedMethod, typeSymbol, symbols!).Where(static property => property.SetMethod is not null).Select(static property => property.Name)];
+
+				if (TryRun(method, bindableType, bindableProperties, out var setNames))
+				{
+					ran = true;
+					if (!setNames.ToHashSet().SetEquals(foundNames))
+					{
+						differences.Add($"{method} sets [{string.Join(", ", setNames)}] on {bindableType.Name}, and MarkupMethodProperties says [{string.Join(", ", foundNames)}]");
+					}
+				}
+			}
+
+			if (!ran)
+			{
+				methodsThatNeverRan.Add(method.ToString()!);
+			}
+		}
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(differences, Is.Empty);
+			Assert.That(methodsThatNeverRan, Is.Empty, "Add a value for the parameters to CreateValue");
+		});
+	}
+
+	// The setters that the generator adds to Markup, and to an app for its own controls, can have the name of a method that sets other properties
+	[TestCase("Microsoft.Maui.Controls.FontImageSource", "Size", "double", "")]
+	[TestCase("Microsoft.Maui.Controls.Window", "Width", "double", "")]
+	[TestCase("Microsoft.Maui.Controls.ColumnDefinition", "Width", "Microsoft.Maui.GridLength", "")]
+	[TestCase("Badge", "Size", "int", "[System.CodeDom.Compiler.GeneratedCode(\"CommunityToolkit.Maui.Markup.SourceGenerators\", \"1.0.0.0\")]")]
+	public void FindSetProperties_NameAlsoMeansOtherProperties_FindsThePropertyOfThatName(string typeName, string methodName, string valueType, string attribute)
+	{
+		// Arrange
+		var source = CSharpSyntaxTree.ParseText(
+			$$"""
+			public class Badge : Microsoft.Maui.Controls.ContentView { public int Size { get; set; } }
+			static class PlannedExtensions { {{attribute}} public static {{typeName}} {{methodName}}(this {{typeName}} element, {{valueType}} value) => element; }
+			""");
+		var compilationWithMethod = compilation.AddSyntaxTrees(source);
+		Assert.That(MarkupSymbols.TryCreate(compilationWithMethod, out var symbols), Is.True);
+		var type = compilationWithMethod.GetTypeByMetadataName(typeName)!;
+		var method = compilationWithMethod.GetTypeByMetadataName("PlannedExtensions")!.GetMembers(methodName).OfType<IMethodSymbol>().Single();
+
+		// Act
+		var properties = MarkupMethodProperties.FindSetProperties(method, type, symbols!);
+
+		// Assert
+		Assert.That(properties, Is.EqualTo(type.GetMembers(methodName).OfType<IPropertySymbol>()).Using<ISymbol>(SymbolEqualityComparer.Default));
+	}
+
+	static INamedTypeSymbol GetSymbol(Type type) => compilation.GetTypeByMetadataName(type.FullName!)!;
+
+	// Left out: Bind, which sets the type's default property that an app can change, and the methods whose caller passes the BindableProperty
+	static IEnumerable<MethodInfo> GetMarkupMethods() => typeof(ViewExtensions).Assembly.GetExportedTypes()
+		.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+		.Where(static method => method.IsDefined(typeof(ExtensionAttribute))
+			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign))
+			&& !method.Name.StartsWith("Bind", StringComparison.Ordinal)
+			&& !method.ToString()!.Contains(nameof(BindableProperty), StringComparison.Ordinal));
+
+	// The old layouts in the Compatibility namespace throw unless the app turns them on
+	static bool CanCreate(Type type) => type.IsSubclassOf(typeof(BindableObject))
+		&& type.Namespace is not "Microsoft.Maui.Controls.Compatibility"
+		&& type is { IsAbstract: false, ContainsGenericParameters: false }
+		&& type.GetConstructor(Type.EmptyTypes) is not null;
+
+	static List<(string Name, BindableProperty Property)> GetBindableProperties(Type type) =>
+	[
+		.. type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+			.Where(static field => field.FieldType == typeof(BindableProperty))
+			.Select(static field => (Name: field.Name[..^"Property".Length], Property: (BindableProperty)field.GetValue(null)!))
+			.Where(field => type.GetMember(field.Name) is not [])
+	];
+
+	static bool TryRun(MethodInfo method, Type bindableType, List<(string Name, BindableProperty Property)> properties, out IReadOnlyList<string> setNames)
+	{
+		var bindable = (BindableObject)Activator.CreateInstance(bindableType)!;
+
+		// Reading the value also creates the ones that MAUI creates on demand, such as Grid.RowDefinitions
+		var valuesBefore = properties.ConvertAll(field => (Value: bindable.GetValue(field.Property), IsSet: bindable.IsSet(field.Property)));
+
+		try
+		{
+			Call(method, bindable);
+		}
+		catch (Exception exception) when (exception is TargetInvocationException or NotSupportedException)
+		{
+			setNames = [];
+			return false;
+		}
+
+		setNames =
+		[
+			.. properties
+				.Where((field, index) => bindable.IsSet(field.Property) != valuesBefore[index].IsSet || !Equals(bindable.GetValue(field.Property), valuesBefore[index].Value))
+				.Select(static field => field.Name)
+				.Distinct(StringComparer.Ordinal)
+				// A Label clears its FormattedText when Text is set, and the other way round
+				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
+		];
+		return true;
+	}
+
+	static void Call(MethodInfo method, BindableObject bindable)
+	{
+		if (method.IsGenericMethodDefinition)
+		{
+			method = method.MakeGenericMethod([bindable.GetType(), .. method.GetGenericArguments().Skip(1).Select(static argument => argument.BaseType == typeof(Enum) ? typeof(DayOfWeek) : throw new NotSupportedException(argument.Name))]);
+		}
+
+		Type[] valueTypes = [.. method.GetParameters().Skip(1).Select(static parameter => parameter.ParameterType)];
+		if (valueTypes is [{ IsByRefLike: true, GenericTypeArguments: [Type itemType] }])
+		{
+			typeof(MarkupMethodPropertiesTests).GetMethod(nameof(CallWithItem), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(method.ReturnType, itemType).Invoke(null, [method, bindable, CreateValue(itemType)]);
+			return;
+		}
+
+		method.Invoke(null, [bindable, .. valueTypes.Select(CreateValue)]);
+	}
+
+	// Reflection can't pass a span
+	static void CallWithItem<TBindable, TItem>(MethodInfo method, TBindable bindable, TItem item) => method.CreateDelegate<MethodWithItems<TBindable, TItem>>()(bindable, [item]);
+
+	// A value type that is missing here gets its default value, which is enough unless MAUI creates the property's value on demand
+	static object CreateValue(Type type) => (Nullable.GetUnderlyingType(type) ?? type) switch
+	{
+		var valueType when valueType == typeof(string) || valueType == typeof(object) => "text",
+		var valueType when valueType == typeof(Thickness) => new Thickness(7),
+		var valueType when valueType == typeof(double) => 0.5,
+		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
+		var valueType when valueType == typeof(Color) => Colors.Teal,
+		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),
+		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
+		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),
+		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
+		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
+		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
+		var valueType when valueType == typeof(Span) => new Span(),
+		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),
+		var valueType when valueType == typeof(DataTemplateSelector) => new LabelTemplateSelector(),
+		var valueType when valueType == typeof(Behavior) => new EmptyBehavior(),
+		var valueType when valueType == typeof(Effect) => Effect.Resolve("Tests.Unknown"),
+		var valueType when valueType.IsSubclassOf(typeof(Delegate)) => CreateEmptyDelegate(valueType),
+		{ IsGenericType: true } valueType when valueType.GetGenericTypeDefinition() == typeof(Style<>) => Activator.CreateInstance(valueType, new Style(valueType.GenericTypeArguments[0]))!,
+		_ => throw new NotSupportedException(type.Name)
+	};
+
+	static Delegate CreateEmptyDelegate(Type type)
+	{
+		var method = type.GetMethod(nameof(Action.Invoke))!;
+		return Expression.Lambda(type, Expression.Default(method.ReturnType), method.GetParameters().Select(static parameter => Expression.Parameter(parameter.ParameterType))).Compile();
+	}
+
+	sealed class EmptyBehavior : Behavior<BindableObject>;
+
+	sealed class LabelTemplateSelector : DataTemplateSelector
+	{
+		protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => new(static () => new Label());
+	}
+}

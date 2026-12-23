@@ -158,11 +158,6 @@ public static class ElementExtensions
 	/// <returns>Element with updated text color</returns>
 	public static TBindable TextColor<TBindable>(this TBindable bindable, Color? textColor) where TBindable : BindableObject, ITextStyle
 	{
-		if (bindable is MenuItem)
-		{
-			throw new NotSupportedException($"{typeof(MenuItem)} is not supported");
-		}
-
 		bindable.SetValue(BindablePropertyHelpers.GetTextColorProperty(bindable), textColor);
 
 		return bindable;
@@ -177,35 +172,7 @@ public static class ElementExtensions
 	/// <returns>Element with updated text</returns>
 	public static TBindable Text<TBindable>(this TBindable bindable, string? text) where TBindable : BindableObject, IText
 	{
-		switch (bindable)
-		{
-			case ILabel:
-				bindable.SetValue(Label.TextProperty, text);
-				break;
-
-			case IButton:
-				bindable.SetValue(Button.TextProperty, text);
-				break;
-
-			case MenuItem:
-				bindable.SetValue(MenuItem.TextProperty, text);
-				break;
-
-			case IEditor:
-				bindable.SetValue(Editor.TextProperty, text);
-				break;
-
-			case IEntry:
-				bindable.SetValue(Entry.TextProperty, text);
-				break;
-
-			case ISearchBar:
-				bindable.SetValue(SearchBar.TextProperty, text);
-				break;
-
-			default:
-				throw new NotSupportedException($"{typeof(TBindable)} is not supported");
-		}
+		bindable.SetValue(BindablePropertyHelpers.GetTextProperty(bindable), text);
 
 		return bindable;
 	}

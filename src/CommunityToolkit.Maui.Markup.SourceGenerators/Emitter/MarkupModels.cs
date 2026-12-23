@@ -1,0 +1,23 @@
+namespace CommunityToolkit.Maui.Markup.SourceGenerators;
+
+// Only strings, booleans, numbers and EquatableArray<T>: a symbol or syntax node here would keep old compilations alive and defeat caching
+sealed record MarkupClassModel(string ClassName, string Accessibility, string DeclaringTypeName, string CrefTypeName, bool NeedsClassDocumentation, EquatableArray<MarkupSetterModel> Setters);
+
+sealed record MarkupSetterModel(string MethodName, string DeclaringTypeName, string CrefTypeName, string? TypeParameterName, string ReceiverName, string Summary, EquatableArray<string> CopiedAttributes, EquatableArray<MarkupValueModel> Values, EquatableArray<HidingTypeModel> HidingTypes, bool UsesObsoleteMember = false);
+
+// InheritanceDepth puts the most derived control first in the type tests
+sealed record HidingTypeModel(string TypeName, int InheritanceDepth);
+
+sealed record MarkupValueModel(string PropertyName, string ParameterName, string ParameterTypeName, string? CastTypeName);
+
+sealed record TextAlignmentTypeModel(string TypeName, string FullTypeName, string CrefTypeName, bool IsSealed, string HorizontalCrefTypeName, string VerticalCrefTypeName, bool NeedsClassDocumentation, EquatableArray<string> CopiedAttributes);
+
+sealed record ControlContribution(string DeclaringTypeName, string CrefTypeName, string ClassName, EquatableArray<MarkupMemberModel> Members);
+
+// IsBlocked: on this control, a method with this name would be ambiguous or would set another property
+sealed record MarkupMemberModel(MarkupSetterModel Setter, bool IsBlocked);
+
+// ReflectionName is null when it isn't known at build time
+sealed record MarkupRegistrationModel(string DeclaringTypeName, string Identifier, string? ReflectionName, bool CanBeRenamed, string PropertyName);
+
+sealed record MarkupDiagnosticModel(string DescriptorId, EquatableArray<string> MessageArguments);

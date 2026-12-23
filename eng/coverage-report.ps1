@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Writes one code coverage report from the Cobertura files of the unit tests and the analyzer tests, with ReportGenerator.
+    Writes one code coverage report from the Cobertura files of the unit, source generator and analyzer tests, with ReportGenerator.
 
 .DESCRIPTION
     The unit tests (Microsoft.Testing.Platform code coverage) name their files by absolute path, and the paths differ by checkout

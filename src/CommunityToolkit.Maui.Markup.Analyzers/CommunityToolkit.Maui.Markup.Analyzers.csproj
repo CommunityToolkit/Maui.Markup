@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.Analyzers.CodeFixes" />
+    <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.Analyzers.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>
