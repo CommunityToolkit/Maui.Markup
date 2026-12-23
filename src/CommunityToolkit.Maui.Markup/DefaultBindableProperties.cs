@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using Microsoft.Maui.Controls.Shapes;
+using Path = Microsoft.Maui.Controls.Shapes.Path;
 namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>
@@ -7,142 +9,182 @@ namespace CommunityToolkit.Maui.Markup;
 /// </summary>
 public static class DefaultBindableProperties
 {
-	static readonly Dictionary<string, BindableProperty> bindableObjectTypeDefaultProperty = new()
-	{ // Key: full type name of BindableObject, Value: the default BindableProperty
+	static readonly Dictionary<Type, BindableProperty> bindableObjectTypeDefaultProperty = new()
+	{ // Key: BindableObject type, Value: the default BindableProperty
 	  // Note that we don't specify default properties for unconstructed generic types
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ActivityIndicator)}", ActivityIndicator.IsRunningProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(BackButtonBehavior)}", BackButtonBehavior.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Border)}", Border.ContentProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(BoxView)}", BoxView.ColorProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Button)}", Button.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(CheckBox)}", CheckBox.IsCheckedProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(CollectionView)}", CollectionView.ItemsSourceProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ContentPage)}", Page.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ContentPresenter)}", ContentPresenter.ContentProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ContentView)}", ContentView.ContentProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(DatePicker)}", DatePicker.DateProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Editor)}", Editor.TextProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Entry)}", Entry.TextProperty },
+		{ typeof(ActivityIndicator), ActivityIndicator.IsRunningProperty },
+		{ typeof(BackButtonBehavior), BackButtonBehavior.CommandProperty },
+		{ typeof(BaseShellItem), BaseShellItem.TitleProperty },
+		{ typeof(Border), Border.ContentProperty },
+		{ typeof(BoxView), BoxView.ColorProperty },
+		{ typeof(Button), Button.CommandProperty },
+		{ typeof(CheckBox), CheckBox.IsCheckedProperty },
+		{ typeof(CollectionView), CollectionView.ItemsSourceProperty },
+		{ typeof(ContentPage), Page.TitleProperty },
+		{ typeof(ContentPresenter), ContentPresenter.ContentProperty },
+		{ typeof(ContentView), ContentView.ContentProperty },
+		{ typeof(DatePicker), DatePicker.DateProperty },
+		{ typeof(Editor), Editor.TextProperty },
+		{ typeof(Entry), Entry.TextProperty },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(EntryCell)}", EntryCell.TextProperty },
+		{ typeof(EntryCell), EntryCell.TextProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(FileImageSource)}", FileImageSource.FileProperty },
+		{ typeof(FileImageSource), FileImageSource.FileProperty },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Frame)}", Frame.ContentProperty },
+		{ typeof(Frame), Frame.ContentProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(FlyoutPage)}", FlyoutPage.IsPresentedProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(GraphicsView)}", GraphicsView.DrawableProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(HtmlWebViewSource)}", HtmlWebViewSource.HtmlProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Image)}", Image.SourceProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ImageButton)}", ImageButton.CommandProperty },
+		{ typeof(FlyoutPage), FlyoutPage.IsPresentedProperty },
+		{ typeof(GraphicsView), GraphicsView.DrawableProperty },
+		{ typeof(HtmlWebViewSource), HtmlWebViewSource.HtmlProperty },
+		{ typeof(Image), Image.SourceProperty },
+		{ typeof(ImageButton), ImageButton.CommandProperty },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ImageCell)}", ImageCell.ImageSourceProperty },
+		{ typeof(ImageCell), ImageCell.ImageSourceProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(IndicatorView)}", IndicatorView.ItemsSourceProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ItemsView)}", ItemsView.ItemsSourceProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Label)}", Label.TextProperty },
+		{ typeof(IndicatorView), IndicatorView.ItemsSourceProperty },
+		{ typeof(ItemsView), ItemsView.ItemsSourceProperty },
+		{ typeof(Label), Label.TextProperty },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ListView)}", ListView.ItemsSourceProperty },
+		{ typeof(ListView), ListView.ItemsSourceProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(MenuFlyoutItem)}", MenuFlyoutItem.TextProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(MenuFlyoutSubItem)}", MenuFlyoutSubItem.TextProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(MenuItem)}", MenuItem.TextProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(MenuBarItem)}", MenuBarItem.TextProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(MultiPage<Page>)}", Page.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(NavigationPage)}", Page.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Page)}", Page.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Picker)}", Picker.SelectedIndexProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ProgressBar)}", ProgressBar.ProgressProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ReorderableItemsView)}", ReorderableItemsView.ItemsSourceProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(RadioButton)}", RadioButton.IsCheckedProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(RefreshView)}", RefreshView.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SearchBar)}", SearchBar.SearchCommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SearchHandler)}", SearchHandler.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Shadow)}", Shadow.BrushProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Slider)}", Slider.ValueProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SolidColorBrush)}", SolidColorBrush.ColorProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Span)}", Span.TextProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Stepper)}", Stepper.ValueProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(StreamImageSource)}", StreamImageSource.StreamProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwipeGestureRecognizer)}", SwipeGestureRecognizer.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwipeItem)}", SwipeItem.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Switch)}", Switch.IsToggledProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwipeItemView)}", SwipeItemView.ContentProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwipeView)}", SwipeView.ContentProperty },
+		{ typeof(Line), Line.StrokeProperty }, // A Line draws only its stroke, never its fill
+		{ typeof(LongPressGestureRecognizer), LongPressGestureRecognizer.CommandProperty },
+		{ typeof(MenuFlyoutItem), MenuFlyoutItem.TextProperty },
+		{ typeof(MenuFlyoutSubItem), MenuFlyoutSubItem.TextProperty },
+		{ typeof(MenuItem), MenuItem.TextProperty },
+		{ typeof(MenuBarItem), MenuBarItem.TextProperty },
+		{ typeof(NavigationPage), Page.TitleProperty },
+		{ typeof(Page), Page.TitleProperty },
+		{ typeof(Path), Path.DataProperty },
+		{ typeof(Picker), Picker.SelectedIndexProperty },
+		{ typeof(Polygon), Polygon.PointsProperty },
+		{ typeof(Polyline), Polyline.PointsProperty },
+		{ typeof(ProgressBar), ProgressBar.ProgressProperty },
+		{ typeof(ReorderableItemsView), ReorderableItemsView.ItemsSourceProperty },
+		{ typeof(RadioButton), RadioButton.IsCheckedProperty },
+		{ typeof(RefreshView), RefreshView.CommandProperty },
+		{ typeof(SearchBar), SearchBar.SearchCommandProperty },
+		{ typeof(SearchHandler), SearchHandler.CommandProperty },
+		{ typeof(Shadow), Shadow.BrushProperty },
+		{ typeof(Shape), Shape.FillProperty },
+		{ typeof(ShellContentQueryParameter), ShellContentQueryParameter.ValueProperty },
+		{ typeof(Slider), Slider.ValueProperty },
+		{ typeof(SolidColorBrush), SolidColorBrush.ColorProperty },
+		{ typeof(Span), Span.TextProperty },
+		{ typeof(Stepper), Stepper.ValueProperty },
+		{ typeof(StreamImageSource), StreamImageSource.StreamProperty },
+		{ typeof(SwipeGestureRecognizer), SwipeGestureRecognizer.CommandProperty },
+		{ typeof(SwipeItem), SwipeItem.CommandProperty },
+		{ typeof(Switch), Switch.IsToggledProperty },
+		{ typeof(SwipeItemView), SwipeItemView.ContentProperty },
+		{ typeof(SwipeView), SwipeView.ContentProperty },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwitchCell)}", SwitchCell.OnProperty },
+		{ typeof(SwitchCell), SwitchCell.OnProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TabbedPage)}", Page.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TableRoot)}", TableRoot.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TableSection)}", TableSection.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TableSectionBase)}", TableSectionBase.TitleProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TapGestureRecognizer)}", TapGestureRecognizer.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TemplatedPage)}", Page.TitleProperty },
+		{ typeof(TabbedPage), Page.TitleProperty },
+		{ typeof(TableRoot), TableRoot.TitleProperty },
+		{ typeof(TableSection), TableSection.TitleProperty },
+		{ typeof(TableSectionBase), TableSectionBase.TitleProperty },
+		{ typeof(TapGestureRecognizer), TapGestureRecognizer.CommandProperty },
+		{ typeof(TemplatedPage), Page.TitleProperty },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TextCell)}", TextCell.TextProperty },
+		{ typeof(TextCell), TextCell.TextProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TemplatedView)}", TemplatedView.ControlTemplateProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TimePicker)}", TimePicker.TimeProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ToolbarItem)}", ToolbarItem.CommandProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(UriImageSource)}", UriImageSource.UriProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(UrlWebViewSource)}", UrlWebViewSource.UrlProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(WebView)}", WebView.SourceProperty },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Window)}", Window.PageProperty },
+		{ typeof(TemplatedView), TemplatedView.ControlTemplateProperty },
+		{ typeof(TimePicker), TimePicker.TimeProperty },
+		{ typeof(ToolbarItem), ToolbarItem.CommandProperty },
+		{ typeof(UriImageSource), UriImageSource.UriProperty },
+		{ typeof(UrlWebViewSource), UrlWebViewSource.UrlProperty },
+		{ typeof(WebView), WebView.SourceProperty },
+		{ typeof(Window), Window.PageProperty },
 	};
 
-	static readonly Dictionary<string, (BindableProperty, BindableProperty)> bindableObjectTypeDefaultCommandAndParameterProperties = new()
-	{ // Key: full type name of BindableObject, Value: command property and corresponding commandParameter property
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(Button)}", (Button.CommandProperty, Button.CommandParameterProperty) },
+	static readonly Dictionary<Type, (BindableProperty, BindableProperty)> bindableObjectTypeDefaultCommandAndParameterProperties = new()
+	{ // Key: BindableObject type, Value: command property and corresponding commandParameter property
+		{ typeof(BackButtonBehavior), (BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty) },
+		{ typeof(Button), (Button.CommandProperty, Button.CommandParameterProperty) },
+		{ typeof(CheckBox), (CheckBox.CommandProperty, CheckBox.CommandParameterProperty) },
 #pragma warning disable CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TextCell)}", (TextCell.CommandProperty, TextCell.CommandParameterProperty) },
+		{ typeof(TextCell), (TextCell.CommandProperty, TextCell.CommandParameterProperty) },
 #pragma warning restore CS0618 // Type or member is obsolete
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(ImageButton)}", (ImageButton.CommandProperty, ImageButton.CommandParameterProperty) },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(MenuItem)}", (MenuItem.CommandProperty, MenuItem.CommandParameterProperty) },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(RefreshView)}", (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwipeGestureRecognizer)}", (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(SwipeItemView)}", (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
-		{ $"{nameof(Microsoft)}.{nameof(Microsoft.Maui)}.{nameof(Microsoft.Maui.Controls)}.{nameof(TapGestureRecognizer)}", (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }
+		{ typeof(ImageButton), (ImageButton.CommandProperty, ImageButton.CommandParameterProperty) },
+		{ typeof(LongPressGestureRecognizer), (LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty) },
+		{ typeof(MenuItem), (MenuItem.CommandProperty, MenuItem.CommandParameterProperty) },
+		{ typeof(RefreshView), (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
+		{ typeof(SearchBar), (SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty) },
+		{ typeof(SearchHandler), (SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty) },
+		{ typeof(SwipeGestureRecognizer), (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
+		{ typeof(SwipeItemView), (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
+		{ typeof(TapGestureRecognizer), (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }
 	};
 
 	/// <summary>
-	/// Registers Bindable Properties
+	/// Registers each property as the default bindable property of the type that declares it, used by <c>Bind()</c> when no property is named
 	/// </summary>
-	/// <param name="properties"></param>
+	/// <remarks>Registering a type again, including one that Markup already knows, replaces its default property.</remarks>
+	/// <param name="properties">The default bindable properties</param>
 	public static void Register(params ReadOnlySpan<BindableProperty> properties)
 	{
 		foreach (var property in properties)
 		{
-			if (property.DeclaringType.FullName is not null)
-			{
-				bindableObjectTypeDefaultProperty.Add(property.DeclaringType.FullName, property);
-			}
+			bindableObjectTypeDefaultProperty[property.DeclaringType] = property;
 		}
 	}
 
 	/// <summary>
-	/// Registers Command and CommandParameter Properties
+	/// Registers the default bindable property of <typeparamref name="TBindable"/>, used by <c>Bind()</c> when no property is named
 	/// </summary>
-	/// <param name="propertyPairs"></param>
+	/// <remarks>
+	/// Use this overload when <paramref name="defaultProperty"/> is declared by a base type or is an attached property.
+	/// The registration also applies to types derived from <typeparamref name="TBindable"/> that don't have their own.
+	/// Registering a type again, including one that Markup already knows, replaces its default property.
+	/// </remarks>
+	/// <typeparam name="TBindable">The type whose default property is registered; a type derived from <see cref="BindableObject"/></typeparam>
+	/// <param name="defaultProperty">The default bindable property</param>
+	public static void Register<TBindable>(BindableProperty defaultProperty)
+		where TBindable : BindableObject
+	{
+		ArgumentNullException.ThrowIfNull(defaultProperty);
+
+		bindableObjectTypeDefaultProperty[typeof(TBindable)] = defaultProperty;
+	}
+
+	/// <summary>
+	/// Registers each command and command parameter pair for the type that declares the command property, used by <c>BindCommand()</c>
+	/// </summary>
+	/// <remarks>Registering a type again, including one that Markup already knows, replaces its pair.</remarks>
+	/// <param name="propertyPairs">The command properties and their command parameter properties</param>
 	public static void RegisterForCommand(params ReadOnlySpan<(BindableProperty commandProperty, BindableProperty parameterProperty)> propertyPairs)
 	{
 		foreach (var propertyPair in propertyPairs)
 		{
-			if (propertyPair.commandProperty.DeclaringType.FullName is not null)
-			{
-				bindableObjectTypeDefaultCommandAndParameterProperties.Add(propertyPair.commandProperty.DeclaringType.FullName, propertyPair);
-			}
+			bindableObjectTypeDefaultCommandAndParameterProperties[propertyPair.commandProperty.DeclaringType] = propertyPair;
 		}
 	}
 
-	internal static void Unregister(BindableProperty property)
+	/// <summary>
+	/// Registers the command and command parameter properties of <typeparamref name="TBindable"/>, used by <c>BindCommand()</c>
+	/// </summary>
+	/// <remarks>
+	/// Use this overload when <paramref name="commandProperty"/> is declared by a base type.
+	/// The registration also applies to types derived from <typeparamref name="TBindable"/> that don't have their own.
+	/// Registering a type again, including one that Markup already knows, replaces its pair.
+	/// </remarks>
+	/// <typeparam name="TBindable">The type whose command properties are registered; a type derived from <see cref="BindableObject"/></typeparam>
+	/// <param name="commandProperty">The bindable property that holds the command</param>
+	/// <param name="commandParameterProperty">The bindable property that holds the command parameter</param>
+	public static void RegisterForCommand<TBindable>(BindableProperty commandProperty, BindableProperty commandParameterProperty)
+		where TBindable : BindableObject
 	{
-		if (property.DeclaringType.FullName is null)
-		{
-			throw new InvalidOperationException($"{nameof(BindableProperty)}.{nameof(BindableProperty.DeclaringType)}.{nameof(BindableProperty.DeclaringType.FullName)} cannot be null");
-		}
+		ArgumentNullException.ThrowIfNull(commandProperty);
+		ArgumentNullException.ThrowIfNull(commandParameterProperty);
 
-		bindableObjectTypeDefaultProperty.Remove(property.DeclaringType.FullName);
+		bindableObjectTypeDefaultCommandAndParameterProperties[typeof(TBindable)] = (commandProperty, commandParameterProperty);
 	}
+
+	internal static void Unregister(BindableProperty property) => bindableObjectTypeDefaultProperty.Remove(property.DeclaringType);
+
+	internal static void Unregister<T>() where T : BindableObject => bindableObjectTypeDefaultProperty.Remove(typeof(T));
 
 	internal static BindableProperty GetDefaultProperty<T>() where T : BindableObject
 	{
@@ -163,8 +205,7 @@ public static class DefaultBindableProperties
 
 		do
 		{
-			var bindableObjectTypeName = bindableObjectType.FullName;
-			if (bindableObjectTypeName is not null && bindableObjectTypeDefaultProperty.TryGetValue(bindableObjectTypeName, out defaultBindableProperty))
+			if (bindableObjectTypeDefaultProperty.TryGetValue(bindableObjectType, out defaultBindableProperty))
 			{
 				return true;
 			}
@@ -176,15 +217,9 @@ public static class DefaultBindableProperties
 		return false;
 	}
 
-	internal static void UnregisterForCommand(BindableProperty commandProperty)
-	{
-		if (commandProperty.DeclaringType.FullName is null)
-		{
-			throw new InvalidOperationException($"{nameof(BindableProperty)}.{nameof(BindableProperty.DeclaringType)}.{nameof(BindableProperty.DeclaringType.FullName)} cannot be null");
-		}
+	internal static void UnregisterForCommand(BindableProperty commandProperty) => bindableObjectTypeDefaultCommandAndParameterProperties.Remove(commandProperty.DeclaringType);
 
-		bindableObjectTypeDefaultCommandAndParameterProperties.Remove(commandProperty.DeclaringType.FullName);
-	}
+	internal static void UnregisterForCommand<T>() where T : BindableObject => bindableObjectTypeDefaultCommandAndParameterProperties.Remove(typeof(T));
 
 	internal static (BindableProperty CommandProperty, BindableProperty CommandParameterProperty) GetCommandAndCommandParameterProperty<T>() where T : BindableObject
 	{
@@ -205,8 +240,7 @@ public static class DefaultBindableProperties
 
 		do
 		{
-			var bindableObjectTypeName = bindableObjectType.FullName;
-			if (bindableObjectTypeName is not null && bindableObjectTypeDefaultCommandAndParameterProperties.TryGetValue(bindableObjectTypeName, out var dictionaryResult))
+			if (bindableObjectTypeDefaultCommandAndParameterProperties.TryGetValue(bindableObjectType, out var dictionaryResult))
 			{
 				commandProperty = dictionaryResult.Item1;
 				commandParameterProperty = dictionaryResult.Item2;

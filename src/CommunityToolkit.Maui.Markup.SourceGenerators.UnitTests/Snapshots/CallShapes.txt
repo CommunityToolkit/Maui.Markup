@@ -229,6 +229,8 @@ label.DynamicResources((Label.TextProperty, "a"));
 builder.UseMauiCommunityToolkitMarkup();
 DefaultBindableProperties.Register(Label.TextProperty);
 DefaultBindableProperties.RegisterForCommand((Button.CommandProperty, Button.CommandParameterProperty));
+DefaultBindableProperties.Register<Label>(Label.TextProperty);
+DefaultBindableProperties.RegisterForCommand<Button>(Button.CommandProperty, Button.CommandParameterProperty);
 hotReloadHandler.OnHotReload([]);
 new FuncConverter<string>().Convert(null, null, null, null);
 new FuncConverter<string>().ConvertBack(null, null, null, null);
