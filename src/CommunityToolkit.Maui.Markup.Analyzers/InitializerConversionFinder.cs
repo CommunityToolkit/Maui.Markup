@@ -10,6 +10,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 {
 	const string childrenPropertyName = "Children";
 
+	readonly GridDefinitionsReader gridDefinitionsReader = new(semanticModel, symbols, cancellationToken);
+
 	public bool TryFind(BaseObjectCreationExpressionSyntax creation, [NotNullWhen(true)] out InitializerConversion? conversion)
 	{
 		conversion = null;
@@ -66,6 +68,12 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return false;
 		}
 
+		// This runs before the rules for lists and new collections, which would move RowDefinition objects to a method that takes lengths.
+		if (symbols.IsGridDefinitions(property) && TryGetDefinitionsCall(createdType, property, value, out call))
+		{
+			return true;
+		}
+
 		if (value is InitializerExpressionSyntax collection)
 		{
 			call = new(propertyName.Identifier.Text, MarkupCallArgument.Elements);
@@ -103,6 +111,39 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		var renamedMethodName = symbols.FindRenamedSetter(property.Name);
 		call = new(renamedMethodName ?? propertyName.Identifier.Text, MarkupCallArgument.Value);
 		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value);
+	}
+
+	bool TryGetDefinitionsCall(INamedTypeSymbol createdType, IPropertySymbol property, ExpressionSyntax value, out MarkupCall call)
+	{
+		call = default;
+
+		// `= { ... }` adds to the rows that the object has already, and only MAUI's own Grid is known to start without any.
+		if (!symbols.CanCallParamsSpan
+			|| (value is InitializerExpressionSyntax && !IsSameType(createdType, symbols.Grid))
+			|| FindMarkupMethods(createdType, property.Name, value.SpanStart).Count is 0)
+		{
+			return false;
+		}
+
+		if (gridDefinitionsReader.TryGetDefineCall(value, out var defineCall, out var defineMethod))
+		{
+			call = new(property.Name, MarkupCallArgument.DefineArguments);
+			return SetsDefinitionsFrom(defineCall.ArgumentList.Arguments, defineMethod.Parameters[0].Type);
+		}
+
+		if (gridDefinitionsReader.TryGetLengths(value, out var lengths))
+		{
+			call = new(property.Name, MarkupCallArgument.Lengths, lengths);
+			return SetsDefinitionsFrom(lengths.Select(SyntaxFactory.Argument), symbols.GridLengths);
+		}
+
+		return false;
+
+		bool SetsDefinitionsFrom(IEnumerable<ArgumentSyntax> arguments, ITypeSymbol? parameterType)
+			=> BindCall(createdType, property.Name, value.SpanStart, arguments) is { Parameters: [{ IsParams: true } parameter] } method
+				&& IsSameType(parameter.Type, parameterType)
+				&& IsSameType(method.ReturnType, createdType)
+				&& SetsOnly(method, createdType, property);
 	}
 
 	// Markup has methods for these values, and most of these properties have no method of their own.
@@ -144,7 +185,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	bool HasValueMethod(INamedTypeSymbol createdType, IPropertySymbol property, string methodName, ExpressionSyntax value)
 	{
 		var setters = FindMarkupMethods(createdType, methodName, value.SpanStart).FindAll(static method => method.Parameters.Length is 1);
-		var setter = setters.Count > 1 ? BindCall(createdType, methodName, [value]) : setters.FirstOrDefault();
+		var setter = setters.Count > 1 ? BindCall(createdType, methodName, value.SpanStart, [SyntaxFactory.Argument(value.WithoutTrivia())]) : setters.FirstOrDefault();
 
 		return setter is { Parameters: [IParameterSymbol parameter] }
 			&& IsSameType(setter.ReturnType, createdType)
@@ -157,16 +198,20 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		=> MarkupMethodProperties.FindSetProperties(method, createdType, symbols) is [IPropertySymbol setProperty]
 			&& SymbolEqualityComparer.Default.Equals(setProperty, property.OriginalDefinition);
 
-	/// <summary>Gets the methods a call can bind to, or none when one of them isn't Markup's: an app's own method with that name could win.</summary>
+	/// <summary>Gets the methods a call can bind to, or none when the call could use something of the app: its own method, event or delegate with that name.</summary>
 	List<IMethodSymbol> FindMarkupMethods(INamedTypeSymbol createdType, string methodName, int position)
 	{
+		var members = semanticModel.LookupSymbols(position, createdType, methodName, includeReducedExtensionMethods: true);
 		// Code in a namespace inside Markup's, such as the Sample's, finds each extension method twice when it also has the using directive.
-		var methods = semanticModel.LookupSymbols(position, createdType, methodName, includeReducedExtensionMethods: true)
+		var methods = members
 			.OfType<IMethodSymbol>()
 			.Distinct<IMethodSymbol>(SymbolEqualityComparer.Default)
 			.ToList();
-		return methods.TrueForAll(method => symbols.IsMarkupFluentMethod(method) && !IsObsolete(method)) ? methods : [];
+		return !members.Any(IsEventOrDelegate) && methods.TrueForAll(method => symbols.IsMarkupFluentMethod(method) && !IsObsolete(method)) ? methods : [];
 	}
+
+	static bool IsEventOrDelegate(ISymbol member)
+		=> member is IEventSymbol or IPropertySymbol { Type.TypeKind: TypeKind.Delegate } or IFieldSymbol { Type.TypeKind: TypeKind.Delegate };
 
 	static bool IsObsolete(IMethodSymbol method) => method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute");
 
@@ -196,14 +241,14 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	}
 
 	// With several overloads, only the compiler can tell which one takes the values.
-	IMethodSymbol? BindCall(INamedTypeSymbol createdType, string methodName, IReadOnlyList<ExpressionSyntax> values)
+	IMethodSymbol? BindCall(INamedTypeSymbol createdType, string methodName, int position, IEnumerable<ArgumentSyntax> arguments)
 	{
 		var receiver = SyntaxFactory.ParseExpression($"default({createdType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})");
 		var call = SyntaxFactory.InvocationExpression(
 			SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, receiver, SyntaxFactory.IdentifierName(methodName)),
-			SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(values.Select(static value => SyntaxFactory.Argument(value.WithoutTrivia())))));
+			SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(arguments)));
 
-		return semanticModel.GetSpeculativeSymbolInfo(values[0].SpanStart, call, SpeculativeBindingOption.BindAsExpression).Symbol as IMethodSymbol;
+		return semanticModel.GetSpeculativeSymbolInfo(position, call, SpeculativeBindingOption.BindAsExpression).Symbol as IMethodSymbol;
 	}
 
 	bool AcceptsValue(IParameterSymbol parameter, IPropertySymbol property, ExpressionSyntax value)
@@ -239,7 +284,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 		var methods = FindMarkupMethods(createdType, property.Name, elements[0].SpanStart);
 		if (methods.FindAll(static method => method.Parameters is [{ IsParams: true }]) is not [{ Parameters: [{ Type: INamedTypeSymbol { TypeArguments: [ITypeSymbol elementType] } }] } method]
-			|| (methods.Count > 1 && !SymbolEqualityComparer.Default.Equals(BindCall(createdType, property.Name, elements), method)))
+			|| (methods.Count > 1 && !SymbolEqualityComparer.Default.Equals(BindCall(createdType, property.Name, elements[0].SpanStart, elements.Select(static element => SyntaxFactory.Argument(element.WithoutTrivia()))), method)))
 		{
 			return false;
 		}

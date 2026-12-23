@@ -183,9 +183,9 @@ public class ObjectInitializerCodeFixTests
 				{
 					Content = [|new Grid|]
 					{
-						RowSpacing = 1,
+						StyleId = "1",
 
-						RowDefinitions = Rows.Define(
+						BindingContext = CreateContext(
 							(Row.Title, 20),
 							(Row.Body, Star)),
 
@@ -208,6 +208,7 @@ public class ObjectInitializerCodeFixTests
 					};
 				}
 
+				static object CreateContext(params (Row Name, GridLength Height)[] rows) => rows;
 				enum Row { Title, Body }
 			}
 			""";
@@ -218,9 +219,9 @@ public class ObjectInitializerCodeFixTests
 				{
 					Content = new Grid
 					{
-						RowSpacing = 1,
+						StyleId = "1",
 
-						RowDefinitions = Rows.Define(
+						BindingContext = CreateContext(
 							(Row.Title, 20),
 							(Row.Body, Star))
 					}
@@ -237,6 +238,7 @@ public class ObjectInitializerCodeFixTests
 							.Row(Row.Body));
 				}
 
+				static object CreateContext(params (Row Name, GridLength Height)[] rows) => rows;
 				enum Row { Title, Body }
 			}
 			""";
@@ -256,7 +258,7 @@ public class ObjectInitializerCodeFixTests
 				static Border Card(View content) => [|new()|] { Padding = 8, Content = content };
 				static Grid CreateGrid() => [|new()|]
 				{
-					RowSpacing = 1,
+					StyleId = "1",
 
 					Children =
 					{
@@ -279,7 +281,7 @@ public class ObjectInitializerCodeFixTests
 				static Border Card(View content) => new Border().Padding(8).Content(content);
 				static Grid CreateGrid() => new Grid()
 				{
-					RowSpacing = 1
+					StyleId = "1"
 				}
 				.Children(
 					new Label());
@@ -431,7 +433,7 @@ public class ObjectInitializerCodeFixTests
 										StrokeThickness = 1,
 										Content = [|new Grid|]
 										{
-											ColumnSpacing = 2,
+											BindingContext = 2,
 											Children =
 											{
 												[|new Label|] { Text = "b" }
@@ -466,7 +468,7 @@ public class ObjectInitializerCodeFixTests
 									}
 									.Content(new Grid
 									{
-										ColumnSpacing = 2
+										BindingContext = 2
 									}
 									.Children(
 										new Label().Text("b")
@@ -518,7 +520,7 @@ public class ObjectInitializerCodeFixTests
 
 				View D() => [|new Grid|]
 				{
-					RowSpacing = 4, // stays
+					StyleId = "4", // stays
 					// moves
 					Padding = 4, // also moves
 					Children =
@@ -559,7 +561,7 @@ public class ObjectInitializerCodeFixTests
 
 				View D() => new Grid
 				{
-					RowSpacing = 4 // stays
+					StyleId = "4" // stays
 				}
 				// moves
 				.Padding(4) // also moves
@@ -584,7 +586,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => [|new Grid|]
 				{
-					RowSpacing = 1,
+					StyleId = "1",
 					Children =
 					{
 						[|new Label|]
@@ -609,7 +611,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => new Grid
 				{
-					RowSpacing = 1
+					StyleId = "1"
 				}
 				.Children(
 					new Label()
@@ -961,7 +963,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => [|new Grid|]
 				{
-					RowSpacing = 10, ColumnSpacing = 10, Padding = 4, Margin = 3,
+					StyleId = "10", BindingContext = 10, Padding = 4, Margin = 3,
 					Opacity = 1,
 					Children = { new Label() }
 				}
@@ -969,7 +971,7 @@ public class ObjectInitializerCodeFixTests
 
 				View B() => [|new Grid|]
 				{
-					RowSpacing = 10, /* inside */ Padding = 4, // both
+					StyleId = "10", /* inside */ Padding = 4, // both
 					Children = { new Label() }
 				};
 			}
@@ -979,7 +981,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => new Grid
 				{
-					RowSpacing = 10, ColumnSpacing = 10
+					StyleId = "10", BindingContext = 10
 				}
 				.Padding(4).Margin(3)
 				.Opacity(1)
@@ -988,7 +990,7 @@ public class ObjectInitializerCodeFixTests
 
 				View B() => new Grid
 				{
-					RowSpacing = 10
+					StyleId = "10"
 				}
 				/* inside */ .Padding(4) // both
 				.Children(new Label());
@@ -1006,12 +1008,12 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A() => [|new Grid|] { RowSpacing = 10,
+				View A() => [|new Grid|] { StyleId = "10",
 					Children = { new Label() } };
 
 				View B() => [|new Grid|]
 				{
-					RowSpacing = 10,
+					StyleId = "10",
 					Children = { new Label() } };
 
 				View C(View v) => [|new Border|] { StrokeThickness = 1,
@@ -1022,13 +1024,13 @@ public class ObjectInitializerCodeFixTests
 		const string after = """
 			class V
 			{
-				View A() => new Grid { RowSpacing = 10
+				View A() => new Grid { StyleId = "10"
 				}
 				.Children(new Label());
 
 				View B() => new Grid
 				{
-					RowSpacing = 10
+					StyleId = "10"
 				}
 				.Children(new Label());
 
