@@ -148,9 +148,12 @@ static class TypedBindingCall
 	}
 
 	public static ArgumentSyntax? FindArgument(InvocationExpressionSyntax invocation, IMethodSymbol method, string parameterName)
+		=> FindArgument(invocation.ArgumentList, method, parameterName);
+
+	public static ArgumentSyntax? FindArgument(ArgumentListSyntax argumentList, IMethodSymbol method, string parameterName)
 	{
 		var parameters = method.Parameters;
-		var arguments = invocation.ArgumentList.Arguments;
+		var arguments = argumentList.Arguments;
 
 		for (var position = 0; position < arguments.Count; position++)
 		{

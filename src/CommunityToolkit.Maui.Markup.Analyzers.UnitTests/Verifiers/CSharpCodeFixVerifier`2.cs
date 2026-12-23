@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
@@ -47,6 +48,56 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		test.TestState.Sources.Add(additionalSource);
 		test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", editorConfig));
 		test.ExpectedDiagnostics.AddRange(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	/// <summary>Verifies the analyzer on a project that references a compiled assembly, as an app references a package.</summary>
+	public static async Task VerifyAnalyzerWithReferencedAssemblyAsync(string source, string referencedAssemblySource)
+		=> await VerifyWithReferencedAssemblyAsync(new Test { TestCode = source }, referencedAssemblySource);
+
+	/// <summary>Verifies the analyzer on a project that has two source files and references a compiled assembly.</summary>
+	public static async Task VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(string source, string secondFileSource, string referencedAssemblySource)
+	{
+		var test = new Test
+		{
+			TestCode = source
+		};
+
+		test.TestState.Sources.Add(secondFileSource);
+		await VerifyWithReferencedAssemblyAsync(test, referencedAssemblySource);
+	}
+
+	static async Task VerifyWithReferencedAssemblyAsync(Test test, string referencedAssemblySource)
+	{
+		var cancellationToken = TestContext.CurrentContext.CancellationToken;
+
+		var referenceAssemblies = await test.ReferenceAssemblies.ResolveAsync(LanguageNames.CSharp, cancellationToken);
+		var package = CSharpCompilation.Create(
+			"Package",
+			[CSharpSyntaxTree.ParseText(referencedAssemblySource, cancellationToken: cancellationToken)],
+			[.. referenceAssemblies, .. test.TestState.AdditionalReferences],
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+		using var packageStream = new MemoryStream();
+		var emitResult = package.Emit(packageStream, cancellationToken: cancellationToken);
+		Assert.That(emitResult.Success, Is.True, string.Join(Environment.NewLine, emitResult.Diagnostics));
+
+		test.TestState.AdditionalReferences.Add(MetadataReference.CreateFromImage(packageStream.ToArray()));
+		await test.RunAsync(cancellationToken);
+	}
+
+	/// <summary>Verifies the analyzer on a project that references another one of its solution, as the editor shows it: by its source, not as an assembly.</summary>
+	public static async Task VerifyAnalyzerWithReferencedProjectAsync(string source, string referencedSource)
+	{
+		var test = new Test
+		{
+			TestCode = source
+		};
+
+		var referencedProject = test.TestState.AdditionalProjects["SharedPages"];
+		referencedProject.Sources.Add(referencedSource);
+		referencedProject.AdditionalReferences.AddRange(test.TestState.AdditionalReferences);
+		test.TestState.AdditionalProjectReferences.Add("SharedPages");
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 

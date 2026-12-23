@@ -74,6 +74,67 @@ public class TypedBindingContextTypeCultureTests
 
 	[TestCase("tr-TR")]
 	[TestCase("az-Latn-AZ")]
+	public async Task Bind_PageSetupCallWithDottedAndDotlessI_ReportsNamesUnchanged(string cultureName)
+	{
+		// Arrange
+		using var culture = new CultureScope(cultureName);
+		const string code =
+			"""
+			class IdentificationPage : ContentPage
+			{
+				public IdentificationPage(IdentificationNumber identification)
+				{
+					BindingContext = {|#1:identification|};
+					Shell.SetNavBarIsVisible(this, false);
+					Content = new Label().Bind(Label.TextProperty, static ({|#0:InvoiceViewModel|} invoice) => invoice.Title);
+				}
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithMessage("The Bind getter takes 'InvoiceViewModel', but the BindingContext here is 'IdentificationNumber' (set in the IdentificationPage constructor), which can never be 'InvoiceViewModel', so the binding throws InvalidOperationException; take 'IdentificationNumber' instead, or pass the 'InvoiceViewModel' to bind to as source");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code) + invoiceModels, expected);
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task Bind_TwoLevelBasePageWithDottedAndDotlessI_ReportsNamesUnchanged(string cultureName)
+	{
+		// Arrange
+		using var culture = new CultureScope(cultureName);
+		const string basePages =
+			"""
+			abstract class IdentificationBasePage<TIdentification>(TIdentification identification) : IdentificationBasePage(identification)
+				where TIdentification : class;
+
+			abstract class IdentificationBasePage : ContentPage
+			{
+				protected IdentificationBasePage(object? identification) => BindingContext = identification;
+			}
+			""";
+
+		const string code =
+			"""
+			class IdentificationPage : IdentificationBasePage<IdentificationNumber>
+			{
+				public IdentificationPage(IdentificationNumber identification) : base({|#1:identification|})
+				{
+					Content = new Label().Bind(Label.TextProperty, static ({|#0:InvoiceViewModel|} invoice) => invoice.Title);
+				}
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithMessage("The Bind getter takes 'InvoiceViewModel', but the BindingContext here is 'IdentificationNumber' (set by the IdentificationBasePage constructor), which can never be 'InvoiceViewModel', so the binding throws InvalidOperationException; take 'IdentificationNumber' instead, or pass the 'InvoiceViewModel' to bind to as source");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code) + invoiceModels, CreateOtherSource(basePages), expected);
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
 	public async Task Bind_TemplateSubclassWithDottedAndDotlessI_ReportsNamesUnchanged(string cultureName)
 	{
 		// Arrange
@@ -205,7 +266,7 @@ public class TypedBindingContextTypeCultureTests
 		});
 	}
 
-	sealed class CultureScope : IDisposable
+	internal sealed class CultureScope : IDisposable
 	{
 		readonly CultureInfo originalCulture = CultureInfo.CurrentCulture;
 		readonly CultureInfo originalUICulture = CultureInfo.CurrentUICulture;

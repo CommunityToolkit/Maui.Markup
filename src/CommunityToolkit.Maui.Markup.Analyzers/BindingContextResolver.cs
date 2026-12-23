@@ -24,7 +24,7 @@ readonly record struct ProvenBindingContext(ITypeSymbol Type, Location Source, B
 /// Finds the BindingContext type an object is certain to have when its typed binding runs.
 /// Every rule answers "unknown" unless the code leaves no other possibility, because the diagnostic is an error by default.
 /// </summary>
-sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols symbols, BindingContextWriterCache writerCache, CancellationToken cancellationToken)
+sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols symbols, BindingContextWriterCache writerCache, CancellationToken cancellationToken)
 {
 	const int maximumParentDepth = 64;
 	const int oneWayToSourceMode = 3;
@@ -40,6 +40,12 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 	/// Its items are known only where the app uses the template, so the binding is checked when the compilation ends.
 	/// </summary>
 	public ImmutableArray<IMethodSymbol> TemplateSubclassConstructors { get; private set; } = [];
+
+	/// <summary>
+	/// Whether to find the BindingContext that the code sets without checking that no other code could change it. That check only ever turns a found context into an unknown one,
+	/// and it is slow, because it reads the app's other types. So a binding that fits the context found this way needs no check.
+	/// </summary>
+	public bool SkipsContextChanges { get; init; }
 
 	public static bool IsProvableType(ITypeSymbol? type)
 		=> type is not null
@@ -142,7 +148,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		var isParent = bindingCallIndex is null;
 
 		// A parent passes its context to the child only if its type doesn't set BindingContexts itself.
-		if (isParent && !KeepsInheritedBindingContexts(createdType))
+		if ((isParent && !KeepsInheritedBindingContexts(createdType)) || CouldInitializerChangeContext(creation))
 		{
 			return false;
 		}
@@ -150,7 +156,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		if (FindObjectInitializerAssignment(creation, "BindingContext") is AssignmentExpressionSyntax bindingContextAssignment)
 		{
 			if (!symbols.IsBindingContext(semanticModel.GetSymbolInfo(bindingContextAssignment.Left, cancellationToken).Symbol)
-				|| writerCache.HasMembersThatWriteBindingContext(createdType as INamedTypeSymbol, cancellationToken))
+				|| HasMembersThatCouldChangeContext(createdType as INamedTypeSymbol))
 			{
 				return false;
 			}
@@ -189,8 +195,14 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 			case ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax placingCall } when IsPlacingCall(placingCall):
 				var parentChain = FluentChain.FromCall(placingCall);
-				return parentChain.Root is BaseObjectCreationExpressionSyntax parentOfChain
-					&& TryGetContextOfCreatedObject(parentOfChain, parentChain, null, depth, out context, parentChain.IndexOf(placingCall));
+				return parentChain.Root switch
+				{
+					BaseObjectCreationExpressionSyntax parentOfChain => TryGetContextOfCreatedObject(parentOfChain, parentChain, null, depth, out context, parentChain.IndexOf(placingCall)),
+					ThisExpressionSyntax => FluentChain.GetContainingNode(parentChain.Outermost, out _) is ExpressionStatementSyntax placingStatement
+						&& parentChain.Calls.All(call => call == placingCall || (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && IsHarmlessMarkupCall(call, method, new ContextChangeSearch(IncludesContentChanges: true))))
+						&& TryGetConstructorContext(placingStatement, out context),
+					_ => false
+				};
 
 			case AssignmentExpressionSyntax { Parent: ExpressionStatementSyntax statement } assignment
 				when assignment.Right == expression && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
@@ -336,7 +348,8 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			return TryGetBaseConstructorContext(constructor, body, useStatement, out context);
 		}
 
-		if (writerCache.CanChangeBindingContextDuringConstructor(semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType, constructor, null, cancellationToken))
+		var pageType = semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType;
+		if (writerCache.CanChangeBindingContextDuringConstructor(pageType, constructor, cancellationToken) || CouldCallbackChangeContext(pageType))
 		{
 			return false;
 		}
@@ -344,15 +357,14 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		var statements = body.Statements;
 		var useIndex = statements.IndexOf(useStatement);
 		var bindingContextIndex = statements.IndexOf(bindingContextStatement);
-		var firstIndex = Math.Min(useIndex, bindingContextIndex);
-		var lastIndex = Math.Max(useIndex, bindingContextIndex);
+		var couldChangeContext = useIndex > bindingContextIndex
+			? statements.Skip(bindingContextIndex + 1).Take(useIndex - bindingContextIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
+			: CouldChangeContext(useStatement, ContextChangeQuestion.ContextInHandler)
+				|| statements.Skip(useIndex + 1).Take(bindingContextIndex - useIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrBuiltContent));
 
-		for (var index = firstIndex + 1; index < lastIndex; index++)
+		if (couldChangeContext)
 		{
-			if (!IsHarmlessBetweenConstructorStatements(statements[index]))
-			{
-				return false;
-			}
+			return false;
 		}
 
 		return TryGetAssignedType(((AssignmentExpressionSyntax)bindingContextStatement.Expression).Right, BindingContextOrigin.Constructor, constructor.Identifier.ValueText, out context);
@@ -380,194 +392,160 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			bindingContextStatement = statement;
 		}
 
-		return ReferencesBindingContextPropertyOfThis(constructor)
-			? new BindingContextWriterCache.ConstructorBindingContextFacts(false, null)
-			: new BindingContextWriterCache.ConstructorBindingContextFacts(true, bindingContextStatement);
+		return new BindingContextWriterCache.ConstructorBindingContextFacts(true, bindingContextStatement);
 	}
 
 	/// <summary>
-	/// The context a base page sets from a constructor parameter, as in <c>BaseContentPage&lt;TViewModel&gt;(TViewModel viewModel) { base.BindingContext = viewModel; }</c>.
-	/// The base constructor finishes before the derived one starts, so the derived constructor's Content sees the argument it passed, typed as that argument.
+	/// The context that a base page's constructor sets from a parameter, as in <c>BaseContentPage&lt;TViewModel&gt;(TViewModel viewModel) { base.BindingContext = viewModel; }</c>, also when base pages in between pass it on.
+	/// Base constructors finish before the derived one starts, so the derived constructor's Content sees the argument it passed, typed as that argument.
 	/// </summary>
 	bool TryGetBaseConstructorContext(ConstructorDeclarationSyntax constructor, BlockSyntax body, StatementSyntax useStatement, out ProvenBindingContext context)
 	{
 		context = default;
 
-		if (constructor.Initializer is not ConstructorInitializerSyntax initializer
-			|| !initializer.IsKind(SyntaxKind.BaseConstructorInitializer)
-			|| semanticModel.GetSymbolInfo(initializer, cancellationToken).Symbol is not IMethodSymbol baseConstructor
-			|| baseConstructor.DeclaringSyntaxReferences is not [var baseReference]
-			|| baseReference.GetSyntax(cancellationToken) is not ConstructorDeclarationSyntax baseDeclaration
-			|| baseDeclaration.Initializer is ConstructorInitializerSyntax { RawKind: (int)SyntaxKind.ThisConstructorInitializer }
-			|| BindingContextWriterCache.ReferencesBindingContextMembers(baseDeclaration)
-			|| !TryGetBindingContextParameterAssignment(baseDeclaration, out var parameterAssignment, out var statementsAfterAssignment)
-			|| !statementsAfterAssignment.All(IsSyntacticallyHarmlessBaseStatement)
-			|| writerCache.CanChangeBindingContextDuringConstructor(semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType, constructor, parameterAssignment, cancellationToken))
+		if (constructor.Initializer is not ConstructorInitializerSyntax baseCall
+			|| !baseCall.IsKind(SyntaxKind.BaseConstructorInitializer)
+			|| FindContextArgument(baseCall, baseCall.ArgumentList, depth: 0, out var contextParameter) is not ExpressionSyntax argument
+			|| semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType is not INamedTypeSymbol type
+			|| writerCache.CanChangeBindingContextDuringConstructor(type, constructor, cancellationToken)
+			|| CouldCallbackChangeContext(type))
 		{
 			return false;
 		}
-
-		var parameterName = ((IdentifierNameSyntax)parameterAssignment.Right).Identifier.ValueText;
-		var parameterIndex = baseDeclaration.ParameterList.Parameters.IndexOf(parameter => string.Equals(parameter.Identifier.ValueText, parameterName, StringComparison.Ordinal));
-		var argument = initializer.ArgumentList.Arguments.FirstOrDefault(argument => argument.NameColon is NameColonSyntax nameColon && string.Equals(nameColon.Name.Identifier.ValueText, parameterName, StringComparison.Ordinal))
-			?? (parameterIndex >= 0 && parameterIndex < initializer.ArgumentList.Arguments.Count && initializer.ArgumentList.Arguments.Take(parameterIndex + 1).All(static argument => argument.NameColon is null)
-				? initializer.ArgumentList.Arguments[parameterIndex]
-				: null);
 
 		var useIndex = body.Statements.IndexOf(useStatement);
-		if (argument is null || useIndex < 0)
-		{
-			return false;
-		}
 
-		for (var index = 0; index < useIndex; index++)
-		{
-			if (!IsHarmlessBetweenConstructorStatements(body.Statements[index]))
-			{
-				return false;
-			}
-		}
-
-		return TryGetAssignedType(argument.Expression, BindingContextOrigin.BaseConstructor, MarkupSymbols.GetDisplayName(baseConstructor.ContainingType), out context);
+		return useIndex >= 0
+			&& !body.Statements.Take(useIndex).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
+			&& TryGetAssignedType(argument, BindingContextOrigin.BaseConstructor, MarkupSymbols.GetDisplayName(FindBaseType(type, contextParameter.TypeThatSetsContext)), out context);
 	}
 
-	static bool TryGetBindingContextParameterAssignment(ConstructorDeclarationSyntax baseDeclaration, [NotNullWhen(true)] out AssignmentExpressionSyntax? parameterAssignment, out IReadOnlyList<StatementSyntax> statementsAfterAssignment)
+	/// <summary>The argument of this constructor call that becomes the BindingContext, when the called constructor sets the context from it or passes it on.</summary>
+	ExpressionSyntax? FindContextArgument(SyntaxNode constructorCall, ArgumentListSyntax argumentList, int depth, out ContextParameter contextParameter)
 	{
-		parameterAssignment = null;
-		statementsAfterAssignment = [];
+		contextParameter = default;
 
-		var writes = baseDeclaration.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(BindingContextWriterCache.IsBindingContextWriteSyntax).ToList();
-		if (writes is not [var write]
-			|| !write.IsKind(SyntaxKind.SimpleAssignmentExpression)
-			|| !IsThisMember(write.Left)
-			|| write.Right is not IdentifierNameSyntax { Identifier.ValueText: var assignedName }
-			|| !baseDeclaration.ParameterList.Parameters.Any(parameter => string.Equals(parameter.Identifier.ValueText, assignedName, StringComparison.Ordinal)))
+		// Code that doesn't compile yet can have constructors that call each other in a circle.
+		if (depth > maximumParentDepth
+			|| semanticModel.GetSymbolInfo(constructorCall, cancellationToken).Symbol is not IMethodSymbol { OriginalDefinition: IMethodSymbol { DeclaringSyntaxReferences: [var reference] } } calledConstructor
+			// In an IDE, a base page in another project has source too, but this compilation can't read its symbols.
+			|| !semanticModel.Compilation.ContainsSyntaxTree(reference.SyntaxTree))
 		{
-			return false;
+			return null;
 		}
 
-		if (baseDeclaration.ExpressionBody?.Expression == write)
+		if (writerCache.GetOrAddContextParameter(calledConstructor.OriginalDefinition, SkipsContextChanges, _ => FindContextParameter(reference.GetSyntax(cancellationToken), depth + 1)) is not ContextParameter foundParameter)
 		{
-			parameterAssignment = write;
-			return true;
+			return null;
 		}
 
-		if (write.Parent is not ExpressionStatementSyntax statement || statement.Parent is not BlockSyntax block || block != baseDeclaration.Body)
-		{
-			return false;
-		}
+		contextParameter = foundParameter;
+		var parameter = calledConstructor.Parameters[foundParameter.Ordinal];
+		var argument = TypedBindingCall.FindArgument(argumentList, calledConstructor, parameter.Name);
 
-		parameterAssignment = write;
-		statementsAfterAssignment = block.Statements.Skip(block.Statements.IndexOf(statement) + 1).ToList();
-		return true;
+		// A params parameter gets an array, and a user-defined conversion makes another object: the context isn't the argument then.
+		return argument is null || parameter.IsParams || semanticModel.GetConversion(argument.Expression, cancellationToken).IsUserDefined ? null : argument.Expression;
 	}
 
-	// Statements after the base constructor sets the context, read without a semantic model because they can be in another file:
-	// only assignments of plain values to members that can't hold the content, such as Title = title.
-	static bool IsSyntacticallyHarmlessBaseStatement(StatementSyntax statement)
-		=> statement is ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax assignment }
-			&& assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-			&& assignment.Left switch
-			{
-				IdentifierNameSyntax identifier => !propertiesThatChangeTheTreeOrItsContext.Contains(identifier.Identifier.ValueText),
-				MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax } memberAccess => !propertiesThatChangeTheTreeOrItsContext.Contains(memberAccess.Name.Identifier.ValueText),
-				_ => false
-			}
-			&& !assignment.Right.DescendantNodesAndSelf().Any(static node => node is InvocationExpressionSyntax or ThisExpressionSyntax or BaseExpressionSyntax or AnonymousFunctionExpressionSyntax or BaseObjectCreationExpressionSyntax);
-
-	bool IsBindingContextWrite(AssignmentExpressionSyntax assignment)
+	/// <summary>The parameter of this constructor, or primary constructor, that becomes the BindingContext.</summary>
+	ContextParameter? FindContextParameter(SyntaxNode constructorDeclaration, int depth)
 	{
-		if (IsObjectInitializerMember(assignment))
-		{
-			return false;
-		}
+		var resolver = GetResolverForFileOf(constructorDeclaration);
 
-		var name = assignment.Left switch
+		return constructorDeclaration switch
 		{
-			IdentifierNameSyntax identifier => identifier.Identifier.ValueText,
-			MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
+			ConstructorDeclarationSyntax constructor => resolver.FindContextParameterOfConstructor(constructor, depth),
+			TypeDeclarationSyntax { BaseList.Types: [PrimaryConstructorBaseTypeSyntax baseCall, ..] } type => resolver.FindPassedOnParameter(type, baseCall, baseCall.ArgumentList, depth),
 			_ => null
 		};
-
-		return string.Equals(name, "BindingContext", StringComparison.Ordinal)
-			|| symbols.IsBindingContext(semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol);
 	}
 
-	bool ReferencesBindingContextPropertyOfThis(SyntaxNode scope)
+	// Base pages and controls are usually in other files. The compiler keeps the semantic models of the files it is analyzing, and each answer is cached, so few files are bound twice.
+#pragma warning disable RS1030
+	BindingContextResolver GetResolverForFileOf(SyntaxNode node)
+		=> node.SyntaxTree == semanticModel.SyntaxTree ? this : new(semanticModel.Compilation.GetSemanticModel(node.SyntaxTree), symbols, writerCache, cancellationToken) { SkipsContextChanges = SkipsContextChanges };
+#pragma warning restore RS1030
+
+	ContextParameter? FindContextParameterOfConstructor(ConstructorDeclarationSyntax constructor, int depth)
 	{
-		foreach (var identifier in scope.DescendantNodes().OfType<IdentifierNameSyntax>())
+		var statements = constructor.Body?.Statements ?? default;
+		var contextWrites = constructor.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(IsBindingContextWrite).ToList();
+
+		if (contextWrites.Count is 0)
 		{
-			if (identifier.Identifier.ValueText is "SetInheritedBindingContext")
+			return constructor.Initializer is ConstructorInitializerSyntax nextCall
+				&& !(constructor.ExpressionBody is ArrowExpressionClauseSyntax expressionBody && CouldChangeContext(expressionBody, ContextChangeQuestion.Context))
+				&& !statements.Any(statement => CouldChangeContext(statement, ContextChangeQuestion.Context))
+					? FindPassedOnParameter(constructor, nextCall, nextCall.ArgumentList, depth)
+					: null;
+		}
+
+		if (contextWrites is not [var contextWrite]
+			|| constructor.Initializer is ConstructorInitializerSyntax { RawKind: (int)SyntaxKind.ThisConstructorInitializer }
+			|| !contextWrite.IsKind(SyntaxKind.SimpleAssignmentExpression)
+			|| !IsThisMember(contextWrite.Left)
+			|| !symbols.IsBindingContext(semanticModel.GetSymbolInfo(contextWrite.Left, cancellationToken).Symbol)
+			|| semanticModel.GetSymbolInfo(contextWrite.Right, cancellationToken).Symbol is not IParameterSymbol parameter
+			|| !IsParameterOf(parameter, constructor)
+			|| IsChangedIn(constructor.Body, parameter))
+		{
+			return null;
+		}
+
+		if (constructor.ExpressionBody?.Expression != contextWrite)
+		{
+			if (contextWrite.Parent is not ExpressionStatementSyntax contextStatement || contextStatement.Parent != constructor.Body)
 			{
-				return true;
+				return null;
 			}
 
-			if (identifier.Identifier.ValueText is not "BindingContextProperty")
+			var contextIndex = statements.IndexOf(contextStatement);
+			if (statements.Take(contextIndex).Any(CanReturn) || statements.Skip(contextIndex + 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.Context)))
 			{
-				continue;
-			}
-
-			var invocation = identifier.FirstAncestorOrSelf<InvocationExpressionSyntax>();
-			if (invocation is null
-				|| invocation.Expression is SimpleNameSyntax
-				|| FluentChain.FromCall(invocation).Root is ThisExpressionSyntax or BaseExpressionSyntax)
-			{
-				return true;
+				return null;
 			}
 		}
 
-		return false;
+		return new(parameter.Ordinal, parameter.ContainingType.OriginalDefinition);
 	}
 
-	bool IsHarmlessBetweenConstructorStatements(StatementSyntax statement)
+	/// <summary>The parameter that a base page's constructor passes on, as in <c>BasePage&lt;TViewModel&gt;(TViewModel viewModel) : BasePage(viewModel)</c>.</summary>
+	ContextParameter? FindPassedOnParameter(SyntaxNode constructor, SyntaxNode constructorCall, ArgumentListSyntax argumentList, int depth)
+		=> FindContextArgument(constructorCall, argumentList, depth, out var contextParameter) is ExpressionSyntax argument
+			&& semanticModel.GetSymbolInfo(argument, cancellationToken).Symbol is IParameterSymbol parameter
+			&& IsParameterOf(parameter, constructor)
+				? contextParameter with { Ordinal = parameter.Ordinal }
+				: null;
+
+	// While a constructor is being changed into a primary constructor, the other constructors can still name its parameters.
+	static bool IsParameterOf(IParameterSymbol parameter, SyntaxNode constructor)
+		=> parameter.ContainingSymbol.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree == constructor.SyntaxTree && reference.Span == constructor.Span);
+
+	static INamedTypeSymbol? FindBaseType(INamedTypeSymbol type, INamedTypeSymbol baseTypeDefinition)
 	{
-		foreach (var node in statement.DescendantNodesAndSelf())
+		var current = type.BaseType;
+		while (current is not null && !SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, baseTypeDefinition))
 		{
-			switch (node)
-			{
-				case InvocationExpressionSyntax invocation when !IsNameOf(invocation):
-					if (semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method
-						|| !((method.IsStatic && !method.IsExtensionMethod) || IsSafeCall(invocation) || IsFrameworkCallOnAnotherObject(invocation, method)))
-					{
-						return false;
-					}
-
-					break;
-
-				case ThisExpressionSyntax or BaseExpressionSyntax when node.Parent is not MemberAccessExpressionSyntax:
-					return false;
-
-				case AssignmentExpressionSyntax assignment when IsBindingContextWrite(assignment):
-					return false;
-
-				// A property of the page itself can run code, such as replacing the Content; locals and fields can't.
-				case AssignmentExpressionSyntax assignment when IsThisMember(assignment.Left):
-					var target = semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol;
-					if (target is null
-						|| (target is IPropertySymbol property && !IsHarmlessPropertyWrite(property)))
-					{
-						return false;
-					}
-
-					break;
-			}
+			current = current.BaseType;
 		}
 
-		return true;
+		return current;
 	}
 
-	// For example ToolbarItems.Add(item): .NET or .NET MAUI code, called on an object other than the page, can't change the page's context.
-	// Not when an argument names BindingContextProperty, as in child.SetValue(BindableObject.BindingContextProperty, viewModel), which sets a child's context.
-	bool IsFrameworkCallOnAnotherObject(InvocationExpressionSyntax invocation, IMethodSymbol method)
-		=> invocation.Expression is MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) }
-			&& !method.IsExtensionMethod
-			&& !BindingContextWriterCache.ReferencesBindingContextMembers(invocation.ArgumentList)
-			&& IsFrameworkAssembly(method.ContainingAssembly);
+	static bool CanReturn(StatementSyntax statement)
+		=> statement.DescendantNodesAndSelf(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).Any(static node => node is ReturnStatementSyntax);
+
+	bool IsChangedIn(BlockSyntax? body, IParameterSymbol parameter)
+		=> body is not null && !(semanticModel.AnalyzeDataFlow(body) is DataFlowAnalysis { Succeeded: true } dataFlow && !dataFlow.WrittenInside.Contains(parameter, SymbolEqualityComparer.Default));
+
+	bool IsBindingContextWrite(AssignmentExpressionSyntax assignment)
+		=> BindingContextWriterCache.IsBindingContextWriteSyntax(assignment)
+			|| (!IsObjectInitializerMember(assignment) && symbols.IsBindingContext(semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol));
 
 	bool IsFrameworkAssembly(IAssemblySymbol? assembly)
 		=> assembly is not null
 			&& (SymbolEqualityComparer.Default.Equals(assembly, symbols.ControlsAssembly)
-				|| assembly.Name is "System.Runtime" or "System.Private.CoreLib" or "System.Collections" or "System.ObjectModel" or "netstandard" or "mscorlib" or "Microsoft.Maui");
+				|| assembly.Name is "System.Runtime" or "System.Private.CoreLib" or "System.Collections" or "System.Linq" or "System.ObjectModel" or "netstandard" or "mscorlib" or "Microsoft.Maui" or "Microsoft.Maui.Controls.Xaml" or "Microsoft.Maui.Graphics");
 
 	static bool IsNameOf(InvocationExpressionSyntax invocation)
 		=> invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
@@ -609,7 +587,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 		ExpressionSyntax? assignedBindingContext = null;
 		AssignmentExpressionSyntax? latestWrite = null;
-		if (writerCache.HasMembersThatWriteBindingContext(semanticModel.GetTypeInfo(declaredCreation, cancellationToken).Type as INamedTypeSymbol, cancellationToken))
+		if (HasMembersThatCouldChangeContext(semanticModel.GetTypeInfo(declaredCreation, cancellationToken).Type as INamedTypeSymbol))
 		{
 			return false;
 		}
@@ -834,7 +812,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			else if (symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, "ItemTemplateSelector")
 				|| ReferencesItemsProperty(call)
 				|| IsAssignCall(call)
-				|| !IsSafeCall(call))
+				|| !AreCallsSafe([call]))
 			{
 				return false;
 			}
@@ -940,15 +918,16 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			// ContentPresenter has a Content method too, but an assignment to its Content isn't followed either.
 			&& (symbols.IsChildContentProperty(property) || symbols.IsLayoutChildrenProperty(property));
 
-	bool AreCallsSafe(IEnumerable<InvocationExpressionSyntax> calls) => calls.All(IsSafeCall);
+	bool AreCallsSafe(IEnumerable<InvocationExpressionSyntax> calls) => calls.All(call => IsSafeCall(call, new ContextChangeSearch(IncludesContentChanges: false)));
 
-	/// <summary>Whether a fluent call can't change the object's BindingContext, its Content or its children.</summary>
-	bool IsSafeCall(InvocationExpressionSyntax call)
+	/// <summary>Whether this is a Markup call that can't change the BindingContext of the object it returns.</summary>
+	bool IsSafeCall(InvocationExpressionSyntax call, ContextChangeSearch search)
 	{
 		if (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol method
 			|| !symbols.IsMarkupFluentMethod(method)
 			// Nothing in the views that a call places can set this object's BindingContext, and searching them for every binding is slow.
-			|| (!IsPlacingCall(call) && NamesBindingContextPropertyOfItsObject(call)))
+			|| (!IsPlacingCall(call) && (NamesBindingContextPropertyOfItsObject(call) || SetsAttachedPropertyThatCouldChangeContext(call, search)))
+			|| (symbols.IsGeneratedForApp(method) && SetsPropertyThatCouldChangeContext(method, search)))
 		{
 			return false;
 		}
@@ -962,6 +941,24 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier => identifier.Identifier.ValueText is "BindingContextProperty"
 			&& symbols.IsBindingContextProperty(semanticModel.GetSymbolInfo(identifier, cancellationToken).Symbol)
 			&& !identifier.Ancestors().TakeWhile(ancestor => ancestor != call).OfType<InvocationExpressionSyntax>().Any(IsMarkupFluentCall));
+
+	// `.Model(company)` sets the app's own Model property, whose propertyChanged callback can set the BindingContext.
+	bool SetsPropertyThatCouldChangeContext(IMethodSymbol generatedMethod, ContextChangeSearch search)
+		=> MarkupMethodProperties.FindSetProperties(generatedMethod, generatedMethod.ReceiverType as INamedTypeSymbol ?? symbols.BindableObject, symbols)
+			.Any(property => symbols.IsDeclaredInThisProject(property.ContainingType) && !IsHarmlessAppMember(property, search));
+
+	// `.Set(ViewModelLocator.AutoWireProperty, true)` replaces the context. The object's own properties are checked with its type.
+	bool SetsAttachedPropertyThatCouldChangeContext(InvocationExpressionSyntax call, ContextChangeSearch search)
+		=> call.ArgumentList.Arguments
+			.Select(static argument => argument.Expression is MemberAccessExpressionSyntax memberAccess ? memberAccess.Name : argument.Expression as SimpleNameSyntax)
+			.OfType<SimpleNameSyntax>()
+			.Any(property => !symbols.DerivesFrom(GetReceiverType(call), semanticModel.GetSymbolInfo(property, cancellationToken).Symbol?.ContainingType?.OriginalDefinition)
+				&& NamesPropertyThatCouldChangeContext(property, search));
+
+	ITypeSymbol? GetReceiverType(InvocationExpressionSyntax call)
+		=> FluentChain.GetReceiver(call) is ExpressionSyntax receiver
+			? semanticModel.GetTypeInfo(receiver, cancellationToken).Type
+			: semanticModel.GetEnclosingSymbol(call.SpanStart, cancellationToken)?.ContainingType;
 
 	bool IsMarkupFluentCall(InvocationExpressionSyntax call)
 		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && symbols.IsMarkupFluentMethod(method);
@@ -1022,7 +1019,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return true;
 	}
 
-	/// <summary>MAUI's controls never set their own BindingContext; a type of the app's own does only if its code or its XAML writes one.</summary>
+	/// <summary>MAUI's controls never set their own BindingContext; a type of the app's own does only if its code or its XAML writes one, or lets other code write it.</summary>
 	bool KeepsInheritedBindingContexts(ITypeSymbol? type)
 	{
 		for (var current = type as INamedTypeSymbol; current is not null; current = current.BaseType)
@@ -1032,8 +1029,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 				return true;
 			}
 
-			// A compiled type from another library could set its own BindingContext, and its code can't be read here.
-			if (current.DeclaringSyntaxReferences.IsEmpty || HasXamlMissingFromItsCode(current) || writerCache.WritesBindingContext(current, cancellationToken))
+			if (CouldCodeOfControlChangeContext(current))
 			{
 				return false;
 			}
@@ -1041,13 +1037,6 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 		return false;
 	}
-
-	// With MAUI's XamlC and Runtime inflators, InitializeComponent calls LoadFromXaml, so the code never shows a BindingContext set in XAML.
-	// Only InitializeComponent counts: Debug builds with the default SourceGen inflator call LoadFromXaml too, in InitializeComponentRuntime.
-	bool HasXamlMissingFromItsCode(INamedTypeSymbol type)
-		=> type.GetMembers("InitializeComponent")
-			.SelectMany(static method => method.DeclaringSyntaxReferences)
-			.Any(reference => reference.GetSyntax(cancellationToken).DescendantNodes().OfType<IdentifierNameSyntax>().Any(static identifier => identifier.Identifier.ValueText is "LoadFromXaml"));
 
 	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
 		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
