@@ -72,6 +72,9 @@ static class MarkupPropertyRules
 	public static bool IsObsolete(IPropertySymbol property) =>
 		IsObsolete((ISymbol)property) || (property.SetMethod is IMethodSymbol setMethod && IsObsolete(setMethod));
 
+	public static bool IsObsoleteError(IPropertySymbol property) =>
+		IsObsoleteError((ISymbol)property) || (property.SetMethod is IMethodSymbol setMethod && IsObsoleteError(setMethod));
+
 	public static string GetParameterName(string memberName) => char.ToLowerInvariant(memberName[0]) + memberName.Substring(1);
 
 	public static string GetTypeName(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -152,7 +155,9 @@ static class MarkupPropertyRules
 	public static bool IsUnusableType(ITypeSymbol type) => type switch
 	{
 		IArrayTypeSymbol array => IsUnusableType(array.ElementType),
-		INamedTypeSymbol namedType => IsObsoleteError(namedType) || namedType.TypeArguments.Any(IsUnusableType),
+		INamedTypeSymbol namedType => IsObsoleteError(namedType)
+			|| namedType.TypeArguments.Any(IsUnusableType)
+			|| (namedType.ContainingType is INamedTypeSymbol containingType && IsUnusableType(containingType)),
 		_ => false
 	};
 

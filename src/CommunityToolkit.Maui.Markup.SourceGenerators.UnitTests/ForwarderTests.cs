@@ -184,6 +184,22 @@ class ForwarderTests
 		Assert.That(GetForwarderMethods(output).Select(static method => method.ContainingType.Name), Has.Member("TextAlignmentExtensions_Label"));
 	}
 
+	// Both get a class named after their full name, so nothing else has the name of the forwarder class
+	[Test]
+	public void TwoAppControlsNamedLikeAMauiControl_KeepTheForwarder()
+	{
+		// Arrange
+		const string label = "class Label : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }";
+		var source = AppModeHost.App($"public class Page {{ public {label} }} public class Card {{ public {label} }}");
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(CompileNamingAForwarderClass(source));
+
+		// Assert
+		AppModeHost.AssertNoErrors(output);
+		Assert.That(GetForwarderMethods(output).Select(static method => method.ContainingType.Name), Has.Member("TextAlignmentExtensions_Label"));
+	}
+
 	// An app may add its own extensions to Markup's namespace, under a name that the DLL now uses too
 	[TestCase("EntryExtensions", "Entry")]
 	[TestCase("LabelExtensions", "Label")]

@@ -12,6 +12,9 @@ sealed record MarkupValueModel(string PropertyName, string ParameterName, string
 
 sealed record TextAlignmentTypeModel(string TypeName, string FullTypeName, string CrefTypeName, bool IsSealed, string HorizontalCrefTypeName, string VerticalCrefTypeName, bool NeedsClassDocumentation, EquatableArray<string> CopiedAttributes);
 
+// An app's own ITextAlignment control. Name is the last part of its class names: the simple name, or FullIdentifier when several controls have that simple name.
+sealed record AppTextAlignmentModel(string Name, string FullIdentifier, string Accessibility, string FullTypeName, bool IsSealed, EquatableArray<string> TypeParameterNames, string Constraints, bool CanSetHorizontal, bool CanSetVertical);
+
 sealed record ControlContribution(string DeclaringTypeName, string CrefTypeName, string ClassName, EquatableArray<MarkupMemberModel> Members);
 
 // IsBlocked: on this control, a method with this name would be ambiguous or would set another property

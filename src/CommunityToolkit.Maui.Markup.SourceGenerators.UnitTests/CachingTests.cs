@@ -54,6 +54,21 @@ class CachingTests
 		}
 		""");
 
+	// A sealed control, a generic one and two with the same simple name
+	static readonly string alignedControlsSource = AppModeHost.App(
+		"""
+		public sealed class Tag : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }
+
+		public class Choice<TItem, TBase> : View, ITextAlignment where TItem : TBase, IComparable<TItem> { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }
+
+		public class Badge : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }
+
+		public class Page
+		{
+			public class Badge : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }
+		}
+		""");
+
 	static readonly string librarySource = LibraryModeHost.Source(
 		"""
 		public class Gauge : View
@@ -173,27 +188,57 @@ class CachingTests
 		Assert.That(offenders, Is.Empty);
 	}
 
-	[TestCase("class Unrelated { }")]
-	[TestCase("class Unrelated { const string Name = nameof(CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label); }")]
+	[TestCase("")]
+	[TestCase("class Naming { const string Name = nameof(CommunityToolkit.Maui.Markup.TextAlignmentExtensions_Label); }")]
 	public void UnrelatedEdit_ReusesTheTextAlignmentOutputs(string namingSource)
 	{
-		// Arrange
-		var compilation = AppModeHost.Compile(AppModeHost.App("public class Badge : View, ITextAlignment { public TextAlignment HorizontalTextAlignment { get; set; } public TextAlignment VerticalTextAlignment { get; set; } }"))
-			.AddSyntaxTrees(GeneratorTestHost.Parse(namingSource, "Naming.cs"), GeneratorTestHost.Parse("class Other { }", unrelatedFileName));
-		var unrelatedTree = compilation.SyntaxTrees.Single(static tree => tree.FilePath is unrelatedFileName);
-		var driver = GeneratorTestHost.CreateDriver().RunGenerators(compilation);
-
 		// Act
-		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(unrelatedTree, GeneratorTestHost.Parse("class Other { void Run() { } }", unrelatedFileName)));
+		var result = RunTextAlignmentAfterEdit(unrelatedFileName, "class Unrelated { void Run() { } }", namingSource);
 
 		// Assert
-		var result = driver.GetRunResult().Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(TextAlignmentExtensionsGenerator));
-
 		using (Assert.EnterMultipleScope())
 		{
+			Assert.That(GetReasons(result.TrackedSteps["AppControls"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 			Assert.That(GetReasons(result.TrackedSteps["Forwarders"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 		}
+	}
+
+	[Test]
+	public void EditingOneControl_RegeneratesOnlyItsTextAlignmentClasses()
+	{
+		// Act
+		var result = RunTextAlignmentAfterEdit(controlFileName, alignedControlsSource.Replace("sealed class Tag", "class Tag", StringComparison.Ordinal));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetReasons(result.TrackedSteps["AppControls"]).Where(static reason => reason is IncrementalStepRunReason.Modified), Has.Exactly(1).Items);
+			Assert.That(GetReasons(result.TrackedSteps["AppControls"]).Where(static reason => reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged), Has.Exactly(3).Items);
+			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]).Where(static reason => reason is IncrementalStepRunReason.Modified), Has.Exactly(1).Items);
+		}
+	}
+
+	[Test]
+	public void TextAlignmentPipelineValues_HoldNoRoslynObjects()
+	{
+		// Act
+		var result = RunTextAlignmentAfterEdit(unrelatedFileName, "class Unrelated { void Run() { } }");
+
+		// Assert
+		var offenders = new List<string>();
+		foreach (var stepName in new[] { "AppControls", "Forwarders" })
+		{
+			var values = result.TrackedSteps[stepName].SelectMany(static step => step.Outputs).Select(static output => output.Value).ToList();
+			Assert.That(values, Is.Not.Empty);
+
+			foreach (var value in values)
+			{
+				FindRoslynObjects(value, stepName, new HashSet<object>(ReferenceEqualityComparer.Instance), offenders);
+			}
+		}
+
+		Assert.That(offenders, Is.Empty);
 	}
 
 	[TestCase("Unrelated.cs", "class Unrelated { void Run() { } }")]
@@ -252,6 +297,25 @@ class CachingTests
 		}
 
 		Assert.That(offenders, Is.Empty);
+	}
+
+	static GeneratorRunResult RunTextAlignmentAfterEdit(string editedFileName, string editedSource, string namingSource = "")
+	{
+		var compilation = GeneratorTestHost.CreateCompilation("App",
+		[
+			GeneratorTestHost.Parse(alignedControlsSource, controlFileName),
+			GeneratorTestHost.Parse(namingSource, "Naming.cs"),
+			GeneratorTestHost.Parse("class Unrelated { }", unrelatedFileName)
+		]);
+		var editedTree = compilation.SyntaxTrees.Single(tree => tree.FilePath == editedFileName);
+
+		var driver = GeneratorTestHost.CreateDriver().RunGenerators(compilation);
+		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(editedTree, GeneratorTestHost.Parse(editedSource, editedFileName)));
+
+		var result = driver.GetRunResult().Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(TextAlignmentExtensionsGenerator));
+		Assert.That(result.Exception, Is.Null);
+
+		return result;
 	}
 
 	static GeneratorRunResult RunLibraryAfterEdit(string source, string editedFileName, string editedSource)
