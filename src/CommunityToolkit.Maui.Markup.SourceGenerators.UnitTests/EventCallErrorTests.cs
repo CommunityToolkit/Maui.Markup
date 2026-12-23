@@ -11,6 +11,9 @@ class EventCallErrorTests
 	[TestCase("this.OnAppearing(page => Refresh());", "CS1501", TestName = "One parameter for an event without data, with this")]
 	[TestCase("button.OnClicked(RefreshAsync);", "CS1503", TestName = "Method with an optional parameter")]
 	[TestCase("this.OnAppearing(RefreshAsync);", "CS1501", TestName = "Method with an optional parameter, with this")]
+	[TestCase("button.OnClicked(SaveAsync);", "CS0407", TestName = "Method that returns a ValueTask")]
+	[TestCase("button.OnClicked(SaveForAsync);", "CS1503", TestName = "Method with parameters that returns a ValueTask")]
+	[TestCase("new Border().OnBindingContextChanged(ShowItem);", "CS1503", TestName = "Method that takes the binding context, without type arguments")]
 	[TestCase("EventHandler handleClicked = (_, _) => Refresh(); button.OnClicked(handleClicked);", "CS1503", TestName = "EventHandler variable")]
 	[TestCase("button.OnClicked((object? sender, EventArgs e) => Refresh());", "CS0029", TestName = "Lambda that declares the sender as object")]
 	[TestCase("button.OnClicked((object? sender, EventArgs e) => { Refresh(); });", "CS1643", TestName = "Lambda with a block that declares the sender as object")]
@@ -42,6 +45,12 @@ class EventCallErrorTests
 				void Refresh() { }
 
 				Task RefreshAsync(CancellationToken token = default) => Task.CompletedTask;
+
+				ValueTask SaveAsync() => ValueTask.CompletedTask;
+
+				ValueTask SaveForAsync(Button button, EventArgs e) => ValueTask.CompletedTask;
+
+				void ShowItem(Border border, string item) { }
 			}
 			""", "SearchPage.cs");
 

@@ -20,6 +20,57 @@ class EventMethodTests : BaseMarkupTestFixture
 		"Application.ModalPopping", "HybridWebView.WebResourceRequested", "HybridWebView.WebViewInitializing", "WebView.Navigating", "Window.Backgrounding", "Window.ModalPopping"
 	];
 
+	// One line per type. The tests read the events from .NET MAUI, so only this list shows which ones a .NET MAUI update adds or takes away.
+	static readonly string[] eventsWithMethods =
+	[
+		"Application: ModalPopped, ModalPopping, ModalPushed, ModalPushing, PageAppearing, PageDisappearing, RequestedThemeChanged",
+		"BaseShellItem: Appearing, Disappearing",
+		"BindableObject: BindingContextChanged, PropertyChanged, PropertyChanging",
+		"Button: Clicked, Pressed, Released",
+		"CarouselView: CurrentItemChanged, PositionChanged",
+		"Cell: Appearing, Disappearing, Tapped",
+		"CheckBox: CheckedChanged",
+		"ColumnDefinition: SizeChanged",
+		"DatePicker: Closed, DateSelected, Opened",
+		"Editor: Completed",
+		"Element: ChildAdded, ChildRemoved, DescendantAdded, DescendantRemoved, HandlerChanged, HandlerChanging, ParentChanged, ParentChanging",
+		"Entry: Completed",
+		"FlyoutPage: IsPresentedChanged",
+		"GeometryGroup: InvalidateGeometryRequested",
+		"GradientBrush: InvalidateGradientBrushRequested",
+		"GraphicsView: CancelInteraction, DragInteraction, EndHoverInteraction, EndInteraction, MoveHoverInteraction, StartHoverInteraction, StartInteraction",
+		"HybridWebView: RawMessageReceived, WebResourceRequested, WebViewInitialized, WebViewInitializing",
+		"ImageButton: Clicked, Pressed, Released",
+		"InputView: TextChanged",
+		"ItemsView: RemainingItemsThresholdReached, ScrollToRequested, Scrolled",
+		"MenuItem: Clicked",
+		"MultiPage: CurrentPageChanged, PagesChanged",
+		"NavigationPage: Popped, PoppedToRoot, Pushed",
+		"Page: Appearing, Disappearing, NavigatedFrom, NavigatedTo, NavigatingFrom",
+		"Picker: Closed, Opened, SelectedIndexChanged",
+		"RadioButton: CheckedChanged",
+		"RefreshView: Refreshing",
+		"ReorderableItemsView: ReorderCompleted",
+		"RowDefinition: SizeChanged",
+		"ScrollView: Scrolled",
+		"SearchBar: SearchButtonPressed",
+		"SearchHandler: Focused, Unfocused",
+		"SelectableItemsView: SelectionChanged",
+		"Shell: Navigated, Navigating",
+		"Slider: DragCompleted, DragStarted, ValueChanged",
+		"StateTriggerBase: IsActiveChanged",
+		"Stepper: ValueChanged",
+		"SwipeItem: Invoked",
+		"SwipeItemView: Invoked",
+		"SwipeItems: CollectionChanged",
+		"SwipeView: SwipeChanging, SwipeEnded, SwipeStarted",
+		"Switch: Toggled",
+		"TimePicker: Closed, Opened, TimeSelected",
+		"VisualElement: ChildrenReordered, Focused, Loaded, MeasureInvalidated, SizeChanged, Unfocused, Unloaded",
+		"WebView: Navigated, Navigating, ProcessTerminated",
+		"Window: Activated, Backgrounding, Created, Deactivated, Destroying, DisplayDensityChanged, ModalPopped, ModalPopping, ModalPushed, ModalPushing, PopCanceled, Resumed, SizeChanged, Stopped"
+	];
+
 	// What a handler can set or call on the args. .NET MAUI uses it in the events of eventsWithoutAsyncMethods and in Shell.Navigating, and ignores it in the others.
 	static readonly string[] eventsWithArgsThatAHandlerCanChange =
 	[
@@ -56,9 +107,22 @@ class EventMethodTests : BaseMarkupTestFixture
 		{
 			Assert.That(actual, Is.EquivalentTo(expected));
 
-			// Methods go away when .NET MAUI removes an event or makes it obsolete, and apps that call them stop compiling
+			// The number changes without a new event when the args of one get their first property
 			Assert.That(actual, Has.Count.EqualTo(586));
 		}
+	}
+
+	[Test]
+	public void EventsWithMethods_AreTheListedOnes()
+	{
+		// Act
+		var events = GetEventMethods().Select(GetEvent)
+			.GroupBy(static mauiEvent => mauiEvent.DeclaringType!.Name.Split('`')[0], static mauiEvent => mauiEvent.Name)
+			.Select(static type => $"{type.Key}: {string.Join(", ", type.Distinct().Order(StringComparer.Ordinal))}");
+
+		// Assert
+		Assert.That(events, Is.EquivalentTo(eventsWithMethods),
+			"A new event: read what .NET MAUI does right after it raises it, and add a MarkupEvent row to MarkupEvents.cs if it needs one. A missing event: its methods are gone, and apps that call them stop compiling. AGENTS.md says how to keep them. Then update this list.");
 	}
 
 	[Test]
@@ -170,9 +234,7 @@ class EventMethodTests : BaseMarkupTestFixture
 		var application = new Application();
 		var page = new ThemedPage();
 		ThemedPage.StaticHandlerTheme = AppTheme.Unspecified;
-		application.OnRequestedThemeChanged(page.UpdateColors)
-			.OnRequestedThemeChanged(page.UpdateTitle)
-			.OnRequestedThemeChanged(ThemedPage.HandleThemeInStaticMethod);
+		AddThemeHandlers(application, page);
 
 		GC.Collect();
 		GC.WaitForPendingFinalizers();
@@ -188,6 +250,13 @@ class EventMethodTests : BaseMarkupTestFixture
 			Assert.That(page.Title, Is.EqualTo("Dark"));
 			Assert.That(ThemedPage.StaticHandlerTheme, Is.EqualTo(AppTheme.Dark));
 		}
+
+		// In a method of its own, so that no local of the test keeps the handlers
+		[MethodImpl(MethodImplOptions.NoInlining)]
+		static void AddThemeHandlers(Application application, ThemedPage page) => application
+			.OnRequestedThemeChanged(page.UpdateColors)
+			.OnRequestedThemeChanged(page.UpdateTitle)
+			.OnRequestedThemeChanged(ThemedPage.HandleThemeInStaticMethod);
 	}
 
 	[Test]

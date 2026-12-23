@@ -485,6 +485,8 @@ label.OnBindingContextChanged(() => { });
 label.OnBindingContextChanged((sender, e) => sender.Text = "");
 label.OnBindingContextChanged((Label sender, string context) => sender.Text = context);
 label.OnBindingContextChanged(async (Label sender, string context) => await Task.Yield());
+label.OnBindingContextChanged<Label, string>(ShowContext);
+label.OnBindingContextChanged<Label, string>(LoadContextAsync);
 
 [using CommunityToolkit.Maui.Markup.LeftToRight;]
 label.Left();

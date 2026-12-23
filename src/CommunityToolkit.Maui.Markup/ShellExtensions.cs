@@ -24,7 +24,7 @@ public static partial class ShellExtensions
 	/// <param name="shell">The <see cref="Shell"/> that raises the event.</param>
 	/// <param name="handleNavigatingAsync">The async handler to run, which gets the event args. An exception that it throws surfaces as in an <c>async void</c> event handler, and the navigation goes on.</param>
 	/// <returns>The same <paramref name="shell"/>, so calls chain.</returns>
-	/// <remarks>The navigation doesn't wait, and <see cref="ShellNavigatingEventArgs.Cancel"/> does nothing, when <see cref="ShellNavigatingEventArgs.CanCancel"/> is <see langword="false"/>, for example when the app sets <see cref="Shell.CurrentItem"/>.</remarks>
+	/// <remarks>To open another page instead, call <see cref="ShellNavigatingEventArgs.Cancel"/> first, then <see cref="Shell.GoToAsync(ShellNavigationState)"/>. The navigation doesn't wait, and <see cref="ShellNavigatingEventArgs.Cancel"/> does nothing, when <see cref="ShellNavigatingEventArgs.CanCancel"/> is <see langword="false"/>, for example when the app sets <see cref="Shell.CurrentItem"/>.</remarks>
 	public static TShell OnNavigating<TShell>(this TShell shell, Func<ShellNavigatingEventArgs, Task> handleNavigatingAsync)
 		where TShell : Shell
 	{
@@ -38,7 +38,7 @@ public static partial class ShellExtensions
 	/// <param name="shell">The <see cref="Shell"/> that raises the event.</param>
 	/// <param name="handleNavigatingAsync">The async handler to run, which gets the <paramref name="shell"/> and the event args. An exception that it throws surfaces as in an <c>async void</c> event handler, and the navigation goes on.</param>
 	/// <returns>The same <paramref name="shell"/>, so calls chain.</returns>
-	/// <remarks>The navigation doesn't wait, and <see cref="ShellNavigatingEventArgs.Cancel"/> does nothing, when <see cref="ShellNavigatingEventArgs.CanCancel"/> is <see langword="false"/>, for example when the app sets <see cref="Shell.CurrentItem"/>.</remarks>
+	/// <remarks>To open another page instead, call <see cref="ShellNavigatingEventArgs.Cancel"/> first, then <see cref="Shell.GoToAsync(ShellNavigationState)"/>. The navigation doesn't wait, and <see cref="ShellNavigatingEventArgs.Cancel"/> does nothing, when <see cref="ShellNavigatingEventArgs.CanCancel"/> is <see langword="false"/>, for example when the app sets <see cref="Shell.CurrentItem"/>.</remarks>
 	public static TShell OnNavigating<TShell>(this TShell shell, Func<TShell, ShellNavigatingEventArgs, Task> handleNavigatingAsync)
 		where TShell : Shell
 	{
@@ -57,7 +57,8 @@ public static partial class ShellExtensions
 
 		try
 		{
-			await handleNavigatingTask;
+			// Never complete the deferral while .NET MAUI still raises the event: the next handler couldn't take one
+			await handleNavigatingTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | (deferral is null ? ConfigureAwaitOptions.None : ConfigureAwaitOptions.ForceYielding));
 		}
 		finally
 		{

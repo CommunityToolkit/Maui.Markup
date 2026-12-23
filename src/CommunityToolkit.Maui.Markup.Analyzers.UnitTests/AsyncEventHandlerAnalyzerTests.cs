@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using Microsoft.Maui.Controls;
 using NUnit.Framework;
@@ -10,6 +11,36 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class AsyncEventHandlerAnalyzerTests
 {
+	// .NET MAUI ignores what such a handler sets, and nothing shows that while the app runs
+	[Test]
+	public void SupportedDiagnostics_AsyncEventHandler_IsAnErrorThatIsOnByDefault()
+	{
+		// Act
+		var diagnostics = new AsyncEventHandlerAnalyzer().SupportedDiagnostics;
+
+		// Assert
+		Assert.That(diagnostics, Has.Length.EqualTo(1));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(diagnostics[0].Id, Is.EqualTo("MCTM011"));
+			Assert.That(diagnostics[0].DefaultSeverity, Is.EqualTo(DiagnosticSeverity.Error));
+			Assert.That(diagnostics[0].Category, Is.EqualTo("Usage"));
+			Assert.That(diagnostics[0].IsEnabledByDefault, Is.True);
+			// The error has to show up in the editor while the developer types, not only at the end of a build
+			Assert.That(diagnostics[0].CustomTags, Does.Not.Contain(WellKnownDiagnosticTags.CompilationEnd));
+			Assert.That(diagnostics[0].HelpLinkUri, Is.EqualTo("https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#mctm011"));
+		}
+	}
+
+	[Test]
+	public async Task Analyze_AsyncHandler_MessageSaysWhyAndWhatToDo()
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(
+			CreatePage("webView.OnNavigating({|#0:async|} e => e.Cancel = !await ConfirmAsync(e.Url));"),
+			Diagnostic().WithLocation(0).WithMessage("Pass OnNavigating a handler that isn't async. .NET MAUI uses what a 'WebView.Navigating' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets nothing after that, use '.Invoke(webView => webView.Navigating += ...)' instead."));
+	}
+
 	[TestCase("webView.OnNavigating({|#0:async|} e => { e.Cancel = true; await SaveAsync(); });")]
 	[TestCase("webView.OnNavigating({|#0:async|} (e) => await SaveAsync());")]
 	[TestCase("webView.OnNavigating({|#0:async|} () => await SaveAsync());")]
@@ -20,6 +51,7 @@ public class AsyncEventHandlerAnalyzerTests
 	[TestCase("webView.OnNavigating({|#0:async|} e => e.Cancel = true);")]
 	[TestCase("webView.OnNavigating(e => {|#0:ConfirmAsync(e.Url)|});")]
 	[TestCase("webView.OnNavigating(() => {|#0:SaveValueAsync()|});")]
+	[TestCase("webView.OnNavigating(() => {|#0:(Parent as BrowserPage)?.SaveValueAsync()|});")]
 	[TestCase("webView.OnNavigating(() => {|#0:SaveAsync().ConfigureAwait(false)|});")]
 	[TestCase("webView.OnNavigating(() => {|#0:Shell.Current?.GoToAsync(\"//login\")|});")]
 	[TestCase("webView.OnNavigating({|#0:HandleNavigating|});")]
@@ -89,12 +121,12 @@ public class AsyncEventHandlerAnalyzerTests
 
 			static class AppExtensions
 			{
-				public static WebView OnReloaded(this WebView webView, Action handleReloaded) => webView;
+				public static WebView OnNavigating(this WebView webView, Action<WebNavigatingEventArgs> handleNavigating) => webView;
 			}
 			""";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreatePage("webView.OnReloaded(async () => await SaveAsync());") + appExtensions);
+		await VerifyAnalyzerAsync(CreatePage("webView.OnNavigating(async e => await SaveAsync());") + appExtensions);
 	}
 
 	[TestCase("tr-TR")]
@@ -125,7 +157,7 @@ public class AsyncEventHandlerAnalyzerTests
 		// Act
 		var events = typeof(ObjectExtensions).Assembly.GetExportedTypes()
 			.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
-			.Where(static method => method.Name.StartsWith("On", StringComparison.Ordinal))
+			.Where(static method => method.Name.StartsWith("On", StringComparison.Ordinal) && method.GetParameters()[^1].ParameterType.IsSubclassOf(typeof(Delegate)))
 			.GroupBy(static method => $"{method.DeclaringType!.Name}.{method.Name}")
 			.Where(static overloads => overloads.All(static method => method.GetParameters()[^1].ParameterType.GetMethod("Invoke")!.ReturnType == typeof(void)))
 			.Select(static overloads => overloads.Key);

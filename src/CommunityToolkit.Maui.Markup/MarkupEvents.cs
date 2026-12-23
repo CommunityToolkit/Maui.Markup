@@ -20,7 +20,7 @@ using CommunityToolkit.Maui.Markup;
 
 // The async methods are in ShellExtensions.cs, because they make the navigation wait
 [assembly: MarkupEvent(typeof(Shell), nameof(Shell.Navigating), HasAsyncMethods = false,
-	Remarks = "To stop the navigation, call <see cref=\"global::Microsoft.Maui.Controls.ShellNavigatingEventArgs.Cancel\"/> before the handler returns. An async handler can also call it after an <see langword=\"await\"/>.")]
+	Remarks = "To stop the navigation, call <see cref=\"global::Microsoft.Maui.Controls.ShellNavigatingEventArgs.Cancel\"/> before the handler returns. A handler that returns a <see cref=\"global::System.Threading.Tasks.Task\"/> can also call it after an <see langword=\"await\"/>.")]
 
 [assembly: MarkupEvent(typeof(Application), nameof(Application.RequestedThemeChanged), IsWeak = true,
 	Remarks = "As with <c>+=</c>, .NET MAUI keeps the handler only while the object that it belongs to is in memory. Pass a method of the application, a page or a service. A lambda that uses a local variable or a parameter of the method around it stops running after a garbage collection.")]

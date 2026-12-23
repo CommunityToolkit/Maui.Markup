@@ -74,4 +74,6 @@ static partial class Calls
 	static Task LoadAsync() => Task.CompletedTask;
 	static void HandleClicked(object? sender, EventArgs e) { }
 	static void HandleTextChanged(object? sender, TextChangedEventArgs e) { }
+	static void ShowContext(Label sender, string context) { }
+	static Task LoadContextAsync(Label sender, string context) => Task.CompletedTask;
 }

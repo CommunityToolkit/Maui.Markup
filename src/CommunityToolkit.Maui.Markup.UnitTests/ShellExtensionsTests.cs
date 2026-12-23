@@ -116,6 +116,98 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 		Assert.That(GetLocation(shell), Is.EqualTo("//edit"));
 	}
 
+	// The first handler's work can end while .NET MAUI still raises the event. The moment is short, so it takes many navigations to hit it.
+	[Test]
+	public void OnNavigating_FirstHandlerEndsWhileTheEventIsRaised_SecondCanStillCancel()
+	{
+		// Arrange
+		const int navigationCount = 3000;
+		var shell = CreateShell()
+			.OnNavigating(static () => Task.Run(static () => { }))
+			.OnNavigating(static async e =>
+			{
+				await Task.Yield();
+				e.Cancel();
+			});
+
+		// Act
+		SingleThreadSynchronizationContext.Run(async () =>
+		{
+			for (var i = 0; i < navigationCount; i++)
+			{
+				await shell.GoToAsync("//list").WaitAsync(navigationTimeout);
+			}
+		});
+
+		// Assert
+		Assert.That(GetLocation(shell), Is.EqualTo("//edit"));
+	}
+
+	[Test]
+	public async Task OnNavigating_HandlerCancelsAndOpensAnotherPage_ShellShowsThatPage()
+	{
+		// Arrange
+		var answerSource = new TaskCompletionSource();
+		var openedSource = new TaskCompletionSource();
+		var shell = CreateShell();
+		shell.Items.Add(new ShellContent { Route = "login", Content = new ContentPage() });
+		shell.OnNavigating(async e =>
+		{
+			if (e.Target.Location.OriginalString is "//list")
+			{
+				await answerSource.Task;
+				e.Cancel();
+				await shell.GoToAsync("//login");
+				openedSource.SetResult();
+			}
+		});
+
+		// Act
+		var navigationTask = shell.GoToAsync("//list");
+		answerSource.SetResult();
+		await Task.WhenAll(navigationTask, openedSource.Task).WaitAsync(navigationTimeout);
+
+		// Assert
+		Assert.That(GetLocation(shell), Is.EqualTo("//login"));
+	}
+
+	[TestCase(true, "edit")]
+	[TestCase(false, "list")]
+	public void OnNavigating_TabTapped_ShellWaitsForTheAnswer(bool isCanceled, string expectedRoute)
+	{
+		// Arrange
+		using var context = new RecordingSynchronizationContext();
+		var answerSource = new TaskCompletionSource<bool>();
+		var handledCount = 0;
+		var tabBar = new TabBar { Route = "tabs", Items = { CreateTab("edit"), CreateTab("list") } };
+		var shell = new Shell { Items = { tabBar } }.OnNavigating(async e =>
+		{
+			handledCount++;
+			if (await answerSource.Task)
+			{
+				e.Cancel();
+			}
+		});
+		_ = new Window(shell);
+
+		// Act
+		var isAcceptedAtOnce = ((IShellItemController)tabBar).ProposeSection(tabBar.Items[1]);
+		var routeBeforeTheAnswer = tabBar.CurrentItem.Route;
+		answerSource.SetResult(isCanceled);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(isAcceptedAtOnce, Is.False);
+			Assert.That(routeBeforeTheAnswer, Is.EqualTo("edit"));
+			Assert.That(tabBar.CurrentItem.Route, Is.EqualTo(expectedRoute));
+			Assert.That(handledCount, Is.EqualTo(1));
+			Assert.That(context.Exceptions, Is.Empty);
+		}
+
+		static Tab CreateTab(string route) => new() { Route = route, Items = { new ShellContent { Route = $"{route}Content", Content = new ContentPage() } } };
+	}
+
 	[Test]
 	public async Task OnNavigating_AsyncHandlerThrows_ExceptionSurfacesAndShellNavigates()
 	{
