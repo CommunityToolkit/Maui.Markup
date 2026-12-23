@@ -12,11 +12,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AddHandlerInInvokeTitle" xml:space="preserve">
+    <value>Add the async handler with Invoke and +=</value>
+  </data>
   <data name="ChangeBindingContextTypeTitle" xml:space="preserve">
     <value>Change the binding's type to '{0}'</value>
   </data>
   <data name="PassSourceTitle" xml:space="preserve">
     <value>Pass '{0}' as {1}</value>
+  </data>
+  <data name="RemoveAsyncTitle" xml:space="preserve">
+    <value>Remove 'async'</value>
   </data>
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
