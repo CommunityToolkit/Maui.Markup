@@ -63,7 +63,7 @@ For further details on the possible options for the `Size` method refer to the [
 
 ### In-depth example
 
-This example creates a `Grid` object, with child `Label` and `Entry` objects. The `Label` displays text, and the `Entry` data binds to the `RegistrationCode` property of the viewmodel. Each child view is set to appear in a specific row in the `Grid`, and the `Entry` spans all the columns in the `Grid`. In addition, the height of the `Entry` is set, along with its keyboard, colors, the font size of its text, and its `Margin`. 
+This example creates a `Grid` object, with child `Label` and `Entry` objects. The `Label` displays text, and the `Entry` data binds to the `RegistrationCode` property of the viewmodel. Each child view is set to appear in a specific row and column of the `Grid`. In addition, the height of the `Entry` is set, along with its keyboard, colors, the font size of its text, and its `Margin`. 
 
 C# Markup extensions also allow developers to define names for Columns and Rows (e.g. `Column.Input`) using an `enum`.
 
@@ -76,34 +76,26 @@ class SampleContentPage : ContentPage
 {
     public SampleContentPage()
     {
-        Content = new Grid
-        {
-            RowDefinitions = Rows.Define(
-                (Row.TextEntry, 36)),
-
-            ColumnDefinitions = Columns.Define(
+        Content = new Grid()
+            .RowDefinitions(
+                (Row.TextEntry, Auto))
+            .ColumnDefinitions(
                 (Column.Description, Star),
-                (Column.Input, Stars(2))),
-
-            Children =
-            {
+                (Column.Input, Stars(2)))
+            .Children(
                 new Label()
                     .Text("Code:")
                     .Row(Row.TextEntry).Column(Column.Description),
 
-                new Entry
-                {
-                    Keyboard = Keyboard.Numeric,
-                    BackgroundColor = Colors.AliceBlue,
-                }.Row(Row.TextEntry).Column(Column.Input)
-                 .FontSize(15)
-                 .Placeholder("Enter number")
-                 .TextColor(Colors.Black)
-                 .Height(44)
-                 .Margin(5, 5)
-                 .Bind(Entry.TextProperty, static (ViewModel vm) vm => vm.RegistrationCode)
-            }
-        };
+                new Entry { Keyboard = Keyboard.Numeric }
+                    .Row(Row.TextEntry).Column(Column.Input)
+                    .BackgroundColor(Colors.AliceBlue)
+                    .FontSize(15)
+                    .Placeholder("Enter number")
+                    .TextColor(Colors.Black)
+                    .Height(44)
+                    .Margin(5, 5)
+                    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode));
     }
 
     enum Row { TextEntry }
