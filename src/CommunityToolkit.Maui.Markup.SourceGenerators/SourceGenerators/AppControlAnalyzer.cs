@@ -66,6 +66,46 @@ sealed partial class AppControlAnalyzer
 		return new(analyzer.GetContributions(), analyzer.GetRegistrations(), analyzer.GetDiagnostics());
 	}
 
+	// Whether generated code can write the type's name: it must be closed, and visible from another file of this assembly
+	public static bool CanBeNamed(ITypeSymbol type, Compilation compilation) => type switch
+	{
+		IArrayTypeSymbol array => CanBeNamed(array.ElementType, compilation),
+		IDynamicTypeSymbol => true,
+		INamedTypeSymbol { TypeKind: not TypeKind.Error, IsUnboundGenericType: false, IsFileLocal: false } namedType =>
+			namedType.TypeArguments.All(typeArgument => CanBeNamed(typeArgument, compilation))
+			&& (namedType.ContainingType is null || CanBeNamed(namedType.ContainingType, compilation))
+			&& compilation.IsSymbolAccessibleWithin(namedType, compilation.Assembly),
+		_ => false
+	};
+
+	public static string GetIdentifier(INamedTypeSymbol type)
+	{
+		var fullName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted));
+		var identifier = new StringBuilder();
+
+		foreach (var character in fullName)
+		{
+			if (character is '.' or '+')
+			{
+				identifier.Append('_');
+			}
+			else if (character is '_')
+			{
+				identifier.Append("__");
+			}
+			else if (SyntaxFacts.IsIdentifierPartCharacter(character))
+			{
+				identifier.Append(character);
+			}
+			else
+			{
+				identifier.Append("_x").Append(((int)character).ToString("X4", CultureInfo.InvariantCulture)).Append('_');
+			}
+		}
+
+		return identifier.ToString();
+	}
+
 	static bool ContainsError(ITypeSymbol type) => type is { TypeKind: TypeKind.Error } || (type is INamedTypeSymbol namedType && namedType.TypeArguments.Any(ContainsError));
 
 	static bool IsOpenGeneric(INamedTypeSymbol type) =>
@@ -94,18 +134,6 @@ sealed partial class AppControlAnalyzer
 	}
 
 	static bool IsMauiOrObject(INamedTypeSymbol type) => type.ContainingAssembly?.Name is mauiControlsAssemblyName || type.SpecialType is SpecialType.System_Object;
-
-	// Whether generated code can write the type's name: it must be closed, and visible from another file of this assembly
-	public static bool CanBeNamed(ITypeSymbol type, Compilation compilation) => type switch
-	{
-		IArrayTypeSymbol array => CanBeNamed(array.ElementType, compilation),
-		IDynamicTypeSymbol => true,
-		INamedTypeSymbol { TypeKind: not TypeKind.Error, IsUnboundGenericType: false, IsFileLocal: false } namedType =>
-			namedType.TypeArguments.All(typeArgument => CanBeNamed(typeArgument, compilation))
-			&& (namedType.ContainingType is null || CanBeNamed(namedType.ContainingType, compilation))
-			&& compilation.IsSymbolAccessibleWithin(namedType, compilation.Assembly),
-		_ => false
-	};
 
 	static ITypeSymbol RemoveNullableAnnotations(ITypeSymbol type, Compilation compilation)
 	{
@@ -258,34 +286,6 @@ sealed partial class AppControlAnalyzer
 
 	// The full name, so that two controls with the same simple name don't share a class
 	static string GetClassName(INamedTypeSymbol type) => GetIdentifier(type) + "_MarkupExtensions";
-
-	public static string GetIdentifier(INamedTypeSymbol type)
-	{
-		var fullName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted));
-		var identifier = new StringBuilder();
-
-		foreach (var character in fullName)
-		{
-			if (character is '.' or '+')
-			{
-				identifier.Append('_');
-			}
-			else if (character is '_')
-			{
-				identifier.Append("__");
-			}
-			else if (SyntaxFacts.IsIdentifierPartCharacter(character))
-			{
-				identifier.Append(character);
-			}
-			else
-			{
-				identifier.Append("_x").Append(((int)character).ToString("X4", CultureInfo.InvariantCulture)).Append('_');
-			}
-		}
-
-		return identifier.ToString();
-	}
 
 	// A UI library that opts in the same type and grants InternalsVisibleTo already provides the class
 	bool IsProvidedByAnotherAssembly(string className) => compilation.GetTypesByMetadataName("CommunityToolkit.Maui.Markup." + className)

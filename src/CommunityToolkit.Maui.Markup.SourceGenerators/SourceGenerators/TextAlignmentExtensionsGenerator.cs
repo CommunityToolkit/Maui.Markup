@@ -140,6 +140,8 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 	// ITextAlignment has only getters, so a control can leave out the setter or implement the interface explicitly
 	static bool CanSetAlignment(INamedTypeSymbol control, string propertyName, INamedTypeSymbol textAlignmentInterface, Compilation compilation)
 	{
+		var alignment = (IPropertySymbol)textAlignmentInterface.GetMembers(propertyName)[0];
+
 		for (var type = control; type is not null; type = type.BaseType)
 		{
 			// An override can leave out the setter that it inherits
@@ -147,12 +149,12 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 			{
 				return member is IPropertySymbol { SetMethod: IMethodSymbol { IsInitOnly: false } setMethod } property
 					&& compilation.IsSymbolAccessibleWithin(setMethod, compilation.Assembly)
-					&& property.Type.ToDisplayString() is "Microsoft.Maui.TextAlignment";
+					&& compilation.HasImplicitConversion(alignment.Type, property.Type);
 			}
 		}
 
 		// Without any implementation, another generator writes the property, for example from an [AutoBindable] field
-		return control.FindImplementationForInterfaceMember(textAlignmentInterface.GetMembers(propertyName)[0]) is null;
+		return control.FindImplementationForInterfaceMember(alignment) is null;
 	}
 
 	static IEnumerable<AppTextAlignmentModel> GiveEachControlItsOwnName(ImmutableArray<AppTextAlignmentModel?> controls) => controls
