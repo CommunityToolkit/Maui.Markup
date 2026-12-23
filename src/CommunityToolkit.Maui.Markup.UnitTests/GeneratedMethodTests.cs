@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(124));
+			Assert.That(methods, Has.Count.EqualTo(126));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
-			// 47 rows, 4 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(52));
+			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(54));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -68,6 +68,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackBaseExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackLayoutExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(FlexLayoutExtensions)), Is.EqualTo(5));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(GridExtensions)), Is.EqualTo(2));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ScrollViewExtensions)), Is.EqualTo(5));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
@@ -262,6 +263,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(Layout) or nameof(StackBase) => new DerivedVerticalStackLayout(),
 			nameof(StackLayout) => new DerivedStackLayout(),
 			nameof(FlexLayout) => new DerivedFlexLayout(),
+			nameof(Grid) => new DerivedGrid(),
 			nameof(ScrollView) => new DerivedScrollView(),
 			nameof(ContentView) => new DerivedContentView(),
 			nameof(ContentPage) => new DerivedContentPage(),
@@ -317,6 +319,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedStackLayout : StackLayout;
 
 	sealed class DerivedFlexLayout : FlexLayout;
+
+	sealed class DerivedGrid : Grid;
 
 	sealed class DerivedScrollView : ScrollView;
 

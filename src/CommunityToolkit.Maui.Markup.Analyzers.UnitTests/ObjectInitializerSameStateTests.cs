@@ -30,6 +30,10 @@ public class ObjectInitializerSameStateTests
 	[
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
+		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid, TColumn>(TGrid, params System.ReadOnlySpan<(TColumn Name, Microsoft.Maui.GridLength Width)>)",
+		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
+		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
 	];
@@ -83,7 +87,7 @@ public class ObjectInitializerSameStateTests
 			{
 				// Without these, a change that stopped the fix from converting anything would pass.
 				Assert.That(convertedRows, Has.Count.GreaterThan(1000));
-				Assert.That(convertedRows.Select(static entry => entry.Row.Name), Is.SupersetOf(new[] { "Microsoft.Maui.Controls.Label.Text", "Microsoft.Maui.Controls.Grid.Children{}", "Microsoft.Maui.Controls.Label.FormattedText{}", "Microsoft.Maui.Controls.SwipeItem.TextColor", "Microsoft.Maui.Controls.Label.FontAttributes=FontAttributes.Bold" }));
+				Assert.That(convertedRows.Select(static entry => entry.Row.Name), Is.SupersetOf(new[] { "Microsoft.Maui.Controls.Label.Text", "Microsoft.Maui.Controls.Grid.Children{}", "Microsoft.Maui.Controls.Grid.RowDefinitions{}", "Microsoft.Maui.Controls.Grid.ColumnDefinitions{}", "Microsoft.Maui.Controls.Label.FormattedText{}", "Microsoft.Maui.Controls.SwipeItem.TextColor", "Microsoft.Maui.Controls.Label.FontAttributes=FontAttributes.Bold" }));
 				Assert.That(unusedSetters, Is.EquivalentTo(settersThatTheFixNeverWrites));
 				Assert.That(differences, Is.Empty);
 			});
@@ -164,6 +168,12 @@ public class ObjectInitializerSameStateTests
 			foreach (var (property, _, element) in lists.Where(list => properties.Exists(candidate => IsList(candidate, list.Property, list.ElementType))))
 			{
 				AddRow($"{property}{{}}", $"{property} = {{ {element}, {element} }}");
+			}
+
+			if (control.Name is "Grid")
+			{
+				AddRow("RowDefinitions{}", "RowDefinitions = { new RowDefinition(5), new RowDefinition() }");
+				AddRow("ColumnDefinitions{}", "ColumnDefinitions = { new ColumnDefinition(5), new ColumnDefinition() }");
 			}
 		}
 
@@ -311,12 +321,16 @@ public class ObjectInitializerSameStateTests
 	}
 
 	// Each side creates its own objects, so only their types and counts can match.
-	static bool AreAlike(object? expected, object? actual)
-		=> Equals(expected, actual)
+	static bool AreAlike(object? expected, object? actual) => (expected, actual) switch
+	{
+		(RowDefinitionCollection expectedRows, RowDefinitionCollection actualRows) => expectedRows.Select(static row => row.Height).SequenceEqual(actualRows.Select(static row => row.Height)),
+		(ColumnDefinitionCollection expectedColumns, ColumnDefinitionCollection actualColumns) => expectedColumns.Select(static column => column.Width).SequenceEqual(actualColumns.Select(static column => column.Width)),
+		_ => Equals(expected, actual)
 			|| (expected is FormattedString expectedText && actual is FormattedString actualText && GetSpanValues(expectedText).SequenceEqual(GetSpanValues(actualText)))
 			|| (expected is not null && actual is not null && expected.GetType() == actual.GetType()
 				&& (expected is (BindableObject and not FormattedString) or ResourceDictionary or Delegate
-					|| (!expected.GetType().IsValueType && expected is not string && (expected is not ICollection collection || collection.Count == ((ICollection)actual).Count))));
+					|| (!expected.GetType().IsValueType && expected is not string && (expected is not ICollection collection || collection.Count == ((ICollection)actual).Count))))
+	};
 
 	static IEnumerable<(string, double)> GetSpanValues(FormattedString text) => text.Spans.Select(static span => (span.Text, span.FontSize));
 

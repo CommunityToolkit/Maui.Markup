@@ -25,11 +25,11 @@ static class ObjectInitializerVerifier
 		""";
 
 	/// <summary>Verifies the fix with both line endings, one result at a time and with Fix All in a document, a project and a solution.</summary>
-	public static async Task VerifyFixAsync(string before, string after)
+	public static async Task VerifyFixAsync(string before, string after, Func<string, string>? editSource = null)
 	{
 		foreach (var lineEnding in new[] { "\n", "\r\n" })
 		{
-			var test = CreateTest(before.ReplaceLineEndings(lineEnding), after.ReplaceLineEndings(lineEnding), lineEnding);
+			var test = CreateTest(before.ReplaceLineEndings(lineEnding), after.ReplaceLineEndings(lineEnding), lineEnding, editSource);
 			test.NumberOfFixAllIterations = 1;
 
 			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
@@ -51,9 +51,10 @@ static class ObjectInitializerVerifier
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
-	static CSharpCodeFixVerifier<ObjectInitializerAnalyzer, ObjectInitializerCodeFixProvider>.Test CreateTest(string before, string after, string lineEnding)
+	static CSharpCodeFixVerifier<ObjectInitializerAnalyzer, ObjectInitializerCodeFixProvider>.Test CreateTest(string before, string after, string lineEnding, Func<string, string>? editSource)
 	{
 		var header = usings.ReplaceLineEndings(lineEnding);
+		header = editSource?.Invoke(header) ?? header;
 
 		return new()
 		{

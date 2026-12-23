@@ -142,6 +142,22 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// `recorder.Start()` would raise the event or call the delegate instead of setting the property.
+	[TestCase("event EventHandler? Start;")]
+	[TestCase("Action? Start { get; set; }")]
+	[TestCase("Func<int>? Start;")]
+	public async Task Analyze_EventOrDelegateHasSameName_ReportsNothing(string member)
+	{
+		// Arrange
+		var code = $$"""
+			class Recorder : GraphicsView { public {{member}} }
+			class V { object A() => new Recorder { HorizontalOptions = LayoutOptions.Start }; }
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
+
 	[Test]
 	public async Task Analyze_AppConstantNamedLikeMauis_ReportsNothing()
 	{
@@ -259,10 +275,11 @@ public class ObjectInitializerNoDiagnosticTests
 			class V
 			{
 				object A() => new Label { Shadow = { Radius = 5 } };
-				object B() => new Grid { ColumnDefinitions = { new ColumnDefinition() } };
+				object B() => new FormGrid { ColumnDefinitions = { new ColumnDefinition() } };
 				object C(View v) => new Grid { { v, 1, 2 } };
 				object D(View[] views) => new Grid { views };
 			}
+			class FormGrid : Grid;
 			static class Extensions { public static void Add(this Grid grid, View[] views) { } }
 			""";
 

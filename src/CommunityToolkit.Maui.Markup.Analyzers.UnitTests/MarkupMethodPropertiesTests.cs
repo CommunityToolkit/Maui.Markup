@@ -208,13 +208,16 @@ public class MarkupMethodPropertiesTests
 	// No control's own SafeAreaEdges is SoftInput.
 	static object CreateValue(Type type) => (Nullable.GetUnderlyingType(type) ?? type) switch
 	{
-		var valueType when valueType == typeof(string) || valueType == typeof(object) => "text",
+		// Also a number, so that Grid.RowDefinitions and Grid.ColumnDefinitions can read it
+		var valueType when valueType == typeof(string) || valueType == typeof(object) => "7",
 		var valueType when valueType == typeof(Thickness) => new Thickness(7),
 		var valueType when valueType == typeof(double) => 0.5,
 		var valueType when valueType == typeof(SafeAreaRegions) => SafeAreaRegions.SoftInput,
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
+		var valueType when valueType == typeof(RowDefinitionCollection) => new RowDefinitionCollection(),
+		var valueType when valueType == typeof(ColumnDefinitionCollection) => new ColumnDefinitionCollection(),
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
 		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),

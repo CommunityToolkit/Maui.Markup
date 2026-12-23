@@ -40,7 +40,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
 				})
 				.TextCenter()
-				.SemanticDescription(topNewsStoriesToFetchLabel.Text)
+				.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
 				.Bind(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch, static (vm, text) => vm.NumberOfTopStoriesToFetch = text),
 
 				new Label()
