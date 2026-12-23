@@ -22,6 +22,7 @@ class StoryDataTemplate() : DataTemplate(CreateGrid)
 				.Font(size: 16).AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 				.Top().Padding(10, 0)
 				.Bind(Label.TextProperty, static (StoryModel m) => m.Title, mode: BindingMode.OneTime)
+				.Bind(ToolTipProperties.TextProperty, static (StoryModel m) => m, mode: BindingMode.OneTime, convert: static (StoryModel? story) => $"{story?.Title}{Environment.NewLine}{story?.Url}")
 				.SemanticHint("The title of the news article."),
 
 			new Label().Row(Row.Description)

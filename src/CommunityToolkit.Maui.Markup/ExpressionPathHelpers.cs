@@ -55,8 +55,23 @@ static class ExpressionPathHelpers
 			// A getter rooted in a captured variable or a static member doesn't read the binding context, so it has no handlers and no member to write back to.
 			ConstantExpression when members.Count > 0 => null,
 			null when members.Count > 0 => null,
+			// An identity getter returns the binding context itself, which MAUI already watches, so it has no handlers either.
+			ParameterExpression => null,
 			_ => throw CreateInvalidGetterException()
 		};
+	}
+
+	public static void ThrowIfIdentityGetterWritesBack<TBindingContext, TSource>(Expression<Func<TBindingContext, TSource>>? getter, Action<TBindingContext, TSource?>? setter, BindingMode mode)
+	{
+		if (getter is null || UnwrapConvertExpression(getter.Body) is not ParameterExpression)
+		{
+			return;
+		}
+
+		if (setter is not null || mode is BindingMode.TwoWay or BindingMode.OneWayToSource)
+		{
+			throw new InvalidOperationException("Invalid getter. A `getter` that returns the binding context itself has no member to write back to. Remove the setter and use a binding mode that only reads, such as `BindingMode.OneWay`");
+		}
 	}
 
 	// An expression getter can't use ?., so without this check a null owner throws a NullReferenceException that MAUI catches on every apply.

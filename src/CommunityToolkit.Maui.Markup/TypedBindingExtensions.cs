@@ -206,6 +206,8 @@ public static partial class TypedBindingExtensions
 		where TBindingContext : class?
 
 	{
+		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(getter, setter, mode);
+
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
 		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(getter, handlers);
@@ -245,6 +247,8 @@ public static partial class TypedBindingExtensions
 		where TBindingContext : class?
 
 	{
+		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(getter, setter, mode);
+
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
 		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(getter, handlers);

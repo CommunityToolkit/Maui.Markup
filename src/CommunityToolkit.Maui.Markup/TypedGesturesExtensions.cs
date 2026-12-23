@@ -50,6 +50,8 @@ public static class TypedGesturesExtensions
 		where TCommandBindingContext : class
 		where TParameterBindingContext : class
 	{
+		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(parameterGetter, parameterSetter, parameterBindingMode);
+
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var parameterGetterFunc = parameterGetter switch
 		{
@@ -175,6 +177,8 @@ public static class TypedGesturesExtensions
 		where TCommandBindingContext : class
 		where TParameterBindingContext : class
 	{
+		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(parameterGetter, parameterSetter, parameterBindingMode);
+
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var parameterGetterFunc = parameterGetter switch
 		{

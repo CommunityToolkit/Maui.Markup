@@ -256,13 +256,29 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	}
 
 	[Test]
-	public void IdentityGetterThrowsInvalidGetterException()
+	public void IdentityGetterReturnsNull()
 	{
+		// Arrange
 		Expression<Func<TestViewModel, TestViewModel>> getter = static vm => vm;
 
-		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
 
-		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
+		// Assert
+		Assert.That(handlers, Is.Null);
+	}
+
+	[Test]
+	public void IdentityGetterWithConversionReturnsNull()
+	{
+		// Arrange
+		Expression<Func<TestViewModel, object>> getter = static vm => (object)vm;
+
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
+
+		// Assert
+		Assert.That(handlers, Is.Null);
 	}
 
 	[Test]
