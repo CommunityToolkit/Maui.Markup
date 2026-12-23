@@ -45,6 +45,23 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// Markup's methods for EntryCell are obsolete, so the fix would add warning MCTM103.
+	[Test]
+	public async Task Analyze_MarkupMethodIsObsolete_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			#pragma warning disable CS0618
+			class V
+			{
+				object A() => new EntryCell { HorizontalTextAlignment = TextAlignment.Center };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
+
 	[Test]
 	public async Task Analyze_MethodReturnsBaseType_ReportsNothing()
 	{

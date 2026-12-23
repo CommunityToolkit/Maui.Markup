@@ -165,8 +165,10 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			.OfType<IMethodSymbol>()
 			.Distinct<IMethodSymbol>(SymbolEqualityComparer.Default)
 			.ToList();
-		return methods.TrueForAll(symbols.IsMarkupFluentMethod) ? methods : [];
+		return methods.TrueForAll(method => symbols.IsMarkupFluentMethod(method) && !IsObsolete(method)) ? methods : [];
 	}
+
+	static bool IsObsolete(IMethodSymbol method) => method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute");
 
 	// An app chooses another type, such as ObservableCollection for an IList, for a reason.
 	bool CreatesPropertyType(ExpressionSyntax value, ITypeSymbol propertyType)
