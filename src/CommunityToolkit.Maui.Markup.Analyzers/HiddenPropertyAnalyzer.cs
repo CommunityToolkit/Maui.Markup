@@ -42,7 +42,7 @@ public sealed class HiddenPropertyAnalyzer : DiagnosticAnalyzer
 		if (!invocation.TargetMethod.IsExtensionMethod
 			|| GetReceiverType(invocation) is not INamedTypeSymbol receiverType
 			|| symbols.IsControlsType(receiverType)
-			|| !(symbols.IsMarkupFluentMethod(invocation.TargetMethod) || symbols.IsGeneratedForApp(invocation.TargetMethod)))
+			|| !symbols.IsMarkupFluentMethod(invocation.TargetMethod))
 		{
 			return;
 		}

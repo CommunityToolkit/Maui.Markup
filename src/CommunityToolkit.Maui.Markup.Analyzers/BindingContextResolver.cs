@@ -130,7 +130,7 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		=> viewFactory.Body is null
 			|| viewFactory.Body.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).OfType<ReturnStatementSyntax>().Count() is 1;
 
-	bool TryGetContextOfCreatedObject(BaseObjectCreationExpressionSyntax creation, FluentChain chain, int? bindingCallIndex, int depth, out ProvenBindingContext context)
+	bool TryGetContextOfCreatedObject(BaseObjectCreationExpressionSyntax creation, FluentChain chain, int? bindingCallIndex, int depth, out ProvenBindingContext context, int? placingCallIndex = null)
 	{
 		context = default;
 		if (depth > maximumParentDepth)
@@ -156,8 +156,8 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			}
 
 			// A BindingContext set in code is never replaced by a parent's, so the binding sees this value when it's created.
-			// For a parent, its children get it while its object initializer runs, before any of its fluent calls.
-			var callsBeforeBinding = bindingCallIndex is int index ? chain.Calls.Take(index) : [];
+			// For a parent, its children get it while its object initializer runs, or in the call that places them.
+			var callsBeforeBinding = (bindingCallIndex ?? placingCallIndex) is int index ? chain.Calls.Take(index) : [];
 			var origin = isParent ? BindingContextOrigin.Inherited : BindingContextOrigin.SetOnObject;
 			return AreCallsSafe(callsBeforeBinding) && TryGetAssignedType(bindingContextAssignment.Right, origin, MarkupSymbols.GetDisplayName(createdType), out context);
 		}
@@ -186,6 +186,11 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			case InitializerExpressionSyntax collectionInitializer when collectionInitializer.IsKind(SyntaxKind.CollectionInitializerExpression):
 				return GetLayoutOfChildrenInitializer(collectionInitializer, expression) is BaseObjectCreationExpressionSyntax layoutCreation
 					&& TryGetContextOfCreatedObject(layoutCreation, FluentChain.FromRoot(layoutCreation), null, depth, out context);
+
+			case ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax placingCall } when IsPlacingCall(placingCall):
+				var parentChain = FluentChain.FromCall(placingCall);
+				return parentChain.Root is BaseObjectCreationExpressionSyntax parentOfChain
+					&& TryGetContextOfCreatedObject(parentOfChain, parentChain, null, depth, out context, parentChain.IndexOf(placingCall));
 
 			case AssignmentExpressionSyntax { Parent: ExpressionStatementSyntax statement } assignment
 				when assignment.Right == expression && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
@@ -923,8 +928,31 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 			AssignmentExpressionSyntax assignment => assignment.Right == expression && IsChildContentProperty(assignment.Left) && (IsObjectInitializerMember(assignment) || (assignment.Parent is ExpressionStatementSyntax && IsThisMember(assignment.Left))),
 			InitializerExpressionSyntax initializer => initializer.IsKind(SyntaxKind.CollectionInitializerExpression),
 			LambdaExpressionSyntax lambda => lambda.ExpressionBody == expression,
+			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => IsPlacingCall(call),
 			_ => false
 		};
+
+	/// <summary>Whether the call places its arguments in the object, as <c>Content = ...</c> and <c>Children = { ... }</c> do.</summary>
+	bool IsPlacingCall(InvocationExpressionSyntax call)
+	{
+		if (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol { Name: "Content" or "Children" } method
+			|| !symbols.IsMarkupFluentMethod(method))
+		{
+			return false;
+		}
+
+		// ContentPresenter has a Content method too, but an assignment to its Content isn't followed either.
+		var receiverType = (method.ReducedFrom ?? method).Parameters[0].Type;
+		for (var type = receiverType is ITypeParameterSymbol typeParameter ? typeParameter.ConstraintTypes.FirstOrDefault() : receiverType; type is not null; type = type.BaseType)
+		{
+			if (type.GetMembers(method.Name).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol property)
+			{
+				return symbols.IsChildContentProperty(property) || symbols.IsLayoutChildrenProperty(property);
+			}
+		}
+
+		return false;
+	}
 
 	bool AreCallsSafe(IEnumerable<InvocationExpressionSyntax> calls) => calls.All(IsSafeCall);
 
@@ -933,7 +961,8 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 	{
 		if (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol method
 			|| !symbols.IsMarkupFluentMethod(method)
-			|| call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier => identifier.Identifier.ValueText is "BindingContextProperty" && symbols.IsBindingContextProperty(semanticModel.GetSymbolInfo(identifier, cancellationToken).Symbol)))
+			// Nothing in the views that a call places can set this object's BindingContext, and searching them for every binding is slow.
+			|| (!IsPlacingCall(call) && NamesBindingContextPropertyOfItsObject(call)))
 		{
 			return false;
 		}
@@ -941,6 +970,15 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 		return !symbols.IsMarkupMethod(method, symbols.ObjectExtensions, "Invoke")
 			|| (call.ArgumentList.Arguments is [{ Expression: LambdaExpressionSyntax action }] && IsHarmlessAction(action));
 	}
+
+	// The arguments of `.ItemTemplate(...)` or `.Behaviors(...)` can hold other objects. A Markup call in there, such as `new Border().Bind(BindableObject.BindingContextProperty, ...)`, sets the context of its own object.
+	bool NamesBindingContextPropertyOfItsObject(InvocationExpressionSyntax call)
+		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier => identifier.Identifier.ValueText is "BindingContextProperty"
+			&& symbols.IsBindingContextProperty(semanticModel.GetSymbolInfo(identifier, cancellationToken).Symbol)
+			&& !identifier.Ancestors().TakeWhile(ancestor => ancestor != call).OfType<InvocationExpressionSyntax>().Any(IsMarkupFluentCall));
+
+	bool IsMarkupFluentCall(InvocationExpressionSyntax call)
+		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && symbols.IsMarkupFluentMethod(method);
 
 	bool IsAssignCall(InvocationExpressionSyntax call)
 		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && symbols.IsMarkupMethod(method, symbols.ObjectExtensions, "Assign");

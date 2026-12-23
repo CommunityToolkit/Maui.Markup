@@ -137,7 +137,8 @@ sealed class MarkupSymbols
 			&& containingType.IsStatic
 			&& IsInMarkupNamespace(containingType.ContainingNamespace)
 			&& (SymbolEqualityComparer.Default.Equals(containingType.ContainingAssembly, MarkupAssembly)
-				|| containingType.Name.StartsWith("TextAlignmentExtensions_", StringComparison.Ordinal));
+				|| containingType.Name.StartsWith("TextAlignmentExtensions_", StringComparison.Ordinal)
+				|| IsGeneratedForApp(method));
 
 	// [GenerateMarkupExtensions] adds a method for each property of an opted-in control to the app's own assembly
 	public bool IsGeneratedForApp(IMethodSymbol method)
