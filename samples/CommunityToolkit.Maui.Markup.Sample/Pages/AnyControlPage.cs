@@ -12,15 +12,13 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 {
 	public AnyControlPage(AnyControlViewModel anyControlViewModel) : base(anyControlViewModel, "Any Control")
 	{
-		Content = new VerticalStackLayout
-		{
-			Spacing = 16,
-			Children =
-			{
+		Content = new VerticalStackLayout()
+			.Spacing(16)
+			.Children(
 				new Expander()
 					.IsExpanded(true)
 					.Header(new Label().Text("Order Details").Bold())
-					// Expander hides ContentView.Content with `new`, so it gets no Content() method
+					// Expander hides ContentView.Content with `new`, so Markup's Content() would set the hidden property
 					.Set(Expander.ContentProperty, new Label().Text("Two items")),
 
 				new PriceTag()
@@ -33,8 +31,7 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 				new AvatarView()
 					.Text("AB")
 					.TextColor(Colors.White)
-					.BackgroundColor(Colors.DarkSlateBlue)
-			}
-		}.Padding(16);
+					.BackgroundColor(Colors.DarkSlateBlue))
+			.Padding(16);
 	}
 }

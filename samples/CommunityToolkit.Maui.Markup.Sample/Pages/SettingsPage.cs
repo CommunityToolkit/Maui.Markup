@@ -6,10 +6,8 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 {
 	public SettingsPage(SettingsViewModel settingsViewModel) : base(settingsViewModel, "Settings")
 	{
-		Content = new AbsoluteLayout
-		{
-			Children =
-			{
+		this.Content(new AbsoluteLayout()
+			.Children(
 				new Image().Source("dotnet_bot.png").Opacity(0.25).IsOpaque(false).Aspect(Aspect.AspectFit)
 					.ClearLayoutFlags()
 					.LayoutFlags(AbsoluteLayoutFlags.SizeProportional | AbsoluteLayoutFlags.PositionProportional)
@@ -26,9 +24,9 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.Assign(out Label topNewsStoriesToFetchLabel),
 
 				new Entry
-					{
-						Keyboard = Keyboard.Numeric
-					}
+				{
+					Keyboard = Keyboard.Numeric
+				}
 					.BackgroundColor(Colors.White)
 					.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
@@ -64,8 +62,6 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 135, 1, 40)
 					.TextCenter()
-					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
-			}
-		};
+					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)));
 	}
 }

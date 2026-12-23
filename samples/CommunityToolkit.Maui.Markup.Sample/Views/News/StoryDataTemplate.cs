@@ -6,17 +6,16 @@ class StoryDataTemplate() : DataTemplate(CreateGrid)
 {
 	enum Row { Title, Description, BottomPadding }
 
-	static Grid CreateGrid() => new()
+	static Grid CreateGrid() => new Grid
 	{
 		RowSpacing = 1,
 
 		RowDefinitions = Rows.Define(
 			(Row.Title, 20),
 			(Row.Description, 20),
-			(Row.BottomPadding, 1)),
-
-		Children =
-		{
+			(Row.BottomPadding, 1))
+	}
+		.Children(
 			new Label { LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 }
 				.Row(Row.Title)
 				.Font(size: 16).AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
@@ -29,7 +28,5 @@ class StoryDataTemplate() : DataTemplate(CreateGrid)
 				.Paddings(10, 0, 10, 5)
 				// StoryModel.ToString() returns the description
 				.Bind(Label.TextProperty, static (StoryModel story) => story, mode: BindingMode.OneTime)
-				.SemanticHint("The description of the news article.")
-		}
-	};
+				.SemanticHint("The description of the news article."));
 }

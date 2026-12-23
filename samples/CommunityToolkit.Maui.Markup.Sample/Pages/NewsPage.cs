@@ -16,22 +16,17 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSettingsPage) }.Text("Settings"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage) }.Text("Any Control"));
 
-		Content = new RefreshView
-		{
-			Content = new CollectionView
-			{
-				SelectionMode = SelectionMode.Single,
-
-			}.BackgroundColor(Colors.Transparent)
-			 .ItemTemplate(new StoryDataTemplate())
-			 .Invoke(collectionView => collectionView.SelectionChanged += HandleSelectionChanged)
-			 .Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
-			 .AutomationId("NewsCollectionView")
-
-		}.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
-		 .BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
-		 .AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
-		 .Assign(out refreshView);
+		this.Content(new RefreshView()
+			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
+				.BackgroundColor(Colors.Transparent)
+				.ItemTemplate(new StoryDataTemplate())
+				.Invoke(collectionView => collectionView.SelectionChanged += HandleSelectionChanged)
+				.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
+				.AutomationId("NewsCollectionView"))
+			.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
+			.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
+			.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
+			.Assign(out refreshView));
 	}
 
 	protected override void OnAppearing()
