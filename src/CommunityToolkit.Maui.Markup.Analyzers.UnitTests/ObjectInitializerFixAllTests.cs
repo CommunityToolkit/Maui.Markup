@@ -165,9 +165,9 @@ public class ObjectInitializerFixAllTests
 		});
 	}
 
-	// Box<T>'s generated methods have the type parameter T too, and a call can't infer it: `new Box<int>().TextCenterHorizontal()` doesn't compile.
+	// `new IntBox().TextCenterHorizontal()` returns `Box<int>`, so converting it could break the code around it.
 	[Test]
-	public async Task FixAll_GenericAppControlAlignsText_ConvertsOnlyOtherControls()
+	public async Task FixAll_GenericAppControlAlignsText_ConvertsAllButTheDerivedControl()
 	{
 		// Arrange
 		const string code = """
@@ -203,7 +203,7 @@ public class ObjectInitializerFixAllTests
 		var fixedCode = fixedCompilation?.SyntaxTrees.First().ToString();
 		Assert.Multiple(() =>
 		{
-			Assert.That(fixedCode, Does.Contain("public View A() => new Box<int> { HorizontalTextAlignment = TextAlignment.Center };"));
+			Assert.That(fixedCode, Does.Contain("public View A() => new Box<int>().TextCenterHorizontal();"));
 			Assert.That(fixedCode, Does.Contain("public View B() => new Label().TextCenterHorizontal();"));
 			Assert.That(fixedCode, Does.Contain("public View C() => new IntBox { HorizontalTextAlignment = TextAlignment.Center };"));
 			Assert.That(fixedCompilation?.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);

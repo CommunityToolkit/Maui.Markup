@@ -138,7 +138,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		};
 	}
 
-	// The text alignment methods of an app's generic control have its type parameters too, and a call can't infer them: `new Box<int>().TextStart()` doesn't compile.
+	// An app's `Box<T>` also has `TextStart<TAssignable, T>`, which `new Box<int>().TextStart()` can't call: nothing tells the compiler what T is.
 	static bool HasAllTypeArguments(IMethodSymbol method) => method.TypeArguments.All(static argument => argument is not ITypeParameterSymbol);
 
 	bool HasValueMethod(INamedTypeSymbol createdType, IPropertySymbol property, string methodName, ExpressionSyntax value)
