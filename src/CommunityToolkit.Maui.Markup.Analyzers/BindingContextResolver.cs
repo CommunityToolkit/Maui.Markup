@@ -934,25 +934,11 @@ sealed class BindingContextResolver(SemanticModel semanticModel, MarkupSymbols s
 
 	/// <summary>Whether the call places its arguments in the object, as <c>Content = ...</c> and <c>Children = { ... }</c> do.</summary>
 	bool IsPlacingCall(InvocationExpressionSyntax call)
-	{
-		if (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol { Name: "Content" or "Children" } method
-			|| !symbols.IsMarkupFluentMethod(method))
-		{
-			return false;
-		}
-
-		// ContentPresenter has a Content method too, but an assignment to its Content isn't followed either.
-		var receiverType = (method.ReducedFrom ?? method).Parameters[0].Type;
-		for (var type = receiverType is ITypeParameterSymbol typeParameter ? typeParameter.ConstraintTypes.FirstOrDefault() : receiverType; type is not null; type = type.BaseType)
-		{
-			if (type.GetMembers(method.Name).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol property)
-			{
-				return symbols.IsChildContentProperty(property) || symbols.IsLayoutChildrenProperty(property);
-			}
-		}
-
-		return false;
-	}
+		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol { Name: "Content" or "Children" } method
+			&& symbols.IsMarkupFluentMethod(method)
+			&& MarkupMethodProperties.FindSetProperties(method, symbols.BindableObject, symbols) is [IPropertySymbol property]
+			// ContentPresenter has a Content method too, but an assignment to its Content isn't followed either.
+			&& (symbols.IsChildContentProperty(property) || symbols.IsLayoutChildrenProperty(property));
 
 	bool AreCallsSafe(IEnumerable<InvocationExpressionSyntax> calls) => calls.All(IsSafeCall);
 
