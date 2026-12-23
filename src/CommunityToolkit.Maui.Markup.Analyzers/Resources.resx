@@ -13,10 +13,10 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AsyncEventHandlerDescription" xml:space="preserve">
-    <value>A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup's methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn't async. A handler that sets everything before its first await can be added to the event itself, with Invoke and +=.</value>
+    <value>A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup's methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn't async. A handler that sets nothing after its first await can be added to the event itself, with Invoke and +=.</value>
   </data>
   <data name="AsyncEventHandlerMessageFormat" xml:space="preserve">
-    <value>Pass {0} a handler that isn't async. .NET MAUI uses what a '{1}' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets everything before that, use '.Invoke({2} =&gt; {2}.{3} += ...)' instead.</value>
+    <value>Pass {0} a handler that isn't async. .NET MAUI uses what a '{1}' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets nothing after that, use '.Invoke({2} =&gt; {2}.{3} += ...)' instead.</value>
   </data>
   <data name="AsyncEventHandlerTitle" xml:space="preserve">
     <value>Async handler for an event that doesn't wait for it</value>

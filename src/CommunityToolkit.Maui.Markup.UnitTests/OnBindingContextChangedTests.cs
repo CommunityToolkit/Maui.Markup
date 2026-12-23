@@ -29,17 +29,28 @@ class OnBindingContextChangedTests : BaseMarkupTestFixture
 	public void OnBindingContextChanged_NullOrOtherContext_DoesNotRunTheTypedHandler()
 	{
 		// Arrange
-		var titles = new List<string>();
+		var story = new Story("Story");
+		var stories = new List<Story>();
+		var asyncStories = new List<Story>();
 		var label = new Label { BindingContext = new Story("Set before the call") }
-			.OnBindingContextChanged((Label _, Story story) => titles.Add(story.Title));
+			.OnBindingContextChanged((Label _, Story newStory) => stories.Add(newStory))
+			.OnBindingContextChanged((Label _, Story newStory) =>
+			{
+				asyncStories.Add(newStory);
+				return Task.CompletedTask;
+			});
 
 		// Act
 		label.BindingContext = null;
 		label.BindingContext = "another type";
-		label.BindingContext = new Story("Story");
+		label.BindingContext = story;
 
 		// Assert
-		Assert.That(titles, Is.EqualTo(new[] { "Story" }));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(stories, Is.EqualTo(new[] { story }));
+			Assert.That(asyncStories, Is.EqualTo(new[] { story }));
+		}
 	}
 
 	[Test]

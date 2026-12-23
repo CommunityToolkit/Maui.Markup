@@ -7,7 +7,11 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 [TestFixture]
 class EventCallErrorTests
 {
+	[TestCase("button.OnClicked(clickedButton => Refresh());", "CS1593", TestName = "One parameter for an event without data")]
+	[TestCase("this.OnAppearing(page => Refresh());", "CS1501", TestName = "One parameter for an event without data, with this")]
 	[TestCase("button.OnClicked(RefreshAsync);", "CS1503", TestName = "Method with an optional parameter")]
+	[TestCase("this.OnAppearing(RefreshAsync);", "CS1501", TestName = "Method with an optional parameter, with this")]
+	[TestCase("EventHandler handleClicked = (_, _) => Refresh(); button.OnClicked(handleClicked);", "CS1503", TestName = "EventHandler variable")]
 	[TestCase("button.OnClicked((object? sender, EventArgs e) => Refresh());", "CS0029", TestName = "Lambda that declares the sender as object")]
 	[TestCase("button.OnClicked((object? sender, EventArgs e) => { Refresh(); });", "CS1643", TestName = "Lambda with a block that declares the sender as object")]
 	[TestCase("new WebView().OnNavigating((object? sender, WebNavigatingEventArgs e) => { Refresh(); });", "CS0311", TestName = "Lambda that declares the sender as object, for an event without async methods")]

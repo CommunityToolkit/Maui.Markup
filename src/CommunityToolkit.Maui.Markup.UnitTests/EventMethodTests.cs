@@ -162,6 +162,34 @@ class EventMethodTests : BaseMarkupTestFixture
 		}
 	}
 
+	// A static method belongs to no object, so the application keeps it
+	[Test]
+	public void OnRequestedThemeChanged_SeveralHandlersOfOnePage_AllRunAfterGarbageCollection()
+	{
+		// Arrange
+		var application = new Application();
+		var page = new ThemedPage();
+		ThemedPage.StaticHandlerTheme = AppTheme.Unspecified;
+		application.OnRequestedThemeChanged(page.UpdateColors)
+			.OnRequestedThemeChanged(page.UpdateTitle)
+			.OnRequestedThemeChanged(ThemedPage.HandleThemeInStaticMethod);
+
+		GC.Collect();
+		GC.WaitForPendingFinalizers();
+		GC.Collect();
+
+		// Act
+		application.UserAppTheme = AppTheme.Dark;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(page.BackgroundColor, Is.EqualTo(Colors.Black));
+			Assert.That(page.Title, Is.EqualTo("Dark"));
+			Assert.That(ThemedPage.StaticHandlerTheme, Is.EqualTo(AppTheme.Dark));
+		}
+	}
+
 	[Test]
 	public void OnNavigating_SetsCancel_MauiCancelsTheNavigation()
 	{
@@ -248,7 +276,13 @@ class EventMethodTests : BaseMarkupTestFixture
 
 	sealed class ThemedPage : ContentPage
 	{
+		public static AppTheme StaticHandlerTheme { get; set; }
+
+		public static void HandleThemeInStaticMethod(AppThemeChangedEventArgs e) => StaticHandlerTheme = e.RequestedTheme;
+
 		public void UpdateColors(AppThemeChangedEventArgs e) => BackgroundColor = e.RequestedTheme is AppTheme.Dark ? Colors.Black : Colors.White;
+
+		public void UpdateTitle(AppThemeChangedEventArgs e) => Title = e.RequestedTheme.ToString();
 	}
 
 	// Each async method shares one of these three shapes, and an app's async void handler would post its exception the same way

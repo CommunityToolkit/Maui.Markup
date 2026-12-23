@@ -6,6 +6,9 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 class ShellExtensionsTests : BaseMarkupTestFixture
 {
+	// A deferral that never completes must fail its test, not stop the whole run
+	static readonly TimeSpan navigationTimeout = TimeSpan.FromSeconds(10);
+
 	[TestCase(true, "//edit")]
 	[TestCase(false, "//list")]
 	public async Task OnNavigating_AsyncHandlerAnswersAfterAwait_ShellWaitsForTheAnswer(bool isCanceled, string expectedLocation)
@@ -24,7 +27,7 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 		var navigationTask = shell.GoToAsync("//list");
 		var locationBeforeTheAnswer = GetLocation(shell);
 		answerSource.SetResult(isCanceled);
-		await navigationTask;
+		await navigationTask.WaitAsync(navigationTimeout);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -53,7 +56,7 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 		var navigationTask = shell.GoToAsync("//list");
 		var locationWhileHandling = GetLocation(shell);
 		handledSource.SetResult();
-		await navigationTask;
+		await navigationTask.WaitAsync(navigationTimeout);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -107,7 +110,7 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 		// Act
 		var navigationTask = shell.GoToAsync("//list");
 		answerSource.SetResult();
-		await navigationTask;
+		await navigationTask.WaitAsync(navigationTimeout);
 
 		// Assert
 		Assert.That(GetLocation(shell), Is.EqualTo("//edit"));
@@ -128,7 +131,7 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 		// Act
 		var navigationTask = shell.GoToAsync("//list");
 		answerSource.SetResult();
-		await navigationTask;
+		await navigationTask.WaitAsync(navigationTimeout);
 
 		// Assert
 		using (Assert.EnterMultipleScope())

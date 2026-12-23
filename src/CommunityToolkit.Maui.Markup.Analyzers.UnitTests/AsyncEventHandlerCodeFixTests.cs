@@ -12,6 +12,7 @@ public class AsyncEventHandlerCodeFixTests
 
 	[TestCase("this.webView.OnNavigating({|#0:async|} e => { e.Cancel = true; });", "this.webView.OnNavigating(e => { e.Cancel = true; });")]
 	[TestCase("webView.OnNavigating(static {|#0:async|} (_, e) => e.Cancel = true);", "webView.OnNavigating(static (_, e) => e.Cancel = true);")]
+	[TestCase("Task? save = null; webView.OnNavigating({|#0:async|} () => save = SaveAsync());", "Task? save = null; webView.OnNavigating(() => save = SaveAsync());")]
 	[TestCase("Content = new WebView().OnNavigating({|#0:async|} e => { e.Cancel = true; await SaveAsync(); }).Height(200);", "Content = new WebView().Invoke(webView => webView.Navigating += async (_, e) => { e.Cancel = true; await SaveAsync(); }).Height(200);")]
 	[TestCase("Content = new WebView().OnNavigating({|#0:async|} (e) => { e.Cancel = true; await ConfirmAsync(e.Url); Title = e.Url; });", "Content = new WebView().Invoke(webView => webView.Navigating += async (_, e) => { e.Cancel = true; await ConfirmAsync(e.Url); Title = e.Url; });")]
 	[TestCase("Content = new WebView().OnNavigating({|#0:async|} (view, e) => { e.Cancel = true; await view.EvaluateJavaScriptAsync(e.Url); });", "Content = new WebView().Invoke(view => view.Navigating += async (_, e) => { e.Cancel = true; await view.EvaluateJavaScriptAsync(e.Url); });")]
@@ -23,6 +24,8 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("Content = new WebView().OnNavigating({|#0:RefreshLater|});", "Content = new WebView().Invoke(webView => webView.Navigating += (_, _) => RefreshLater());")]
 	[TestCase("Content = new WebView().OnNavigating({|#0:HandleLocal|}); async void HandleLocal(WebView view, WebNavigatingEventArgs e) { e.Cancel = true; await SaveAsync(); }", "Content = new WebView().Invoke(webView => webView.Navigating += (_, e) => HandleLocal(webView, e)); async void HandleLocal(WebView view, WebNavigatingEventArgs e) { e.Cancel = true; await SaveAsync(); }")]
 	[TestCase("optionalView?.OnNavigating({|#0:async|} e => await SaveAsync());", "optionalView?.Invoke(webView => webView.Navigating += async (_, e) => await SaveAsync());")]
+	[TestCase("Content = new WebView().OnNavigating({|#0:async|} e => { e.Cancel = !Uri.TryCreate(e.Url, UriKind.Absolute, out _); await SaveAsync(); });", "Content = new WebView().Invoke(webView => webView.Navigating += async (sender, e) => { e.Cancel = !Uri.TryCreate(e.Url, UriKind.Absolute, out _); await SaveAsync(); });")]
+	[TestCase("Content = new WebView().OnNavigating({|#0:async|} () => { await SaveAsync(); _ = ConfirmAsync(Title); });", "Content = new WebView().Invoke(webView => webView.Navigating += async (_, _) => { await SaveAsync(); _ = ConfirmAsync(Title); });")]
 	public async Task Fix_HandlerThatSetsItsValueInTime_KeepsWhatItDoes(string call, string fixedCall)
 	{
 		// Act & Assert
@@ -35,6 +38,7 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("webView.OnNavigating({|#0:async|} e => await Dispatcher.DispatchAsync(() => e.Cancel = true));")]
 	[TestCase("webView.OnNavigating(e => {|#0:DecideAsync(e)|});")]
 	[TestCase("webView.OnNavigating({|#0:DecideLate|});")]
+	[TestCase("webView.OnNavigating({|#0:DecideLateForEvent|});")]
 	[TestCase("webView.OnNavigating(() => {|#0:Shell.Current?.GoToAsync(\"//login\")|});")]
 	[TestCase("WebViewExtensions.OnNavigating(webView, {|#0:async|} e => await SaveAsync());")]
 	public async Task Fix_WouldLoseTheValueOrThrow_IsNotOffered(string call)
@@ -43,6 +47,7 @@ public class AsyncEventHandlerCodeFixTests
 		const string members = """
 			async Task DecideAsync(WebNavigatingEventArgs e) => e.Cancel = !await ConfirmAsync(e.Url);
 			async void DecideLate(object? sender, WebNavigatingEventArgs e) => e.Cancel = !await ConfirmAsync(e.Url);
+			async void DecideLateForEvent(WebNavigatingEventArgs @event) => @event.Cancel = !await ConfirmAsync(@event.Url);
 			""";
 
 		// Act & Assert
@@ -70,6 +75,38 @@ public class AsyncEventHandlerCodeFixTests
 		// Act & Assert
 		await test.RunAsync();
 		await VerifyAnalyzerAsync(CreatePage(fixedCall, members));
+	}
+
+	[TestCase("window.OnBackgrounding(() => {|#0:optionalView?.EvaluateJavaScriptAsync(\"save()\") ?? Task.CompletedTask|});", "window.Invoke(window => window.Backgrounding += async (_, _) => await (optionalView?.EvaluateJavaScriptAsync(\"save()\") ?? Task.CompletedTask));")]
+	[TestCase("window.OnBackgrounding(() => {|#0:IsBusy ? Task.CompletedTask : SaveAsync()|});", "window.Invoke(window => window.Backgrounding += async (_, _) => await (IsBusy ? Task.CompletedTask : SaveAsync()));")]
+	[TestCase("window.OnBackgrounding(() => {|#0:Title switch { \"\" => Task.CompletedTask, _ => SaveAsync() }|});", "window.Invoke(window => window.Backgrounding += async (_, _) => await (Title switch { \"\" => Task.CompletedTask, _ => SaveAsync() }));")]
+	public async Task Fix_LambdaThatChoosesATask_AwaitsTheChosenOne(string call, string fixedCall)
+	{
+		// Arrange
+		var expected = Diagnostic().WithLocation(0).WithArguments("OnBackgrounding", "Window.Backgrounding", "window", "Backgrounding");
+		var test = new Test
+		{
+			TestCode = CreatePage(call),
+			FixedCode = CreatePage(fixedCall),
+			// The testing library expects the compiler's error, which the fix also removes, in the fixed code too
+			CompilerDiagnostics = CompilerDiagnostics.None
+		};
+		test.ExpectedDiagnostics.Add(expected);
+
+		// Act & Assert
+		await test.RunAsync();
+		await VerifyAnalyzerAsync(CreatePage(fixedCall));
+	}
+
+	[Test]
+	public async Task Fix_AsyncLambdaWithoutItsAwait_AddsTheAwait()
+	{
+		// Arrange
+		const string call = "webView.OnNavigating({|#0:async|} e => ConfirmAsync(e.Url));";
+		const string fixedCall = "webView.Invoke(webView => webView.Navigating += async (_, e) => await ConfirmAsync(e.Url));";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(call), Diagnostic().WithLocation(0).WithArguments(navigating), CreatePage(fixedCall));
 	}
 
 	[Test]

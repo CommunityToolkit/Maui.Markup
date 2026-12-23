@@ -61,7 +61,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup's methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn't async. A handler that sets everything before its first await can be added to the event itself, with Invoke and +=.
+        ///   Looks up a localized string similar to A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup's methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn't async. A handler that sets nothing after its first await can be added to the event itself, with Invoke and +=.
         /// </summary>
         internal static string AsyncEventHandlerDescription {
             get {
@@ -70,7 +70,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Pass {0} a handler that isn't async. .NET MAUI uses what a '{1}' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets everything before that, use '.Invoke({2} =&gt; {2}.{3} += ...)' instead.
+        ///   Looks up a localized string similar to Pass {0} a handler that isn't async. .NET MAUI uses what a '{1}' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets nothing after that, use '.Invoke({2} =&gt; {2}.{3} += ...)' instead.
         /// </summary>
         internal static string AsyncEventHandlerMessageFormat {
             get {

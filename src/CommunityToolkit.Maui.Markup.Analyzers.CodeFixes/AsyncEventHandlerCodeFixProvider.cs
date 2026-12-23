@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>
-/// Offers one fix for MCTM011: remove <c>async</c> from a handler that awaits nothing, or else add the handler to the event itself.
+/// Offers one fix for MCTM011: remove <c>async</c> from a handler that has nothing to await, or else add the handler to the event itself.
 /// It offers none when the handler could set a value after its first await, because .NET MAUI ignores that value either way.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(AsyncEventHandlerCodeFixProvider)), Shared]
@@ -43,7 +43,9 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 			}
 
 			var handler = FluentChain.StripParentheses(argument.Expression);
-			if (handler is LambdaExpressionSyntax asyncLambda && asyncLambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) && FindFirstAwait(asyncLambda.Body) is null)
+			if (handler is LambdaExpressionSyntax asyncLambda && asyncLambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) && FindFirstAwait(asyncLambda.Body) is null
+				// `async e => SaveAsync()` lacks an await, and without `async` it would still be reported
+				&& AsyncEventHandlerAnalyzer.FindDroppedTask(asyncLambda, semanticModel, context.CancellationToken) is null)
 			{
 				Register(CodeFixResources.RemoveAsyncTitle, RemoveAsyncEquivalenceKey, asyncLambda, RemoveAsync(asyncLambda));
 			}
@@ -87,7 +89,8 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 				};
 				var eventArgsName = parameterNames.LastOrDefault() ?? discard;
 				// `await viewModel?.SaveAsync()` throws when viewModel is null
-				if (lambda.Body is ConditionalAccessExpressionSyntax || CanSetValueTooLate(lambda.Body, eventArgsName, semanticModel))
+				if (lambda.Body is ConditionalAccessExpressionSyntax
+					|| (parameterNames is not ([] or [discard, discard]) && CanSetValueTooLate(lambda.Body, eventArgsName, semanticModel)))
 				{
 					return false;
 				}
@@ -128,14 +131,29 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 	}
 
 	static ParenthesizedLambdaExpressionSyntax CreateHandler(string eventArgsName, CSharpSyntaxNode body)
-		=> ((ParenthesizedLambdaExpressionSyntax)SyntaxFactory.ParseExpression($"async ({discard}, {eventArgsName}) => {discard}")).WithBody(body);
+	{
+		// In `(_, e) => ...`, `_` is a parameter, so `out _` in the body would no longer discard
+		var senderName = eventArgsName is not discard && GetNames(body).Contains(discard) ? GetUnusedName("sender", body) : discard;
+
+		return ((ParenthesizedLambdaExpressionSyntax)SyntaxFactory.ParseExpression($"async ({senderName}, {eventArgsName}) => {discard}")).WithBody(body);
+	}
 
 	static AwaitExpressionSyntax Await(ExpressionSyntax task)
-		=> SyntaxFactory.AwaitExpression(SyntaxFactory.Token(SyntaxKind.AwaitKeyword).WithTrailingTrivia(SyntaxFactory.Space), task.WithoutLeadingTrivia()).WithLeadingTrivia(task.GetLeadingTrivia());
-
-	static string GetUnusedName(string name, ExpressionSyntax handler)
 	{
-		var usedNames = handler.DescendantTokens().Where(static token => token.IsKind(SyntaxKind.IdentifierToken)).Select(static token => token.ValueText).ToImmutableHashSet(StringComparer.Ordinal);
+		// `await viewModel?.SaveAsync() ?? Task.CompletedTask` awaits only the left side
+		var awaited = task is BinaryExpressionSyntax or ConditionalExpressionSyntax or SwitchExpressionSyntax
+			? SyntaxFactory.ParenthesizedExpression(task.WithoutTrivia()).WithTrailingTrivia(task.GetTrailingTrivia())
+			: task.WithoutLeadingTrivia();
+
+		return SyntaxFactory.AwaitExpression(SyntaxFactory.Token(SyntaxKind.AwaitKeyword).WithTrailingTrivia(SyntaxFactory.Space), awaited).WithLeadingTrivia(task.GetLeadingTrivia());
+	}
+
+	static ImmutableHashSet<string> GetNames(SyntaxNode code)
+		=> code.DescendantTokens().Where(static token => token.IsKind(SyntaxKind.IdentifierToken)).Select(static token => token.ValueText).ToImmutableHashSet(StringComparer.Ordinal);
+
+	static string GetUnusedName(string name, SyntaxNode code)
+	{
+		var usedNames = GetNames(code);
 		var unusedName = name;
 		for (var number = 1; usedNames.Contains(unusedName); number++)
 		{
@@ -159,7 +177,8 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 
 		return body.DescendantNodesAndSelf()
 			.OfType<IdentifierNameSyntax>()
-			.Where(identifier => string.Equals(identifier.Identifier.Text, eventArgsName, StringComparison.Ordinal))
+			// A symbol's name has no `@`, a lambda parameter's text can have one
+			.Where(identifier => string.Equals(identifier.Identifier.ValueText, eventArgsName.TrimStart('@'), StringComparison.Ordinal))
 			.Any(eventArgs => !ReadsNumberOrText(eventArgs, semanticModel) && (IsInNestedFunction(eventArgs, body) || GetOutermostExpression(eventArgs).Span.End > waitsFrom));
 	}
 

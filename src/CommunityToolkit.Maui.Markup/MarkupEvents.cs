@@ -10,7 +10,7 @@ using CommunityToolkit.Maui.Markup;
 [assembly: MarkupEvent(typeof(HybridWebView), nameof(HybridWebView.WebViewInitializing), HasAsyncMethods = false,
 	Remarks = "Change the settings in <see cref=\"global::Microsoft.Maui.Controls.WebViewInitializingEventArgs.PlatformArgs\"/> before the handler returns. The handler can't be async, because .NET MAUI creates the web view as soon as it returns.")]
 [assembly: MarkupEvent(typeof(HybridWebView), nameof(HybridWebView.WebResourceRequested), HasAsyncMethods = false,
-	Remarks = "To answer the request, set <see cref=\"global::Microsoft.Maui.Controls.WebViewWebResourceRequestedEventArgs.Handled\"/> and call <c>SetResponse</c> before the handler returns. The handler can't be async, but <c>SetResponse</c> takes a <see cref=\"global::System.Threading.Tasks.Task{TResult}\"/> for content that is still loading.")]
+	Remarks = "To answer the request, set <see cref=\"global::Microsoft.Maui.Controls.WebViewWebResourceRequestedEventArgs.Handled\"/> and call <c>SetResponse</c> before the handler returns. The handler can't be async, but <c>SetResponse</c> takes a <see cref=\"global::System.Threading.Tasks.Task{TResult}\"/> for content that is still loading. On Android, .NET MAUI raises the event on a background thread.")]
 [assembly: MarkupEvent(typeof(Window), nameof(Window.ModalPopping), HasAsyncMethods = false,
 	Remarks = "To keep the modal page open, set <see cref=\"global::Microsoft.Maui.Controls.ModalPoppingEventArgs.Cancel\"/> before the handler returns. The handler can't be async, because .NET MAUI reads the value as soon as it returns.")]
 [assembly: MarkupEvent(typeof(Application), nameof(Application.ModalPopping), HasAsyncMethods = false,
@@ -23,8 +23,10 @@ using CommunityToolkit.Maui.Markup;
 	Remarks = "To stop the navigation, call <see cref=\"global::Microsoft.Maui.Controls.ShellNavigatingEventArgs.Cancel\"/> before the handler returns. An async handler can also call it after an <see langword=\"await\"/>.")]
 
 [assembly: MarkupEvent(typeof(Application), nameof(Application.RequestedThemeChanged), IsWeak = true,
-	Remarks = "As with <c>+=</c>, .NET MAUI keeps the handler only while the object that it belongs to is in memory. Pass a method of the application, a page or a service. A lambda that uses a local variable stops running after a garbage collection.")]
+	Remarks = "As with <c>+=</c>, .NET MAUI keeps the handler only while the object that it belongs to is in memory. Pass a method of the application, a page or a service. A lambda that uses a local variable or a parameter of the method around it stops running after a garbage collection.")]
 
+[assembly: MarkupEvent(typeof(HybridWebView), nameof(HybridWebView.RawMessageReceived),
+	Remarks = "On Android, .NET MAUI raises the event on a background thread. Use the control's <see cref=\"global::Microsoft.Maui.Controls.BindableObject.Dispatcher\"/> to change the UI.")]
 [assembly: MarkupEvent(typeof(Element), nameof(Element.HandlerChanged),
 	Remarks = "The event is also raised when the handler is removed, so <see cref=\"global::Microsoft.Maui.Controls.Element.Handler\"/> can be <see langword=\"null\"/>.")]
 [assembly: MarkupEvent(typeof(Slider), nameof(Slider.ValueChanged),

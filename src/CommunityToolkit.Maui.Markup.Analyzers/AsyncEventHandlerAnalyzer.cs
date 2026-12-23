@@ -68,11 +68,18 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 	static Location? FindAsyncHandler(ExpressionSyntax handler, SemanticModel semanticModel, CancellationToken cancellationToken) => FluentChain.StripParentheses(handler) switch
 	{
 		AnonymousFunctionExpressionSyntax function when function.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) => function.AsyncKeyword.GetLocation(),
-		// `e => SaveAsync(e.Url)` starts the task and drops it. A block body can set the value first and start the work after that.
-		LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax body and not AssignmentExpressionSyntax } => semanticModel.GetTypeInfo(body, cancellationToken).Type is ITypeSymbol type && CanBeAwaited(type) ? body.GetLocation() : null,
+		LambdaExpressionSyntax lambda => FindDroppedTask(lambda, semanticModel, cancellationToken)?.GetLocation(),
 		var methodGroup when FindMethod(methodGroup, semanticModel, cancellationToken) is IMethodSymbol method && (method.IsAsync || CanBeAwaited(method.ReturnType)) => methodGroup.GetLocation(),
 		_ => null
 	};
+
+	/// <summary>Finds the task that a lambda such as <c>e => SaveAsync(e.Url)</c> starts and drops. A block body can set the value first and start the work after that.</summary>
+	internal static ExpressionSyntax? FindDroppedTask(LambdaExpressionSyntax lambda, SemanticModel semanticModel, CancellationToken cancellationToken)
+		=> lambda.ExpressionBody is ExpressionSyntax body and not AssignmentExpressionSyntax
+			&& semanticModel.GetTypeInfo(body, cancellationToken).Type is ITypeSymbol type
+			&& CanBeAwaited(type)
+				? body
+				: null;
 
 	/// <summary>Finds the method that a handler such as <c>HandleNavigatingAsync</c> names, also when it doesn't compile there because it returns a Task.</summary>
 	internal static IMethodSymbol? FindMethod(ExpressionSyntax methodGroup, SemanticModel semanticModel, CancellationToken cancellationToken)
