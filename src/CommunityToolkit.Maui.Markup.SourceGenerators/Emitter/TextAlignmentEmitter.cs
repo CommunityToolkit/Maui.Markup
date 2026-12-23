@@ -184,36 +184,36 @@ static class TextAlignmentEmitter
 		foreach (var method in usableMethods)
 		{
 			source.Append(separator);
-			AppendAppMethod(source, control, method);
+			AppendAppMethodOverloads(source, control, method);
 			separator = "\n";
 		}
 
 		source.Append("\t}\n}\n");
 	}
 
-	static void AppendAppMethod(StringBuilder source, AppTextAlignmentModel control, AlignmentMethod method)
+	static void AppendAppMethodOverloads(StringBuilder source, AppTextAlignmentModel control, AlignmentMethod method)
 	{
 		var typeParameterNames = control.TypeParameterNames.AsImmutableArray();
 
 		// A sealed class can't be a constraint
 		if (control.IsSealed)
 		{
-			AppendAppSignature(source, method, control.FullTypeName, typeParameterNames, control.Constraints);
+			AppendAppMethod(source, method, control.FullTypeName, typeParameterNames, control.Constraints);
 			return;
 		}
 
 		const string assignableTypeName = "TAssignable";
-		AppendAppSignature(source, method, assignableTypeName, typeParameterNames.Insert(0, assignableTypeName), $"\n\t\t\twhere {assignableTypeName} : {control.FullTypeName}{control.Constraints}");
+		AppendAppMethod(source, method, assignableTypeName, typeParameterNames.Insert(0, assignableTypeName), $"\n\t\t\twhere {assignableTypeName} : {control.FullTypeName}{control.Constraints}");
 
 		// C# can't infer a class's type arguments from a constraint
 		if (!typeParameterNames.IsEmpty)
 		{
 			source.Append('\n');
-			AppendAppSignature(source, method, control.FullTypeName, typeParameterNames, control.Constraints);
+			AppendAppMethod(source, method, control.FullTypeName, typeParameterNames, control.Constraints);
 		}
 	}
 
-	static void AppendAppSignature(StringBuilder source, AlignmentMethod method, string receiverType, ImmutableArray<string> typeParameterNames, string constraints)
+	static void AppendAppMethod(StringBuilder source, AlignmentMethod method, string receiverType, ImmutableArray<string> typeParameterNames, string constraints)
 	{
 		const string receiver = "textAlignmentControl";
 		const string crefTypeName = "global::Microsoft.Maui.ITextAlignment";
