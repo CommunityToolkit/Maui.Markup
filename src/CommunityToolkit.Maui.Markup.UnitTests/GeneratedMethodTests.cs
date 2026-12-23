@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(119));
+			Assert.That(methods, Has.Count.EqualTo(124));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
-			// 42 rows, 4 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(47));
+			// 47 rows, 4 properties of the opted-in types that have no row, and one method that sets a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(52));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -68,7 +68,11 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackBaseExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackLayoutExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(FlexLayoutExtensions)), Is.EqualTo(5));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ScrollViewExtensions)), Is.EqualTo(4));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ScrollViewExtensions)), Is.EqualTo(5));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentViewExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
 		}
 	}
 
@@ -259,6 +263,10 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(StackLayout) => new DerivedStackLayout(),
 			nameof(FlexLayout) => new DerivedFlexLayout(),
 			nameof(ScrollView) => new DerivedScrollView(),
+			nameof(ContentView) => new DerivedContentView(),
+			nameof(ContentPage) => new DerivedContentPage(),
+			nameof(Border) => new DerivedBorder(),
+			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
@@ -285,6 +293,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
+		_ when type == typeof(View) => new Label(),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(object) => new object(),

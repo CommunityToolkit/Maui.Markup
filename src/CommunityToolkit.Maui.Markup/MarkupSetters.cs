@@ -49,6 +49,18 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.RemainingItemsThresholdReachedCommandParameter), ParameterName = "parameter")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.VerticalScrollBarVisibility), ParameterName = "visibility")]
 
+// The generated parameter docs can't say that null removes the content, or how to call the method inside a subclass
+[assembly: MarkupSetter(typeof(ContentView), nameof(ContentView.Content),
+	Description = "Gets or sets the single view shown inside the content view, or <see langword=\"null\"/> to remove it. Also covers controls that derive from <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/>, such as <see cref=\"global::Microsoft.Maui.Controls.RefreshView\"/>, <see cref=\"global::Microsoft.Maui.Controls.SwipeView\"/> and <see cref=\"global::Microsoft.Maui.Controls.SwipeItemView\"/>. In a subclass, call <c>this.Content(...)</c>.")]
+[assembly: MarkupSetter(typeof(ContentPage), nameof(ContentPage.Content),
+	Description = "Gets or sets the single view shown inside the page, or <see langword=\"null\"/> to remove it. In a subclass, call <c>this.Content(...)</c>.")]
+[assembly: MarkupSetter(typeof(Border), nameof(Border.Content),
+	Description = "Gets or sets the single view shown inside the border, or <see langword=\"null\"/> to remove it.")]
+[assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.Content),
+	Description = "Gets or sets the single view that the scroll view scrolls, or <see langword=\"null\"/> to remove it.")]
+[assembly: MarkupSetter(typeof(ContentPresenter), nameof(ContentPresenter.Content),
+	Description = "Gets or sets the single view shown inside the content presenter, or <see langword=\"null\"/> to remove it.")]
+
 // The types of the rows below are generated whole by the lines at the end of the file.
 // A row here only replaces a MAUI summary that is missing or wrong.
 [assembly: MarkupSetter(typeof(Layout), nameof(Layout.CascadeInputTransparent),
