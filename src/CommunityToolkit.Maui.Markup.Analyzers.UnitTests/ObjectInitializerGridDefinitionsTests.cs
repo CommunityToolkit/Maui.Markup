@@ -175,6 +175,10 @@ public class ObjectInitializerGridDefinitionsTests
 	[TestCase("new GridLength(1, GridUnitType.Auto)", "Auto")]
 	[TestCase("new GridLength(1.5, GridUnitType.Star)", "Stars(1.5)")]
 	[TestCase("new(3, GridUnitType.Star)", "Stars(3)")]
+	[TestCase("new GridLength(1.0, GridUnitType.Star)", "Star")]
+	[TestCase("new GridLength(sidebarWeight, GridUnitType.Star)", "Stars(sidebarWeight)")]
+	[TestCase("new GridLength(\n\t\t2,\n\t\tGridUnitType.Star)", "Stars(2)")]
+	[TestCase("Sizes.Star", "Sizes.Star")]
 	[TestCase("new GridLength(50, GridUnitType.Absolute)", "50")]
 	[TestCase("new GridLength(size)", "size")]
 	[TestCase("isWide ? 200 : GridLength.Star", "isWide ? 200 : GridLength.Star")]
@@ -182,8 +186,8 @@ public class ObjectInitializerGridDefinitionsTests
 	public async Task Fix_ShortNamesInScope_WritesShortestLength(string height, string argument)
 	{
 		// Arrange
-		var before = $$"""class V { Grid Create(bool isWide, double size) => [|new Grid|] { RowDefinitions = { new RowDefinition { Height = {{height}} } } }; }""";
-		var after = $$"""class V { Grid Create(bool isWide, double size) => new Grid().RowDefinitions({{argument}}); }""";
+		var before = $$"""static class Sizes { public static readonly GridLength Star = new(3, GridUnitType.Star); } class V { const int sidebarWeight = 1; Grid Create(bool isWide, double size) => [|new Grid|] { RowDefinitions = { new RowDefinition { Height = {{height}} } } }; }""";
+		var after = $$"""static class Sizes { public static readonly GridLength Star = new(3, GridUnitType.Star); } class V { const int sidebarWeight = 1; Grid Create(bool isWide, double size) => new Grid().RowDefinitions({{argument}}); }""";
 
 		// Act & Assert
 		await VerifyFixAsync(before, after);
@@ -199,6 +203,66 @@ public class ObjectInitializerGridDefinitionsTests
 
 		// Act & Assert
 		await VerifyFixAsync(before, after, source => source.Replace(shortNamesUsing, usingDirective, StringComparison.Ordinal));
+	}
+
+	[Test]
+	public async Task Fix_CommentAfterEqualsSign_KeepsIt()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				Grid Create() => [|new Grid|]
+				{
+					RowDefinitions = // the form
+					{
+						new RowDefinition(5),
+						new RowDefinition()
+					}
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create() => new Grid()
+					.RowDefinitions(  // the form
+						5,
+						Star);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_CommentInFrontOfNewCollection_KeepsIt()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				Grid Create() => [|new Grid|]
+				{
+					RowDefinitions =
+						// the form
+						new RowDefinitionCollection { new RowDefinition(5), new RowDefinition() }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create() => new Grid()
+					.RowDefinitions(
+						// the form
+						5, Star);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
 	}
 
 	[Test]
@@ -304,6 +368,75 @@ public class ObjectInitializerGridDefinitionsTests
 						(Row.Title, 20), // title
 						(Row.Body, Star))
 					.ColumnDefinitions(widths);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_DefineWithClosingParenthesisOnItsOwnLine_PutsItBehindTheLastRow()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				Grid Create() => [|new Grid|]
+				{
+					RowDefinitions = Rows.Define(
+						20,
+						Star
+					)
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create() => new Grid()
+					.RowDefinitions(
+						20,
+						Star);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_DefineWithCommentsBehindTheLastRow_KeepsThem()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				enum Row { Title, Body }
+
+				Grid Create() => [|new Grid|]
+				{
+					RowDefinitions = Rows.Define(
+						(Row.Title, 20), // title
+						(Row.Body, Star) // body
+						// (Row.Footer, 40)
+					),
+					Children = { new Label() }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				enum Row { Title, Body }
+
+				Grid Create() => new Grid()
+					.RowDefinitions(
+						(Row.Title, 20), // title
+						(Row.Body, Star) // body
+						// (Row.Footer, 40)
+					)
+					.Children(new Label());
 			}
 			""";
 
@@ -438,6 +571,7 @@ public class ObjectInitializerGridDefinitionsTests
 	[TestCase("new RowDefinition { Height = 5, BindingContext = this }")]
 	[TestCase("new RowDefinition(5) { Height = 6 }")]
 	[TestCase("new RowDefinition { /* title */ Height = 5 }")]
+	[TestCase("new RowDefinition {\n/// title\nHeight = 5 }")]
 	[TestCase("new RowDefinition { Height = default }")]
 	[TestCase("new RowDefinition { Height = dynamicLength }")]
 	public async Task Analyze_AddedDefinitionIsMoreThanALength_ReportsNothing(string elements)

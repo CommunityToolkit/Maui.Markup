@@ -78,13 +78,14 @@ sealed class GridDefinitionsReader(SemanticModel semanticModel, MarkupSymbols sy
 		}
 
 		var unit = arguments.Count is 1 ? "Absolute" : (semanticModel.GetSymbolInfo(arguments[1].Expression, cancellationToken).Symbol as IFieldSymbol)?.Name;
-		var isOne = semanticModel.GetConstantValue(number.Expression, cancellationToken) is { HasValue: true, Value: 1 or 1d or 1f };
+		// A named constant keeps its name, because the row or column follows its value.
+		var isOne = number.Expression is LiteralExpressionSyntax { Token.Value: 1 or 1d or 1f };
 
 		return unit switch
 		{
 			"Star" when isOne => GetStar(length.SpanStart),
 			"Auto" when isOne => GetNamedLength("Auto", length.SpanStart),
-			"Star" when IsInScope("Stars", length.SpanStart) => SyntaxFactory.InvocationExpression(SyntaxFactory.IdentifierName("Stars"), SyntaxFactory.ArgumentList([number])),
+			"Star" when IsInScope("Stars", length.SpanStart) => SyntaxFactory.InvocationExpression(SyntaxFactory.IdentifierName("Stars"), SyntaxFactory.ArgumentList([SyntaxFactory.Argument(number.Expression.WithoutTrivia())])),
 			"Absolute" when semanticModel.GetTypeInfo(number.Expression, cancellationToken).Type?.SpecialType is SpecialType.System_Int32 or SpecialType.System_Single or SpecialType.System_Double => number.Expression.WithoutTrivia(),
 			// `new(2, GridUnitType.Star)` could be any of the types that the method's overloads take
 			_ => creation is ImplicitObjectCreationExpressionSyntax ? SyntaxFactory.ParseExpression($"new {GetGridLengthName(length.SpanStart)}{creation.ArgumentList}") : length.WithoutTrivia()
@@ -111,5 +112,5 @@ sealed class GridDefinitionsReader(SemanticModel semanticModel, MarkupSymbols sy
 	static bool HasCommentInside(SyntaxNode node) => GetCommentsInside(node).Any();
 
 	static IEnumerable<SyntaxTrivia> GetCommentsInside(SyntaxNode node)
-		=> node.DescendantTrivia().Where(trivia => node.Span.Contains(trivia.Span) && trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia);
+		=> node.DescendantTrivia().Where(trivia => node.Span.Contains(trivia.Span) && trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia);
 }
