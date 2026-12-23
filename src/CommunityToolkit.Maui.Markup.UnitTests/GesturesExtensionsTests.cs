@@ -603,10 +603,11 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	}
 
 	[Test]
-	public void BindTapGestureIdentityParameterGetterBindsTheBindingContext()
+	public void BindTapGestureIdentityParameterGetterBindsTheBindingContextAndFollowsItsChanges()
 	{
 		// Arrange
 		var viewModel = new ViewModel();
+		var nextViewModel = new ViewModel();
 		var gestureElement = new TGestureElement { BindingContext = viewModel };
 
 		// Act
@@ -621,13 +622,24 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			Assert.That(tapGestureRecognizer.Command, Is.SameAs(viewModel.SetGuidCommand));
 			Assert.That(tapGestureRecognizer.CommandParameter, Is.SameAs(viewModel));
 		});
+
+		// Act
+		gestureElement.BindingContext = nextViewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(tapGestureRecognizer.Command, Is.SameAs(nextViewModel.SetGuidCommand));
+			Assert.That(tapGestureRecognizer.CommandParameter, Is.SameAs(nextViewModel));
+		});
 	}
 
 	[Test]
-	public void BindSwipeGestureIdentityParameterGetterBindsTheBindingContext()
+	public void BindSwipeGestureIdentityParameterGetterBindsTheBindingContextAndFollowsItsChanges()
 	{
 		// Arrange
 		var viewModel = new ViewModel();
+		var nextViewModel = new ViewModel();
 		var gestureElement = new TGestureElement { BindingContext = viewModel };
 
 		// Act
@@ -641,6 +653,16 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 		{
 			Assert.That(swipeGestureRecognizer.Command, Is.SameAs(viewModel.SetGuidCommand));
 			Assert.That(swipeGestureRecognizer.CommandParameter, Is.SameAs(viewModel));
+		});
+
+		// Act
+		gestureElement.BindingContext = nextViewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(swipeGestureRecognizer.Command, Is.SameAs(nextViewModel.SetGuidCommand));
+			Assert.That(swipeGestureRecognizer.CommandParameter, Is.SameAs(nextViewModel));
 		});
 	}
 

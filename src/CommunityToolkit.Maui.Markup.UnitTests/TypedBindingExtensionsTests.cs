@@ -174,9 +174,12 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var nextViewModel = new ViewModel();
-		var button = new Button().Bind(Button.CommandParameterProperty, static (ViewModel vm) => vm);
+		var button = new Button();
 
-		// Act & Assert
+		// Act
+		button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => vm);
+
+		// Assert
 		Assert.That(button.CommandParameter, Is.Null);
 
 		// Act
@@ -229,32 +232,38 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(entry.Text, Is.EqualTo("Second"));
-
-		// Act
-		entry.Text = "Edited";
-
-		// Assert
-		Assert.That(entry.BindingContext, Is.EqualTo("Second"));
+		BindingHelpers.AssertTypedBindingExists(entry, Entry.TextProperty, BindingMode.OneWay, "Second");
 	}
 
 	[Test]
-	public void IdentityGetterInDataTemplateBindsTheItem()
+	public void IdentityGetterInDataTemplatePassesTheItemToThePageViewModelCommand()
 	{
 		// Arrange
-		var template = new DataTemplate(static () => new Button()
+		var template = new DataTemplate(() => new Button()
 			.BindCommand(
 				static (ViewModel vm) => vm.Command,
-				parameterGetter: static (ViewModel vm) => vm));
+				source: viewModel,
+				parameterGetter: static (string item) => item));
+		var button = (Button)template.CreateContent();
 
 		// Act
-		var button = (Button)template.CreateContent();
-		button.BindingContext = viewModel;
+		button.BindingContext = "First";
 
 		// Assert
 		Assert.Multiple(() =>
 		{
 			Assert.That(button.Command, Is.SameAs(viewModel?.Command));
-			Assert.That(button.CommandParameter, Is.SameAs(viewModel));
+			Assert.That(button.CommandParameter, Is.EqualTo("First"));
+		});
+
+		// Act
+		button.BindingContext = "Second";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(button.Command, Is.SameAs(viewModel?.Command));
+			Assert.That(button.CommandParameter, Is.EqualTo("Second"));
 		});
 	}
 
@@ -267,10 +276,11 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		// Act & Assert
 		Assert.Multiple(() =>
 		{
-			Assert.Throws<InvalidOperationException>(() => button.Bind(
+			var exception = Assert.Throws<InvalidOperationException>(() => button.Bind(
 				Button.CommandParameterProperty,
 				static (ViewModel vm) => vm,
 				static (_, _) => { }));
+			Assert.That(exception?.Message, Does.Contain("no member to write back to"));
 			Assert.Throws<InvalidOperationException>(() => button.BindCommand(
 				static (ViewModel vm) => vm.Command,
 				parameterGetter: static (ViewModel vm) => vm,
@@ -289,6 +299,7 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 		Assert.Multiple(() =>
 		{
 			Assert.Throws<InvalidOperationException>(() => button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => vm, mode: mode));
+			Assert.Throws<InvalidOperationException>(() => button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => (object)vm, mode: mode));
 			Assert.Throws<InvalidOperationException>(() => button.Bind(
 				Button.CommandParameterProperty,
 				static (ViewModel vm) => vm,

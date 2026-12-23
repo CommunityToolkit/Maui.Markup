@@ -33,7 +33,7 @@ static class ExpressionPathHelpers
 		return handlers;
 	}
 
-	public static (Func<TBindingContext, object?>, string)[]? GetHandlersOrNullForCapturedValue<TBindingContext, TSource>(Expression<Func<TBindingContext, TSource>>? expression)
+	public static (Func<TBindingContext, object?>, string)[]? GetHandlersOrNull<TBindingContext, TSource>(Expression<Func<TBindingContext, TSource>>? expression)
 	{
 		if (expression is null)
 		{
