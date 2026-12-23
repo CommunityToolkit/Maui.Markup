@@ -103,4 +103,5 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(StackBase))]
 [assembly: GenerateMarkupExtensions(typeof(StackLayout))]
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
+[assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]

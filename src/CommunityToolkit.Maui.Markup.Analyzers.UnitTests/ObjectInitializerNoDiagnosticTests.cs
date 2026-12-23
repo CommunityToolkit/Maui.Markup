@@ -259,10 +259,11 @@ public class ObjectInitializerNoDiagnosticTests
 			class V
 			{
 				object A() => new Label { Shadow = { Radius = 5 } };
-				object B() => new Grid { ColumnDefinitions = { new ColumnDefinition() } };
+				object B() => new FormGrid { ColumnDefinitions = { new ColumnDefinition() } };
 				object C(View v) => new Grid { { v, 1, 2 } };
 				object D(View[] views) => new Grid { views };
 			}
+			class FormGrid : Grid;
 			static class Extensions { public static void Add(this Grid grid, View[] views) { } }
 			""";
 
