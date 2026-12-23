@@ -1,6 +1,7 @@
 // The members that the statements of CallShapes.txt use
 global using System;
 global using System.Collections.Generic;
+global using System.Threading.Tasks;
 global using System.Windows.Input;
 global using CommunityToolkit.Maui.Markup;
 global using Microsoft.Maui;
@@ -36,6 +37,10 @@ static partial class Calls
 #pragma warning disable CS0618
 	static readonly EntryCell entryCell = new();
 #pragma warning restore CS0618
+	static readonly WebView webView = new();
+	static readonly RowDefinition rowDefinition = new();
+	static readonly TabbedPage tabbedPage = new();
+	static readonly Shell shell = new();
 	static readonly Picker picker = new();
 	static readonly SearchBar searchBar = new();
 	static readonly Image image = new();
@@ -65,4 +70,8 @@ static partial class Calls
 	static readonly CommunityToolkit.Maui.Markup.Style<Label> markupStyle = new((Label.TextProperty, "a"));
 	static readonly MauiAppBuilder builder = MauiApp.CreateBuilder();
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
+
+	static Task LoadAsync() => Task.CompletedTask;
+	static void HandleClicked(object? sender, EventArgs e) { }
+	static void HandleTextChanged(object? sender, TextChangedEventArgs e) { }
 }

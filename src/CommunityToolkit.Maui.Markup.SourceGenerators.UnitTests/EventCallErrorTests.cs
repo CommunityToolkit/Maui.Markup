@@ -1,0 +1,50 @@
+using Microsoft.CodeAnalysis;
+using NUnit.Framework;
+
+namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
+
+// The On<Event> calls that the docs' "When a handler doesn't compile" explains. None of them may bind to something else instead.
+[TestFixture]
+class EventCallErrorTests
+{
+	[TestCase("button.OnClicked(RefreshAsync);", "CS1503", TestName = "Method with an optional parameter")]
+	[TestCase("button.OnClicked((object? sender, EventArgs e) => Refresh());", "CS0029", TestName = "Lambda that declares the sender as object")]
+	[TestCase("button.OnClicked((object? sender, EventArgs e) => { Refresh(); });", "CS1643", TestName = "Lambda with a block that declares the sender as object")]
+	[TestCase("new WebView().OnNavigating((object? sender, WebNavigatingEventArgs e) => { Refresh(); });", "CS0311", TestName = "Lambda that declares the sender as object, for an event without async methods")]
+	[TestCase("new Label().OnClicked(() => Refresh());", "CS0029", TestName = "Control without the event")]
+	[TestCase("new Label().OnClicked(() => { Refresh(); });", "CS1643", TestName = "Control without the event, lambda with a block")]
+	[TestCase("button.OnNavigating(async e => await RefreshAsync());", "CS0311", TestName = "Control without the event, async lambda for one of several events of that name")]
+	[TestCase("OnAppearing(() => Refresh());", "CS1501", TestName = "Protected method of the same name, without this")]
+	[TestCase("OnNavigatedTo(e => Refresh());", "CS1660", TestName = "Protected method with a parameter, without this")]
+	[TestCase("OnLoaded(() => Refresh());", "CS0103", TestName = "No method of the same name, without this")]
+	public void Call_DoesNotCompile(string call, string expectedError)
+	{
+		// Arrange
+		var page = GeneratorTestHost.Parse($$"""
+			#nullable enable
+			using System;
+			using System.Threading;
+			using System.Threading.Tasks;
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			class SearchPage : ContentPage
+			{
+				void Build(Button button)
+				{
+					{{call}}
+				}
+
+				void Refresh() { }
+
+				Task RefreshAsync(CancellationToken token = default) => Task.CompletedTask;
+			}
+			""", "SearchPage.cs");
+
+		// Act
+		var errors = GeneratorTestHost.CreateCompilation("App", [page]).GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error).Select(static diagnostic => diagnostic.Id);
+
+		// Assert
+		Assert.That(errors, Has.Member(expectedError));
+	}
+}
