@@ -322,7 +322,7 @@ class AppTextAlignmentTests
 	static IEnumerable<INamedTypeSymbol> GetAlignmentClasses(Compilation output) =>
 		output.GetSymbolsWithName(static name => name.StartsWith("TextAlignmentExtensions_", StringComparison.Ordinal), SymbolFilter.Type).OfType<INamedTypeSymbol>();
 
-	// The type arguments of a call, when the compiler can't infer them
+	// Type arguments make a call on an unsealed generic control use the TAssignable method
 	public sealed record CalledControl(string TypeName, string TypeArguments = "");
 
 	// Stands for a generator that writes the properties, such as one that turns [AutoBindable] fields into properties
