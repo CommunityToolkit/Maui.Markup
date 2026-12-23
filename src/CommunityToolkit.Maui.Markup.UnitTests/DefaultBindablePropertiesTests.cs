@@ -218,6 +218,16 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
+		public void RegisterForCommand_PropertyDeclaredByAnotherType_LeavesBuiltInPair()
+		{
+			// Act
+			DefaultBindableProperties.RegisterForCommand((Button.CommandProperty, Button.TextProperty));
+
+			// Assert
+			Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<Button>().CommandParameterProperty, Is.SameAs(Button.CommandParameterProperty));
+		}
+
+		[Test]
 		public void RegisterForType_PropertyDeclaredByBaseType_AppliesToTypeAndItsSubclassesOnly()
 		{
 			// Act
@@ -492,6 +502,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			DefaultBindableProperties.RegisterForCommand((SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty));
 			DefaultBindableProperties.Unregister(Entry.PlaceholderProperty);
 			DefaultBindableProperties.Unregister(SearchBar.TextProperty);
+			DefaultBindableProperties.UnregisterForCommand(Button.CommandProperty);
 			DefaultBindableProperties.Unregister<CustomViewWithText>();
 			DefaultBindableProperties.Unregister<CustomEntry>();
 			DefaultBindableProperties.Unregister<GenericView<int>>();

@@ -156,7 +156,11 @@ public static class DefaultBindableProperties
 	/// <summary>
 	/// Registers each command and command parameter pair for the type that declares the command property, used by <c>BindCommand()</c>
 	/// </summary>
-	/// <remarks>Registering a type again, including one that Markup already knows, replaces its pair.</remarks>
+	/// <remarks>
+	/// Some controls share a command property that another type declares: <c>Button.CommandProperty</c> and <c>ImageButton.CommandProperty</c> are not declared by <c>Button</c> and <c>ImageButton</c>, so registering them here doesn't change those controls.
+	/// Use <see cref="RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> to name the control.
+	/// Registering a type again, including one that Markup already knows, replaces its pair.
+	/// </remarks>
 	/// <param name="propertyPairs">The command properties and their command parameter properties</param>
 	public static void RegisterForCommand(params ReadOnlySpan<(BindableProperty commandProperty, BindableProperty parameterProperty)> propertyPairs)
 	{
@@ -170,7 +174,7 @@ public static class DefaultBindableProperties
 	/// Registers the command and command parameter properties of <typeparamref name="TBindable"/>, used by <c>BindCommand()</c>
 	/// </summary>
 	/// <remarks>
-	/// Use this overload when <paramref name="commandProperty"/> is declared by a base type.
+	/// Use this overload when <paramref name="commandProperty"/> is declared by another type, such as <c>Button.CommandProperty</c>.
 	/// The registration also applies to types derived from <typeparamref name="TBindable"/> that don't have their own.
 	/// Registering a type again, including one that Markup already knows, replaces its pair.
 	/// </remarks>
