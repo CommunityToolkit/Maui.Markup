@@ -198,16 +198,20 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		=> MarkupMethodProperties.FindSetProperties(method, createdType, symbols) is [IPropertySymbol setProperty]
 			&& SymbolEqualityComparer.Default.Equals(setProperty, property.OriginalDefinition);
 
-	/// <summary>Gets the methods a call can bind to, or none when one of them isn't Markup's: an app's own method with that name could win.</summary>
+	/// <summary>Gets the methods a call can bind to, or none when the call could use something of the app: its own method, event or delegate with that name.</summary>
 	List<IMethodSymbol> FindMarkupMethods(INamedTypeSymbol createdType, string methodName, int position)
 	{
+		var members = semanticModel.LookupSymbols(position, createdType, methodName, includeReducedExtensionMethods: true);
 		// Code in a namespace inside Markup's, such as the Sample's, finds each extension method twice when it also has the using directive.
-		var methods = semanticModel.LookupSymbols(position, createdType, methodName, includeReducedExtensionMethods: true)
+		var methods = members
 			.OfType<IMethodSymbol>()
 			.Distinct<IMethodSymbol>(SymbolEqualityComparer.Default)
 			.ToList();
-		return methods.TrueForAll(method => symbols.IsMarkupFluentMethod(method) && !IsObsolete(method)) ? methods : [];
+		return !members.Any(IsEventOrDelegate) && methods.TrueForAll(method => symbols.IsMarkupFluentMethod(method) && !IsObsolete(method)) ? methods : [];
 	}
+
+	static bool IsEventOrDelegate(ISymbol member)
+		=> member is IEventSymbol or IPropertySymbol { Type.TypeKind: TypeKind.Delegate } or IFieldSymbol { Type.TypeKind: TypeKind.Delegate };
 
 	static bool IsObsolete(IMethodSymbol method) => method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute");
 
