@@ -110,6 +110,22 @@ class MenuItemTextTests : BaseMarkupTestFixture<MenuItem>
 	}
 }
 
+class SwipeItemTextTests : BaseMarkupTestFixture<SwipeItem>
+{
+	[Test]
+	public void TextColor_SwipeItem_SetsTextColor()
+	{
+		// Arrange
+		var swipeItem = new SwipeItem();
+
+		// Act
+		swipeItem.TextColor(Colors.Red);
+
+		// Assert
+		Assert.That(swipeItem.TextColor, Is.EqualTo(Colors.Red));
+	}
+}
+
 class EditorTextTests : BaseMarkupTestFixture<Editor>
 {
 	[Test]

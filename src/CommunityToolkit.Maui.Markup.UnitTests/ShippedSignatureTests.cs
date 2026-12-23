@@ -64,4 +64,53 @@ class ShippedSignatureTests : BaseMarkupTestFixture
 			Assert.That(collectionView.RemainingItemsThresholdReachedCommand, Is.SameAs(command));
 		}
 	}
+
+	// The nullability comes from MAUI's annotations: without the '?', a plain null stops this test from compiling
+	[Test]
+	public void RelaxedSetters_Null_ClearTheProperty()
+	{
+		// Arrange
+		var template = new DataTemplate();
+		var command = new Command(() => { });
+		var label = new Label()
+			.Background(Brush.Red)
+			.BackgroundColor(Colors.Red)
+			.Clip(new Microsoft.Maui.Controls.Shapes.RectangleGeometry());
+		var collectionView = new CollectionView()
+			.EmptyView("empty")
+			.EmptyViewTemplate(template)
+			.ItemsSource(new[] { "item" })
+			.ItemTemplate(template)
+			.RemainingItemsThresholdReachedCommand(command);
+		var collectionViewWithParameter = new CollectionView()
+			.RemainingItemsThresholdReachedCommand(command, "parameter");
+
+		// Act
+		label
+			.Background(null)
+			.BackgroundColor(null)
+			.Clip(null);
+		collectionView
+			.EmptyView(null)
+			.EmptyViewTemplate(null)
+			.ItemsSource(null)
+			.ItemTemplate(null)
+			.RemainingItemsThresholdReachedCommand(null);
+		collectionViewWithParameter.RemainingItemsThresholdReachedCommand(null, null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.Background, Is.Null);
+			Assert.That(label.BackgroundColor, Is.Null);
+			Assert.That(label.Clip, Is.Null);
+			Assert.That(collectionView.EmptyView, Is.Null);
+			Assert.That(collectionView.EmptyViewTemplate, Is.Null);
+			Assert.That(collectionView.ItemsSource, Is.Null);
+			Assert.That(collectionView.ItemTemplate, Is.Null);
+			Assert.That(collectionView.RemainingItemsThresholdReachedCommand, Is.Null);
+			Assert.That(collectionViewWithParameter.RemainingItemsThresholdReachedCommand, Is.Null);
+			Assert.That(collectionViewWithParameter.RemainingItemsThresholdReachedCommandParameter, Is.Null);
+		}
+	}
 }
