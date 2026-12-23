@@ -296,7 +296,7 @@ Follow the style used by the [.NET Foundation](https://github.com/dotnet/runtime
 Read and follow our [Pull Request template](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
 
 ## Tests
-* Analyzer and code fix tests live in `src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` (NUnit and `Microsoft.CodeAnalysis.Testing`). Every pattern MCTM001, MCTM002 and MCTM003 report and every pattern they must not report needs a test, with `tr-TR` and `az-Latn-AZ` cases for what they emit.
+* Analyzer and code fix tests live in `src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` (NUnit and `Microsoft.CodeAnalysis.Testing`). Every pattern MCTM001, MCTM002, MCTM003 and MCTM007 report and every pattern they must not report needs a test, with `tr-TR` and `az-Latn-AZ` cases for what they emit. A new Markup method that isn't named after the one property it sets needs a line in `MarkupMethodProperties`, which MCTM003 and MCTM007 use (see CONTRIBUTING.md).
 * Markup has no platform code, so there are no device tests. Everything else is covered by NUnit unit tests in `src/CommunityToolkit.Maui.Markup.UnitTests`, which derive from `BaseTestFixture` or `BaseMarkupTestFixture<TBindable>`.
 * Name test files after the class under test (`LabelExtensionsTests.cs`) and add right-to-left variants (`...RightToLeftTests.cs`) for layout-direction behavior.
 * Run them with `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests` (`dotnet test` doesn't work here); also run them under Turkish: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.

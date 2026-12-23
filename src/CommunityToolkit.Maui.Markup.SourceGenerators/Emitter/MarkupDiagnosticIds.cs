@@ -1,6 +1,6 @@
 namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
-// MCTM001 to MCTM003 belong to CommunityToolkit.Maui.Markup.Analyzers. Reserved: MCTM101 for issue #567. Never reuse MCTM005.
+// MCTM001 to MCTM003 and MCTM007 belong to CommunityToolkit.Maui.Markup.Analyzers. Reserved: MCTM101 for issue #567. Never reuse MCTM005.
 static class MarkupDiagnosticIds
 {
 	public const string MarkupMethodDoesNotSetProperty = "MCTM004";

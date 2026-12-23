@@ -12,6 +12,19 @@ class AbsoluteLayoutExtensionsTest : BaseMarkupTestFixture<BoxView>
 		(AbsoluteLayout.LayoutFlagsProperty, AbsoluteLayoutFlags.PositionProportional));
 
 	[Test]
+	public void LayoutFlags_SecondCall_ReplacesTheFirstFlags()
+	{
+		// Arrange
+		Bindable.LayoutFlags(AbsoluteLayoutFlags.XProportional);
+
+		// Act
+		Bindable.LayoutFlags(AbsoluteLayoutFlags.YProportional);
+
+		// Assert
+		Assert.That(AbsoluteLayout.GetLayoutFlags(Bindable), Is.EqualTo(AbsoluteLayoutFlags.YProportional));
+	}
+
+	[Test]
 	public void MultipleLayoutFlagsUsingBooleanLogic() => TestPropertiesSet(
 		b => b.LayoutFlags(AbsoluteLayoutFlags.PositionProportional | AbsoluteLayoutFlags.XProportional),
 		(AbsoluteLayout.LayoutFlagsProperty, AbsoluteLayoutFlags.PositionProportional | AbsoluteLayoutFlags.XProportional));

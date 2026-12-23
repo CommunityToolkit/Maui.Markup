@@ -6,10 +6,8 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 {
 	public SettingsPage(SettingsViewModel settingsViewModel) : base(settingsViewModel, "Settings")
 	{
-		Content = new AbsoluteLayout
-		{
-			Children =
-			{
+		Content = new AbsoluteLayout()
+			.Children(
 				new Image().Source("dotnet_bot.png").Opacity(0.25).IsOpaque(false).Aspect(Aspect.AspectFit)
 					.ClearLayoutFlags()
 					.LayoutFlags(AbsoluteLayoutFlags.SizeProportional | AbsoluteLayoutFlags.PositionProportional)
@@ -26,24 +24,24 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.Assign(out Label topNewsStoriesToFetchLabel),
 
 				new Entry
-					{
-						Keyboard = Keyboard.Numeric
-					}
-					.BackgroundColor(Colors.White)
-					.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
-					.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
-					.LayoutBounds(0.5, 45, 0.8, 40)
-					.Behaviors(new NumericValidationBehavior
-					{
-						Flags = ValidationFlags.ValidateOnValueChanged,
-						MinimumValue = SettingsService.MinimumStoriesToFetch,
-						MaximumValue = SettingsService.MaximumStoriesToFetch,
-						ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
-						InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
-					})
-					.TextCenter()
-					.SemanticDescription(topNewsStoriesToFetchLabel.Text)
-					.Bind(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch, static (vm, text) => vm.NumberOfTopStoriesToFetch = text),
+				{
+					Keyboard = Keyboard.Numeric
+				}
+				.BackgroundColor(Colors.White)
+				.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
+				.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
+				.LayoutBounds(0.5, 45, 0.8, 40)
+				.Behaviors(new NumericValidationBehavior
+				{
+					Flags = ValidationFlags.ValidateOnValueChanged,
+					MinimumValue = SettingsService.MinimumStoriesToFetch,
+					MaximumValue = SettingsService.MaximumStoriesToFetch,
+					ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
+					InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
+				})
+				.TextCenter()
+				.SemanticDescription(topNewsStoriesToFetchLabel.Text)
+				.Bind(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch, static (vm, text) => vm.NumberOfTopStoriesToFetch = text),
 
 				new Label()
 					.Text(string.Format(CultureInfo.CurrentUICulture, $"The number must be between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}."))
@@ -66,8 +64,6 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.TextCenter()
 					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 					.Invoke(label => label.GestureRecognizers.Add(new LongPressGestureRecognizer()
-						.BindCommand(static (SettingsViewModel vm) => vm.ResetNumberOfTopStoriesToFetchCommand, mode: BindingMode.OneTime)))
-			}
-		};
+						.BindCommand(static (SettingsViewModel vm) => vm.ResetNumberOfTopStoriesToFetchCommand, mode: BindingMode.OneTime))));
 	}
 }

@@ -10,7 +10,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 	where TAnalyzer : DiagnosticAnalyzer, new()
 	where TCodeFix : CodeFixProvider, new()
 {
-	class Test : CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
+	internal class Test : CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
 	{
 		public IReadOnlyList<Type> SourceGenerators { get; init; } = [];
 

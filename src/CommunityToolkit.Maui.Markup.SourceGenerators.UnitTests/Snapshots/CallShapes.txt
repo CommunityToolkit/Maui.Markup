@@ -161,9 +161,16 @@ label.RemoveDynamicResources(Label.TextProperty);
 boxView.AlignSelf(FlexAlignSelf.Center);
 boxView.Basis(FlexBasis.Auto);
 boxView.Basis(0.5f, true);
+flexLayout.BasisPercentage(50);
+label.BasisPercentage(percentage: 12.5);
 boxView.Grow(1);
 boxView.Order(1);
 boxView.Shrink(1);
+flexLayout.Direction(FlexDirection.Row);
+flexLayout.JustifyContent(FlexJustify.Center);
+flexLayout.AlignContent(FlexAlignContent.Center);
+flexLayout.AlignItems(FlexAlignItems.Center);
+flexLayout.Wrap(FlexWrap.Wrap);
 
 // GridExtensions
 label.Row(1);
@@ -185,6 +192,49 @@ Rows.Define(Auto, Star);
 Rows.Define((RowName.First, Auto));
 Columns.Define(Auto, Star);
 Columns.Define((ColumnName.First, Auto));
+
+// LayoutExtensions
+grid.Children(new Grid());
+grid.Children([.. views]);
+grid.Children(label, null);
+stackLayout.Children(label, button);
+grid.IsClippedToBounds(true);
+grid.CascadeInputTransparent(false);
+
+// StackBaseExtensions, StackLayoutExtensions
+stackLayout.Spacing(8);
+new StackLayout().Spacing(8);
+new StackLayout().Orientation(StackOrientation.Horizontal);
+
+// ContentViewExtensions, ContentPageExtensions, BorderExtensions, ContentPresenterExtensions
+new ContentView().Content(label);
+new ContentView().Content(null);
+new RefreshView().Content(null);
+new SwipeView().Content(null);
+new SwipeItemView().Content(null);
+page.Content(label);
+page.Content(null);
+border.Content(label);
+border.Content(null);
+new ContentPresenter().Content(label);
+new ContentPresenter().Content(null);
+
+// ScrollViewExtensions
+new ScrollView().Content(label);
+new ScrollView().Content(null);
+new ScrollView().ScrollBarVisibility(ScrollBarVisibility.Never);
+new ScrollView().Orientation(ScrollOrientation.Horizontal);
+new ScrollView().HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
+new ScrollView().VerticalScrollBarVisibility(ScrollBarVisibility.Never);
+new ScrollView().CascadeInputTransparent(false);
+
+// SafeAreaElementMarkupExtensions
+grid.SafeAreaEdges(SafeAreaEdges.All);
+grid.SafeAreaEdges(SafeAreaRegions.All);
+page.SafeAreaEdges(SafeAreaRegions.Container, SafeAreaRegions.None);
+border.SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.All, SafeAreaRegions.None, SafeAreaRegions.SoftInput);
+new ContentView().SafeAreaEdges(safeAreaEdges: SafeAreaEdges.None);
+new ScrollView().SafeAreaEdges(uniformValue: SafeAreaRegions.None);
 
 // AbsoluteLayoutExtensions
 label.ClearLayoutFlags();

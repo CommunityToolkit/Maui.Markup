@@ -14,24 +14,20 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		SettingsService.NumberOfTopStoriesToFetchChanged += HandleNumberOfTopStoriesToFetchChanged;
 
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSettingsPage) }.Text("Settings"));
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage) }.Text("Any Control"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage), Order = ToolbarItemOrder.Secondary }.Text("Any Control"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToLayoutsPage), Order = ToolbarItemOrder.Secondary }.Text("Layouts"));
 
-		Content = new RefreshView
-		{
-			Content = new CollectionView
-			{
-				SelectionMode = SelectionMode.Single,
-
-			}.BackgroundColor(Colors.Transparent)
-			 .ItemTemplate(new StoryDataTemplate())
-			 .Invoke(collectionView => collectionView.SelectionChanged += HandleSelectionChanged)
-			 .Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
-			 .AutomationId("NewsCollectionView")
-
-		}.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
-		 .BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
-		 .AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
-		 .Assign(out refreshView);
+		Content = new RefreshView()
+			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
+				.BackgroundColor(Colors.Transparent)
+				.ItemTemplate(new StoryDataTemplate())
+				.Invoke(collectionView => collectionView.SelectionChanged += HandleSelectionChanged)
+				.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
+				.AutomationId("NewsCollectionView"))
+			.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
+			.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
+			.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
+			.Assign(out refreshView);
 	}
 
 	protected override void OnAppearing()
@@ -92,6 +88,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToAnyControlPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<AnyControlPage, AnyControlViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToLayoutsPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<LayoutsPage, LayoutsViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 
