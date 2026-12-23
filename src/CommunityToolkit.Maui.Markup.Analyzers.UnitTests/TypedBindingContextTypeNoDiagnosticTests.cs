@@ -708,6 +708,7 @@ public class TypedBindingContextTypeNoDiagnosticTests
 	[TestCase("new CompanyCard()" + bindingToCompany)]
 	[TestCase("new LargeCompanyCard()" + bindingToCompany)]
 	[TestCase("new CompanyCard { Content = new Label()" + bindingToCompany + " }")]
+	[TestCase("new CompanyCard().Content(new Label()" + bindingToCompany + ")")]
 	public async Task Bind_ControlWithXamlMissingFromItsCode_ReportsNothing(string content)
 	{
 		// Arrange

@@ -52,6 +52,7 @@ static partial class Calls
 	static readonly BoxView boxView = new();
 	static readonly ViewModel viewModel = new();
 	static readonly List<string> list = [];
+	static readonly List<IView> views = [];
 	static readonly ICommand command = new Command(() => { });
 	static readonly BindingBase binding = new Binding("Name");
 	static readonly IValueConverter converter = new ToStringConverter();

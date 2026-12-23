@@ -77,5 +77,11 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("PassSourceTitle", resourceCulture);
             }
         }
+        
+        internal static string UseMarkupMethodsTitle {
+            get {
+                return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);
+            }
+        }
     }
 }

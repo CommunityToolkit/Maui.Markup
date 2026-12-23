@@ -9,7 +9,8 @@ partial class AppShell : Shell
 		CreateRoutePageMapping<NewsPage, NewsViewModel>(),
 		CreateRoutePageMapping<SettingsPage, SettingsViewModel>(),
 		CreateRoutePageMapping<NewsDetailPage, NewsDetailViewModel>(),
-		CreateRoutePageMapping<AnyControlPage, AnyControlViewModel>()
+		CreateRoutePageMapping<AnyControlPage, AnyControlViewModel>(),
+		CreateRoutePageMapping<LayoutsPage, LayoutsViewModel>()
 	]).AsReadOnly();
 
 	public AppShell(NewsPage newsPage)
@@ -56,6 +57,11 @@ partial class AppShell : Shell
 			if (typeof(TPage) == typeof(AnyControlPage))
 			{
 				return $"//{nameof(NewsPage)}/{nameof(AnyControlPage)}";
+			}
+
+			if (typeof(TPage) == typeof(LayoutsPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(LayoutsPage)}";
 			}
 
 			if (typeof(TPage) == typeof(SettingsPage))

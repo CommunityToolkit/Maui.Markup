@@ -36,7 +36,7 @@ public class MarkupMethodPropertiesTests
 	{
 		// Arrange
 		Assert.That(MarkupSymbols.TryCreate(compilation, out var symbols), Is.True);
-		var bindableTypes = typeof(BindableObject).Assembly.GetExportedTypes().Where(CanCreate).Select(static type => (Type: type, Symbol: GetSymbol(type), Properties: GetBindableProperties(type))).ToList();
+		var bindableTypes = typeof(BindableObject).Assembly.GetExportedTypes().Where(CanCreate).Select(static type => (Type: type, Symbol: GetSymbol(type), Properties: GetReadableProperties(type))).ToList();
 		var differences = new SortedSet<string>(StringComparer.Ordinal);
 		var methodsThatNeverRan = new SortedSet<string>(StringComparer.Ordinal);
 
@@ -46,7 +46,7 @@ public class MarkupMethodPropertiesTests
 			var methodSymbol = GetSymbol(method.DeclaringType!).GetMembers(method.Name).OfType<IMethodSymbol>().Single(symbol => symbol.MetadataToken == method.MetadataToken);
 			var ran = false;
 
-			foreach (var (bindableType, typeSymbol, bindableProperties) in bindableTypes)
+			foreach (var (bindableType, typeSymbol, properties) in bindableTypes)
 			{
 				if (methodSymbol.ReduceExtensionMethod(typeSymbol) is not IMethodSymbol reducedMethod)
 				{
@@ -56,7 +56,7 @@ public class MarkupMethodPropertiesTests
 				// A method for a property without a setter, such as Behaviors, adds to its collection
 				string[] foundNames = [.. MarkupMethodProperties.FindSetProperties(reducedMethod, typeSymbol, symbols!).Where(static property => property.SetMethod is not null).Select(static property => property.Name)];
 
-				if (TryRun(method, bindableType, bindableProperties, out var setNames))
+				if (TryRun(method, bindableType, properties, out var setNames))
 				{
 					ran = true;
 					if (!setNames.ToHashSet().SetEquals(foundNames))
@@ -121,20 +121,46 @@ public class MarkupMethodPropertiesTests
 		&& type is { IsAbstract: false, ContainsGenericParameters: false }
 		&& type.GetConstructor(Type.EmptyTypes) is not null;
 
-	static List<(string Name, BindableProperty Property)> GetBindableProperties(Type type) =>
-	[
-		.. type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-			.Where(static field => field.FieldType == typeof(BindableProperty))
-			.Select(static field => (Name: field.Name[..^"Property".Length], Property: (BindableProperty)field.GetValue(null)!))
-			.Where(field => type.GetMember(field.Name) is not [])
-	];
+	static List<(string Name, Func<BindableObject, (object? Value, bool IsSet)> Read)> GetReadableProperties(Type type)
+	{
+		List<(string Name, BindableProperty Property)> bindableProperties =
+		[
+			.. type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+				.Where(static field => field.FieldType == typeof(BindableProperty))
+				.Select(static field => (Name: field.Name[..^"Property".Length], Property: (BindableProperty)field.GetValue(null)!))
+				.Where(field => type.GetMember(field.Name) is not [])
+		];
 
-	static bool TryRun(MethodInfo method, Type bindableType, List<(string Name, BindableProperty Property)> properties, out IReadOnlyList<string> setNames)
+		// ScrollView.Content has no BindableProperty
+		var plainProperties = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+			.Where(property => property is { CanRead: true, SetMethod.IsPublic: true } && property.GetIndexParameters() is [] && !bindableProperties.Exists(bindableProperty => bindableProperty.Name == property.Name));
+
+		return
+		[
+			.. bindableProperties.Select(static field => (field.Name, (Func<BindableObject, (object?, bool)>)(bindable => (bindable.GetValue(field.Property), bindable.IsSet(field.Property))))),
+			.. plainProperties.Select(static property => (property.Name, (Func<BindableObject, (object?, bool)>)(bindable => (GetValueOrNull(property, bindable), false))))
+		];
+	}
+
+	// HybridWebView has a property that throws until it's set
+	static object? GetValueOrNull(PropertyInfo property, BindableObject bindable)
+	{
+		try
+		{
+			return property.GetValue(bindable);
+		}
+		catch (TargetInvocationException)
+		{
+			return null;
+		}
+	}
+
+	static bool TryRun(MethodInfo method, Type bindableType, List<(string Name, Func<BindableObject, (object? Value, bool IsSet)> Read)> properties, out IReadOnlyList<string> setNames)
 	{
 		var bindable = (BindableObject)Activator.CreateInstance(bindableType)!;
 
 		// Reading the value also creates the ones that MAUI creates on demand, such as Grid.RowDefinitions
-		var valuesBefore = properties.ConvertAll(field => (Value: bindable.GetValue(field.Property), IsSet: bindable.IsSet(field.Property)));
+		var statesBefore = properties.ConvertAll(property => property.Read(bindable));
 
 		try
 		{
@@ -149,8 +175,8 @@ public class MarkupMethodPropertiesTests
 		setNames =
 		[
 			.. properties
-				.Where((field, index) => bindable.IsSet(field.Property) != valuesBefore[index].IsSet || !Equals(bindable.GetValue(field.Property), valuesBefore[index].Value))
-				.Select(static field => field.Name)
+				.Where((property, index) => !property.Read(bindable).Equals(statesBefore[index]))
+				.Select(static property => property.Name)
 				.Distinct(StringComparer.Ordinal)
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
@@ -178,12 +204,15 @@ public class MarkupMethodPropertiesTests
 	// Reflection can't pass a span
 	static void CallWithItem<TBindable, TItem>(MethodInfo method, TBindable bindable, TItem item) => method.CreateDelegate<MethodWithItems<TBindable, TItem>>()(bindable, [item]);
 
-	// A value type that is missing here gets its default value, which is enough unless MAUI creates the property's value on demand
+	// A value type that is missing here gets its default value, which is enough unless MAUI creates the property's value on demand.
+	// No control's own SafeAreaEdges is SoftInput.
 	static object CreateValue(Type type) => (Nullable.GetUnderlyingType(type) ?? type) switch
 	{
 		var valueType when valueType == typeof(string) || valueType == typeof(object) => "text",
 		var valueType when valueType == typeof(Thickness) => new Thickness(7),
 		var valueType when valueType == typeof(double) => 0.5,
+		var valueType when valueType == typeof(SafeAreaRegions) => SafeAreaRegions.SoftInput,
+		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),
@@ -193,6 +222,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Span) => new Span(),
+		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
 		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),
 		var valueType when valueType == typeof(DataTemplateSelector) => new LabelTemplateSelector(),
 		var valueType when valueType == typeof(Behavior) => new EmptyBehavior(),

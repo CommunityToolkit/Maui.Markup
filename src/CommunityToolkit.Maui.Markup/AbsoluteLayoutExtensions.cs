@@ -7,7 +7,7 @@ namespace CommunityToolkit.Maui.Markup;
 public static class AbsoluteLayoutExtensions
 {
 	/// <summary>
-	/// Removes all <see cref="AbsoluteLayoutFlags"/>, reverting to the default configuraion of <see cref="AbsoluteLayoutFlags.None"/>.
+	/// Removes all <see cref="AbsoluteLayoutFlags"/>, reverting to the default configuration of <see cref="AbsoluteLayoutFlags.None"/>.
 	/// </summary>
 	/// <typeparam name="TBindable"></typeparam>
 	/// <param name="bindable"></param>
@@ -20,7 +20,8 @@ public static class AbsoluteLayoutExtensions
 
 	/// <summary>
 	/// Set an <see cref="AbsoluteLayoutFlags"/> that indicates whether the layout bounds position and size values for a child are proportional to the size of the <see cref="AbsoluteLayout"/>.
-	/// Appends <paramref name="flag"/> to existing <see cref="AbsoluteLayoutFlags"/>
+	/// Replaces any existing <see cref="AbsoluteLayoutFlags"/> with <paramref name="flag"/>. To combine flags, pass them all to
+	/// <see cref="LayoutFlags{TBindable}(TBindable, ReadOnlySpan{AbsoluteLayoutFlags})"/>, or join them with <c>|</c>.
 	/// </summary>
 	/// <remarks>
 	/// To clear existing <see cref="AbsoluteLayoutFlags"/>, use <see cref="ClearLayoutFlags{TBindable}(TBindable)"/>
@@ -72,7 +73,7 @@ public static class AbsoluteLayoutExtensions
 	}
 
 	/// <summary>
-	/// Set the position and of a <see cref="View"/> in an <see cref="AbsoluteLayout"/>, the <see cref="View"/> will size itself
+	/// Set the position of a <see cref="View"/> in an <see cref="AbsoluteLayout"/>, the <see cref="View"/> will size itself
 	/// </summary>
 	/// <typeparam name="TBindable"></typeparam>
 	/// <param name="bindable"></param>
@@ -86,7 +87,7 @@ public static class AbsoluteLayoutExtensions
 
 
 	/// <summary>
-	/// Set the position and of a <see cref="View"/> in an <see cref="AbsoluteLayout"/>, the <see cref="View"/> will size itself
+	/// Set the position of a <see cref="View"/> in an <see cref="AbsoluteLayout"/>, the <see cref="View"/> will size itself
 	/// </summary>
 	/// <typeparam name="TBindable"></typeparam>
 	/// <param name="bindable"></param>

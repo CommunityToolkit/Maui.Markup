@@ -44,6 +44,9 @@ public partial class AppStyles : ResourceDictionary
 														.AddAppThemeBinding(Label.TextColorProperty, BlackColor, PrimaryTextColorDark)
 														.AddAppThemeBinding(Label.BackgroundColorProperty, lightOrange, darkOrange);
 
+	public static Style ArticleLayoutStyle { get; } = new Style<FlexLayout>()
+														.AddAppThemeBinding(FlexLayout.BackgroundColorProperty, lightOrange, darkOrange);
+
 	public static Style NavigationPageStyle { get; } = new Style<NavigationPage>()
 														.AddAppThemeBinding(NavigationPage.BarTextColorProperty, BlackColor, whiteColor)
 														.AddAppThemeBinding(NavigationPage.BackgroundColorProperty, pageBackgroundColorLight, pageBackgroundColorDark)

@@ -24,7 +24,7 @@ class RealControlsTests
 	[
 		("AnimationBehavior.AnimateCommand: does not compile", "obsolete setter, which exists only for XAML Hot Reload"),
 		("DrawingView.DrawAction: does not compile", "a delegate"),
-		("Expander.Content: does not compile", "hides ContentView.Content"),
+		("Expander.Content: does not compile", "hides ContentView.Content with an IView, which Markup's Content() doesn't take"),
 		("Expander.HandleHeaderTapped: does not compile", "a delegate"),
 		("MultiValidationBehavior.Value: does not compile", "ValidationBehavior<T>, which another control opts in, declares Value again with another type"),
 		("Popup.HorizontalOptions: does not compile", "hides View.HorizontalOptions"),

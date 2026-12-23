@@ -7,15 +7,16 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 	{
 		this.Bind(TitleProperty, static (NewsDetailViewModel vm) => vm.Title);
 
-		Content = new FlexLayout
-		{
-			Direction = FlexDirection.Column,
-			AlignContent = FlexAlignContent.Center,
-
-			Children =
-			{
+		Content = new FlexLayout()
+			.Direction(FlexDirection.Column)
+			.AlignContent(FlexAlignContent.Center)
+			.Style(AppStyles.ArticleLayoutStyle)
+			// The background still fills the whole screen, only the children stay out of the home indicator's area
+			.SafeAreaEdges(SafeAreaRegions.Container)
+			.Children(
 				new WebView()
-					.Grow(1).AlignSelf(FlexAlignSelf.Stretch)
+					// Without a basis, the web page's full height pushes the button and the score off a rotated screen
+					.Basis(0).Grow(1).AlignSelf(FlexAlignSelf.Stretch)
 					.Bind(WebView.SourceProperty, static (NewsDetailViewModel vm) => vm.Uri, mode: BindingMode.OneWay),
 
 				new Button()
@@ -32,8 +33,6 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 					.Paddings(bottom: 20)
 					.Style(AppStyles.LabelStyle)
 					.Bind(Label.TextProperty, static (NewsDetailViewModel vm) => vm.ScoreDescription, mode: BindingMode.OneWay)
-					.SemanticHint("Displays the score of the news article."),
-			}
-		};
+					.SemanticHint("Displays the score of the news article."));
 	}
 }
