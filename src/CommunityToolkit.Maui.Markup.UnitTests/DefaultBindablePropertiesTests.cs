@@ -21,10 +21,12 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 
 		[Test]
 		public void GetDefaultBindablePropertyForUnsupportedType()
-			=> Assert.Throws<ArgumentException>(
-				() => DefaultBindableProperties.GetDefaultProperty<CustomView>(),
-				"No default bindable property is registered for BindableObject type XamarinFormsMarkupUnitTestsDefaultBindablePropertiesViews.CustomView" +
-				"\r\nEither specify a property when calling Bind() or register a default bindable property for this BindableObject type");
+		{
+			// Act & Assert
+			Assert.That(
+				static () => DefaultBindableProperties.GetDefaultProperty<CustomView>(),
+				Throws.ArgumentException.With.Message.Contains("DefaultBindableProperties.Register<TBindable>()"));
+		}
 
 		[Test]
 		public void RegisterDefaultBindableProperty()
@@ -48,10 +50,12 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 
 		[Test]
 		public void GetDefaultBindableCommandPropertiesForUnsupportedType()
-			=> Assert.Throws<ArgumentException>(
-				() => DefaultBindableProperties.GetDefaultProperty<CustomView>(),
-				"No command + command parameter properties are registered for BindableObject type XamarinFormsMarkupUnitTestsDefaultBindablePropertiesViews.CustomView" +
-				"\r\nRegister command + command parameter properties for this BindableObject type");
+		{
+			// Act & Assert
+			Assert.That(
+				static () => DefaultBindableProperties.GetCommandAndCommandParameterProperty<CustomView>(),
+				Throws.ArgumentException.With.Message.Contains("DefaultBindableProperties.RegisterForCommand<TBindable>()"));
+		}
 
 		[Test]
 		public void RegisterDefaultBindableCommandProperties()
@@ -72,13 +76,14 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[TestCaseSource(nameof(CommandPropertyCases))]
-		public void BindCommand_Typed_BindsCommandAndCommandParameter(Func<RegistrationViewModel, BindableObject> createBoundObject, BindableProperty commandProperty, BindableProperty parameterProperty)
+		public void BindCommand_Typed_BindsCommandAndCommandParameter(Func<BindableObject> createBoundObject, BindableProperty commandProperty, BindableProperty parameterProperty)
 		{
 			// Arrange
 			var viewModel = new RegistrationViewModel();
 
 			// Act
-			var bindable = createBoundObject(viewModel);
+			var bindable = createBoundObject();
+			bindable.BindingContext = viewModel;
 
 			// Assert
 			Assert.Multiple(() =>
@@ -152,6 +157,36 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 
 			// Assert
 			Assert.That(DefaultBindableProperties.GetDefaultProperty<CustomViewWithText>(), Is.SameAs(CustomViewWithText.DetailProperty));
+		}
+
+		[Test]
+		public void Register_SeveralProperties_RegistersEachOne()
+		{
+			// Act
+			DefaultBindableProperties.Register(CustomViewWithText.TextProperty, GenericView<int>.ValueProperty);
+
+			// Assert
+			Assert.Multiple(() =>
+			{
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<CustomViewWithText>(), Is.SameAs(CustomViewWithText.TextProperty));
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<GenericView<int>>(), Is.SameAs(GenericView<int>.ValueProperty));
+			});
+		}
+
+		[Test]
+		public void RegisterForCommand_SeveralPairs_RegistersEachOne()
+		{
+			// Act
+			DefaultBindableProperties.RegisterForCommand(
+				(CustomViewWithCommand.CommandProperty, CustomViewWithCommand.CommandParameterProperty),
+				(CustomCard.CommandProperty, CustomCard.CommandParameterProperty));
+
+			// Assert
+			Assert.Multiple(() =>
+			{
+				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<CustomViewWithCommand>(), Is.EqualTo((CustomViewWithCommand.CommandProperty, CustomViewWithCommand.CommandParameterProperty)));
+				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<CustomCard>(), Is.EqualTo((CustomCard.CommandProperty, CustomCard.CommandParameterProperty)));
+			});
 		}
 
 		[Test]
@@ -256,7 +291,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
-		public void RegisterForCommandForType_PropertiesDeclaredByBaseType_AppliesToTypeOnly()
+		public void RegisterForCommandForType_PropertiesDeclaredByBaseType_AppliesToTypeAndItsSubclassesOnly()
 		{
 			// Arrange
 			DefaultBindableProperties.RegisterForCommand<DerivedViewWithCommand>(CustomViewWithCommand.CommandProperty, CustomViewWithCommand.CommandParameterProperty);
@@ -267,7 +302,8 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			// Assert
 			Assert.Multiple(() =>
 			{
-				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<DerivedViewWithCommand>().CommandParameterProperty, Is.SameAs(CustomViewWithCommand.OtherParameterProperty));
+				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<DerivedViewWithCommand>(), Is.EqualTo((CustomViewWithCommand.CommandProperty, CustomViewWithCommand.OtherParameterProperty)));
+				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<SubclassOfDerivedViewWithCommand>(), Is.EqualTo((CustomViewWithCommand.CommandProperty, CustomViewWithCommand.OtherParameterProperty)));
 				Assert.That(DefaultBindableProperties.TryGetCommandAndCommandParameterProperty<CustomViewWithCommand>(out _, out _), Is.False);
 			});
 		}
@@ -316,6 +352,14 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 
 			// Assert
 			Assert.That(propertyPair, Is.EqualTo((commandProperty, parameterProperty)));
+		}
+
+		[TearDown]
+		public override void TearDown()
+		{
+			DefaultBindableProperties.ClearRegistrations();
+
+			base.TearDown();
 		}
 
 		static IEnumerable<TestCaseData> BuiltInDefaultPropertyCases()
@@ -479,11 +523,9 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 
 		static TestCaseData CreateCommandCase<TBindable>(BindableProperty commandProperty, BindableProperty parameterProperty) where TBindable : BindableObject, new() =>
 			new TestCaseData(
-					(Func<RegistrationViewModel, BindableObject>)(static viewModel => new TBindable().BindCommand(
+					(Func<BindableObject>)(static () => new TBindable().BindCommand(
 						static (RegistrationViewModel vm) => vm.Command,
-						source: viewModel,
-						parameterGetter: static (RegistrationViewModel vm) => vm.Value,
-						parameterSource: viewModel)),
+						parameterGetter: static (RegistrationViewModel vm) => vm.Value)),
 					commandProperty,
 					parameterProperty)
 				.SetArgDisplayNames(typeof(TBindable).Name);
@@ -494,23 +536,6 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 					commandProperty,
 					parameterProperty)
 				.SetArgDisplayNames(typeof(TBindable).Name);
-
-		[TearDown]
-		public override void TearDown()
-		{
-			DefaultBindableProperties.Register(BaseShellItem.TitleProperty);
-			DefaultBindableProperties.RegisterForCommand((SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty));
-			DefaultBindableProperties.Unregister(Entry.PlaceholderProperty);
-			DefaultBindableProperties.Unregister(SearchBar.TextProperty);
-			DefaultBindableProperties.UnregisterForCommand(Button.CommandProperty);
-			DefaultBindableProperties.Unregister<CustomViewWithText>();
-			DefaultBindableProperties.Unregister<CustomEntry>();
-			DefaultBindableProperties.Unregister<GenericView<int>>();
-			DefaultBindableProperties.UnregisterForCommand<CustomViewWithCommand>();
-			DefaultBindableProperties.UnregisterForCommand<DerivedViewWithCommand>();
-
-			base.TearDown();
-		}
 	}
 }
 
@@ -572,6 +597,10 @@ namespace CommunityToolkit.Maui.Markup.UnitTests.DefaultBindablePropertiesViews 
 	{
 	}
 
+	class SubclassOfDerivedViewWithCommand : DerivedViewWithCommand
+	{
+	}
+
 	class CustomEntry : Entry
 	{
 	}
@@ -592,6 +621,12 @@ namespace CommunityToolkit.Maui.Markup.UnitTests.DefaultBindablePropertiesViews 
 	class CustomMultiPage : MultiPage<ContentPage>
 	{
 		protected override ContentPage CreateDefault(object item) => new();
+	}
+
+	class CustomCard : View
+	{
+		public static readonly BindableProperty CommandProperty = BindableProperty.Create("Command", typeof(ICommand), typeof(CustomCard));
+		public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create("CommandParameter", typeof(object), typeof(CustomCard));
 	}
 
 	class GenericView<T> : View

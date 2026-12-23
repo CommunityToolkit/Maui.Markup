@@ -9,114 +9,9 @@ namespace CommunityToolkit.Maui.Markup;
 /// </summary>
 public static class DefaultBindableProperties
 {
-	static readonly Dictionary<Type, Func<BindableProperty>> bindableObjectTypeDefaultProperty = new()
-	{ // Key: BindableObject type, Value: reads the default BindableProperty; a delegate, so that first use doesn't create the bindable properties of every control in the table
-	  // Note that we don't specify default properties for unconstructed generic types
-		{ typeof(ActivityIndicator), static () => ActivityIndicator.IsRunningProperty },
-		{ typeof(BackButtonBehavior), static () => BackButtonBehavior.CommandProperty },
-		{ typeof(BaseShellItem), static () => BaseShellItem.TitleProperty },
-		{ typeof(Border), static () => Border.ContentProperty },
-		{ typeof(BoxView), static () => BoxView.ColorProperty },
-		{ typeof(Button), static () => Button.CommandProperty },
-		{ typeof(CheckBox), static () => CheckBox.IsCheckedProperty },
-		{ typeof(CollectionView), static () => CollectionView.ItemsSourceProperty },
-		{ typeof(ContentPage), static () => Page.TitleProperty },
-		{ typeof(ContentPresenter), static () => ContentPresenter.ContentProperty },
-		{ typeof(ContentView), static () => ContentView.ContentProperty },
-		{ typeof(DatePicker), static () => DatePicker.DateProperty },
-		{ typeof(Editor), static () => Editor.TextProperty },
-		{ typeof(Entry), static () => Entry.TextProperty },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(EntryCell), static () => EntryCell.TextProperty },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(FileImageSource), static () => FileImageSource.FileProperty },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(Frame), static () => Frame.ContentProperty },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(FlyoutPage), static () => FlyoutPage.IsPresentedProperty },
-		{ typeof(GraphicsView), static () => GraphicsView.DrawableProperty },
-		{ typeof(HtmlWebViewSource), static () => HtmlWebViewSource.HtmlProperty },
-		{ typeof(Image), static () => Image.SourceProperty },
-		{ typeof(ImageButton), static () => ImageButton.CommandProperty },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(ImageCell), static () => ImageCell.ImageSourceProperty },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(IndicatorView), static () => IndicatorView.ItemsSourceProperty },
-		{ typeof(ItemsView), static () => ItemsView.ItemsSourceProperty },
-		{ typeof(Label), static () => Label.TextProperty },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(ListView), static () => ListView.ItemsSourceProperty },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(Line), static () => Line.StrokeProperty }, // A Line draws only its stroke, never its fill
-		{ typeof(LongPressGestureRecognizer), static () => LongPressGestureRecognizer.CommandProperty },
-		{ typeof(MenuFlyoutItem), static () => MenuFlyoutItem.TextProperty },
-		{ typeof(MenuFlyoutSubItem), static () => MenuFlyoutSubItem.TextProperty },
-		{ typeof(MenuItem), static () => MenuItem.TextProperty },
-		{ typeof(MenuBarItem), static () => MenuBarItem.TextProperty },
-		{ typeof(NavigationPage), static () => Page.TitleProperty },
-		{ typeof(Page), static () => Page.TitleProperty },
-		{ typeof(Path), static () => Path.DataProperty },
-		{ typeof(Picker), static () => Picker.SelectedIndexProperty },
-		{ typeof(Polygon), static () => Polygon.PointsProperty },
-		{ typeof(Polyline), static () => Polyline.PointsProperty },
-		{ typeof(ProgressBar), static () => ProgressBar.ProgressProperty },
-		{ typeof(ReorderableItemsView), static () => ReorderableItemsView.ItemsSourceProperty },
-		{ typeof(RadioButton), static () => RadioButton.IsCheckedProperty },
-		{ typeof(RefreshView), static () => RefreshView.CommandProperty },
-		{ typeof(SearchBar), static () => SearchBar.SearchCommandProperty },
-		{ typeof(SearchHandler), static () => SearchHandler.CommandProperty },
-		{ typeof(Shadow), static () => Shadow.BrushProperty },
-		{ typeof(Shape), static () => Shape.FillProperty },
-		{ typeof(ShellContentQueryParameter), static () => ShellContentQueryParameter.ValueProperty },
-		{ typeof(Slider), static () => Slider.ValueProperty },
-		{ typeof(SolidColorBrush), static () => SolidColorBrush.ColorProperty },
-		{ typeof(Span), static () => Span.TextProperty },
-		{ typeof(Stepper), static () => Stepper.ValueProperty },
-		{ typeof(StreamImageSource), static () => StreamImageSource.StreamProperty },
-		{ typeof(SwipeGestureRecognizer), static () => SwipeGestureRecognizer.CommandProperty },
-		{ typeof(SwipeItem), static () => SwipeItem.CommandProperty },
-		{ typeof(Switch), static () => Switch.IsToggledProperty },
-		{ typeof(SwipeItemView), static () => SwipeItemView.ContentProperty },
-		{ typeof(SwipeView), static () => SwipeView.ContentProperty },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(SwitchCell), static () => SwitchCell.OnProperty },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(TabbedPage), static () => Page.TitleProperty },
-		{ typeof(TableRoot), static () => TableRoot.TitleProperty },
-		{ typeof(TableSection), static () => TableSection.TitleProperty },
-		{ typeof(TableSectionBase), static () => TableSectionBase.TitleProperty },
-		{ typeof(TapGestureRecognizer), static () => TapGestureRecognizer.CommandProperty },
-		{ typeof(TemplatedPage), static () => Page.TitleProperty },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(TextCell), static () => TextCell.TextProperty },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(TemplatedView), static () => TemplatedView.ControlTemplateProperty },
-		{ typeof(TimePicker), static () => TimePicker.TimeProperty },
-		{ typeof(ToolbarItem), static () => ToolbarItem.CommandProperty },
-		{ typeof(UriImageSource), static () => UriImageSource.UriProperty },
-		{ typeof(UrlWebViewSource), static () => UrlWebViewSource.UrlProperty },
-		{ typeof(WebView), static () => WebView.SourceProperty },
-		{ typeof(Window), static () => Window.PageProperty },
-	};
-
-	static readonly Dictionary<Type, Func<(BindableProperty, BindableProperty)>> bindableObjectTypeDefaultCommandAndParameterProperties = new()
-	{ // Key: BindableObject type, Value: command property and corresponding commandParameter property
-		{ typeof(BackButtonBehavior), static () => (BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty) },
-		{ typeof(Button), static () => (Button.CommandProperty, Button.CommandParameterProperty) },
-		{ typeof(CheckBox), static () => (CheckBox.CommandProperty, CheckBox.CommandParameterProperty) },
-#pragma warning disable CS0618 // Type or member is obsolete
-		{ typeof(TextCell), static () => (TextCell.CommandProperty, TextCell.CommandParameterProperty) },
-#pragma warning restore CS0618 // Type or member is obsolete
-		{ typeof(ImageButton), static () => (ImageButton.CommandProperty, ImageButton.CommandParameterProperty) },
-		{ typeof(LongPressGestureRecognizer), static () => (LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty) },
-		{ typeof(MenuItem), static () => (MenuItem.CommandProperty, MenuItem.CommandParameterProperty) },
-		{ typeof(RefreshView), static () => (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
-		{ typeof(SearchBar), static () => (SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty) },
-		{ typeof(SearchHandler), static () => (SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty) },
-		{ typeof(SwipeGestureRecognizer), static () => (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
-		{ typeof(SwipeItemView), static () => (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
-		{ typeof(TapGestureRecognizer), static () => (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }
-	};
+	// Kept apart from the built-in tables, and each of those in its own class, so that registering at app launch or calling BindCommand doesn't build the tables it doesn't need
+	static readonly Dictionary<Type, BindableProperty> registeredDefaultProperties = [];
+	static readonly Dictionary<Type, (BindableProperty, BindableProperty)> registeredCommandAndParameterProperties = [];
 
 	/// <summary>
 	/// Registers each property as the default bindable property of the type that declares it, used by <c>Bind()</c> when no property is named
@@ -131,7 +26,7 @@ public static class DefaultBindableProperties
 	{
 		foreach (var property in properties)
 		{
-			bindableObjectTypeDefaultProperty[property.DeclaringType] = () => property;
+			registeredDefaultProperties[property.DeclaringType] = property;
 		}
 	}
 
@@ -139,8 +34,8 @@ public static class DefaultBindableProperties
 	/// Registers the default bindable property of <typeparamref name="TBindable"/>, used by <c>Bind()</c> when no property is named
 	/// </summary>
 	/// <remarks>
-	/// Use this overload when <paramref name="defaultProperty"/> is declared by a base type or is an attached property.
-	/// The registration also applies to types derived from <typeparamref name="TBindable"/> that don't have their own.
+	/// Use this overload when another type declares <paramref name="defaultProperty"/>, such as <c>Entry.PlaceholderProperty</c>, or when it is an attached property.
+	/// The registration also applies to types derived from <typeparamref name="TBindable"/>, unless a closer type has its own default, built in or registered. A default registered for <c>View</c> doesn't change <c>Label</c>.
 	/// Registering a type again, including one that Markup already knows, replaces its default property.
 	/// </remarks>
 	/// <typeparam name="TBindable">The type whose default property is registered; a type derived from <see cref="BindableObject"/></typeparam>
@@ -150,7 +45,7 @@ public static class DefaultBindableProperties
 	{
 		ArgumentNullException.ThrowIfNull(defaultProperty);
 
-		bindableObjectTypeDefaultProperty[typeof(TBindable)] = () => defaultProperty;
+		registeredDefaultProperties[typeof(TBindable)] = defaultProperty;
 	}
 
 	/// <summary>
@@ -166,7 +61,7 @@ public static class DefaultBindableProperties
 	{
 		foreach (var propertyPair in propertyPairs)
 		{
-			bindableObjectTypeDefaultCommandAndParameterProperties[propertyPair.commandProperty.DeclaringType] = () => propertyPair;
+			registeredCommandAndParameterProperties[propertyPair.commandProperty.DeclaringType] = propertyPair;
 		}
 	}
 
@@ -175,7 +70,7 @@ public static class DefaultBindableProperties
 	/// </summary>
 	/// <remarks>
 	/// Use this overload when <paramref name="commandProperty"/> is declared by another type, such as <c>Button.CommandProperty</c>.
-	/// The registration also applies to types derived from <typeparamref name="TBindable"/> that don't have their own.
+	/// The registration also applies to types derived from <typeparamref name="TBindable"/>, unless a closer type has its own pair, built in or registered.
 	/// Registering a type again, including one that Markup already knows, replaces its pair.
 	/// </remarks>
 	/// <typeparam name="TBindable">The type whose command properties are registered; a type derived from <see cref="BindableObject"/></typeparam>
@@ -187,12 +82,14 @@ public static class DefaultBindableProperties
 		ArgumentNullException.ThrowIfNull(commandProperty);
 		ArgumentNullException.ThrowIfNull(commandParameterProperty);
 
-		bindableObjectTypeDefaultCommandAndParameterProperties[typeof(TBindable)] = () => (commandProperty, commandParameterProperty);
+		registeredCommandAndParameterProperties[typeof(TBindable)] = (commandProperty, commandParameterProperty);
 	}
 
-	internal static void Unregister(BindableProperty property) => bindableObjectTypeDefaultProperty.Remove(property.DeclaringType);
-
-	internal static void Unregister<T>() where T : BindableObject => bindableObjectTypeDefaultProperty.Remove(typeof(T));
+	internal static void ClearRegistrations()
+	{
+		registeredDefaultProperties.Clear();
+		registeredCommandAndParameterProperties.Clear();
+	}
 
 	internal static BindableProperty GetDefaultProperty<T>() where T : BindableObject
 	{
@@ -200,7 +97,7 @@ public static class DefaultBindableProperties
 		{
 			throw new ArgumentException(
 				"No default bindable property is registered for BindableObject type " + typeof(T).FullName +
-				"\r\nEither specify a property when calling Bind() or register a default bindable property for this BindableObject type");
+				"\r\nEither specify a property when calling Bind(), or register a default for this type with DefaultBindableProperties.Register<TBindable>()");
 		}
 
 		return defaultProperty;
@@ -213,7 +110,12 @@ public static class DefaultBindableProperties
 
 		do
 		{
-			if (bindableObjectTypeDefaultProperty.TryGetValue(bindableObjectType, out var getDefaultProperty))
+			if (registeredDefaultProperties.TryGetValue(bindableObjectType, out defaultBindableProperty))
+			{
+				return true;
+			}
+
+			if (BuiltInDefaultProperties.ByType.TryGetValue(bindableObjectType, out var getDefaultProperty))
 			{
 				defaultBindableProperty = getDefaultProperty();
 				return true;
@@ -226,17 +128,13 @@ public static class DefaultBindableProperties
 		return false;
 	}
 
-	internal static void UnregisterForCommand(BindableProperty commandProperty) => bindableObjectTypeDefaultCommandAndParameterProperties.Remove(commandProperty.DeclaringType);
-
-	internal static void UnregisterForCommand<T>() where T : BindableObject => bindableObjectTypeDefaultCommandAndParameterProperties.Remove(typeof(T));
-
 	internal static (BindableProperty CommandProperty, BindableProperty CommandParameterProperty) GetCommandAndCommandParameterProperty<T>() where T : BindableObject
 	{
 		if (!TryGetCommandAndCommandParameterProperty<T>(out var commandProperty, out var parameterProperty))
 		{
 			throw new ArgumentException(
 				"No command + command parameter properties are registered for BindableObject type " + typeof(T).FullName +
-				"\r\nRegister command + command parameter properties for this BindableObject type");
+				"\r\nEither specify the command property when calling Bind(), or register a pair for this type with DefaultBindableProperties.RegisterForCommand<TBindable>()");
 		}
 
 		return (commandProperty, parameterProperty);
@@ -249,7 +147,13 @@ public static class DefaultBindableProperties
 
 		do
 		{
-			if (bindableObjectTypeDefaultCommandAndParameterProperties.TryGetValue(bindableObjectType, out var getCommandProperties))
+			if (registeredCommandAndParameterProperties.TryGetValue(bindableObjectType, out var registeredProperties))
+			{
+				(commandProperty, commandParameterProperty) = registeredProperties;
+				return true;
+			}
+
+			if (BuiltInCommandProperties.ByType.TryGetValue(bindableObjectType, out var getCommandProperties))
 			{
 				(commandProperty, commandParameterProperty) = getCommandProperties();
 				return true;
@@ -260,5 +164,120 @@ public static class DefaultBindableProperties
 		while (bindableObjectType is not null && bindableObjectType != typeof(BindableObject));
 
 		return false;
+	}
+
+	static class BuiltInDefaultProperties
+	{
+		internal static readonly Dictionary<Type, Func<BindableProperty>> ByType = new()
+		{ // Key: BindableObject type, Value: reads the default BindableProperty; a delegate, so that first use doesn't create the bindable properties of every control in the table
+		  // Note that we don't specify default properties for unconstructed generic types
+			{ typeof(ActivityIndicator), static () => ActivityIndicator.IsRunningProperty },
+			{ typeof(BackButtonBehavior), static () => BackButtonBehavior.CommandProperty },
+			{ typeof(BaseShellItem), static () => BaseShellItem.TitleProperty },
+			{ typeof(Border), static () => Border.ContentProperty },
+			{ typeof(BoxView), static () => BoxView.ColorProperty },
+			{ typeof(Button), static () => Button.CommandProperty },
+			{ typeof(CheckBox), static () => CheckBox.IsCheckedProperty },
+			{ typeof(CollectionView), static () => CollectionView.ItemsSourceProperty },
+			{ typeof(ContentPage), static () => Page.TitleProperty },
+			{ typeof(ContentPresenter), static () => ContentPresenter.ContentProperty },
+			{ typeof(ContentView), static () => ContentView.ContentProperty },
+			{ typeof(DatePicker), static () => DatePicker.DateProperty },
+			{ typeof(Editor), static () => Editor.TextProperty },
+			{ typeof(Entry), static () => Entry.TextProperty },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(EntryCell), static () => EntryCell.TextProperty },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(FileImageSource), static () => FileImageSource.FileProperty },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(Frame), static () => Frame.ContentProperty },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(FlyoutPage), static () => FlyoutPage.IsPresentedProperty },
+			{ typeof(GraphicsView), static () => GraphicsView.DrawableProperty },
+			{ typeof(HtmlWebViewSource), static () => HtmlWebViewSource.HtmlProperty },
+			{ typeof(Image), static () => Image.SourceProperty },
+			{ typeof(ImageButton), static () => ImageButton.CommandProperty },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(ImageCell), static () => ImageCell.ImageSourceProperty },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(IndicatorView), static () => IndicatorView.ItemsSourceProperty },
+			{ typeof(ItemsView), static () => ItemsView.ItemsSourceProperty },
+			{ typeof(Label), static () => Label.TextProperty },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(ListView), static () => ListView.ItemsSourceProperty },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(Line), static () => Line.StrokeProperty }, // A Line draws only its stroke, never its fill
+			{ typeof(LongPressGestureRecognizer), static () => LongPressGestureRecognizer.CommandProperty },
+			{ typeof(MenuFlyoutItem), static () => MenuFlyoutItem.TextProperty },
+			{ typeof(MenuFlyoutSubItem), static () => MenuFlyoutSubItem.TextProperty },
+			{ typeof(MenuItem), static () => MenuItem.TextProperty },
+			{ typeof(MenuBarItem), static () => MenuBarItem.TextProperty },
+			{ typeof(NavigationPage), static () => Page.TitleProperty },
+			{ typeof(Page), static () => Page.TitleProperty },
+			{ typeof(Path), static () => Path.DataProperty },
+			{ typeof(Picker), static () => Picker.SelectedIndexProperty },
+			{ typeof(Polygon), static () => Polygon.PointsProperty },
+			{ typeof(Polyline), static () => Polyline.PointsProperty },
+			{ typeof(ProgressBar), static () => ProgressBar.ProgressProperty },
+			{ typeof(ReorderableItemsView), static () => ReorderableItemsView.ItemsSourceProperty },
+			{ typeof(RadioButton), static () => RadioButton.IsCheckedProperty },
+			{ typeof(RefreshView), static () => RefreshView.CommandProperty },
+			{ typeof(SearchBar), static () => SearchBar.SearchCommandProperty },
+			{ typeof(SearchHandler), static () => SearchHandler.CommandProperty },
+			{ typeof(Shadow), static () => Shadow.BrushProperty },
+			{ typeof(Shape), static () => Shape.FillProperty },
+			{ typeof(ShellContentQueryParameter), static () => ShellContentQueryParameter.ValueProperty },
+			{ typeof(Slider), static () => Slider.ValueProperty },
+			{ typeof(SolidColorBrush), static () => SolidColorBrush.ColorProperty },
+			{ typeof(Span), static () => Span.TextProperty },
+			{ typeof(Stepper), static () => Stepper.ValueProperty },
+			{ typeof(StreamImageSource), static () => StreamImageSource.StreamProperty },
+			{ typeof(SwipeGestureRecognizer), static () => SwipeGestureRecognizer.CommandProperty },
+			{ typeof(SwipeItem), static () => SwipeItem.CommandProperty },
+			{ typeof(Switch), static () => Switch.IsToggledProperty },
+			{ typeof(SwipeItemView), static () => SwipeItemView.ContentProperty },
+			{ typeof(SwipeView), static () => SwipeView.ContentProperty },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(SwitchCell), static () => SwitchCell.OnProperty },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(TabbedPage), static () => Page.TitleProperty },
+			{ typeof(TableRoot), static () => TableRoot.TitleProperty },
+			{ typeof(TableSection), static () => TableSection.TitleProperty },
+			{ typeof(TableSectionBase), static () => TableSectionBase.TitleProperty },
+			{ typeof(TapGestureRecognizer), static () => TapGestureRecognizer.CommandProperty },
+			{ typeof(TemplatedPage), static () => Page.TitleProperty },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(TextCell), static () => TextCell.TextProperty },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(TemplatedView), static () => TemplatedView.ControlTemplateProperty },
+			{ typeof(TimePicker), static () => TimePicker.TimeProperty },
+			{ typeof(ToolbarItem), static () => ToolbarItem.CommandProperty },
+			{ typeof(UriImageSource), static () => UriImageSource.UriProperty },
+			{ typeof(UrlWebViewSource), static () => UrlWebViewSource.UrlProperty },
+			{ typeof(WebView), static () => WebView.SourceProperty },
+			{ typeof(Window), static () => Window.PageProperty },
+		};
+	}
+
+	static class BuiltInCommandProperties
+	{
+		internal static readonly Dictionary<Type, Func<(BindableProperty, BindableProperty)>> ByType = new()
+		{
+			{ typeof(BackButtonBehavior), static () => (BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty) },
+			{ typeof(Button), static () => (Button.CommandProperty, Button.CommandParameterProperty) },
+			{ typeof(CheckBox), static () => (CheckBox.CommandProperty, CheckBox.CommandParameterProperty) },
+#pragma warning disable CS0618 // Type or member is obsolete
+			{ typeof(TextCell), static () => (TextCell.CommandProperty, TextCell.CommandParameterProperty) },
+#pragma warning restore CS0618 // Type or member is obsolete
+			{ typeof(ImageButton), static () => (ImageButton.CommandProperty, ImageButton.CommandParameterProperty) },
+			{ typeof(LongPressGestureRecognizer), static () => (LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty) },
+			{ typeof(MenuItem), static () => (MenuItem.CommandProperty, MenuItem.CommandParameterProperty) },
+			{ typeof(RefreshView), static () => (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
+			{ typeof(SearchBar), static () => (SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty) },
+			{ typeof(SearchHandler), static () => (SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty) },
+			{ typeof(SwipeGestureRecognizer), static () => (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
+			{ typeof(SwipeItemView), static () => (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
+			{ typeof(TapGestureRecognizer), static () => (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }
+		};
 	}
 }
