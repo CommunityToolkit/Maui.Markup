@@ -421,7 +421,7 @@ class AppModeSnapshotTests
 			("new MyExpander().Header(new Label())", "CommunityToolkit_Maui_Views_Expander_MarkupExtensions"),
 			("new MyExpander().IsExpanded(true)", "CommunityToolkit_Maui_Views_Expander_MarkupExtensions"),
 			("new CommunityToolkit.Maui.Views.Expander().IsExpanded()", null),
-			("new CommunityToolkit.Maui.Views.Expander().Content(new Label())", null),
+			("new CommunityToolkit.Maui.Views.Expander().Content(new Label())", "ContentViewExtensions"),
 			("new CommunityToolkit.Maui.Views.Expander().HandleHeaderTapped(default(Action<TappedEventArgs>))", null));
 	}
 

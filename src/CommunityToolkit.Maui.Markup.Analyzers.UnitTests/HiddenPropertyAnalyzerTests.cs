@@ -69,6 +69,7 @@ public class HiddenPropertyAnalyzerTests
 		""";
 
 	// Methods that the control-family Proposals add to Markup. Replace each one with Markup's own once it ships.
+	// CascadeInputTransparent takes a bool?, so that a ScrollView calls Markup's own.
 	const string plannedMethods =
 		"""
 
@@ -77,13 +78,10 @@ public class HiddenPropertyAnalyzerTests
 			static class PlannedExtensions
 			{
 				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-				public static TContentView Content<TContentView>(this TContentView contentView, View? content) where TContentView : ContentView { contentView.Content = content; return contentView; }
-
-				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
 				public static TBindable BindingContext<TBindable>(this TBindable bindable, object? bindingContext) where TBindable : BindableObject { bindable.BindingContext = bindingContext; return bindable; }
 
 				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-				public static TLayout CascadeInputTransparent<TLayout>(this TLayout layout, bool value) where TLayout : Microsoft.Maui.Controls.Compatibility.Layout { layout.CascadeInputTransparent = value; return layout; }
+				public static TLayout CascadeInputTransparent<TLayout>(this TLayout layout, bool? value) where TLayout : Microsoft.Maui.Controls.Compatibility.Layout { layout.CascadeInputTransparent = value is true; return layout; }
 
 				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
 				public static TLayout IsClippedToBounds<TLayout>(this TLayout layout, bool value) where TLayout : Microsoft.Maui.Controls.Compatibility.Layout { layout.IsClippedToBounds = value; return layout; }
@@ -114,6 +112,7 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("object? Create(Popup? popup) => popup?.{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
 	[TestCase("T Create<T>(T popup) where T : Popup => popup.{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
 	[TestCase("T Create<T, TPopup>(T popup) where T : TPopup where TPopup : Popup => popup.{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
+	[TestCase("class Pager : ScrollView { public new View? Content { get; set; } } object Create() => new Pager().{|#0:Content|}(new Label());", "Markup's Content() sets 'ScrollView.Content', not 'Pager.Content'. Set the property directly.")]
 	[TestCase("class Sheet : Popup { static new readonly BindableProperty MarginProperty = null!; new Thickness Margin { get; set; } } object Create() => new Sheet().{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
 	public async Task Call_ControlHidesTheProperty_ReportsWarning(string member, string message)
 	{

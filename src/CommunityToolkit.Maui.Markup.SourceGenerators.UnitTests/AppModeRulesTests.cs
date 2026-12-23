@@ -273,7 +273,7 @@ class AppModeRulesTests
 
 		// Act & Assert
 		AppModeHost.AssertCalls(source,
-			("new Disclosure().Content(new Label())", null),
+			("new Disclosure().Content(new Label())", "ContentViewExtensions"),
 			("new Disclosure().HeightRequest(1d)", null),
 			("new Disclosure().Height(1)", "VisualElementExtensions"),
 			("new Disclosure().Depth(1)", "Demo_Disclosure_MarkupExtensions"));

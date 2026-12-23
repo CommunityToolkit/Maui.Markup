@@ -1,7 +1,8 @@
 using CommunityToolkit.Maui.Markup;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 
-// Each row is one MAUI property that the build turns into a public Markup method. The names are the released ones.
+// Each row is one MAUI property that the build turns into a public Markup method.
+// The VisualElement, View and ItemsView rows keep the names released in 9.0.0.
 
 [assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.HeightRequest), MethodName = "Height", ReceiverName = "element")]
 [assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.WidthRequest), MethodName = "Width", ReceiverName = "element")]
@@ -47,3 +48,47 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.RemainingItemsThresholdReachedCommand), ParameterName = "command")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.RemainingItemsThresholdReachedCommandParameter), ParameterName = "parameter")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.VerticalScrollBarVisibility), ParameterName = "visibility")]
+
+// The types of the rows below are generated whole by the lines at the end of the file.
+// A row here only replaces a MAUI summary that is missing or wrong.
+[assembly: MarkupSetter(typeof(Layout), nameof(Layout.CascadeInputTransparent),
+	// MAUI's summary misspells "transparency" and doesn't say what false does
+	Description = "Gets or sets whether the children of this layout are also input transparent when the layout's <see cref=\"global::Microsoft.Maui.Controls.VisualElement.InputTransparent\"/> is <see langword=\"true\"/>. With <see langword=\"false\"/>, the children still receive input. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.CascadeInputTransparent),
+	// The typeof(ScrollView) line skips it, because ScrollView hides its base class's property with new.
+	// MAUI's summary doesn't say that the content can't be interactive while the scroll view is input transparent
+	Description = "Gets or sets whether the content is also input transparent when the scroll view is. In .NET MAUI 11, an input-transparent scroll view also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(StackBase), nameof(StackBase.Spacing),
+	// MAUI has no summary for it
+	Description = "Gets or sets the amount of space between child elements. The default value is 0.")]
+[assembly: MarkupSetter(typeof(StackLayout), nameof(StackLayout.Orientation),
+	// MAUI's summary drops the "in" of "the direction in which"
+	Description = "Gets or sets the direction in which child elements are positioned. The default value is <see cref=\"global::Microsoft.Maui.Controls.StackOrientation.Vertical\"/>.")]
+[assembly: MarkupSetter(typeof(FlexLayout), nameof(FlexLayout.JustifyContent),
+	// MAUI's summary repeats "that"
+	Description = "Gets or sets how child elements are justified along the main axis when there is extra space.")]
+[assembly: MarkupSetter(typeof(FlexLayout), nameof(FlexLayout.Direction),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets whether child elements are placed in rows or columns, and whether their order is reversed. The default value is <see cref=\"global::Microsoft.Maui.Layouts.FlexDirection.Row\"/>.")]
+[assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.Orientation),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the directions in which the content scrolls (vertically, horizontally, both or neither). The default value is <see cref=\"global::Microsoft.Maui.ScrollOrientation.Vertical\"/>.")]
+[assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.HorizontalScrollBarVisibility),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets when the horizontal scroll bar is visible (always, never, or as the platform decides, which is the default).")]
+[assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.VerticalScrollBarVisibility),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
+
+// .NET MAUI ignores Position when it's set before the layout has a parent
+[assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
+
+// Obsolete in .NET MAUI. Strings, because nameof() of an obsolete property fails the build
+[assembly: MarkupSkip(typeof(Layout), "IgnoreSafeArea")]
+[assembly: MarkupSkip(typeof(ScrollView), "LayoutAreaOverride")]
+
+[assembly: GenerateMarkupExtensions(typeof(Layout))]
+[assembly: GenerateMarkupExtensions(typeof(StackBase))]
+[assembly: GenerateMarkupExtensions(typeof(StackLayout))]
+[assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
+[assembly: GenerateMarkupExtensions(typeof(ScrollView))]
