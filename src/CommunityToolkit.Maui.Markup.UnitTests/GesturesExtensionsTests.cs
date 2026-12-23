@@ -601,6 +601,91 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 
 		Assert.Throws<InvalidOperationException>(() => gestureElement.BindSwipeGesture((ViewModel _) => capturedCommand));
 	}
+
+	[Test]
+	public void BindTapGestureIdentityParameterGetterBindsTheBindingContextAndFollowsItsChanges()
+	{
+		// Arrange
+		var viewModel = new ViewModel();
+		var nextViewModel = new ViewModel();
+		var gestureElement = new TGestureElement { BindingContext = viewModel };
+
+		// Act
+		gestureElement.BindTapGesture(
+			static (ViewModel vm) => vm.SetGuidCommand,
+			parameterGetter: static (ViewModel vm) => vm);
+
+		// Assert
+		var tapGestureRecognizer = (TapGestureRecognizer)gestureElement.GestureRecognizers[0];
+		Assert.Multiple(() =>
+		{
+			Assert.That(tapGestureRecognizer.Command, Is.SameAs(viewModel.SetGuidCommand));
+			Assert.That(tapGestureRecognizer.CommandParameter, Is.SameAs(viewModel));
+		});
+
+		// Act
+		gestureElement.BindingContext = nextViewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(tapGestureRecognizer.Command, Is.SameAs(nextViewModel.SetGuidCommand));
+			Assert.That(tapGestureRecognizer.CommandParameter, Is.SameAs(nextViewModel));
+		});
+	}
+
+	[Test]
+	public void BindSwipeGestureIdentityParameterGetterBindsTheBindingContextAndFollowsItsChanges()
+	{
+		// Arrange
+		var viewModel = new ViewModel();
+		var nextViewModel = new ViewModel();
+		var gestureElement = new TGestureElement { BindingContext = viewModel };
+
+		// Act
+		gestureElement.BindSwipeGesture(
+			static (ViewModel vm) => vm.SetGuidCommand,
+			parameterGetter: static (ViewModel vm) => vm);
+
+		// Assert
+		var swipeGestureRecognizer = (SwipeGestureRecognizer)gestureElement.GestureRecognizers[0];
+		Assert.Multiple(() =>
+		{
+			Assert.That(swipeGestureRecognizer.Command, Is.SameAs(viewModel.SetGuidCommand));
+			Assert.That(swipeGestureRecognizer.CommandParameter, Is.SameAs(viewModel));
+		});
+
+		// Act
+		gestureElement.BindingContext = nextViewModel;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(swipeGestureRecognizer.Command, Is.SameAs(nextViewModel.SetGuidCommand));
+			Assert.That(swipeGestureRecognizer.CommandParameter, Is.SameAs(nextViewModel));
+		});
+	}
+
+	[Test]
+	public void BindGestureIdentityParameterGetterThatWritesBackThrowsAndAddsNoGesture()
+	{
+		// Arrange
+		var gestureElement = new TGestureElement();
+
+		// Act & Assert
+		Assert.Multiple(() =>
+		{
+			Assert.Throws<InvalidOperationException>(() => gestureElement.BindTapGesture(
+				static (ViewModel vm) => vm.SetGuidCommand,
+				parameterGetter: static (ViewModel vm) => vm,
+				parameterBindingMode: BindingMode.TwoWay));
+			Assert.Throws<InvalidOperationException>(() => gestureElement.BindSwipeGesture(
+				static (ViewModel vm) => vm.SetGuidCommand,
+				parameterGetter: static (ViewModel vm) => vm,
+				parameterSetter: static (_, _) => { }));
+			Assert.That(gestureElement.GestureRecognizers, Is.Empty);
+		});
+	}
 }
 
 class DerivedFromLabel : Label

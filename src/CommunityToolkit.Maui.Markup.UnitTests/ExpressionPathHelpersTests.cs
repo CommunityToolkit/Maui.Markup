@@ -85,7 +85,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		Expression<Func<TestViewModel, string>> getter = static vm => ((NestedViewModel)vm.NestedAsObject).Id;
 
 		// Act
-		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter) ?? throw new InvalidOperationException("Expected handlers");
 
 		// Assert
 		Assert.That(handlers[1].Item1(viewModel), Is.SameAs(viewModel.NestedAsObject));
@@ -112,7 +112,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	public void GetHandlersOrNullReturnsNullForNullExpression()
 	{
 		// Act & Assert
-		Assert.That(ExpressionPathHelpers.GetHandlersOrNullForCapturedValue<TestViewModel, double>(null), Is.Null);
+		Assert.That(ExpressionPathHelpers.GetHandlersOrNull<TestViewModel, double>(null), Is.Null);
 	}
 
 	[Test]
@@ -123,7 +123,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		Expression<Func<TestViewModel, int>> getter = static vm => vm.Nested.Id.Length;
 
 		// Act
-		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter) ?? throw new InvalidOperationException("Expected handlers");
 
 		// Assert
 		Assert.Multiple(() =>
@@ -143,7 +143,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		Expression<Func<TestViewModel, string>> getter = static vm => vm.NullableNested!.Id;
 
 		// Act
-		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter) ?? throw new InvalidOperationException("Expected handlers");
 
 		// Assert
 		Assert.That(handlers[1].Item1(viewModel), Is.Null);
@@ -157,7 +157,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 		Expression<Func<TestViewModel, string>> getter = static vm => vm.NestedField.Id;
 
 		// Act
-		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) ?? throw new InvalidOperationException("Expected handlers");
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter) ?? throw new InvalidOperationException("Expected handlers");
 
 		// Assert
 		Assert.That(handlers[1].Item1(viewModel), Is.SameAs(viewModel.NestedField));
@@ -256,13 +256,29 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	}
 
 	[Test]
-	public void IdentityGetterThrowsInvalidGetterException()
+	public void IdentityGetterReturnsNull()
 	{
+		// Arrange
 		Expression<Func<TestViewModel, TestViewModel>> getter = static vm => vm;
 
-		var exception = Assert.Throws<InvalidOperationException>(() => GetHandlerPath(getter));
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter);
 
-		Assert.That(exception?.Message, Is.EqualTo(invalidGetterMessage));
+		// Assert
+		Assert.That(handlers, Is.Null);
+	}
+
+	[Test]
+	public void IdentityGetterWithConversionReturnsNull()
+	{
+		// Arrange
+		Expression<Func<TestViewModel, object>> getter = static vm => (object)vm;
+
+		// Act
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter);
+
+		// Assert
+		Assert.That(handlers, Is.Null);
 	}
 
 	[Test]
@@ -314,7 +330,7 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	}
 
 	static string? GetHandlerPath<TSource>(Expression<Func<TestViewModel, TSource>> getter)
-		=> ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter) is (Func<TestViewModel, object?>, string)[] handlers
+		=> ExpressionPathHelpers.GetHandlersOrNull(getter) is (Func<TestViewModel, object?>, string)[] handlers
 			? string.Join(".", handlers.Select(static handler => handler.Item2))
 			: null;
 
