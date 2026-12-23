@@ -23,34 +23,17 @@ public static class GridRowsColumns
 	/// <returns></returns>
 	public static GridLength Stars(double value) => new(value, GridUnitType.Star);
 
-	/// <summary>
-	/// Get Enum Value Count
-	/// </summary>
-	/// <typeparam name="TEnum"></typeparam>
-	/// <returns>Count of enum values</returns>
-	/// <exception cref="ArgumentNullException"></exception>
-	/// <exception cref="InvalidOperationException"></exception>
-	public static int All<TEnum>() where TEnum : struct, Enum
-	{
-		var values = Enum.GetValues<TEnum>();
-		int span = 1 + (int)(values.GetValue(values.Length - 1) ?? throw new InvalidOperationException("Value Not Found"));
+	/// <summary>Gets the span that covers every row or column named in <typeparamref name="TEnum"/>: the value of its last name plus one.</summary>
+	/// <remarks>Use it with <c>RowSpan</c> and <c>ColumnSpan</c>: <c>.ColumnSpan(All&lt;Column&gt;())</c>.</remarks>
+	/// <typeparam name="TEnum">The enum that names the rows or columns, with the values 0, 1, 2 and so on.</typeparam>
+	/// <returns>The value of the last name plus one.</returns>
+	public static int All<TEnum>() where TEnum : struct, Enum => Last<TEnum>() + 1;
 
-		return span;
-	}
-
-	/// <summary>
-	/// Get Last Enum value
-	/// </summary>
-	/// <typeparam name="TEnum"></typeparam>
-	/// <returns>Last value in Enum</returns>
-	/// <exception cref="InvalidOperationException"></exception>
-	public static int Last<TEnum>() where TEnum : struct, Enum
-	{
-		var values = Enum.GetValues<TEnum>();
-		int last = (int)(values.GetValue(values.Length - 1) ?? throw new InvalidOperationException("Value Not Found"));
-
-		return last;
-	}
+	/// <summary>Gets the index of the last row or column named in <typeparamref name="TEnum"/>.</summary>
+	/// <remarks>Use it with <c>Row</c> and <c>Column</c>: <c>.Row(Last&lt;Row&gt;())</c>.</remarks>
+	/// <typeparam name="TEnum">The enum that names the rows or columns, with the values 0, 1, 2 and so on.</typeparam>
+	/// <returns>The value of the last name.</returns>
+	public static int Last<TEnum>() where TEnum : struct, Enum => Enum.GetValues<TEnum>()[^1].ToInt();
 
 	static int ToInt(this Enum enumValue) => Convert.ToInt32(enumValue, CultureInfo.InvariantCulture);
 

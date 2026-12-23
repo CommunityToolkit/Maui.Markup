@@ -122,3 +122,41 @@ class GridRowsColumns : BaseMarkupTestFixture
 	[Test]
 	public void LastRow() => Assert.That(Last<Row>(), Is.EqualTo(3));
 }
+
+[TestFixture(typeof(ByteRow))]
+[TestFixture(typeof(SByteRow))]
+[TestFixture(typeof(ShortRow))]
+[TestFixture(typeof(UShortRow))]
+[TestFixture(typeof(IntRow))]
+[TestFixture(typeof(UIntRow))]
+[TestFixture(typeof(LongRow))]
+[TestFixture(typeof(ULongRow))]
+class AllAndLastTests<TRow> where TRow : struct, Enum
+{
+	[Test]
+	public void AllAndLast_EveryUnderlyingType_ReturnSpanAndIndex()
+	{
+		// Act
+		var span = All<TRow>();
+		var index = Last<TRow>();
+
+		// Assert
+		Assert.That((span, index), Is.EqualTo((3, 2)));
+	}
+}
+
+enum ByteRow : byte { First, Second, Third }
+
+enum SByteRow : sbyte { First, Second, Third }
+
+enum ShortRow : short { First, Second, Third }
+
+enum UShortRow : ushort { First, Second, Third }
+
+enum IntRow { First, Second, Third }
+
+enum UIntRow : uint { First, Second, Third }
+
+enum LongRow : long { First, Second, Third }
+
+enum ULongRow : ulong { First, Second, Third }
