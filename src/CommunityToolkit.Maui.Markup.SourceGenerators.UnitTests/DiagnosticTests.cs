@@ -46,6 +46,19 @@ class DiagnosticTests
 		Assert.That(diagnostics, Is.EqualTo(new[] { DoesNotSet("Text", "Tag", "Text", invoke) }));
 	}
 
+	[Test]
+	public void SafeAreaElementWithItsOwnProperty_ReportsNothing()
+	{
+		// Arrange
+		var source = Control("Tag : View, ISafeAreaElement", "public static readonly BindableProperty SafeAreaEdgesProperty = null!; public SafeAreaEdges SafeAreaEdges { get; set; }");
+
+		// Act
+		var diagnostics = Diagnose(source);
+
+		// Assert
+		Assert.That(diagnostics, Is.Empty);
+	}
+
 	// FontFamily and FontAttributes have no method of their own name, so the message names the one that looks them up
 	[TestCase("string", "FontFamily", "Font")]
 	[TestCase("FontAttributes", "FontAttributes", "Bold")]

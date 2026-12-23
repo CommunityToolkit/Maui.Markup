@@ -23,6 +23,7 @@ class RegistrationTests
 		("Thickness", "Padding"),
 		("string", "Placeholder"),
 		("Color", "PlaceholderColor"),
+		("SafeAreaEdges", "SafeAreaEdges"),
 		("ImageSource", "Source"),
 		("string", "Text"),
 		("Color", "TextColor")

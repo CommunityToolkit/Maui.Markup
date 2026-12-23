@@ -18,6 +18,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 	const string getImageIsOpaqueProperty = "GetImageIsOpaqueProperty";
 	const string getPlaceholderProperty = "GetPlaceholderProperty";
 	const string getPlaceholderColorProperty = "GetPlaceholderColorProperty";
+	const string getSafeAreaEdgesProperty = "GetSafeAreaEdgesProperty";
 
 	static readonly SupportedBindablePropertyCase[] supportedCases =
 	[
@@ -100,7 +101,13 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		new(getPlaceholderColorProperty, "SearchBar", static () => new SearchBar(), SearchBar.PlaceholderColorProperty),
 		new(getPlaceholderColorProperty, "InputView", static () => new Entry(), InputView.PlaceholderColorProperty),
-		new(getPlaceholderColorProperty, "SearchHandler", static () => new SearchHandler(), SearchHandler.PlaceholderColorProperty)
+		new(getPlaceholderColorProperty, "SearchHandler", static () => new SearchHandler(), SearchHandler.PlaceholderColorProperty),
+
+		new(getSafeAreaEdgesProperty, "Border", static () => new Border(), Border.SafeAreaEdgesProperty),
+		new(getSafeAreaEdgesProperty, "ContentPage", static () => new ContentPage(), ContentPage.SafeAreaEdgesProperty),
+		new(getSafeAreaEdgesProperty, "ContentView", static () => new ContentView(), ContentView.SafeAreaEdgesProperty),
+		new(getSafeAreaEdgesProperty, "Layout", static () => new Grid(), Layout.SafeAreaEdgesProperty),
+		new(getSafeAreaEdgesProperty, "ScrollView", static () => new ScrollView(), ScrollView.SafeAreaEdgesProperty)
 	];
 
 	static readonly UnsupportedBindablePropertyCase[] unsupportedCases =
@@ -115,7 +122,8 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getImageAspectProperty, "Aspect"),
 		new(getImageIsOpaqueProperty, "IsOpaque"),
 		new(getPlaceholderProperty, "Placeholder"),
-		new(getPlaceholderColorProperty, "PlaceholderColor")
+		new(getPlaceholderColorProperty, "PlaceholderColor"),
+		new(getSafeAreaEdgesProperty, "SafeAreaEdges")
 	];
 
 	[TestCaseSource(nameof(supportedCases))]

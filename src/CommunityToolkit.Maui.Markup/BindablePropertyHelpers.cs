@@ -126,6 +126,16 @@ static class BindablePropertyHelpers
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.PlaceholderColor) ?? throw CreateUnsupportedException(bindable, "PlaceholderColor")
 	};
 
+	public static BindableProperty GetSafeAreaEdgesProperty(BindableObject bindable) => bindable switch
+	{
+		Border => Border.SafeAreaEdgesProperty,
+		ContentPage => ContentPage.SafeAreaEdgesProperty,
+		ContentView => ContentView.SafeAreaEdgesProperty,
+		Layout => Layout.SafeAreaEdgesProperty,
+		ScrollView => ScrollView.SafeAreaEdgesProperty,
+		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.SafeAreaEdges) ?? throw CreateUnsupportedException(bindable, "SafeAreaEdges")
+	};
+
 	static NotSupportedException CreateUnsupportedException(BindableObject bindable, string propertyName)
 	{
 		var controlType = bindable.GetType();

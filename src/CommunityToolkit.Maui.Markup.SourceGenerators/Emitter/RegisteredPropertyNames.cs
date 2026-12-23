@@ -11,6 +11,7 @@ static class RegisteredPropertyNames
 	public const string Padding = "Padding";
 	public const string Placeholder = "Placeholder";
 	public const string PlaceholderColor = "PlaceholderColor";
+	public const string SafeAreaEdges = "SafeAreaEdges";
 	public const string Source = "Source";
 	public const string Text = "Text";
 	public const string TextColor = "TextColor";

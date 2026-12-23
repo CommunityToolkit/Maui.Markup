@@ -49,7 +49,7 @@ public static partial class FlexLayoutExtensions
 	/// <summary>Sets the <see cref="FlexLayout.BasisProperty"/> of a child as a percentage of the <see cref="FlexLayout"/> size on the main axis, like <c>FlexLayout.Basis="50%"</c> in XAML.</summary>
 	/// <typeparam name="TBindable">The type of the <paramref name="bindable"/>.</typeparam>
 	/// <param name="bindable">The child of the <see cref="FlexLayout"/>.</param>
-	/// <param name="percentage">The percentage, from 0 to 100.</param>
+	/// <param name="percentage">The percentage, from 0 to 100: 50 for half, not 0.5.</param>
 	/// <returns>The same <paramref name="bindable"/>.</returns>
 	/// <exception cref="ArgumentException"><paramref name="percentage"/> is not a number from 0 to 100.</exception>
 	public static TBindable BasisPercentage<TBindable>(this TBindable bindable, double percentage)

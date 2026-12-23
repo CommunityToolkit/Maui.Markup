@@ -12,7 +12,7 @@ public static partial class SafeAreaElementMarkupExtensions
 	public static TSafeAreaElement SafeAreaEdges<TSafeAreaElement>(this TSafeAreaElement safeAreaElement, SafeAreaEdges safeAreaEdges)
 		where TSafeAreaElement : BindableObject, ISafeAreaElement
 	{
-		safeAreaElement.SetValue(Layout.SafeAreaEdgesProperty, safeAreaEdges);
+		safeAreaElement.SetValue(BindablePropertyHelpers.GetSafeAreaEdgesProperty(safeAreaElement), safeAreaEdges);
 		return safeAreaElement;
 	}
 

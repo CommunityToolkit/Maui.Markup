@@ -1,6 +1,8 @@
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
+[assembly: CommunityToolkit.Maui.Markup.GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.OptedInSafeAreaView))]
+
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 [TestFixture(typeof(Grid))]
@@ -15,6 +17,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture(typeof(DerivedSafeAreaBorder))]
 [TestFixture(typeof(DerivedSafeAreaScrollView))]
 [TestFixture(typeof(DerivedSafeAreaRefreshView))]
+[TestFixture(typeof(OptedInSafeAreaView))]
 class SafeAreaElementMarkupExtensionsTests<TElement> : BaseMarkupTestFixture<TElement> where TElement : BindableObject, ISafeAreaElement, new()
 {
 	[Test]
@@ -68,7 +71,7 @@ class SafeAreaElementMarkupExtensionsTests<TElement> : BaseMarkupTestFixture<TEl
 	{
 		TElement? actual = null;
 
-		TestPropertiesSet(element => actual = setSafeAreaEdges(element), (Layout.SafeAreaEdgesProperty, expected));
+		TestPropertiesSet(element => actual = setSafeAreaEdges(element), (Bindable is OptedInSafeAreaView ? OptedInSafeAreaView.SafeAreaEdgesProperty : Layout.SafeAreaEdgesProperty, expected));
 
 		using (Assert.EnterMultipleScope())
 		{
@@ -96,6 +99,17 @@ class SafeAreaElementMarkupExtensionsDerivedTests : BaseTestFixture
 		// Assert
 		Assert.That(actual, Is.SameAs(grid));
 	}
+
+	[Test]
+	public void SafeAreaEdges_ControlThatIsNotOptedIn_NamesTheAttributeToAdd()
+	{
+		// Arrange
+		var view = new NotOptedInSafeAreaView();
+
+		// Act & Assert
+		var exception = Assert.Throws<NotSupportedException>(() => view.SafeAreaEdges(SafeAreaEdges.All));
+		Assert.That(exception?.Message, Is.EqualTo($"Markup's setters don't know the SafeAreaEdges property of {typeof(NotOptedInSafeAreaView)}. If the control declares a public SafeAreaEdgesProperty, add [assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Markup.UnitTests.NotOptedInSafeAreaView))] to the project that calls this method, and restart the app."));
+	}
 }
 
 class DerivedSafeAreaGrid : Grid;
@@ -104,3 +118,19 @@ class DerivedSafeAreaContentView : ContentView;
 class DerivedSafeAreaBorder : Border;
 class DerivedSafeAreaScrollView : ScrollView;
 class DerivedSafeAreaRefreshView : RefreshView;
+
+public class OptedInSafeAreaView : View, ISafeAreaElement
+{
+	public static readonly BindableProperty SafeAreaEdgesProperty = BindableProperty.Create(nameof(SafeAreaEdges), typeof(SafeAreaEdges), typeof(OptedInSafeAreaView), SafeAreaEdges.None);
+
+	public SafeAreaEdges SafeAreaEdges
+	{
+		get => (SafeAreaEdges)GetValue(SafeAreaEdgesProperty);
+		set => SetValue(SafeAreaEdgesProperty, value);
+	}
+}
+
+class NotOptedInSafeAreaView : View, ISafeAreaElement
+{
+	public SafeAreaEdges SafeAreaEdges { get; set; }
+}

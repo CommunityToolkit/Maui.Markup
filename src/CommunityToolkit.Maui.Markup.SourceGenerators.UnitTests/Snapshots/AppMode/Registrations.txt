@@ -27,6 +27,7 @@ internal static class MarkupPropertyRegistrations
 		"Padding" => global::Demo.Card.PaddingProperty,
 		"Placeholder" => global::Demo.Card.PlaceholderProperty,
 		"PlaceholderColor" => global::Demo.Card.PlaceholderColorProperty,
+		"SafeAreaEdges" => global::Demo.Card.SafeAreaEdgesProperty,
 		"Source" => global::Demo.Card.SourceProperty,
 		"Text" => global::Demo.Card.TextProperty,
 		"TextColor" => global::Demo.Card.TextColorProperty,

@@ -21,6 +21,7 @@ static class RegisteredProperties
 		new(RegisteredPropertyNames.Padding, "global::Microsoft.Maui.Thickness", ["Padding", "Paddings"]),
 		new(RegisteredPropertyNames.Placeholder, stringTypeName, ["Placeholder"]),
 		new(RegisteredPropertyNames.PlaceholderColor, colorTypeName, ["PlaceholderColor"]),
+		new(RegisteredPropertyNames.SafeAreaEdges, "global::Microsoft.Maui.SafeAreaEdges", ["SafeAreaEdges"]),
 		new(RegisteredPropertyNames.Source, "global::Microsoft.Maui.Controls.ImageSource", ["Source"]),
 		new(RegisteredPropertyNames.Text, stringTypeName, ["Text"]),
 		new(RegisteredPropertyNames.TextColor, colorTypeName, ["TextColor"])
