@@ -47,6 +47,7 @@ class NothingGeneratedTests
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public int Depth { get; private set; } }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : Label { }", noSettableProperty)]
+	[TestCase("[Obsolete(\"Use OtherPage\", true)] public class Page { [GenerateMarkupExtensions] public class Tag : ContentView { " + settableProperty + " } }", noSettableProperty)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty ContentProperty = null!; public new View? Content { get; set; } }", hidesMauiProperties)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty HorizontalOptionsProperty = null!; public new LayoutOptions HorizontalOptions { get; set; } }", hidesMauiProperties)]
 	[TestCase("[GenerateMarkupExtensions] public class Tag : ContentView { public static new readonly BindableProperty HeightRequestProperty = null!; public new double HeightRequest { get; set; } }", hidesMauiProperties)]
