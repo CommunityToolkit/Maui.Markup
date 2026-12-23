@@ -96,7 +96,7 @@ sealed partial class AppControlAnalyzer
 	static bool IsMauiOrObject(INamedTypeSymbol type) => type.ContainingAssembly?.Name is mauiControlsAssemblyName || type.SpecialType is SpecialType.System_Object;
 
 	// Whether generated code can write the type's name: it must be closed, and visible from another file of this assembly
-	static bool CanBeNamed(ITypeSymbol type, Compilation compilation) => type switch
+	public static bool CanBeNamed(ITypeSymbol type, Compilation compilation) => type switch
 	{
 		IArrayTypeSymbol array => CanBeNamed(array.ElementType, compilation),
 		IDynamicTypeSymbol => true,
@@ -259,7 +259,7 @@ sealed partial class AppControlAnalyzer
 	// The full name, so that two controls with the same simple name don't share a class
 	static string GetClassName(INamedTypeSymbol type) => GetIdentifier(type) + "_MarkupExtensions";
 
-	static string GetIdentifier(INamedTypeSymbol type)
+	public static string GetIdentifier(INamedTypeSymbol type)
 	{
 		var fullName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat.WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted));
 		var identifier = new StringBuilder();

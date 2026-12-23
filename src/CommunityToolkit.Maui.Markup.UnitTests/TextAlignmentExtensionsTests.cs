@@ -73,6 +73,36 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
+		public void SealedControl_AlignmentMethods_SetTheAlignment()
+		{
+			// Act
+			var atTheEnd = new SealedTextAlignmentView().TextEnd().TextBottom();
+			var centered = new SealedTextAlignmentView().TextCenter();
+
+			// Assert
+			using (Assert.EnterMultipleScope())
+			{
+				Assert.That((atTheEnd.HorizontalTextAlignment, atTheEnd.VerticalTextAlignment), Is.EqualTo((TextAlignment.End, TextAlignment.End)));
+				Assert.That((centered.HorizontalTextAlignment, centered.VerticalTextAlignment), Is.EqualTo((TextAlignment.Center, TextAlignment.Center)));
+			}
+		}
+
+		[Test]
+		public void SealedControl_TextLeft_FollowsTheReadingDirection()
+		{
+			// Act
+			var leftToRight = LeftToRight.TextAlignmentExtensions_SealedTextAlignmentView.TextLeft(new SealedTextAlignmentView().TextEnd());
+			var rightToLeft = RightToLeft.TextAlignmentExtensions_SealedTextAlignmentView.TextLeft(new SealedTextAlignmentView());
+
+			// Assert
+			using (Assert.EnterMultipleScope())
+			{
+				Assert.That(leftToRight.HorizontalTextAlignment, Is.EqualTo(TextAlignment.Start));
+				Assert.That(rightToLeft.HorizontalTextAlignment, Is.EqualTo(TextAlignment.End));
+			}
+		}
+
+		[Test]
 		public void Extensions_For_Generic_Class()
 		{
 			var textAlignmentView = new GenericPicker<
@@ -252,7 +282,8 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			return from type in Assembly.GetExecutingAssembly().GetTypes()
 				   where type.Name.StartsWith("TextAlignmentExtensions_")
 				   let method = type.GetMethods().Single(m => m.Name.StartsWith("TextLeft") || m.Name.StartsWith("TextStart"))
-				   let control = method.GetParameters()[0].ParameterType.BaseType
+				   let parameterType = method.GetParameters()[0].ParameterType
+				   let control = parameterType.IsGenericParameter ? parameterType.BaseType : parameterType
 				   select (type, control);
 		}
 
@@ -480,6 +511,13 @@ namespace CommunityToolkit.Maui.UnitTests.Extensions.TextAlignmentExtensions
 		where TK : new()
 		where TL : class
 		where TM : struct
+	{
+		public TextAlignment HorizontalTextAlignment { get; set; }
+
+		public TextAlignment VerticalTextAlignment { get; set; }
+	}
+
+	public sealed class SealedTextAlignmentView : View, ITextAlignment
 	{
 		public TextAlignment HorizontalTextAlignment { get; set; }
 
