@@ -4,6 +4,7 @@ using System.Text;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.Maui;
 using Microsoft.Maui.Controls;
@@ -23,6 +24,15 @@ public class ObjectInitializerSameStateTests
 {
 	const string initializersFileName = "Initializers.cs";
 	const string callsFileName = "Calls.cs";
+
+	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
+	static readonly string[] settersThatTheFixNeverWrites =
+	[
+		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
+		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
+		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
+		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
+	];
 
 	[TestCase(true)]
 	[TestCase(false)]
@@ -66,6 +76,7 @@ public class ObjectInitializerSameStateTests
 			var fixedSource = await fixedProject.Documents.Single(static document => document.Name is callsFileName).GetTextAsync(TestContext.CurrentContext.CancellationToken);
 			var convertedRows = GetChangedRows(rows, CreateRowsSource("Calls", rows), fixedSource);
 			var differences = Compare(await LoadAsync(fixedProject), convertedRows, sampleBoolean);
+			var unusedSetters = await FindUnusedSettersAsync(fixedProject);
 
 			// Assert
 			Assert.Multiple(() =>
@@ -73,6 +84,7 @@ public class ObjectInitializerSameStateTests
 				// Without these, a change that stopped the fix from converting anything would pass.
 				Assert.That(convertedRows, Has.Count.GreaterThan(1000));
 				Assert.That(convertedRows.Select(static entry => entry.Row.Name), Is.SupersetOf(new[] { "Microsoft.Maui.Controls.Label.Text", "Microsoft.Maui.Controls.Grid.Children{}", "Microsoft.Maui.Controls.Label.FormattedText{}", "Microsoft.Maui.Controls.SwipeItem.TextColor", "Microsoft.Maui.Controls.Label.FontAttributes=FontAttributes.Bold" }));
+				Assert.That(unusedSetters, Is.EquivalentTo(settersThatTheFixNeverWrites));
 				Assert.That(differences, Is.Empty);
 			});
 		}
@@ -205,6 +217,26 @@ public class ObjectInitializerSameStateTests
 
 		return [.. rows.Select(static (row, index) => (row, index))
 			.Where(entry => !string.Equals(lines[firstRowLine + entry.index].ToString(), fixedSource.Lines[firstRowLine + entry.index].ToString(), StringComparison.Ordinal))];
+	}
+
+	static async Task<IReadOnlyList<string>> FindUnusedSettersAsync(Project fixedProject)
+	{
+		var compilation = await fixedProject.GetCompilationAsync(TestContext.CurrentContext.CancellationToken) ?? throw new InvalidOperationException("No compilation");
+		var symbols = MarkupSymbols.TryCreate(compilation, out var foundSymbols) ? foundSymbols : throw new InvalidOperationException("Markup isn't referenced");
+		var callsTree = await fixedProject.Documents.Single(static document => document.Name is callsFileName).GetSyntaxTreeAsync(TestContext.CurrentContext.CancellationToken) ?? throw new InvalidOperationException("No syntax tree");
+		var semanticModel = compilation.GetSemanticModel(callsTree);
+		var writtenMethods = (await callsTree.GetRootAsync(TestContext.CurrentContext.CancellationToken)).DescendantNodes().OfType<InvocationExpressionSyntax>()
+			.Select(call => (semanticModel.GetSymbolInfo(call).Symbol as IMethodSymbol)?.ReducedFrom?.OriginalDefinition)
+			.ToHashSet(SymbolEqualityComparer.Default);
+		var controls = GetTypes(symbols.ControlsAssembly.GlobalNamespace).Where(type => type.DeclaredAccessibility is Accessibility.Public && symbols.DerivesFrom(type, symbols.BindableObject)).ToList();
+
+		return [.. symbols.TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
+			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
+			.Where(method => method is { IsExtensionMethod: true, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 1 or 2 }
+				&& !writtenMethods.Contains(method)
+				&& !method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute")
+				&& controls.Exists(control => method.ReduceExtensionMethod(control) is IMethodSymbol reducedMethod && MarkupMethodProperties.FindSetProperties(reducedMethod, control, symbols).Length is 1))
+			.Select(static method => method.ToDisplayString())];
 	}
 
 	static async Task<Assembly> LoadAsync(Project project)

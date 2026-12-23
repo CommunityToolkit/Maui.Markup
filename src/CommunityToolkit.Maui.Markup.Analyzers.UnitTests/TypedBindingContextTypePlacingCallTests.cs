@@ -172,6 +172,58 @@ public class TypedBindingContextTypePlacingCallTests
 		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
 	}
 
+	[Test]
+	public async Task Bind_InsideContentMethodOfTheApp_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			static class AppExtensions
+			{
+				public static Border Content(this Border border, View view)
+				{
+					border.Content = new ContentView { BindingContext = new CompanyViewModel(), Content = view };
+					return border;
+				}
+			}
+
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel person)
+				{
+					BindingContext = person;
+					Content = new Border { BindingContext = person }.Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name));
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_ItemTemplateOfListPassedToMethodOfTheApp_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			class Views
+			{
+				View ShowComments(PersonViewModel person, CommentModel[] comments)
+				{
+					return Fill(new CollectionView { ItemsSource = person.Stories }.ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel m) => m.Text))));
+
+					View Fill(CollectionView list)
+					{
+						list.ItemsSource = comments;
+						return list;
+					}
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	// `Content = ...` isn't followed to a ContentPresenter, so `.Content(...)` isn't either.
 	[TestCase("new ContentPresenter { Content = LABEL }")]
 	[TestCase("new ContentPresenter().Content(LABEL)")]

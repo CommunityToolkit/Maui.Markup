@@ -84,6 +84,15 @@ public class ObjectInitializerCodeFixTests
 				.Column(1);
 
 				View C() => [|new Entry|] { Placeholder = "x", HeightRequest = 40 }.Row(1);
+
+				View D() => [|new Entry|]
+				{
+					Placeholder = "x"
+				}
+					.Row(0)
+					.Margins(
+						left: 1,
+						top: 2);
 			}
 			""";
 		const string after = """
@@ -103,6 +112,13 @@ public class ObjectInitializerCodeFixTests
 					.Column(1);
 
 				View C() => new Entry().Placeholder("x").Height(40).Row(1);
+
+				View D() => new Entry()
+					.Placeholder("x")
+					.Row(0)
+					.Margins(
+						left: 1,
+						top: 2);
 			}
 			""";
 
@@ -491,6 +507,15 @@ public class ObjectInitializerCodeFixTests
 
 				View C() => [|new Entry|] { Placeholder = "x" /* end */ };
 
+				View E() => [|new Entry|] { Placeholder = "x" /* hint */, HeightRequest = 4 };
+
+				View F() => [|new Entry|]
+				{
+					/// the hint
+					Placeholder = "x",
+					HeightRequest = 4
+				};
+
 				View D() => [|new Grid|]
 				{
 					RowSpacing = 4, // stays
@@ -524,6 +549,13 @@ public class ObjectInitializerCodeFixTests
 					.Text("a");
 
 				View C() => new Entry() /* end */ .Placeholder("x");
+
+				View E() => new Entry().Placeholder("x") /* hint */ .Height(4);
+
+				View F() => new Entry()
+					/// the hint
+					.Placeholder("x")
+					.Height(4);
 
 				View D() => new Grid
 				{
@@ -962,6 +994,72 @@ public class ObjectInitializerCodeFixTests
 				.Children(new Label());
 			}
 			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_ClosingBraceOnLineOfLastMember_LinesItUpWithOpeningBrace()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Grid|] { RowSpacing = 10,
+					Children = { new Label() } };
+
+				View B() => [|new Grid|]
+				{
+					RowSpacing = 10,
+					Children = { new Label() } };
+
+				View C(View v) => [|new Border|] { StrokeThickness = 1,
+					Padding = 4,
+					Content = v };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Grid { RowSpacing = 10
+				}
+				.Children(new Label());
+
+				View B() => new Grid
+				{
+					RowSpacing = 10
+				}
+				.Children(new Label());
+
+				View C(View v) => new Border { StrokeThickness = 1
+				}
+				.Padding(4)
+				.Content(v);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_PropertyNamedWithKeyword_KeepsTheAtSign()
+	{
+		// Arrange
+		const string before = """
+			class Card : ContentView { public string? @class { get; set; } }
+			class V { View A() => [|new Card|] { @class = "a" }; }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class Card_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCard @class<TCard>(this TCard card, string? value) where TCard : Card { card.@class = value; return card; }
+				}
+			}
+			""";
+		var after = before.Replace("[|new Card|] { @class = \"a\" }", "new Card().@class(\"a\")", StringComparison.Ordinal);
 
 		// Act & Assert
 		await VerifyFixAsync(before, after);

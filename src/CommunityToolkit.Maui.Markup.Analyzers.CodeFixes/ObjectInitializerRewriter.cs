@@ -130,8 +130,13 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			return null;
 		}
 
+		if (conversion.KeptMemberCount > 0)
+		{
+			return GetLineIndentation(IsFirstOnLine(initializer.CloseBraceToken) ? initializer.CloseBraceToken : initializer.OpenBraceToken);
+		}
+
 		var braceIndentation = GetLineIndentation(initializer.CloseBraceToken);
-		return conversion.KeptMemberCount > 0 || braceIndentation.Length > GetLineIndentation(conversion.Creation.NewKeyword).Length
+		return braceIndentation.Length > GetLineIndentation(conversion.Creation.NewKeyword).Length
 			? braceIndentation
 			: GetLineIndentation(firstMovedToken);
 	}
