@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <RootNamespace>CommunityToolkit.Maui.Markup.SourceGenerators</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(CodeAnalysisVersion)" PrivateAssets="all" />
+    <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" IncludeAssets="build; analyzers" />
+  </ItemGroup>
+
+  <!-- Linked, not referenced: an analyzer that depends on a second DLL needs that DLL loaded next to it -->
+  <ItemGroup>
+    <Compile Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\Emitter\**\*.cs" LinkBase="Emitter" />
+    <AdditionalFiles Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\AnalyzerReleases.*.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests" />
+  </ItemGroup>
+
+</Project>

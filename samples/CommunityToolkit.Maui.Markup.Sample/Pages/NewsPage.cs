@@ -14,6 +14,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		SettingsService.NumberOfTopStoriesToFetchChanged += HandleNumberOfTopStoriesToFetchChanged;
 
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSettingsPage) }.Text("Settings"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage) }.Text("Any Control"));
 
 		Content = new RefreshView
 		{
@@ -85,6 +86,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToSettingsPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<SettingsPage, SettingsViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToAnyControlPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<AnyControlPage, AnyControlViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 

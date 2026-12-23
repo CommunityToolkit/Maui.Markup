@@ -50,6 +50,20 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	/// <summary>Verifies the analyzer on the source and on what the source generator adds to it.</summary>
+	public static async Task VerifyAnalyzerWithGeneratorAsync(string source, Type sourceGenerator, params IReadOnlyList<DiagnosticResult> expected)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			SourceGenerators = [sourceGenerator],
+			TestBehaviors = TestBehaviors.SkipGeneratedSourcesCheck
+		};
+
+		test.ExpectedDiagnostics.AddRange(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	public static async Task VerifyCodeFixAsync(string source, DiagnosticResult expected, string fixedSource)
 		=> await VerifyCodeFixAsync(source, [expected], fixedSource);
 

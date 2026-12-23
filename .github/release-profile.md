@@ -13,9 +13,9 @@ The team's release process for CommunityToolkit.Maui.Markup, used by the `maui-t
 
 | Package | Version group | Tag pattern | Title pattern | Latest | Notes also listed in | Path globs |
 |---|---|---|---|---|---|---|
-| CommunityToolkit.Maui.Markup | Markup | `X.Y.Z` (bare, no `v`) | `vX.Y.Z: <Headline>` | yes | | `src/CommunityToolkit.Maui.Markup/**`, `src/CommunityToolkit.Maui.Markup.SourceGenerators/**`, `src/CommunityToolkit.Maui.Markup.Analyzers*/**` |
+| CommunityToolkit.Maui.Markup | Markup | `X.Y.Z` (bare, no `v`) | `vX.Y.Z: <Headline>` | yes | | `src/CommunityToolkit.Maui.Markup/**`, `src/CommunityToolkit.Maui.Markup.SourceGenerators/**`, `src/CommunityToolkit.Maui.Markup.SourceGenerators.Internal/**`, `src/CommunityToolkit.Maui.Markup.Analyzers*/**` |
 
-The source generator ships inside the package; it is not a separate package. So do the analyzer and its code fixes that Markup#553 adds. The old tags `v8.0.0` and `v1.0.0-pre1` are not the pattern.
+The source generator ships inside the package; it is not a separate package. So do the analyzer and its code fixes that Markup#553 adds. `SourceGenerators.Internal` isn't packed, but the methods and XML docs it generates ship in the DLL. The old tags `v8.0.0` and `v1.0.0-pre1` are not the pattern.
 
 Shared build files that count for the package: `Directory.Build.props`, `Directory.Build.targets`, `Directory.Packages.props`, `global.json`.
 

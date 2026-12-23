@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>$(NetVersion)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Maui" Version="$(MauiCommunityToolkitPackageVersion)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(CodeAnalysisVersion)" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiPackageVersion)" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+    <PackageReference Include="NUnit" Version="5.0.0" />
+    <PackageReference Include="NUnit.Analyzers" Version="4.16.0" PrivateAssets="all" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup\CommunityToolkit.Maui.Markup.csproj" />
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup.SourceGenerators\CommunityToolkit.Maui.Markup.SourceGenerators.csproj" />
+    <!-- Both generators compile the same emitter files, so their types need separate names here -->
+    <ProjectReference Include="..\CommunityToolkit.Maui.Markup.SourceGenerators.Internal\CommunityToolkit.Maui.Markup.SourceGenerators.Internal.csproj" Aliases="LibraryMode" />
+  </ItemGroup>
+
+  <!-- The library-mode tests compile Markup's attributes from source, as Markup's own build does -->
+  <ItemGroup>
+    <None Include="..\CommunityToolkit.Maui.Markup\GenerateMarkupExtensionsAttribute.cs;..\CommunityToolkit.Maui.Markup\MarkupTableAttributes.cs" Link="MarkupSources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Snapshots\**\*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

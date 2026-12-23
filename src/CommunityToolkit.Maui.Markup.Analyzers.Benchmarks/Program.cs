@@ -8,5 +8,6 @@ public class Program
 	public static void Main(string[] args)
 	{
 		BenchmarkRunner.Run<TypedBindingContextTypeAnalyzerBenchmarks>(DefaultConfig.Instance, args);
+		BenchmarkRunner.Run<HiddenPropertyAnalyzerBenchmarks>(DefaultConfig.Instance, args);
 	}
 }

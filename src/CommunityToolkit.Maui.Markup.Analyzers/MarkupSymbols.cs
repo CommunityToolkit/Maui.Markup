@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
@@ -7,6 +9,8 @@ sealed class MarkupSymbols
 {
 	const string markupNamespace = "CommunityToolkit.Maui.Markup";
 	const string controlsNamespace = "Microsoft.Maui.Controls";
+
+	readonly Lazy<ImmutableHashSet<string>> registeredFieldNames;
 
 	MarkupSymbols(Compilation compilation, INamedTypeSymbol typedBindingExtensions, INamedTypeSymbol bindableObject)
 	{
@@ -37,6 +41,8 @@ sealed class MarkupSymbols
 
 		GenericEnumerable = compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
 		Enumerable = compilation.GetSpecialType(SpecialType.System_Collections_IEnumerable);
+
+		registeredFieldNames = new(() => FindRegisteredFieldNames(compilation));
 	}
 
 	public Compilation Compilation { get; }
@@ -133,6 +139,27 @@ sealed class MarkupSymbols
 			&& (SymbolEqualityComparer.Default.Equals(containingType.ContainingAssembly, MarkupAssembly)
 				|| containingType.Name.StartsWith("TextAlignmentExtensions_", StringComparison.Ordinal));
 
+	// [GenerateMarkupExtensions] adds a method for each property of an opted-in control to the app's own assembly
+	public bool IsGeneratedForApp(IMethodSymbol method)
+		=> !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, MarkupAssembly)
+			&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute"
+				&& attribute.ConstructorArguments is [{ Value: "CommunityToolkit.Maui.Markup.SourceGenerators" }, ..]);
+
+	/// <summary>Finds the property that Markup's setters for an interface, such as TextColor, look up in MarkupPropertyRegistry for a control outside MAUI.</summary>
+	public IPropertySymbol? FindRegisteredProperty(INamedTypeSymbol controlType, string propertyName)
+	{
+		for (var type = controlType; type is not null && !IsControlsType(type); type = type.BaseType)
+		{
+			if (type.GetMembers(propertyName).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol property
+				&& registeredFieldNames.Value.Contains($"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{propertyName}Property"))
+			{
+				return property.OriginalDefinition;
+			}
+		}
+
+		return null;
+	}
+
 	static bool ReturnsItsReceiver(IMethodSymbol method)
 	{
 		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
@@ -177,6 +204,12 @@ sealed class MarkupSymbols
 		=> symbol is IFieldSymbol field
 			&& string.Equals(field.Name, "ItemsSourceProperty", StringComparison.Ordinal)
 			&& (IsDeclaredBy(field, ItemsView) || IsDeclaredBy(field, GenericItemsView) || IsDeclaredBy(field, BindableLayout));
+
+	// The generator writes each registered field into this class. When a referenced library has one too, what it registers is unknown.
+	static ImmutableHashSet<string> FindRegisteredFieldNames(Compilation compilation)
+		=> compilation.GetTypesByMetadataName($"{markupNamespace}.MarkupPropertyRegistrations") is [INamedTypeSymbol registrations]
+			? [.. registrations.DeclaringSyntaxReferences.SelectMany(static declaration => declaration.GetSyntax().DescendantNodes()).OfType<MemberAccessExpressionSyntax>().Select(static field => field.ToString())]
+			: [];
 
 	static string GetQualifiedDisplayName(ITypeSymbol type)
 		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);

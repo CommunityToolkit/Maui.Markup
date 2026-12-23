@@ -12,4 +12,9 @@
     <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" IncludeAssets="build; analyzers" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests" />
+    <InternalsVisibleTo Include="CommunityToolkit.Maui.Markup.Analyzers.UnitTests" />
+  </ItemGroup>
+
 </Project>

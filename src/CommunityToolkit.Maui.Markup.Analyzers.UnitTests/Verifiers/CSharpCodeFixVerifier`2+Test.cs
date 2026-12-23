@@ -12,6 +12,10 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 {
 	class Test : CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
 	{
+		public IReadOnlyList<Type> SourceGenerators { get; init; } = [];
+
+		protected override IEnumerable<Type> GetSourceGenerators() => SourceGenerators;
+
 		public Test()
 		{
 			ReferenceAssemblies = TestReferenceAssemblies.Current;
