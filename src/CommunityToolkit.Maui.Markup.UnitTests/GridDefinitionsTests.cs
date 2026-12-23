@@ -180,6 +180,29 @@ class GridDefinitionsTests : BaseMarkupTestFixture<Grid>
 	}
 
 	[Test]
+	public void Definitions_Null_ThrowsAndKeepsTheOldDefinitions()
+	{
+		// Arrange
+		Bindable.RowDefinitions(5).ColumnDefinitions(6);
+		RowDefinitionCollection? noRows = null;
+		ColumnDefinitionCollection? noColumns = null;
+		string? noText = null;
+
+		// Act & Assert
+		Assert.Throws<ArgumentNullException>(() => Bindable.RowDefinitions(noText!));
+		Assert.Throws<ArgumentNullException>(() => Bindable.RowDefinitions(noRows!));
+		Assert.Throws<ArgumentNullException>(() => Bindable.ColumnDefinitions(noText!));
+		Assert.Throws<ArgumentNullException>(() => Bindable.ColumnDefinitions(noColumns!));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetHeights(Bindable), Is.EqualTo(new GridLength[] { 5 }));
+			Assert.That(GetWidths(Bindable), Is.EqualTo(new GridLength[] { 6 }));
+		}
+	}
+
+	[Test]
 	public void Definitions_Collection_IsKeptAndNotCopied()
 	{
 		// Arrange

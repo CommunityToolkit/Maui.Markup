@@ -35,15 +35,19 @@ public static partial class GridExtensions
 	/// <summary>Sets the row heights of the grid from the text that XAML uses, such as <c>"Auto,*,2*"</c>. Replaces the rows it already has.</summary>
 	/// <remarks>
 	/// A number in the text always has a decimal point, in every culture, and a comma always separates two rows. Don't build the text from numbers: <c>$"{height},*"</c> writes a decimal comma in some cultures. Pass the numbers instead: <c>.RowDefinitions(height, Star)</c>.
+	/// Pass the text on its own. Next to other heights, .NET MAUI reads each text as one height, so <c>"100,*"</c> becomes <c>100*</c>.
 	/// </remarks>
 	/// <typeparam name="TGrid">The type of the <paramref name="grid"/>.</typeparam>
 	/// <param name="grid">The grid that gets the rows.</param>
 	/// <param name="heights">The heights, separated by commas: <c>Auto</c>, <c>*</c>, <c>2*</c> or a number. An empty text sets no row definitions.</param>
 	/// <returns>The same <paramref name="grid"/>.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="heights"/> is null.</exception>
 	/// <exception cref="FormatException">A height in the text isn't <c>Auto</c>, a star value or a number.</exception>
 	/// <exception cref="ArgumentException">A height in the text is negative.</exception>
 	public static TGrid RowDefinitions<TGrid>(this TGrid grid, string heights) where TGrid : Grid
 	{
+		ArgumentNullException.ThrowIfNull(heights);
+
 		grid.RowDefinitions = (RowDefinitionCollection?)new RowDefinitionCollectionTypeConverter().ConvertFrom(null, CultureInfo.InvariantCulture, heights);
 		return grid;
 	}
@@ -54,8 +58,12 @@ public static partial class GridExtensions
 	/// <param name="grid">The grid that gets the rows.</param>
 	/// <param name="rowDefinitions">The rows.</param>
 	/// <returns>The same <paramref name="grid"/>.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="rowDefinitions"/> is null.</exception>
 	public static TGrid RowDefinitions<TGrid>(this TGrid grid, RowDefinitionCollection rowDefinitions) where TGrid : Grid
 	{
+		// .NET MAUI logs a warning for a null collection and keeps the old rows
+		ArgumentNullException.ThrowIfNull(rowDefinitions);
+
 		grid.RowDefinitions = rowDefinitions;
 		return grid;
 	}
@@ -89,15 +97,19 @@ public static partial class GridExtensions
 	/// <summary>Sets the column widths of the grid from the text that XAML uses, such as <c>"100,*"</c>. Replaces the columns it already has.</summary>
 	/// <remarks>
 	/// A number in the text always has a decimal point, in every culture, and a comma always separates two columns. Don't build the text from numbers: <c>$"{width},*"</c> writes a decimal comma in some cultures. Pass the numbers instead: <c>.ColumnDefinitions(width, Star)</c>.
+	/// Pass the text on its own. Next to other widths, .NET MAUI reads each text as one width, so <c>"100,*"</c> becomes <c>100*</c>.
 	/// </remarks>
 	/// <typeparam name="TGrid">The type of the <paramref name="grid"/>.</typeparam>
 	/// <param name="grid">The grid that gets the columns.</param>
 	/// <param name="widths">The widths, separated by commas: <c>Auto</c>, <c>*</c>, <c>2*</c> or a number. An empty text sets no column definitions.</param>
 	/// <returns>The same <paramref name="grid"/>.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="widths"/> is null.</exception>
 	/// <exception cref="FormatException">A width in the text isn't <c>Auto</c>, a star value or a number.</exception>
 	/// <exception cref="ArgumentException">A width in the text is negative.</exception>
 	public static TGrid ColumnDefinitions<TGrid>(this TGrid grid, string widths) where TGrid : Grid
 	{
+		ArgumentNullException.ThrowIfNull(widths);
+
 		grid.ColumnDefinitions = (ColumnDefinitionCollection?)new ColumnDefinitionCollectionTypeConverter().ConvertFrom(null, CultureInfo.InvariantCulture, widths);
 		return grid;
 	}
@@ -108,8 +120,12 @@ public static partial class GridExtensions
 	/// <param name="grid">The grid that gets the columns.</param>
 	/// <param name="columnDefinitions">The columns.</param>
 	/// <returns>The same <paramref name="grid"/>.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="columnDefinitions"/> is null.</exception>
 	public static TGrid ColumnDefinitions<TGrid>(this TGrid grid, ColumnDefinitionCollection columnDefinitions) where TGrid : Grid
 	{
+		// .NET MAUI logs a warning for a null collection and keeps the old columns
+		ArgumentNullException.ThrowIfNull(columnDefinitions);
+
 		grid.ColumnDefinitions = columnDefinitions;
 		return grid;
 	}
