@@ -308,7 +308,9 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			return CreateArgumentList([], SyntaxFactory.SeparatedList(lengths.Select(SyntaxFactory.Argument), Enumerable.Repeat(SyntaxFactory.Token([], SyntaxKind.CommaToken, [SyntaxFactory.Space]), lengths.Count - 1)), []);
 		}
 
-		List<ExpressionSyntax> movedLengths = [.. lengths.Zip(list.Expressions, static (length, definition) => length.WithLeadingTrivia(definition.GetLeadingTrivia()).WithTrailingTrivia(definition.GetTrailingTrivia()))];
+		List<ExpressionSyntax> movedLengths = [.. lengths.Select((length, index) => AlignWithDefinition(length, originalList.Expressions[index])
+			.WithLeadingTrivia(list.Expressions[index].GetLeadingTrivia())
+			.WithTrailingTrivia(list.Expressions[index].GetTrailingTrivia()))];
 		if (originalMember.Right is not InitializerExpressionSyntax)
 		{
 			return CreateNewCollectionArguments(originalList, list, movedLengths, assignment, originalMember);
@@ -323,6 +325,12 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 		return AlignElements(originalList.OpenBrace, originalMember.GetFirstToken())
 			.MoveLinesOf(CreateElementArguments(movedList, [.. beforeValue, .. GetTriviaLeftBy(list.OpenBrace)]));
 	}
+
+	// The braces or parentheses that made the length's lines deeper than its definition go away.
+	ExpressionSyntax AlignWithDefinition(ExpressionSyntax length, ExpressionSyntax originalDefinition)
+		=> GridDefinitionsReader.FindLength(originalDefinition) is ExpressionSyntax originalLength
+			? new Alignment(GetLineIndentation(originalLength.GetFirstToken()), GetLineIndentation(originalDefinition.GetFirstToken()), StartsLine: false).MoveLinesOf(length)
+			: length;
 
 	// A comment inside a length moves with it.
 	static bool HasCommentAroundElements(ExpressionSyntax value, CollectionElements list)

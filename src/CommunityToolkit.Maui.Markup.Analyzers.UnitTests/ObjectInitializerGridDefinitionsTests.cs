@@ -341,6 +341,51 @@ public class ObjectInitializerGridDefinitionsTests
 	}
 
 	[Test]
+	public async Task Fix_LengthOverSeveralLines_IndentsItBelowItsRow()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				Grid Create(bool wide) => [|new Grid|]
+				{
+					ColumnDefinitions =
+					{
+						new ColumnDefinition { Width = wide ? 200 : 100 },
+						new ColumnDefinition
+						{
+							Width = wide
+								? new GridLength(2, GridUnitType.Star)
+								: new GridLength(1, GridUnitType.Star)
+						},
+						new ColumnDefinition(
+							wide
+								? 300
+								: 150)
+					}
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create(bool wide) => new Grid()
+					.ColumnDefinitions(
+						wide ? 200 : 100,
+						wide
+							? new GridLength(2, GridUnitType.Star)
+							: new GridLength(1, GridUnitType.Star),
+						wide
+							? 300
+							: 150);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_DefineWithNamedRows_KeepsItsLines()
 	{
 		// Arrange
