@@ -170,11 +170,148 @@ class TypedBindingExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void ParameterOnlyGetterThrowsInvalidOperationException()
+	public void IdentityGetterBindsTheBindingContextAndFollowsItsChanges()
 	{
-		var label = new Label();
+		// Arrange
+		var nextViewModel = new ViewModel();
+		var button = new Button();
 
-		Assert.Throws<InvalidOperationException>(() => label.Bind(Label.BindingContextProperty, static (ViewModel vm) => vm));
+		// Act
+		button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => vm);
+
+		// Assert
+		Assert.That(button.CommandParameter, Is.Null);
+
+		// Act
+		button.BindingContext = viewModel;
+
+		// Assert
+		Assert.That(button.CommandParameter, Is.SameAs(viewModel));
+
+		// Act
+		button.BindingContext = nextViewModel;
+
+		// Assert
+		Assert.That(button.CommandParameter, Is.SameAs(nextViewModel));
+	}
+
+	[Test]
+	public void IdentityGetterWithSourceBindsTheSource()
+	{
+		// Arrange
+		var button = new Button { BindingContext = new ViewModel() };
+
+		// Act
+		button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => vm, source: viewModel);
+
+		// Assert
+		Assert.That(button.CommandParameter, Is.SameAs(viewModel));
+	}
+
+	[Test]
+	public void IdentityGetterWithConvertConvertsTheBindingContext()
+	{
+		// Arrange
+		var label = new Label { BindingContext = viewModel };
+
+		// Act
+		label.Bind(Label.TextProperty, static (ViewModel vm) => vm, convert: static (ViewModel? vm) => $"Id: {vm?.Id}");
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo($"Id: {viewModel?.Id}"));
+	}
+
+	[Test]
+	public void IdentityGetterOnTwoWayPropertyWithDefaultModeOnlyReads()
+	{
+		// Arrange
+		var entry = new Entry { BindingContext = "First" }.Bind(Entry.TextProperty, static (string text) => text);
+
+		// Act
+		entry.BindingContext = "Second";
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo("Second"));
+		BindingHelpers.AssertTypedBindingExists(entry, Entry.TextProperty, BindingMode.OneWay, "Second");
+	}
+
+	[Test]
+	public void IdentityGetterInDataTemplatePassesTheItemToThePageViewModelCommand()
+	{
+		// Arrange
+		var template = new DataTemplate(() => new Button()
+			.BindCommand(
+				static (ViewModel vm) => vm.Command,
+				source: viewModel,
+				parameterGetter: static (string item) => item));
+		var button = (Button)template.CreateContent();
+
+		// Act
+		button.BindingContext = "First";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(button.Command, Is.SameAs(viewModel?.Command));
+			Assert.That(button.CommandParameter, Is.EqualTo("First"));
+		});
+
+		// Act
+		button.BindingContext = "Second";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(button.Command, Is.SameAs(viewModel?.Command));
+			Assert.That(button.CommandParameter, Is.EqualTo("Second"));
+		});
+	}
+
+	[Test]
+	public void IdentityGetterWithSetterThrowsInvalidOperationException()
+	{
+		// Arrange
+		var button = new Button();
+
+		// Act & Assert
+		Assert.Multiple(() =>
+		{
+			var exception = Assert.Throws<InvalidOperationException>(() => button.Bind(
+				Button.CommandParameterProperty,
+				static (ViewModel vm) => vm,
+				static (_, _) => { }));
+			Assert.That(exception?.Message, Does.Contain("no member to write back to"));
+			Assert.Throws<InvalidOperationException>(() => button.BindCommand(
+				static (ViewModel vm) => vm.Command,
+				parameterGetter: static (ViewModel vm) => vm,
+				parameterSetter: static (_, _) => { }));
+		});
+	}
+
+	[TestCase(BindingMode.TwoWay)]
+	[TestCase(BindingMode.OneWayToSource)]
+	public void IdentityGetterWithModeThatWritesBackThrowsInvalidOperationException(BindingMode mode)
+	{
+		// Arrange
+		var button = new Button();
+
+		// Act & Assert
+		Assert.Multiple(() =>
+		{
+			Assert.Throws<InvalidOperationException>(() => button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => vm, mode: mode));
+			Assert.Throws<InvalidOperationException>(() => button.Bind(Button.CommandParameterProperty, static (ViewModel vm) => (object)vm, mode: mode));
+			Assert.Throws<InvalidOperationException>(() => button.Bind(
+				Button.CommandParameterProperty,
+				static (ViewModel vm) => vm,
+				mode: mode,
+				converter: new FuncConverter<ViewModel, string>(static vm => vm?.ToString() ?? string.Empty),
+				converterParameter: "parameter",
+				targetNullValue: string.Empty));
+			Assert.Throws<InvalidOperationException>(() => button.BindCommand(
+				static (ViewModel vm) => vm.Command,
+				parameterGetter: static (ViewModel vm) => vm,
+				parameterBindingMode: mode));
+		});
 	}
 
 	[Test]

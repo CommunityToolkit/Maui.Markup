@@ -27,6 +27,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
+	/// <remarks>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads. A <c>parameterSetter</c>, or a <c>parameterBindingMode</c> of <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/>, throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
@@ -66,6 +67,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property</summary>
+	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c>, <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
@@ -92,6 +94,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
+	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c>, <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
@@ -124,6 +127,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
+	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c>, <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
@@ -188,6 +192,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
+	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c>, <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
@@ -206,8 +211,10 @@ public static partial class TypedBindingExtensions
 		where TBindingContext : class?
 
 	{
+		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(getter, setter, mode);
+
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
-		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter);
 		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(getter, handlers);
 		var converter = CreateTypedBindingFuncConverter(convert, convertBack);
 
@@ -228,6 +235,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
+	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c>, <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
@@ -245,8 +253,10 @@ public static partial class TypedBindingExtensions
 		where TBindingContext : class?
 
 	{
+		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(getter, setter, mode);
+
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
-		var handlers = ExpressionPathHelpers.GetHandlersOrNullForCapturedValue(getter);
+		var handlers = ExpressionPathHelpers.GetHandlersOrNull(getter);
 		var hasEveryNestedOwner = ExpressionPathHelpers.CreateHasEveryNestedOwner(getter, handlers);
 
 		return SetTypedBinding(
