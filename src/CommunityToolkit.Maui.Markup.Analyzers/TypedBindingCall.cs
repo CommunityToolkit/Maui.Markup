@@ -113,7 +113,7 @@ static class TypedBindingCall
 
 	static bool TargetPropertyNeverDefaultsToOneWayToSource(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
-		// BindCommand and the gesture methods bind Command and CommandParameter, which default to OneWay.
+		// BindCommand and the gesture methods bind Command and CommandParameter, which never default to OneWayToSource.
 		if (FindArgument(invocation, method, "targetProperty") is not ArgumentSyntax targetArgument)
 		{
 			return true;
