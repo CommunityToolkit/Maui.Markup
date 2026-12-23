@@ -46,7 +46,7 @@ C# Markup allows us to define the binding fluently and therefore chain multiple 
 
 ```csharp
 new Entry()
-    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode);
+    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty);
 ```
 
 For further details on the possible options for the `Bind` method refer to the [`BindableObject` extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/bindable-object-extensions).
@@ -95,7 +95,7 @@ class SampleContentPage : ContentPage
                     .TextColor(Colors.Black)
                     .Height(44)
                     .Margin(5, 5)
-                    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode));
+                    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty));
     }
 
     enum Row { TextEntry }

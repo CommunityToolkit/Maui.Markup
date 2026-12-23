@@ -8,8 +8,6 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 
 	enum Column { Label, Input }
 
-	static readonly string[] titlePrefixes = ["Ask HN", "Show HN", "Tell HN"];
-
 	public SubmitStoryPage(SubmitStoryViewModel submitStoryViewModel) : base(submitStoryViewModel, "Submit")
 	{
 		// A form this tall doesn't fit a phone in landscape or above the keyboard, so it has to scroll
@@ -48,14 +46,14 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Entry()
 						.Row(Row.Title).Column(Column.Input)
 						.Placeholder("Show HN: My App")
-						.SemanticDescription("Title")
+						.ScreenReaderName("Title")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Title, static (vm, title) => vm.Title = title),
 
 					new Grid()
 						.Row(Row.TitlePrefix).Column(Column.Input)
-						.ColumnDefinitions(Repeat(Star, titlePrefixes.Length))
+						.ColumnDefinitions(Repeat(Star, SubmitStoryViewModel.TitlePrefixes.Count))
 						.ColumnSpacing(8)
-						.Children([.. titlePrefixes.Select(CreateTitlePrefixButton)]),
+						.Children([.. SubmitStoryViewModel.TitlePrefixes.Select(CreateTitlePrefixButton)]),
 
 					CreateLabel("Link")
 						.Row(Row.Link).Column(Column.Label)
@@ -64,7 +62,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Entry { Keyboard = Keyboard.Url }
 						.Row(Row.Link).Column(Column.Input)
 						.Placeholder("https://")
-						.SemanticDescription("Link")
+						.ScreenReaderName("Link")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Url, static (vm, url) => vm.Url = url),
 
 					CreateLabel("Text")
@@ -73,7 +71,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Editor()
 						.Row(Row.Text).Column(Column.Input)
 						.Placeholder("Optional details")
-						.SemanticDescription("Text")
+						.ScreenReaderName("Text")
 						.MinHeight(100)
 						.Bind(Editor.TextProperty, static (SubmitStoryViewModel vm) => vm.Text, static (vm, text) => vm.Text = text),
 
@@ -81,26 +79,19 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 						.Row(Row.Submit).Column(Column.Label, Column.Input)
 						.Text("Submit")
 						.Style(AppStyles.ButtonStyle)
-						.Invoke(button => button.Clicked += HandleSubmitClicked)));
+						.Invoke(button => button.Clicked += OnSubmitClicked)));
 	}
 
 	static Label CreateLabel(string text) => new Label()
 		.Text(text)
 		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
 
-	Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button()
+	static Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button { CommandParameter = titlePrefix }
 		.Row(0).Column(column)
 		.Text(titlePrefix)
 		.Style(AppStyles.ButtonStyle)
-		.Invoke(button => button.Clicked += (_, _) => StartTitleWith(titlePrefix));
+		.BindCommand(static (SubmitStoryViewModel vm) => vm.StartTitleWithCommand, mode: BindingMode.OneTime);
 
-	void StartTitleWith(string titlePrefix)
-	{
-		var title = BindingContext.Title ?? string.Empty;
-		var previousPrefix = titlePrefixes.Select(static prefix => $"{prefix}: ").FirstOrDefault(prefix => title.StartsWith(prefix, StringComparison.Ordinal));
-		BindingContext.Title = $"{titlePrefix}: {title[(previousPrefix?.Length ?? 0)..]}";
-	}
-
-	async void HandleSubmitClicked(object? sender, EventArgs e) =>
+	async void OnSubmitClicked(object? sender, EventArgs e) =>
 		await DisplayAlertAsync("Nothing Was Sent", $"This sample only shows the form. Your title: {BindingContext.Title}", "OK");
 }
