@@ -20,6 +20,16 @@ public class InitializeBindings : BaseTest
 		BindingContext = new LabelViewModel()
 	};
 
+	readonly Label typedTwoLevelPathLabel = new()
+	{
+		BindingContext = new NestedLabelViewModel { Child = new NestedLabelViewModel() }
+	};
+
+	readonly Label typedThreeLevelPathLabel = new()
+	{
+		BindingContext = new NestedLabelViewModel { Child = new NestedLabelViewModel { Child = new NestedLabelViewModel() } }
+	};
+
 	[Benchmark(Baseline = true)]
 	public void InitializeDefaultBindings()
 	{
@@ -47,5 +57,17 @@ public class InitializeBindings : BaseTest
 				getter: static (LabelViewModel vm) => vm.TextColor,
 				setter: static (vm, textColor) => vm.TextColor = textColor ?? Colors.Transparent,
 				mode: BindingMode.TwoWay);
+	}
+
+	[Benchmark]
+	public void InitializeTypedBindingsMarkupTwoLevelPath()
+	{
+		typedTwoLevelPathLabel.Bind(Label.TextProperty, static (NestedLabelViewModel vm) => vm.Child!.Text, convert: static (string? text) => text);
+	}
+
+	[Benchmark]
+	public void InitializeTypedBindingsMarkupThreeLevelPath()
+	{
+		typedThreeLevelPathLabel.Bind(Label.TextProperty, static (NestedLabelViewModel vm) => vm.Child!.Child!.Text, convert: static (string? text) => text);
 	}
 }

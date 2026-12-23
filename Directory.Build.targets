@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project>
+  <!-- Selected by name, not by IsAotCompatible, so deleting IsAotCompatible from the package project cannot switch the gate off. -->
+  <PropertyGroup>
+    <_IsTrimAndAotPackageProject Condition="'$(MSBuildProjectName)' == 'CommunityToolkit.Maui.Markup'">true</_IsTrimAndAotPackageProject>
+  </PropertyGroup>
+
+  <!--
+    Microsoft.Maui.Controls turns the trim analyzer off unless TrimMode is full, so a MAUI update could silently stop the trim/AOT gate; fail loudly instead.
+  -->
+  <Target Name="EnsureTrimAndAotAnalyzersAreOn" BeforeTargets="CoreCompile"
+          Condition="'$(_IsTrimAndAotPackageProject)' == 'true'">
+    <PropertyGroup>
+      <_TrimAotGuardFix>Why this matters: CommunityToolkit.Maui.Markup must stay trim-safe and NativeAOT-safe (issue #552), and these analyzers are the build-time gate that catches a regression. What to do: keep IsAotCompatible=true and TrimMode=full in the project file, and do not set EnableTrimAnalyzer, EnableAotAnalyzer or EnableSingleFileAnalyzer on the command line or in a props file. A global TrimMode (for example -p:TrimMode=partial on an app that references this project) overrides the project's TrimMode=full. See .github/instructions/trimming-aot.instructions.md.</_TrimAotGuardFix>
+    </PropertyGroup>
+    <Error Condition="'$(IsAotCompatible)' != 'true'"
+           Code="CTMTRIM004"
+           Text="$(MSBuildProjectName) ($(TargetFramework)): IsAotCompatible is not true (IsAotCompatible='$(IsAotCompatible)'), so the trim and AOT analyzers are off. $(_TrimAotGuardFix)" />
+    <Error Condition="'$(EnableTrimAnalyzer)' != 'true'"
+           Code="CTMTRIM001"
+           Text="$(MSBuildProjectName) ($(TargetFramework)): the trim analyzer is off (EnableTrimAnalyzer='$(EnableTrimAnalyzer)'). $(_TrimAotGuardFix)" />
+    <Error Condition="'$(EnableAotAnalyzer)' != 'true'"
+           Code="CTMTRIM002"
+           Text="$(MSBuildProjectName) ($(TargetFramework)): the AOT analyzer is off (EnableAotAnalyzer='$(EnableAotAnalyzer)'). $(_TrimAotGuardFix)" />
+    <Error Condition="'$(EnableSingleFileAnalyzer)' != 'true'"
+           Code="CTMTRIM003"
+           Text="$(MSBuildProjectName) ($(TargetFramework)): the single-file analyzer is off (EnableSingleFileAnalyzer='$(EnableSingleFileAnalyzer)'). $(_TrimAotGuardFix)" />
+  </Target>
+
+</Project>

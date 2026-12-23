@@ -1,4 +1,5 @@
-﻿using System.Windows.Input;
+﻿using System.ComponentModel;
+using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
@@ -212,11 +213,13 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	[Test]
 	public void BindTapGestureDefaultsWithNestedBindings()
 	{
+		// Arrange
 		var gestureElement = new TGestureElement
 		{
 			BindingContext = new ViewModel()
 		};
 
+		// Act
 		gestureElement.BindTapGesture(
 			getter: static (ViewModel vm) => vm.NestedCommand.SetGuidCommand,
 			[
@@ -225,6 +228,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			],
 			mode: BindingMode.OneTime);
 
+		// Assert
 		Assert.Multiple(() =>
 		{
 			Assert.That(gestureElement.GestureRecognizers, Has.Count.EqualTo(1));
@@ -232,28 +236,31 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 		});
 
 		BindingHelpers.AssertTypedBindingExists((TapGestureRecognizer)gestureElement.GestureRecognizers[0], TapGestureRecognizer.CommandProperty, BindingMode.OneTime, gestureElement.BindingContext);
-		Assert.That(BindingHelpers.GetBinding((TapGestureRecognizer)gestureElement.GestureRecognizers[0], TapGestureRecognizer.CommandProperty)?.Path, Is.EqualTo("NestedCommand.SetGuidCommand"));
+		Assert.That(((TapGestureRecognizer)gestureElement.GestureRecognizers[0]).Command, Is.SameAs(((ViewModel)gestureElement.BindingContext).NestedCommand.SetGuidCommand));
 	}
 
 	[Test]
-	public void BindTapGestureExpressionOverloadUsesNestedBindingPaths()
+	public void BindTapGestureExpressionOverloadBindsNestedCommandAndParameter()
 	{
+		// Arrange
 		var gestureElement = new TGestureElement
 		{
 			BindingContext = new ViewModel()
 		};
 
+		// Act
 		gestureElement.BindTapGesture(
 			getter: static (ViewModel vm) => vm.NestedCommand.SetGuidCommand,
 			commandBindingMode: BindingMode.OneTime,
 			parameterGetter: static (ViewModel vm) => vm.NestedCommand.Id);
 
+		// Assert
 		var tapGestureRecognizer = (TapGestureRecognizer)gestureElement.GestureRecognizers[0];
 
 		Assert.Multiple(() =>
 		{
-			Assert.That(BindingHelpers.GetBinding(tapGestureRecognizer, TapGestureRecognizer.CommandProperty)?.Path, Is.EqualTo("NestedCommand.SetGuidCommand"));
-			Assert.That(BindingHelpers.GetBinding(tapGestureRecognizer, TapGestureRecognizer.CommandParameterProperty)?.Path, Is.EqualTo("NestedCommand.Id"));
+			Assert.That(tapGestureRecognizer.Command, Is.SameAs(((ViewModel)gestureElement.BindingContext).NestedCommand.SetGuidCommand));
+			Assert.That(tapGestureRecognizer.CommandParameter, Is.EqualTo(((ViewModel)gestureElement.BindingContext).NestedCommand.Id));
 		});
 	}
 
@@ -297,6 +304,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	[Test]
 	public void BindTapGesturePositionalParametersWithNestedBindings()
 	{
+		// Arrange
 		const int numberOfTaps = 2;
 
 		var gestureElement = new TGestureElement
@@ -306,6 +314,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 		object commandSource = gestureElement.BindingContext;
 		object parameterSource = gestureElement.BindingContext;
 
+		// Act
 		gestureElement.BindTapGesture(
 			getter: static (ViewModel vm) => vm.NestedCommand.SetGuidCommand,
 			[
@@ -321,6 +330,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			],
 			numberOfTapsRequired: numberOfTaps);
 
+		// Assert
 		var tapGestureRecognizer = (TapGestureRecognizer)gestureElement.GestureRecognizers[0];
 
 		Assert.Multiple(() =>
@@ -334,8 +344,8 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 		BindingHelpers.AssertTypedBindingExists(tapGestureRecognizer, TapGestureRecognizer.CommandParameterProperty, BindingMode.OneWay, gestureElement.BindingContext);
 		Assert.Multiple(() =>
 		{
-			Assert.That(BindingHelpers.GetBinding(tapGestureRecognizer, TapGestureRecognizer.CommandProperty)?.Path, Is.EqualTo("NestedCommand.SetGuidCommand"));
-			Assert.That(BindingHelpers.GetBinding(tapGestureRecognizer, TapGestureRecognizer.CommandParameterProperty)?.Path, Is.EqualTo("NestedCommand.Id"));
+			Assert.That(tapGestureRecognizer.Command, Is.SameAs(((ViewModel)gestureElement.BindingContext).NestedCommand.SetGuidCommand));
+			Assert.That(tapGestureRecognizer.CommandParameter, Is.EqualTo(((ViewModel)gestureElement.BindingContext).NestedCommand.Id));
 		});
 	}
 
@@ -357,11 +367,13 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	[Test]
 	public void BindSwipeGestureWithNestedBindings()
 	{
+		// Arrange
 		var gestureElement = new TGestureElement
 		{
 			BindingContext = new ViewModel()
 		};
 
+		// Act
 		gestureElement.BindSwipeGesture(
 			getter: static (ViewModel vm) => vm.NestedCommand.SetGuidCommand,
 			[
@@ -370,6 +382,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			],
 			mode: BindingMode.OneTime);
 
+		// Assert
 		Assert.Multiple(() =>
 		{
 			Assert.That(gestureElement.GestureRecognizers, Has.Count.EqualTo(1));
@@ -377,28 +390,31 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 		});
 
 		BindingHelpers.AssertTypedBindingExists((SwipeGestureRecognizer)gestureElement.GestureRecognizers[0], SwipeGestureRecognizer.CommandProperty, BindingMode.OneTime, gestureElement.BindingContext);
-		Assert.That(BindingHelpers.GetBinding((SwipeGestureRecognizer)gestureElement.GestureRecognizers[0], SwipeGestureRecognizer.CommandProperty)?.Path, Is.EqualTo("NestedCommand.SetGuidCommand"));
+		Assert.That(((SwipeGestureRecognizer)gestureElement.GestureRecognizers[0]).Command, Is.SameAs(((ViewModel)gestureElement.BindingContext).NestedCommand.SetGuidCommand));
 	}
 
 	[Test]
-	public void BindSwipeGestureExpressionOverloadUsesNestedBindingPaths()
+	public void BindSwipeGestureExpressionOverloadBindsNestedCommandAndParameter()
 	{
+		// Arrange
 		var gestureElement = new TGestureElement
 		{
 			BindingContext = new ViewModel()
 		};
 
+		// Act
 		gestureElement.BindSwipeGesture(
 			getter: static (ViewModel vm) => vm.NestedCommand.SetGuidCommand,
 			commandBindingMode: BindingMode.OneTime,
 			parameterGetter: static (ViewModel vm) => vm.NestedCommand.Id);
 
+		// Assert
 		var swipeGestureRecognizer = (SwipeGestureRecognizer)gestureElement.GestureRecognizers[0];
 
 		Assert.Multiple(() =>
 		{
-			Assert.That(BindingHelpers.GetBinding(swipeGestureRecognizer, SwipeGestureRecognizer.CommandProperty)?.Path, Is.EqualTo("NestedCommand.SetGuidCommand"));
-			Assert.That(BindingHelpers.GetBinding(swipeGestureRecognizer, SwipeGestureRecognizer.CommandParameterProperty)?.Path, Is.EqualTo("NestedCommand.Id"));
+			Assert.That(swipeGestureRecognizer.Command, Is.SameAs(((ViewModel)gestureElement.BindingContext).NestedCommand.SetGuidCommand));
+			Assert.That(swipeGestureRecognizer.CommandParameter, Is.EqualTo(((ViewModel)gestureElement.BindingContext).NestedCommand.Id));
 		});
 	}
 
@@ -447,6 +463,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	[Test]
 	public void BindSwipeGesturePositionalParametersWithNestedBindings()
 	{
+		// Arrange
 		const SwipeDirection direction = SwipeDirection.Up;
 		const uint threshold = 2000;
 
@@ -455,6 +472,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			BindingContext = new ViewModel()
 		};
 
+		// Act
 		gestureElement.BindSwipeGesture(
 			getter: static (ViewModel vm) => vm.NestedCommand.SetGuidCommand,
 			[
@@ -471,6 +489,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			direction: direction,
 			threshold: threshold);
 
+		// Assert
 		Assert.Multiple(() =>
 		{
 			Assert.That(gestureElement.GestureRecognizers, Has.Count.EqualTo(1));
@@ -484,9 +503,61 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 		Assert.Multiple(() =>
 		{
 			var swipeGestureRecognizer = (SwipeGestureRecognizer)gestureElement.GestureRecognizers[0];
-			Assert.That(BindingHelpers.GetBinding(swipeGestureRecognizer, SwipeGestureRecognizer.CommandProperty)?.Path, Is.EqualTo("NestedCommand.SetGuidCommand"));
-			Assert.That(BindingHelpers.GetBinding(swipeGestureRecognizer, SwipeGestureRecognizer.CommandParameterProperty)?.Path, Is.EqualTo("NestedCommand.Id"));
+			Assert.That(swipeGestureRecognizer.Command, Is.SameAs(((ViewModel)gestureElement.BindingContext).NestedCommand.SetGuidCommand));
+			Assert.That(swipeGestureRecognizer.CommandParameter, Is.EqualTo(((ViewModel)gestureElement.BindingContext).NestedCommand.Id));
 		});
+	}
+
+	[Test]
+	public void BindTapGestureExpressionOverloadUpdatesCommandWhenNestedMemberChanges()
+	{
+		// Arrange
+		var firstCommand = new Command(static () => { });
+		var secondCommand = new Command(static () => { });
+		var viewModel = new ObservableParentViewModel
+		{
+			Child = new ObservableChildViewModel(firstCommand)
+		};
+
+		var gestureElement = new TGestureElement
+		{
+			BindingContext = viewModel
+		}.BindTapGesture(static (ObservableParentViewModel vm) => vm.Child!.Command);
+
+		var tapGestureRecognizer = (TapGestureRecognizer)gestureElement.GestureRecognizers[0];
+		Assume.That(tapGestureRecognizer.Command, Is.SameAs(firstCommand));
+
+		// Act
+		viewModel.Child.Command = secondCommand;
+
+		// Assert
+		Assert.That(tapGestureRecognizer.Command, Is.SameAs(secondCommand));
+	}
+
+	[Test]
+	public void BindTapGestureExpressionOverloadUpdatesCommandWhenIntermediateObjectIsReplaced()
+	{
+		// Arrange
+		var firstCommand = new Command(static () => { });
+		var secondCommand = new Command(static () => { });
+		var viewModel = new ObservableParentViewModel
+		{
+			Child = new ObservableChildViewModel(firstCommand)
+		};
+
+		var gestureElement = new TGestureElement
+		{
+			BindingContext = viewModel
+		}.BindTapGesture(static (ObservableParentViewModel vm) => vm.Child!.Command);
+
+		var tapGestureRecognizer = (TapGestureRecognizer)gestureElement.GestureRecognizers[0];
+		Assume.That(tapGestureRecognizer.Command, Is.SameAs(firstCommand));
+
+		// Act
+		viewModel.Child = new ObservableChildViewModel(secondCommand);
+
+		// Assert
+		Assert.That(tapGestureRecognizer.Command, Is.SameAs(secondCommand));
 	}
 
 	[Test]
@@ -564,4 +635,34 @@ class NestedCommand
 	public ICommand SetGuidCommand { get; }
 
 	public Guid Id { get; private set; }
+}
+
+sealed class ObservableParentViewModel : INotifyPropertyChanged
+{
+	public event PropertyChangedEventHandler? PropertyChanged;
+
+	public ObservableChildViewModel? Child
+	{
+		get;
+		set
+		{
+			field = value;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Child)));
+		}
+	}
+}
+
+sealed class ObservableChildViewModel(ICommand command) : INotifyPropertyChanged
+{
+	public event PropertyChangedEventHandler? PropertyChanged;
+
+	public ICommand Command
+	{
+		get;
+		set
+		{
+			field = value;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Command)));
+		}
+	} = command;
 }

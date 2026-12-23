@@ -9,6 +9,10 @@
     <File Path="../Directory.Build.props" />
     <File Path="../global.json" />
   </Folder>
+  <Project Path="../src/CommunityToolkit.Maui.Markup.Analyzers.Benchmarks/CommunityToolkit.Maui.Markup.Analyzers.Benchmarks.csproj" />
+  <Project Path="../src/CommunityToolkit.Maui.Markup.Analyzers/CommunityToolkit.Maui.Markup.Analyzers.csproj" />
+  <Project Path="../src/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes/CommunityToolkit.Maui.Markup.Analyzers.CodeFixes.csproj" />
+  <Project Path="../src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests/CommunityToolkit.Maui.Markup.Analyzers.UnitTests.csproj" />
   <Project Path="../src/CommunityToolkit.Maui.Markup.Benchmarks/CommunityToolkit.Maui.Markup.Benchmarks.csproj" />
   <Project Path="../src/CommunityToolkit.Maui.Markup.SourceGenerators/CommunityToolkit.Maui.Markup.SourceGenerators.csproj" />
   <Project Path="../src/CommunityToolkit.Maui.Markup.UnitTests/CommunityToolkit.Maui.Markup.UnitTests.csproj" />

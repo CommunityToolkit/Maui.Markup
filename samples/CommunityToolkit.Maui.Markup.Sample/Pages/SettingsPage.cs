@@ -52,7 +52,19 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.TextCenter()
 					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 					.Font(size: 12, italic: true)
-					.SemanticHint($"The minimum and maximum possible values for the {topNewsStoriesToFetchLabel.Text} field above.")
+					.SemanticHint($"The minimum and maximum possible values for the {topNewsStoriesToFetchLabel.Text} field above."),
+
+				new Label()
+					.Bind(
+						Label.TextProperty,
+						static (SettingsViewModel vm) => string.Format(CultureInfo.CurrentCulture, "{0} top stories will be fetched", vm.NumberOfTopStoriesToFetch),
+						[
+							(static vm => vm, nameof(SettingsViewModel.NumberOfTopStoriesToFetch))
+						])
+					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
+					.LayoutBounds(0, 135, 1, 40)
+					.TextCenter()
+					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 			}
 		};
 	}

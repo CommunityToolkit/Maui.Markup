@@ -1,0 +1,12 @@
+using BenchmarkDotNet.Configs;
+using BenchmarkDotNet.Running;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers.Benchmarks;
+
+public class Program
+{
+	public static void Main(string[] args)
+	{
+		BenchmarkRunner.Run<TypedBindingContextTypeAnalyzerBenchmarks>(DefaultConfig.Instance, args);
+	}
+}

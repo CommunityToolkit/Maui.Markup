@@ -1,6 +1,8 @@
-﻿using System.ComponentModel;
+﻿using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Maui.Controls.Internals;
 
 namespace CommunityToolkit.Maui.Markup;
 
@@ -9,13 +11,11 @@ namespace CommunityToolkit.Maui.Markup;
 /// </summary>
 public static partial class TypedBindingExtensions
 {
-	static readonly BindableProperty sourceUpdateHandlersProperty = BindableProperty.CreateAttached(
-		"SourceUpdateHandlers",
-		typeof(Dictionary<BindableProperty, SourceUpdateHandlers>),
-		typeof(TypedBindingExtensions),
-		default(Dictionary<BindableProperty, SourceUpdateHandlers>));
+	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -36,6 +36,8 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
 		Func<TCommandBindingContext, ICommand> getter,
@@ -57,7 +59,7 @@ public static partial class TypedBindingExtensions
 		SetTypedBinding<TBindable, TCommandBindingContext, ICommand, object?, object?>(bindable,
 			commandProperty,
 			getter,
-			ExpressionPathHelpers.GetMemberPath(handlers),
+			ExpressionPathHelpers.ValidateHandlers(handlers),
 			setter,
 			commandBindingMode,
 			source: source);
@@ -77,7 +79,7 @@ public static partial class TypedBindingExtensions
 				bindable,
 				parameterProperty,
 				parameterGetter,
-				parameterHandlers is null ? null : ExpressionPathHelpers.GetMemberPath(parameterHandlers),
+				parameterHandlers is null ? null : ExpressionPathHelpers.ValidateHandlers(parameterHandlers),
 				parameterSetter,
 				resolvedParameterBindingMode,
 				source: parameterSource);
@@ -87,6 +89,8 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -114,6 +118,8 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -147,6 +153,8 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -169,7 +177,7 @@ public static partial class TypedBindingExtensions
 		return SetTypedBinding(bindable,
 			targetProperty,
 			getter,
-			ExpressionPathHelpers.GetMemberPath(handlers),
+			ExpressionPathHelpers.ValidateHandlers(handlers),
 			setter,
 			mode,
 			converter,
@@ -181,6 +189,8 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
+	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -200,7 +210,7 @@ public static partial class TypedBindingExtensions
 		return SetTypedBinding(bindable,
 			targetProperty,
 			getter,
-			ExpressionPathHelpers.GetMemberPath(handlers),
+			ExpressionPathHelpers.ValidateHandlers(handlers),
 			setter,
 			mode,
 			converter,
@@ -213,12 +223,14 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Remove a typed binding from a specified property.</summary>
 	/// <remarks>
-	/// Use this instead of <see cref="BindableObject.RemoveBinding(BindableProperty)"/> for typed bindings created with a setter so source write-back handlers are detached too.
+	/// Removes the binding, as <see cref="BindableObject.RemoveBinding(BindableProperty)"/> does; that also stops the write-back to the source.
+	/// Unlike <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, it also removes the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, with Markup's <c>Bind</c> overload that takes a <see cref="BindingBase"/>, or with a multi-binding <c>Bind</c>, leaves that check in place.
+	/// To replace the binding with one of those, call <c>RemoveTypedBinding(property)</c> first.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject
 	{
-		RemoveSourceUpdateHandler(bindable, targetProperty);
+		RemoveBindingContextTypeCheck(bindable, targetProperty);
 		bindable.RemoveBinding(targetProperty);
 
 		return bindable;
@@ -228,7 +240,7 @@ public static partial class TypedBindingExtensions
 		TBindable bindable,
 		BindableProperty targetProperty,
 		Func<TBindingContext, TSource> getter,
-		string? path,
+		(Func<TBindingContext, object?>, string)[]? handlers,
 		Action<TBindingContext, TSource?>? setter = null,
 		BindingMode mode = BindingMode.Default,
 		IValueConverter? converter = null,
@@ -236,97 +248,191 @@ public static partial class TypedBindingExtensions
 		string? stringFormat = null,
 		TBindingContext? source = default,
 		TDest? targetNullValue = default,
-		TDest? fallbackValue = default)
+		TDest? fallbackValue = default,
+		Func<TBindingContext, bool>? hasEveryNestedOwner = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 	{
 		ArgumentNullException.ThrowIfNull(getter);
 
-		if (path is null && setter is not null)
+		if (handlers is null && setter is not null)
 		{
 			throw ExpressionPathHelpers.CreateInvalidGetterException();
 		}
 
-		RemoveSourceUpdateHandler(bindable, targetProperty);
+		var resolvedMode = mode is BindingMode.Default ? targetProperty.DefaultBindingMode : mode;
+		var sourceSetter = CanWriteBack(setter, resolvedMode, converter) ? setter : null;
 
-		var resolvedMode = GetBindingMode(targetProperty, mode);
-		var updatesTarget = DoesUpdateTarget(resolvedMode);
-		var isApplyingBinding = false;
-		var targetUpdateTracker = setter is not null
-								  && DoesUpdateSource(resolvedMode)
-								  && updatesTarget ? new TargetUpdateTracker() : null;
-
-		ApplyBinding();
-
-		if (setter is null || !DoesUpdateSource(resolvedMode))
+		// Without a way to write back, a TwoWay binding only reads, and a OneWayToSource binding does nothing.
+		var bindingMode = (resolvedMode, sourceSetter) switch
 		{
+			(BindingMode.TwoWay, null) => BindingMode.OneWay,
+			(BindingMode.OneWayToSource, null) => (BindingMode?)null,
+			_ => resolvedMode
+		};
+
+		if (bindingMode is null)
+		{
+			RemoveBindingContextTypeCheck(bindable, targetProperty);
+			bindable.RemoveBinding(targetProperty);
 			return bindable;
 		}
 
-		var sourceUpdateHandler = CreateSourceUpdateHandler(bindable, targetProperty, getter, setter, converter, converterParameter, source, () => isApplyingBinding, targetUpdateTracker, ApplyBinding);
-		var bindingContextChangedHandler = source is null && !updatesTarget
-			? CreateBindingContextChangedHandler(bindable, targetProperty, getter, setter, converter, converterParameter, source)
-			: null;
-
-		SetSourceUpdateHandler(bindable, targetProperty, sourceUpdateHandler, bindingContextChangedHandler);
-
-		if (!updatesTarget)
+		// A binding on BindingContext itself reads the parent's context, so the bindable's own BindingContext is its result and says nothing about the source type.
+		var shouldCheckBindingContextType = source is null && targetProperty != BindableObject.BindingContextProperty;
+		if (shouldCheckBindingContextType)
 		{
-			UpdateSourceFromTarget(bindable, targetProperty, getter, setter, converter, converterParameter, source);
+			ThrowIfBindingContextHasWrongType<TBindingContext>(bindable, targetProperty);
+		}
+
+		var writeBackConverter = sourceSetter is null ? null : new WriteBackConverter<TSource>(bindable, targetProperty, converter, stringFormat, targetNullValue, fallbackValue);
+
+		var binding = new TypedBinding<TBindingContext, TSource>(
+			hasEveryNestedOwner is null
+				? bindingContext => (getter(bindingContext), true)
+				: bindingContext => hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false),
+			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, shouldCheckBindingContextType ? bindable : null),
+			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
+		{
+			Mode = bindingMode.Value,
+			Converter = writeBackConverter ?? converter,
+			ConverterParameter = converterParameter,
+			StringFormat = stringFormat,
+			Source = source,
+			TargetNullValue = targetNullValue,
+			FallbackValue = fallbackValue
+		};
+
+		// MAUI stores a TwoWay binding above a OneWay one, so without this a later OneWay Bind on the same property would never apply.
+		// BindingContext is the exception: MAUI hands a new BindingContext binding the parent's context only from the binding it replaces.
+		if (targetProperty != BindableObject.BindingContextProperty)
+		{
+			bindable.RemoveBinding(targetProperty);
+		}
+
+		bindable.SetBinding(targetProperty, binding);
+
+		RemoveBindingContextTypeCheck(bindable, targetProperty);
+		if (shouldCheckBindingContextType)
+		{
+			AddBindingContextTypeCheck<TBindingContext>(bindable, targetProperty);
 		}
 
 		return bindable;
+	}
 
-		void ApplyBinding()
+	// MAUI reads each part getter while subscribing, without the null tolerance of its own getter; 9.0.0 treated a missing level as null.
+	static Func<TBindingContext, object?> CreateSafePartGetter<TBindingContext>(Func<TBindingContext, object?> getPart)
+		=> bindingContext =>
 		{
-			if (!updatesTarget)
-			{
-				bindable.RemoveBinding(targetProperty);
-				return;
-			}
-
 			try
 			{
-				isApplyingBinding = true;
-				var bindingConverter = path is null
-					? new GetterValueConverter<TBindingContext, TSource>(getter, converter, targetUpdateTracker, stringFormat, targetNullValue, fallbackValue)
-					: targetUpdateTracker is null
-						? converter
-						: new TargetUpdateTrackingConverter(converter, targetUpdateTracker, stringFormat, targetNullValue, fallbackValue);
-				var binding = new Binding(
-					path ?? Binding.SelfPath,
-					GetTargetUpdateBindingMode(resolvedMode),
-					bindingConverter,
-					converterParameter,
-					targetUpdateTracker is null ? stringFormat : null,
-					source);
-
-				if (targetUpdateTracker is null)
-				{
-					binding.TargetNullValue = targetNullValue;
-					binding.FallbackValue = fallbackValue;
-				}
-
-				bindable.SetBinding(targetProperty, binding);
+				return getPart(bindingContext);
 			}
-			finally
+			catch (Exception ex) when (ex is NullReferenceException or KeyNotFoundException or IndexOutOfRangeException or ArgumentOutOfRangeException)
 			{
-				isApplyingBinding = false;
+				return null;
 			}
+		};
+
+	// MAUI's TypedBinding only logs a wrong-type BindingContext and shows the default value, and it swallows exceptions thrown in its getter.
+	// Throwing from the Bind call and from BindingContextChanged, which MAUI raises after it applies the bindings, makes the mistake visible.
+	static void ThrowIfBindingContextHasWrongType<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
+	{
+		var bindingContext = bindable.BindingContext;
+		if (bindingContext is null or TBindingContext
+			|| IsWindowsItemsViewPlaceholder(bindingContext)
+			|| IsInheritedFromHostOrOwner(bindable, bindingContext))
+		{
+			return;
+		}
+
+		throw new InvalidOperationException(
+			$"{bindable.GetType()}.{targetProperty.PropertyName} has a typed binding for a BindingContext of type {typeof(TBindingContext)}, but its BindingContext is of type {bindingContext.GetType()}. Give it a {typeof(TBindingContext)} BindingContext, or pass the binding a source. When you add or swap in a view with another view model, set that view's own BindingContext, not its parent's, before you add it; if its view model comes later, set it to null until then. If you removed or replaced this binding, remove it with {nameof(RemoveTypedBinding)} first.");
+	}
+
+	// Windows' CollectionView gives a HeaderTemplate or FooterTemplate view an empty string, or with the older handler the DataTemplate itself, until Header or Footer is set.
+	static bool IsWindowsItemsViewPlaceholder(object bindingContext) => bindingContext is "" or DataTemplate;
+
+	// MAUI passes a host's BindingContext (Shell, NavigationPage, TabbedPage, FlyoutPage, Window) to a Page that has none of its own yet,
+	// and on Windows a ListView's BindingContext to each new cell before its item, so neither is the view model the bindings were written for.
+	static bool IsInheritedFromHostOrOwner(BindableObject bindable, object bindingContext)
+	{
+		var current = bindable;
+		while (!current.IsSet(BindableObject.BindingContextProperty))
+		{
+			// MAUI passes an owner's BindingContext to objects that never get it as their Parent: a Page's SearchHandler and BackButtonBehavior, a Grid's row and column definitions, a view's Background brush.
+			if (current is not Element { Parent: Element parent })
+			{
+				return true;
+			}
+
+			if (!ReferenceEquals(parent.BindingContext, bindingContext))
+			{
+				return false;
+			}
+
+#pragma warning disable CS0618 // Type or member is obsolete
+			if (current is Page || (current is Cell && parent is ListView))
+#pragma warning restore CS0618 // Type or member is obsolete
+			{
+				return true;
+			}
+
+			current = parent;
+		}
+
+		return false;
+	}
+
+	static void AddBindingContextTypeCheck<TBindingContext>(BindableObject bindable, BindableProperty targetProperty)
+	{
+		EventHandler checkBindingContextType = (sender, _) =>
+		{
+			if (sender is BindableObject changedBindable)
+			{
+				ThrowIfBindingContextHasWrongType<TBindingContext>(changedBindable, targetProperty);
+			}
+		};
+
+		bindable.BindingContextChanged += checkBindingContextType;
+		bindingContextTypeChecks.GetOrCreateValue(bindable).Add(targetProperty, checkBindingContextType);
+	}
+
+	static void RemoveBindingContextTypeCheck(BindableObject bindable, BindableProperty targetProperty)
+	{
+		if (bindingContextTypeChecks.TryGetValue(bindable, out var checks)
+			&& checks.Remove(targetProperty, out var checkBindingContextType))
+		{
+			bindable.BindingContextChanged -= checkBindingContextType;
 		}
 	}
 
-	static BindingMode GetBindingMode(BindableProperty targetProperty, BindingMode mode)
-		=> mode is BindingMode.Default ? targetProperty.DefaultBindingMode : mode;
+	static bool CanWriteBack<TBindingContext, TSource>(Action<TBindingContext, TSource?>? setter, BindingMode resolvedMode, IValueConverter? converter)
+		=> setter is not null
+			&& resolvedMode is BindingMode.TwoWay or BindingMode.OneWayToSource
+			&& converter is not ITypedBindingFuncConverter { CanConvertBack: false };
 
-	static bool DoesUpdateTarget(BindingMode mode)
-		=> mode is BindingMode.OneWay or BindingMode.TwoWay or BindingMode.OneTime;
+	// MAUI calls the setter for every change of the target; skipping values the source already holds,
+	// and sources whose getter can't be read, keeps the write-back behavior of earlier releases.
+	// A Picker or Slider can reset its value while its BindingContext changes; that value must not reach the view model it is leaving.
+	static Action<TBindingContext, TSource> CreateSourceSetter<TBindingContext, TSource>(
+		Func<TBindingContext, TSource> getter,
+		Action<TBindingContext, TSource?> setter,
+		WriteBackConverter<TSource> writeBackConverter,
+		BindableObject? bindingContextOwner)
+		=> (sourceObject, sourceValue) =>
+		{
+			if (writeBackConverter.ConsumeSkipRequest()
+				|| (bindingContextOwner is not null && !ReferenceEquals(bindingContextOwner.BindingContext, sourceObject))
+				|| !TryGetCurrentSourceValue(sourceObject, getter, out var currentSourceValue)
+				|| Equals(currentSourceValue, sourceValue))
+			{
+				return;
+			}
 
-	static bool DoesUpdateSource(BindingMode mode)
-		=> mode is BindingMode.TwoWay or BindingMode.OneWayToSource;
-
-	static BindingMode GetTargetUpdateBindingMode(BindingMode mode)
-		=> mode is BindingMode.OneTime ? BindingMode.OneTime : BindingMode.OneWay;
+			setter(sourceObject, sourceValue);
+		};
 
 	static IValueConverter? CreateTypedBindingFuncConverter<TSource, TDest, TParam>(
 		Func<TSource?, TParam?, TDest>? convert,
@@ -334,87 +440,6 @@ public static partial class TypedBindingExtensions
 		=> convert is null && convertBack is null
 			? null
 			: new TypedBindingFuncConverter<TSource, TDest, TParam>(convert, convertBack);
-
-	static PropertyChangedEventHandler CreateSourceUpdateHandler<TBindingContext, TSource, TParam>(
-		BindableObject bindable,
-		BindableProperty targetProperty,
-		Func<TBindingContext, TSource> getter,
-		Action<TBindingContext, TSource?> setter,
-		IValueConverter? converter,
-		TParam? converterParameter,
-		TBindingContext? source,
-		Func<bool> isApplyingBinding,
-		TargetUpdateTracker? targetUpdateTracker,
-		Action applyBinding)
-		where TBindingContext : class?
-	{
-		return (_, args) =>
-		{
-			if (!string.IsNullOrEmpty(args.PropertyName)
-				&& !string.Equals(args.PropertyName, targetProperty.PropertyName, StringComparison.Ordinal))
-			{
-				return;
-			}
-
-			var targetValue = bindable.GetValue(targetProperty);
-			if (isApplyingBinding())
-			{
-				targetUpdateTracker?.TryConsume(targetValue);
-				return;
-			}
-
-			if (targetUpdateTracker?.TryConsume(targetValue) is true)
-			{
-				return;
-			}
-
-			if (!UpdateSourceFromTarget(bindable, targetProperty, getter, setter, converter, converterParameter, source))
-			{
-				return;
-			}
-
-			// A direct target value write can detach the public Binding, so restore it after source write-back.
-			applyBinding();
-		};
-	}
-
-	static EventHandler CreateBindingContextChangedHandler<TBindingContext, TSource, TParam>(
-		BindableObject bindable,
-		BindableProperty targetProperty,
-		Func<TBindingContext, TSource> getter,
-		Action<TBindingContext, TSource?> setter,
-		IValueConverter? converter,
-		TParam? converterParameter,
-		TBindingContext? source)
-		where TBindingContext : class?
-	{
-		return (_, _) => UpdateSourceFromTarget(bindable, targetProperty, getter, setter, converter, converterParameter, source);
-	}
-
-	static bool UpdateSourceFromTarget<TBindingContext, TSource, TParam>(
-		BindableObject bindable,
-		BindableProperty targetProperty,
-		Func<TBindingContext, TSource> getter,
-		Action<TBindingContext, TSource?> setter,
-		IValueConverter? converter,
-		TParam? converterParameter,
-		TBindingContext? source)
-		where TBindingContext : class?
-	{
-		var sourceObject = source ?? bindable.BindingContext as TBindingContext;
-		if (sourceObject is null || !TryConvertTargetValue<TSource, TParam>(bindable.GetValue(targetProperty), converter, converterParameter, out var sourceValue))
-		{
-			return false;
-		}
-
-		if (!TryGetCurrentSourceValue(sourceObject, getter, out var currentSourceValue) || Equals(currentSourceValue, sourceValue))
-		{
-			return false;
-		}
-
-		setter(sourceObject, sourceValue);
-		return true;
-	}
 
 	static bool TryGetCurrentSourceValue<TBindingContext, TSource>(
 		TBindingContext sourceObject,
@@ -433,119 +458,20 @@ public static partial class TypedBindingExtensions
 		}
 	}
 
-	static bool TryConvertTargetValue<TSource, TParam>(object? targetValue, IValueConverter? converter, TParam? converterParameter, out TSource? sourceValue)
+	interface ITypedBindingFuncConverter
 	{
-		try
-		{
-			var convertedValue = converter is null
-				? targetValue
-				: converter.ConvertBack(targetValue, typeof(TSource), converterParameter, System.Globalization.CultureInfo.CurrentUICulture);
-			if (ReferenceEquals(convertedValue, BindableProperty.UnsetValue) || ReferenceEquals(convertedValue, Binding.DoNothing))
-			{
-				sourceValue = default;
-				return false;
-			}
-
-			if (convertedValue is null && Nullable.GetUnderlyingType(typeof(TSource)) is null && typeof(TSource).IsValueType)
-			{
-				sourceValue = default;
-				return false;
-			}
-
-			sourceValue = convertedValue is null ? default : ConvertTargetValue<TSource>(convertedValue);
-			return true;
-		}
-		catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or NotSupportedException)
-		{
-			sourceValue = default;
-			return false;
-		}
+		bool CanConvertBack { get; }
 	}
-
-	static TSource ConvertTargetValue<TSource>(object targetValue)
-	{
-		var sourceType = Nullable.GetUnderlyingType(typeof(TSource)) ?? typeof(TSource);
-		if (targetValue is string targetText && string.IsNullOrEmpty(targetText) && Nullable.GetUnderlyingType(typeof(TSource)) is not null)
-		{
-			return default!;
-		}
-
-		return targetValue is TSource sourceValue
-			? sourceValue
-			: (TSource)System.Convert.ChangeType(targetValue, sourceType, System.Globalization.CultureInfo.CurrentUICulture);
-	}
-
-	static void SetSourceUpdateHandler(BindableObject bindable, BindableProperty targetProperty, PropertyChangedEventHandler propertyChangedHandler, EventHandler? bindingContextChangedHandler)
-	{
-		var handlers = (Dictionary<BindableProperty, SourceUpdateHandlers>?)bindable.GetValue(sourceUpdateHandlersProperty);
-		if (handlers is null)
-		{
-			handlers = [];
-			bindable.SetValue(sourceUpdateHandlersProperty, handlers);
-		}
-
-		handlers[targetProperty] = new SourceUpdateHandlers(propertyChangedHandler, bindingContextChangedHandler);
-		bindable.PropertyChanged += propertyChangedHandler;
-		if (bindingContextChangedHandler is not null)
-		{
-			bindable.BindingContextChanged += bindingContextChangedHandler;
-		}
-	}
-
-	static void RemoveSourceUpdateHandler(BindableObject bindable, BindableProperty targetProperty)
-	{
-		var handlers = (Dictionary<BindableProperty, SourceUpdateHandlers>?)bindable.GetValue(sourceUpdateHandlersProperty);
-		if (handlers?.Remove(targetProperty, out var handler) is true)
-		{
-			bindable.PropertyChanged -= handler.PropertyChangedHandler;
-			if (handler.BindingContextChangedHandler is not null)
-			{
-				bindable.BindingContextChanged -= handler.BindingContextChangedHandler;
-			}
-		}
-	}
-
-	static object? ApplyTargetValueHandlers(object? targetValue, string? stringFormat, object? targetNullValue, object? fallbackValue, CultureInfo culture)
-	{
-		if (ReferenceEquals(targetValue, Binding.DoNothing))
-		{
-			return Binding.DoNothing;
-		}
-
-		if (ReferenceEquals(targetValue, BindableProperty.UnsetValue))
-		{
-			targetValue = fallbackValue;
-		}
-
-		targetValue ??= targetNullValue;
-
-		return stringFormat is null
-			? targetValue
-			: string.Format(culture, stringFormat, targetValue);
-	}
-
-	static void TrackTargetValue(TargetUpdateTracker? targetUpdateTracker, object? targetValue)
-	{
-		if (!ReferenceEquals(targetValue, Binding.DoNothing))
-		{
-			targetUpdateTracker?.Track(targetValue);
-		}
-	}
-
-	sealed record SourceUpdateHandlers(PropertyChangedEventHandler PropertyChangedHandler, EventHandler? BindingContextChangedHandler);
 
 	sealed class TypedBindingFuncConverter<TSource, TDest, TParam>(
 		Func<TSource?, TParam?, TDest>? convert,
-		Func<TDest?, TParam?, TSource>? convertBack) : IValueConverter
+		Func<TDest?, TParam?, TSource>? convertBack) : IValueConverter, ITypedBindingFuncConverter
 	{
+		public bool CanConvertBack => convertBack is not null;
+
 		public object? Convert(object? value, Type? targetType, object? parameter, CultureInfo? culture)
 		{
-			if (ReferenceEquals(value, BindableProperty.UnsetValue) || ReferenceEquals(value, Binding.DoNothing))
-			{
-				return value;
-			}
-
-			if (convert is null)
+			if (convert is null || ReferenceEquals(value, BindableProperty.UnsetValue))
 			{
 				return value;
 			}
@@ -562,16 +488,12 @@ public static partial class TypedBindingExtensions
 				: BindableProperty.UnsetValue;
 		}
 
+		// UnsetValue tells WriteBackConverter to skip the write-back.
 		public object? ConvertBack(object? value, Type? targetType, object? parameter, CultureInfo? culture)
 		{
-			if (convertBack is null)
+			if (convertBack is null || ReferenceEquals(value, BindableProperty.UnsetValue))
 			{
-				return Binding.DoNothing;
-			}
-
-			if (ReferenceEquals(value, BindableProperty.UnsetValue) || ReferenceEquals(value, Binding.DoNothing))
-			{
-				return Binding.DoNothing;
+				return BindableProperty.UnsetValue;
 			}
 
 			var typedParameter = parameter is TParam typed ? typed : default;
@@ -583,88 +505,232 @@ public static partial class TypedBindingExtensions
 
 			return value is TDest typedValue
 				? convertBack(typedValue, typedParameter)
-				: Binding.DoNothing;
+				: BindableProperty.UnsetValue;
 		}
+
 		public override string? ToString() => new FuncConverter<TSource, TDest, TParam>(convert, convertBack).ToString();
 	}
 
-	sealed class TargetUpdateTracker
+	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
+	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
+	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
 	{
-		bool hasPendingTargetValue;
-		object? pendingTargetValue;
+		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
+			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
+		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
+			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
+		_ => false
+	};
 
-		public void Track(object? targetValue)
+	// MAUI writes back every target change, including the value it just displayed; 9.0.0 never did, so a StringFormat or
+	// TargetNullValue would change the source. This converter recognizes that value and failed ConvertBack calls and skips the write.
+	sealed class WriteBackConverter<TSource>(BindableObject bindable, BindableProperty targetProperty, IValueConverter? converter, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
+	{
+		object? lastTargetValue;
+		bool hasLastTargetValue;
+		bool shouldSkipNextSourceWrite;
+
+		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
+		string? lastTypedDecimalText;
+
+		// Earlier releases showed FallbackValue for UnsetValue, and formatted TargetNullValue, on bindings that write back; MAUI does neither.
+		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
-			pendingTargetValue = targetValue;
-			hasPendingTargetValue = true;
+			var convertedValue = converter is null ? value : converter.Convert(value, targetType, parameter, culture);
+			if (ReferenceEquals(convertedValue, BindableProperty.UnsetValue))
+			{
+				convertedValue = fallbackValue;
+			}
+
+			convertedValue ??= targetNullValue;
+
+			if (lastTypedDecimalText is string typedText && value is decimal sourceValue && DoesTypedTextStillReadAs(typedText, sourceValue))
+			{
+				convertedValue = typedText;
+			}
+			else
+			{
+				lastTypedDecimalText = null;
+			}
+
+			if (IsOutsideControlLimits(bindable, targetProperty, convertedValue))
+			{
+				Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} has a two-way binding to a value outside the control's minimum and maximum. .NET MAUI shows the nearest value the control allows and can write it to the view model. Bind the control's limits first, then set the ones that are not bound, then bind the value. Keep the view model's value between them.");
+			}
+
+			lastTargetValue = ApplyStringFormat(convertedValue);
+			hasLastTargetValue = true;
+
+			return convertedValue;
 		}
 
-		public bool TryConsume(object? targetValue)
+		// MAUI converts the returned value to the source type before calling the setter, so a skipped write returns a value that always converts.
+		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
-			if (!hasPendingTargetValue)
+			shouldSkipNextSourceWrite = IsLastTargetValue(value);
+			ClearLastTargetValue();
+			lastTypedDecimalText = null;
+			if (shouldSkipNextSourceWrite)
+			{
+				return default(TSource);
+			}
+
+			if (converter is null)
+			{
+				return stringFormat is null && value is string text && IsShownInUICulture
+					? ParseTextShownInUICulture(text)
+					: value;
+			}
+
+			try
+			{
+				var sourceValue = converter.ConvertBack(value, targetType, parameter, culture);
+
+				// A null for a non-nullable value type can't be written either; skipping here avoids MAUI's conversion-failure diagnostics.
+				shouldSkipNextSourceWrite = ReferenceEquals(sourceValue, BindableProperty.UnsetValue) || (sourceValue is null && default(TSource) is not null);
+
+				return shouldSkipNextSourceWrite ? default(TSource) : sourceValue;
+			}
+			catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException or NotSupportedException)
+			{
+				shouldSkipNextSourceWrite = true;
+				return default(TSource);
+			}
+		}
+
+		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
+			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
+
+		// MAUI shows decimal and DateTime with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
+		// They are the only types MAUI both shows in the UI culture and can parse back, so every other type keeps MAUI's parse.
+		object? ParseTextShownInUICulture(string text)
+		{
+			var uiCulture = CultureInfo.CurrentUICulture;
+
+			if (text.Length is 0 && default(TSource) is null)
+			{
+				return null;
+			}
+
+			if (typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?))
+			{
+				if (DateTime.TryParse(text, uiCulture, DateTimeStyles.None, out var parsedDate))
+				{
+					return parsedDate;
+				}
+
+				shouldSkipNextSourceWrite = true;
+				return default(TSource);
+			}
+
+			var shownFormat = uiCulture.NumberFormat;
+			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
+
+			if (!TryParseTypedDecimal(text, shownFormat, typedFormat, out var parsedValue)
+				|| (parsedValue is 0 && decimal.IsNegative(parsedValue)))
+			{
+				shouldSkipNextSourceWrite = true;
+				return default(TSource);
+			}
+
+			if (DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
+			{
+				lastTypedDecimalText = text;
+			}
+
+			return parsedValue;
+		}
+
+		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
+		// Both cultures parse the text because each can accept a minus sign that the other rejects.
+		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
+		{
+			parsedValue = default;
+
+			if (!DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
+			{
+				return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+					&& decimal.TryParse(text, NumberStyles.Number, shownFormat, out parsedValue);
+			}
+
+			const NumberStyles numberWithoutGroupSeparators = NumberStyles.Number & ~NumberStyles.AllowThousands;
+
+			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& (decimal.TryParse(text.Replace(typedFormat.NumberDecimalSeparator, shownFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, shownFormat, out parsedValue)
+					|| decimal.TryParse(text.Replace(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, typedFormat, out parsedValue));
+		}
+
+		// The app can change its cultures after the text was typed. Once the separators match, "0.0" can still read as 0, but the next key would make it 005.
+		static bool DoesTypedTextStillReadAs(string typedText, decimal sourceValue)
+		{
+			var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
+			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
+
+			return DoDecimalSeparatorsDiffer(shownFormat, typedFormat)
+				&& TryParseTypedDecimal(typedText, shownFormat, typedFormat, out var typedValue)
+				&& typedValue == sourceValue;
+		}
+
+		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)
+			=> !string.Equals(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal);
+
+		public bool ConsumeSkipRequest()
+		{
+			var shouldSkip = shouldSkipNextSourceWrite;
+			shouldSkipNextSourceWrite = false;
+
+			return shouldSkip;
+		}
+
+		public override string? ToString() => converter?.ToString();
+
+		// Mirrors BindingBase.GetSourceValue, which applies StringFormat after this converter.
+		object? ApplyStringFormat(object? convertedValue)
+		{
+			if (stringFormat is null)
+			{
+				return convertedValue;
+			}
+
+			try
+			{
+				return string.Format(CultureInfo.CurrentCulture, stringFormat, convertedValue);
+			}
+			catch (FormatException)
+			{
+				return convertedValue;
+			}
+		}
+
+		void ClearLastTargetValue()
+		{
+			lastTargetValue = null;
+			hasLastTargetValue = false;
+		}
+
+		bool IsLastTargetValue(object? targetValue)
+		{
+			if (!hasLastTargetValue)
 			{
 				return false;
 			}
 
-			var isPendingUpdate = Equals(pendingTargetValue, targetValue);
-			pendingTargetValue = null;
-			hasPendingTargetValue = false;
+			var expectedTargetValue = lastTargetValue;
 
-			return isPendingUpdate;
+			return Equals(expectedTargetValue, targetValue)
+				|| (targetValue is string targetText
+					&& expectedTargetValue is not null and not string
+					&& string.Equals(targetText, ConvertToTargetText(expectedTargetValue), StringComparison.Ordinal));
 		}
-	}
 
-	sealed class TargetUpdateTrackingConverter(IValueConverter? converter, TargetUpdateTracker targetUpdateTracker, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
-	{
-		public object? Convert(object? value, Type? targetType, object? parameter, CultureInfo? culture)
+		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
+		// (current culture), anything else IFormattable with the UI culture.
+		static string? ConvertToTargetText(object value) => value switch
 		{
-			var targetCulture = culture ?? CultureInfo.CurrentUICulture;
-			var convertedValue = converter?.Convert(value, targetType ?? typeof(object), parameter, targetCulture) ?? value;
-			var targetValue = ApplyTargetValueHandlers(convertedValue, stringFormat, targetNullValue, fallbackValue, targetCulture);
-			TrackTargetValue(targetUpdateTracker, targetValue);
-			return targetValue;
-		}
-
-		public object? ConvertBack(object? value, Type? targetType, object? parameter, CultureInfo? culture)
-			=> converter?.ConvertBack(value, targetType ?? typeof(object), parameter, culture ?? CultureInfo.CurrentUICulture) ?? value;
-
-		public override string? ToString() => converter?.ToString();
-	}
-
-	sealed class GetterValueConverter<TBindingContext, TSource>(Func<TBindingContext, TSource> getter, IValueConverter? converter, TargetUpdateTracker? targetUpdateTracker, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
-		where TBindingContext : class?
-	{
-		public object? Convert(object? value, Type? targetType, object? parameter, CultureInfo? culture)
-		{
-			if (value is not TBindingContext sourceObject)
-			{
-				var fallbackTargetValue = ApplyTargetValueHandlers(BindableProperty.UnsetValue, stringFormat, targetNullValue, fallbackValue, culture ?? CultureInfo.CurrentUICulture);
-				TrackTargetValue(targetUpdateTracker, fallbackTargetValue);
-				return fallbackTargetValue;
-			}
-
-			var targetCulture = culture ?? CultureInfo.CurrentUICulture;
-			TSource sourceValue;
-			try
-			{
-				sourceValue = getter(sourceObject);
-			}
-			catch (Exception ex) when (ex is NullReferenceException or KeyNotFoundException or IndexOutOfRangeException or ArgumentOutOfRangeException)
-			{
-				var fallbackTargetValue = ApplyTargetValueHandlers(BindableProperty.UnsetValue, stringFormat, targetNullValue, fallbackValue, targetCulture);
-				TrackTargetValue(targetUpdateTracker, fallbackTargetValue);
-				return fallbackTargetValue;
-			}
-
-			var convertedValue = converter?.Convert(sourceValue, targetType ?? typeof(object), parameter, targetCulture) ?? sourceValue;
-			var targetValue = ApplyTargetValueHandlers(convertedValue, stringFormat, targetNullValue, fallbackValue, targetCulture);
-			TrackTargetValue(targetUpdateTracker, targetValue);
-			return targetValue;
-		}
-
-		public object? ConvertBack(object? value, Type? targetType, object? parameter, CultureInfo? culture)
-			=> BindableProperty.UnsetValue;
-
-		public override string? ToString() => converter?.ToString() ?? base.ToString();
+			sbyte or byte or short or ushort or int or uint or long or ulong or char or float or double or bool => System.Convert.ToString(value, CultureInfo.CurrentCulture),
+			IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentUICulture),
+			_ => value.ToString()
+		};
 	}
 }

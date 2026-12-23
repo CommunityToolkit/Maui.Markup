@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Trim audit: audit.sh and audit-win.ps1 pass DirectoryBuildPropsPath and DirectoryBuildTargetsPath, which replace
+     the repo's own files for every project in the build, so those come first and every project still builds as it does in CI. -->
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)../../Directory.Build.props" />
+
+  <PropertyGroup>
+    <_MarkupTrimAuditApp Condition="'$(MSBuildProjectName)' == 'CommunityToolkit.Maui.Markup.Sample'">true</_MarkupTrimAuditApp>
+    <MarkupTrimAuditPackageVersion Condition="'$(MarkupTrimAuditPackageVersion)' == ''">99.0.0-trim1</MarkupTrimAuditPackageVersion>
+  </PropertyGroup>
+
+  <!-- The repo's props turn every IL2xxx/IL3xxx/IL4xxx code into an error, and a project reads WarningsAsErrors while it evaluates, so the codes
+       must go here, before the project body; clearing them in Directory.Build.targets is too late for the trimmer's own warnings. -->
+  <PropertyGroup Condition="'$(MarkupTrimAuditMode)' != '' and '$(_MarkupTrimAuditApp)' == 'true'">
+    <WarningsAsErrors>$([System.Text.RegularExpressions.Regex]::Replace('$(WarningsAsErrors)', 'IL[234]\d{3}', ''))</WarningsAsErrors>
+    <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- The packages come only from the feed of CI nupkgs and land in a packages folder of their own (audit.sh writes both), so a package
+       of the same version built elsewhere, or cached from an earlier build, can never stand in for them. -->
+  <PropertyGroup Condition="'$(MarkupTrimAuditMode)' != ''">
+    <RestoreConfigFile Condition="'$(MarkupTrimAuditNuGetConfig)' != ''">$(MarkupTrimAuditNuGetConfig)</RestoreConfigFile>
+    <RestorePackagesPath Condition="'$(MarkupTrimAuditPackagesPath)' != ''">$(MarkupTrimAuditPackagesPath)</RestorePackagesPath>
+    <!-- The repo makes NU1900-NU1905 errors; a failed vulnerability lookup is not what the audit is about. -->
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <!-- Each Sample variant gets its own bin and obj: the trimmer's incremental check does not look at TrimMode, so a shared obj could hand one
+       variant the linked assemblies of another. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'CommunityToolkit.Maui.Markup.Sample' and '$(MarkupTrimAuditOutput)' != ''">
+    <BaseOutputPath>$([MSBuild]::EnsureTrailingSlash('$(MarkupTrimAuditOutput)'))bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$([MSBuild]::EnsureTrailingSlash('$(MarkupTrimAuditOutput)'))obj/</BaseIntermediateOutputPath>
+    <!-- With bin and obj moved, the default globs would compile the generated sources of an ordinary build left in the project folder. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>
