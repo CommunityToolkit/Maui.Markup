@@ -15,7 +15,8 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 			.SafeAreaEdges(SafeAreaRegions.Container)
 			.Children(
 				new WebView()
-					.Grow(1).AlignSelf(FlexAlignSelf.Stretch)
+					// Without a basis, the web page's full height pushes the button and the score off a rotated screen
+					.Basis(0).Grow(1).AlignSelf(FlexAlignSelf.Stretch)
 					.Bind(WebView.SourceProperty, static (NewsDetailViewModel vm) => vm.Uri, mode: BindingMode.OneWay),
 
 				new Button()
