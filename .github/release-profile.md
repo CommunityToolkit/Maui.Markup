@@ -22,7 +22,7 @@ Shared build files that count for the package: `Directory.Build.props`, `Directo
 ## Versioning
 
 - Rules: major for a new .NET target framework, a raised MAUI minimum or a breaking API change; minor for features; patch for fixes and dependency floors.
-- A change of behavior without an API break needs no major and gets no `breaking change` label. The notes still list it under breaking changes, with what to do.
+- A change of behavior without an API break: a maintainer decides whether it gets the `breaking change` label and needs a major. That depends on the impact on existing apps, and on whether it is a bug fix that only affects apps that used the library incorrectly. If it has no label, ask before you classify it. The notes list it either way, with what to do.
 - Version source: `tag`; changelog: none. CI sets the package version from the tag. The `Version` in the csproj (`1.0.0-pre1`) is a placeholder.
 - Cadence so far: one major per .NET major (November), a mid-year release for .NET compatibility, patches as needed.
 - Non-tag builds are `99.0.0-preview<run number>`.
