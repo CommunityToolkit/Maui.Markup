@@ -8,6 +8,8 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>Turns the members of object initializers into Markup calls. The inner objects change first, so nested initializers never conflict.</summary>
 sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 {
+	const int maximumLengthOnOneLine = 100;
+
 	readonly SemanticModel semanticModel;
 	readonly SourceText text;
 	readonly Dictionary<BaseObjectCreationExpressionSyntax, InitializerConversion> conversions;
@@ -204,9 +206,13 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			}
 
 			var originalMember = (AssignmentExpressionSyntax)original.Initializer.Expressions[index];
-			var arguments = call.Argument is MarkupCallArgument.Elements
-				? CreateElementArguments(assignment, originalMember)
-				: CreateArguments(assignment, call.Argument);
+			var arguments = call.Argument switch
+			{
+				MarkupCallArgument.Elements => CreateElementArguments(assignment, originalMember),
+				MarkupCallArgument.Lengths => CreateLengthArguments(assignment, originalMember, call.Lengths!),
+				MarkupCallArgument.DefineArguments => MoveArguments(assignment, originalMember),
+				_ => CreateArguments(assignment, call.Argument)
+			};
 
 			arguments = alignment.MoveLinesOf(arguments);
 			result = AddCall(result, RemoveBlankLines(gap, newIndentation), call.MethodName, arguments);
@@ -239,17 +245,22 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			throw new InvalidOperationException($"`{originalMember.Right}` doesn't create a collection");
 		}
 
+		return CreateNewCollectionArguments(originalCollection, collection, collection.Expressions, assignment, originalMember);
+	}
+
+	ArgumentListSyntax CreateNewCollectionArguments(CollectionElements originalCollection, CollectionElements collection, IReadOnlyList<ExpressionSyntax> arguments, AssignmentExpressionSyntax assignment, AssignmentExpressionSyntax originalMember)
+	{
 		var firstElement = originalCollection.Expressions[0].GetFirstToken();
 		var startsLine = IsFirstOnLine(firstElement);
 		var braceIndentation = GetLineIndentation(originalCollection.OpenBrace);
 		var elementIndentation = startsLine ? GetLineIndentation(firstElement) : braceIndentation + (braceIndentation.EndsWith(" ", StringComparison.Ordinal) ? "    " : "\t");
 
 		return AlignElements(originalCollection.OpenBrace, originalMember.GetFirstToken())
-			.MoveLinesOf(CreateElementArguments(collection, assignment.Right, GetTriviaBeforeValue(assignment), startsLine, elementIndentation, braceIndentation));
+			.MoveLinesOf(CreateElementArguments(collection, arguments, assignment.Right, GetTriviaBeforeValue(assignment), startsLine, elementIndentation, braceIndentation));
 	}
 
 	// The collection goes, with its type name and however many braces, so only the comments of what goes stay.
-	static ArgumentListSyntax CreateElementArguments(CollectionElements collection, ExpressionSyntax value, IEnumerable<SyntaxTrivia> beforeValue, bool startsLine, string elementIndentation, string braceIndentation)
+	static ArgumentListSyntax CreateElementArguments(CollectionElements collection, IReadOnlyList<ExpressionSyntax> arguments, ExpressionSyntax value, IEnumerable<SyntaxTrivia> beforeValue, bool startsLine, string elementIndentation, string braceIndentation)
 	{
 		var (first, last) = (collection.Expressions[0], collection.Expressions[collection.Expressions.Count - 1]);
 		var tokens = value.DescendantTokens().ToList();
@@ -277,7 +288,62 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			keptAfter.Add(SyntaxFactory.Whitespace(braceIndentation));
 		}
 
-		return CreateArgumentList(keptBefore, CreateSeparatedArguments(collection.Expressions, collection.Separators), keptAfter);
+		return CreateArgumentList(keptBefore, CreateSeparatedArguments(arguments, collection.Separators), keptAfter);
+	}
+
+	/// <summary>Writes the lengths on one line, because they are much shorter than the definitions. A list with a comment, or one that is too long for a line, keeps its lines.</summary>
+	ArgumentListSyntax CreateLengthArguments(AssignmentExpressionSyntax assignment, AssignmentExpressionSyntax originalMember, IReadOnlyList<ExpressionSyntax> lengths)
+	{
+		var list = GridDefinitionsReader.FindList(assignment.Right);
+		var originalList = GridDefinitionsReader.FindList(originalMember.Right);
+		if (list is null || originalList is null)
+		{
+			throw new InvalidOperationException($"`{originalMember.Right}` isn't a list of definitions");
+		}
+
+		var beforeValue = GetTriviaBeforeValue(assignment);
+		var fitsOnOneLine = lengths.Sum(static length => length.Span.Length) <= maximumLengthOnOneLine && !lengths.Any(static length => length.DescendantTrivia().Any(IsLineBreak));
+		if (fitsOnOneLine && !beforeValue.Exists(IsComment) && !HasCommentAroundElements(assignment.Right, list))
+		{
+			return CreateArgumentList([], SyntaxFactory.SeparatedList(lengths.Select(SyntaxFactory.Argument), Enumerable.Repeat(SyntaxFactory.Token([], SyntaxKind.CommaToken, [SyntaxFactory.Space]), lengths.Count - 1)), []);
+		}
+
+		List<ExpressionSyntax> movedLengths = [.. lengths.Zip(list.Expressions, static (length, definition) => length.WithLeadingTrivia(definition.GetLeadingTrivia()).WithTrailingTrivia(definition.GetTrailingTrivia()))];
+		if (originalMember.Right is not InitializerExpressionSyntax)
+		{
+			return CreateNewCollectionArguments(originalList, list, movedLengths, assignment, originalMember);
+		}
+
+		var movedList = SyntaxFactory.InitializerExpression(
+			SyntaxKind.CollectionInitializerExpression,
+			SyntaxFactory.Token([], SyntaxKind.OpenBraceToken, []),
+			SyntaxFactory.SeparatedList(movedLengths, list.Separators),
+			SyntaxFactory.Token(list.CloseBrace.LeadingTrivia, SyntaxKind.CloseBraceToken, []));
+
+		return AlignElements(originalList.OpenBrace, originalMember.GetFirstToken())
+			.MoveLinesOf(CreateElementArguments(movedList, [.. beforeValue, .. GetTriviaLeftBy(list.OpenBrace)]));
+	}
+
+	// A comment inside a length moves with it.
+	static bool HasCommentAroundElements(ExpressionSyntax value, CollectionElements list)
+		=> value.DescendantTrivia().Any(trivia => IsComment(trivia)
+			&& value.Span.Contains(trivia.Span)
+			&& !list.Expressions.Any(element => element.Span.Contains(trivia.Span)))
+			|| value.GetLeadingTrivia().Any(IsComment);
+
+	/// <summary>Moves the arguments of <c>Rows.Define(...)</c> as they are.</summary>
+	ArgumentListSyntax MoveArguments(AssignmentExpressionSyntax assignment, AssignmentExpressionSyntax originalMember)
+	{
+		// Only the arguments were one level deeper for standing after `Rows.Define(`. A comment in front of the call moves with the member.
+		var argumentList = AlignElements(originalMember.Right.GetFirstToken(), originalMember.GetFirstToken())
+			.MoveLinesOf(((InvocationExpressionSyntax)assignment.Right).ArgumentList);
+		var arguments = argumentList.Arguments;
+		var beforeClose = argumentList.CloseParenToken.LeadingTrivia.InsertRange(0, arguments.Last().GetTrailingTrivia());
+		List<SyntaxTrivia> beforeValue = [.. GetTriviaBeforeValue(assignment), .. assignment.Right.GetLeadingTrivia()];
+		List<SyntaxTrivia> afterOpen = [.. beforeValue.Exists(IsComment) ? beforeValue : [], .. argumentList.OpenParenToken.TrailingTrivia, .. arguments[0].GetLeadingTrivia()];
+		arguments = arguments.Replace(arguments[0], arguments[0].WithoutLeadingTrivia());
+		arguments = arguments.Replace(arguments.Last(), arguments.Last().WithoutTrailingTrivia());
+		return CreateArgumentList(afterOpen, arguments, beforeClose);
 	}
 
 	/// <summary>Keeps the comments and, after each line that has one, its line break. A comment that starts a line gets <paramref name="indentation"/>.</summary>
