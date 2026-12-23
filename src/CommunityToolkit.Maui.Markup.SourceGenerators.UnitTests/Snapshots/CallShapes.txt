@@ -186,6 +186,8 @@ label.ColumnSpan(2);
 grid.RowDefinitions(Auto, Star);
 grid.RowDefinitions(40, Star);
 grid.RowDefinitions();
+grid.RowDefinitions(Repeat(Star, 4));
+grid.RowDefinitions([.. Repeat(Auto, 3), Star]);
 grid.RowDefinitions("Auto");
 grid.RowDefinitions("Auto,*,2*");
 grid.RowDefinitions("Auto", Star);
@@ -196,6 +198,8 @@ grid.RowDefinitions([new RowDefinition(Auto), new RowDefinition(Star)]);
 grid.ColumnDefinitions(Auto, Star);
 grid.ColumnDefinitions(40, Star);
 grid.ColumnDefinitions();
+grid.ColumnDefinitions(Repeat(Star, 4));
+grid.ColumnDefinitions([.. Repeat(Auto, 3), Star]);
 grid.ColumnDefinitions("Auto");
 grid.ColumnDefinitions("100,*");
 grid.ColumnDefinitions("Auto", Star);
@@ -211,12 +215,18 @@ grid.Spacing(8);
 
 // GridRowsColumns
 Stars(2);
+Repeat(Auto, 3);
+Repeat(40, 3);
 All<RowName>();
 Last<RowName>();
 Rows.Define(Auto, Star);
 Rows.Define((RowName.First, Auto));
+Rows.Define(Repeat(Star, 4));
+Rows.Define([.. Repeat(Auto, 3), Star]);
 Columns.Define(Auto, Star);
 Columns.Define((ColumnName.First, Auto));
+Columns.Define(Repeat(Star, 4));
+Columns.Define([.. Repeat(Auto, 3), Star]);
 
 // LayoutExtensions
 grid.Children(new Grid());

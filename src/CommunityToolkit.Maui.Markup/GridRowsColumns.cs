@@ -23,6 +23,17 @@ public static class GridRowsColumns
 	/// <returns></returns>
 	public static GridLength Stars(double value) => new(value, GridUnitType.Star);
 
+	/// <summary>Gets the same row height or column width several times, for rows or columns that are all alike.</summary>
+	/// <remarks>
+	/// For equal rows: <c>.RowDefinitions(Repeat(Star, 4))</c>. Next to other heights, spread it: <c>.RowDefinitions([.. Repeat(Auto, items.Count), Star])</c>.
+	/// The length comes first: <c>Repeat(40, 3)</c> is three rows of 40.
+	/// </remarks>
+	/// <param name="length">The height or width: <see cref="Auto"/>, <see cref="Star"/>, <see cref="Stars(double)"/> or a number.</param>
+	/// <param name="count">How many times to repeat it. With 0, the result is empty.</param>
+	/// <returns>The lengths, one for each row or column.</returns>
+	/// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+	public static GridLength[] Repeat(GridLength length, int count) => [.. Enumerable.Repeat(length, count)];
+
 	/// <summary>Gets the span that covers every row or column named in <typeparamref name="TEnum"/>: the value of its last name plus one.</summary>
 	/// <remarks>Use it with <c>RowSpan</c> and <c>ColumnSpan</c>: <c>.ColumnSpan(All&lt;Column&gt;())</c>.</remarks>
 	/// <typeparam name="TEnum">The enum that names the rows or columns, with the values 0, 1, 2 and so on.</typeparam>

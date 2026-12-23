@@ -121,6 +121,36 @@ class GridRowsColumns : BaseMarkupTestFixture
 
 	[Test]
 	public void LastRow() => Assert.That(Last<Row>(), Is.EqualTo(3));
+
+	[Test]
+	public void Repeat_LengthThenCount_ReturnsTheLengthThatManyTimes()
+	{
+		// Act
+		var lengths = Repeat(40, 3);
+
+		// Assert
+		Assert.That(lengths, Is.EqualTo(new GridLength[] { 40, 40, 40 }));
+	}
+
+	[Test]
+	public void Repeat_ZeroTimes_ReturnsNoLengths()
+	{
+		// Act
+		var lengths = Repeat(Star, 0);
+
+		// Assert
+		Assert.That(lengths, Is.Empty);
+	}
+
+	[Test]
+	public void Repeat_NegativeCount_ThrowsArgumentOutOfRangeException()
+	{
+		// Act & Assert
+		var exception = Assert.Throws<ArgumentOutOfRangeException>(() => Repeat(Star, -1));
+
+		// Assert
+		Assert.That(exception.ParamName, Is.EqualTo("count"));
+	}
 }
 
 [TestFixture(typeof(ByteRow))]

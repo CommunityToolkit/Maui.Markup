@@ -136,6 +136,38 @@ class GridDefinitionsTests : BaseMarkupTestFixture<Grid>
 		}
 	}
 
+	[Test]
+	public void Definitions_RepeatedLength_SetsEqualRowsAndColumns()
+	{
+		// Act
+		Bindable.RowDefinitions(Repeat(Star, 4)).ColumnDefinitions(Repeat(40, 3));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetHeights(Bindable), Is.EqualTo(new[] { Star, Star, Star, Star }));
+			Assert.That(GetWidths(Bindable), Is.EqualTo(new GridLength[] { 40, 40, 40 }));
+		}
+	}
+
+	[TestCase(0)]
+	[TestCase(2)]
+	public void Definitions_RepeatedLengthNextToAnother_SetBoth(int count)
+	{
+		// Arrange
+		List<GridLength> expected = [.. Enumerable.Repeat(Auto, count), Star];
+
+		// Act
+		Bindable.RowDefinitions([.. Repeat(Auto, count), Star]).ColumnDefinitions([.. Repeat(Auto, count), Star]);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetHeights(Bindable), Is.EqualTo(expected));
+			Assert.That(GetWidths(Bindable), Is.EqualTo(expected));
+		}
+	}
+
 	[TestCase("Auto *", typeof(FormatException))]
 	[TestCase("Auto,", typeof(FormatException))]
 	[TestCase("abc", typeof(FormatException))]
