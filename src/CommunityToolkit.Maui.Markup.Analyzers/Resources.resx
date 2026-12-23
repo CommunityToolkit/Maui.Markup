@@ -66,4 +66,16 @@
   <data name="HiddenPropertyTitle" xml:space="preserve">
     <value>Markup method sets a property that the control hides</value>
   </data>
+  <data name="ObjectInitializerTitle" xml:space="preserve">
+    <value>Use Markup methods instead of an object initializer</value>
+  </data>
+  <data name="ObjectInitializerMessageFormat" xml:space="preserve">
+    <value>Set the properties of '{0}' with Markup methods instead of an object initializer</value>
+  </data>
+  <data name="ObjectInitializerLastPropertiesMessageFormat" xml:space="preserve">
+    <value>Set '{1}' of '{0}' with Markup methods</value>
+  </data>
+  <data name="ObjectInitializerDescription" xml:space="preserve">
+    <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
+  </data>
 </root>

@@ -151,6 +151,8 @@ The analyzer for MCTM001 and MCTM002, and their code fixes. Both are build error
 
 MCTM003 is a warning for a call to a Markup method that sets a property the control hides with `new`. `MarkupMethodProperties` lists the methods that aren't named after the one property they set. When you add such a method, add its line there: `FindSetProperties_EveryMarkupMethodOnEveryMauiType_FindsWhatTheMethodSets` fails until you do.
 
+MCTM007 is a suggestion (`Info`) to use Markup methods instead of an object initializer. The analyzer and its code fix share `InitializerConversionFinder`, so everything it reports has a fix, and the fix never changes the order in which properties are set. It uses a method that sets exactly one property, according to `MarkupMethodProperties`, so most new methods need no change here. A method for a single value, such as `Bold`, needs a line in the finder. A test creates every MAUI control with the initializer and with the calls and compares them, so it fails when a method does more than set its property. A `params` method for a collection needs its own row in `CreateRows` of that test, because the test doesn't create a collection's elements by itself.
+
 ### CommunityToolkit.Maui.Markup.UnitTests
 
 NUnit tests for the library and the source generators' output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.

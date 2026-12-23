@@ -18,4 +18,7 @@
   <data name="PassSourceTitle" xml:space="preserve">
     <value>Pass '{0}' as {1}</value>
   </data>
+  <data name="UseMarkupMethodsTitle" xml:space="preserve">
+    <value>Use Markup methods</value>
+  </data>
 </root>

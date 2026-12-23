@@ -221,5 +221,41 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("HiddenPropertyTitle", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerTitle {
+            get {
+                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set '{1}' of '{0}' with Markup methods.
+        /// </summary>
+        internal static string ObjectInitializerLastPropertiesMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
+        /// </summary>
+        internal static string ObjectInitializerDescription {
+            get {
+                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+            }
+        }
     }
 }
