@@ -7,11 +7,12 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 	{
 		this.Bind(TitleProperty, static (NewsDetailViewModel vm) => vm.Title);
 
-		this.Content(new FlexLayout()
+		Content = new FlexLayout()
 			.Direction(FlexDirection.Column)
 			.AlignContent(FlexAlignContent.Center)
-			// The bottom edge is None so the score background reaches the bottom of the screen
-			.SafeAreaEdges(SafeAreaRegions.Container, SafeAreaRegions.Container, SafeAreaRegions.Container, SafeAreaRegions.None)
+			.Style(AppStyles.ArticleLayoutStyle)
+			// The background still fills the whole screen, only the children stay out of the home indicator's area
+			.SafeAreaEdges(SafeAreaRegions.Container)
 			.Children(
 				new WebView()
 					.Grow(1).AlignSelf(FlexAlignSelf.Stretch)
@@ -28,10 +29,9 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 				new Label()
 					.TextCenter()
 					.AlignSelf(FlexAlignSelf.Stretch)
-					// Keeps the text above the home indicator and the Android navigation bar
-					.Paddings(bottom: 64)
+					.Paddings(bottom: 20)
 					.Style(AppStyles.LabelStyle)
 					.Bind(Label.TextProperty, static (NewsDetailViewModel vm) => vm.ScoreDescription, mode: BindingMode.OneWay)
-					.SemanticHint("Displays the score of the news article.")));
+					.SemanticHint("Displays the score of the news article."));
 	}
 }
