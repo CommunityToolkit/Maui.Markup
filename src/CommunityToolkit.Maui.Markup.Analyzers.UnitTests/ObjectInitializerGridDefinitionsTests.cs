@@ -342,6 +342,7 @@ public class ObjectInitializerGridDefinitionsTests
 		// Arrange
 		const string before = """
 			class FormGrid : Grid { public FormGrid() => RowDefinitions.Add(new RowDefinition(9)); }
+			static class AppRows { public static class Rows { public static RowDefinitionCollection Define(params ReadOnlySpan<GridLength> heights) => GridRowsColumns.Rows.Define(heights); } }
 			class V
 			{
 				readonly RowDefinition named = new(5);
@@ -349,10 +350,17 @@ public class ObjectInitializerGridDefinitionsTests
 				Grid B() => [|new Grid|] { RowDefinitions = Rows.Define("2*") };
 				Grid C() => [|new FormGrid|] { RowDefinitions = [new RowDefinition(5)] };
 				Grid D() => [|new FormGrid|] { RowDefinitions = Rows.Define(5) };
+				Grid E() => [|new Grid|] { RowDefinitions = AppRows.Rows.Define(Auto, Star) };
+				Grid F() => [|new Grid|]
+				{
+					ColumnDefinitions = Columns // label and input
+						.Define(80, Star)
+				};
 			}
 			""";
 		const string after = """
 			class FormGrid : Grid { public FormGrid() => RowDefinitions.Add(new RowDefinition(9)); }
+			static class AppRows { public static class Rows { public static RowDefinitionCollection Define(params ReadOnlySpan<GridLength> heights) => GridRowsColumns.Rows.Define(heights); } }
 			class V
 			{
 				readonly RowDefinition named = new(5);
@@ -360,11 +368,68 @@ public class ObjectInitializerGridDefinitionsTests
 				Grid B() => new Grid().RowDefinitions(Rows.Define("2*"));
 				Grid C() => new FormGrid().RowDefinitions(5);
 				Grid D() => new FormGrid().RowDefinitions(5);
+				Grid E() => new Grid().RowDefinitions(AppRows.Rows.Define(Auto, Star));
+				Grid F() => new Grid()
+					.ColumnDefinitions(Columns // label and input
+						.Define(80, Star));
 			}
 			""";
 
 		// Act & Assert
 		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_PageWithItsOwnStarAndAuto_WritesGridLengthMembers()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				static readonly GridLength Star = new(3, GridUnitType.Star);
+				static readonly GridLength Auto = new(7);
+				Grid Create() => [|new Grid|] { RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Star }, new RowDefinition() } };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				static readonly GridLength Star = new(3, GridUnitType.Star);
+				static readonly GridLength Auto = new(7);
+				Grid Create() => new Grid().RowDefinitions(GridLength.Auto, GridLength.Star, GridLength.Star);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Analyze_AppsOwnRowDefinitionsMethod_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			static class AppExtensions
+			{
+				public static Grid RowDefinitions(this Grid grid, params ReadOnlySpan<GridLength> heights)
+				{
+					foreach (var height in heights)
+					{
+						grid.RowDefinitions.Add(new RowDefinition(height));
+						grid.RowDefinitions.Add(new RowDefinition(1));
+					}
+
+					return grid;
+				}
+			}
+			class V
+			{
+				Grid Create() => new Grid { RowDefinitions = { new RowDefinition(5) } };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
 	}
 
 	[TestCase("named, new RowDefinition()")]
