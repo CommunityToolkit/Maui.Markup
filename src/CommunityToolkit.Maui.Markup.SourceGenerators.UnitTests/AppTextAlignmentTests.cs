@@ -138,6 +138,7 @@ class AppTextAlignmentTests
 	[TestCase($"public class Page<T> {{ public class Badge : View, ITextAlignment {settableProperties} }}", TestName = "{m}(NestedInAGenericClass)")]
 	[TestCase($"file class Badge : View, ITextAlignment {settableProperties}", TestName = "{m}(FileLocal)")]
 	[TestCase($"[Obsolete(\"Use OtherControl\", true)] public class Badge : View, ITextAlignment {settableProperties}", TestName = "{m}(ObsoleteWithAnError)")]
+	[TestCase($"[Obsolete(\"Use OtherPage\", true)] public class Page {{ public class Row {{ public class Badge : View, ITextAlignment {settableProperties} }} }}", TestName = "{m}(NestedInAnObsoleteClassWithAnError)")]
 	[TestCase("public class Badge : View, ITextAlignment { public TextAlignment HorizontalTextAlignment => TextAlignment.Center; public TextAlignment VerticalTextAlignment => TextAlignment.Center; }", TestName = "{m}(NothingToSet)")]
 	public void ControlThatGeneratedCodeCannotUse_IsLeftOutAndOthersKeepTheirMethods(string declaration)
 	{
@@ -161,6 +162,8 @@ class AppTextAlignmentTests
 	[TestCase("public TextAlignment {0} {{ get; init; }}", TestName = "{m}(InitSetter)")]
 	[TestCase("TextAlignment ITextAlignment.{0} => TextAlignment.Center;", TestName = "{m}(ExplicitImplementation)")]
 	[TestCase("public string {0} {{ get; set; }} = \"\"; TextAlignment ITextAlignment.{0} => TextAlignment.Center;", TestName = "{m}(PropertyOfAnotherType)")]
+	[TestCase("[Obsolete(\"Use OtherAlignment\", true)] public TextAlignment {0} {{ get; set; }}", TestName = "{m}(ObsoletePropertyWithAnError)")]
+	[TestCase("public TextAlignment {0} {{ get; [Obsolete(\"Use OtherAlignment\", true)] set; }}", TestName = "{m}(ObsoleteSetterWithAnError)")]
 	public void AlignmentThatCannotBeSet_LeavesOutTheMethodsThatSetIt(string propertyFormat)
 	{
 		// Arrange

@@ -149,7 +149,8 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 			{
 				return member is IPropertySymbol { SetMethod: IMethodSymbol { IsInitOnly: false } setMethod } property
 					&& compilation.IsSymbolAccessibleWithin(setMethod, compilation.Assembly)
-					&& compilation.HasImplicitConversion(alignment.Type, property.Type);
+					&& compilation.HasImplicitConversion(alignment.Type, property.Type)
+					&& !MarkupPropertyRules.IsObsoleteError(property);
 			}
 		}
 
