@@ -184,6 +184,40 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
+		public void Register_OtherPropertyOfBuiltInType_ReplacesBuiltInDefault()
+		{
+			// Act
+			DefaultBindableProperties.Register(BaseShellItem.IconProperty);
+
+			// Assert
+			Assert.That(DefaultBindableProperties.GetDefaultProperty<Tab>(), Is.SameAs(BaseShellItem.IconProperty));
+		}
+
+		[Test]
+		public void RegisterForCommand_OtherParameterOfBuiltInType_ReplacesBuiltInPair()
+		{
+			// Act
+			DefaultBindableProperties.RegisterForCommand((SearchBar.SearchCommandProperty, SearchBar.TextProperty));
+
+			// Assert
+			Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<SearchBar>().CommandParameterProperty, Is.SameAs(SearchBar.TextProperty));
+		}
+
+		[Test]
+		public void Register_PropertyDeclaredByAnotherType_LeavesBuiltInDefaults()
+		{
+			// Act
+			DefaultBindableProperties.Register(Entry.PlaceholderProperty, SearchBar.TextProperty);
+
+			// Assert
+			Assert.Multiple(() =>
+			{
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<Entry>(), Is.SameAs(Entry.TextProperty));
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<SearchBar>(), Is.SameAs(SearchBar.SearchCommandProperty));
+			});
+		}
+
+		[Test]
 		public void RegisterForType_PropertyDeclaredByBaseType_AppliesToTypeAndItsSubclassesOnly()
 		{
 			// Act
@@ -254,6 +288,142 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			});
 		}
 
+		[TestCaseSource(nameof(BuiltInDefaultPropertyCases))]
+		public void GetDefaultProperty_BuiltInType_ReturnsItsProperty(Func<BindableProperty> getDefaultProperty, BindableProperty expectedProperty)
+		{
+			// Act
+			var defaultProperty = getDefaultProperty();
+
+			// Assert
+			Assert.That(defaultProperty, Is.SameAs(expectedProperty));
+		}
+
+		[TestCaseSource(nameof(BuiltInCommandPropertyCases))]
+		public void GetCommandAndCommandParameterProperty_BuiltInType_ReturnsItsPair(Func<(BindableProperty, BindableProperty)> getCommandProperties, BindableProperty commandProperty, BindableProperty parameterProperty)
+		{
+			// Act
+			var propertyPair = getCommandProperties();
+
+			// Assert
+			Assert.That(propertyPair, Is.EqualTo((commandProperty, parameterProperty)));
+		}
+
+		static IEnumerable<TestCaseData> BuiltInDefaultPropertyCases()
+		{
+			yield return CreateBuiltInDefaultCase<ActivityIndicator>(ActivityIndicator.IsRunningProperty);
+			yield return CreateBuiltInDefaultCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty);
+			yield return CreateBuiltInDefaultCase<BaseShellItem>(BaseShellItem.TitleProperty);
+			yield return CreateBuiltInDefaultCase<Border>(Border.ContentProperty);
+			yield return CreateBuiltInDefaultCase<BoxView>(BoxView.ColorProperty);
+			yield return CreateBuiltInDefaultCase<Button>(Button.CommandProperty);
+			yield return CreateBuiltInDefaultCase<CheckBox>(CheckBox.IsCheckedProperty);
+			yield return CreateBuiltInDefaultCase<CollectionView>(CollectionView.ItemsSourceProperty);
+			yield return CreateBuiltInDefaultCase<ContentPage>(Page.TitleProperty);
+			yield return CreateBuiltInDefaultCase<ContentPresenter>(ContentPresenter.ContentProperty);
+			yield return CreateBuiltInDefaultCase<ContentView>(ContentView.ContentProperty);
+			yield return CreateBuiltInDefaultCase<DatePicker>(DatePicker.DateProperty);
+			yield return CreateBuiltInDefaultCase<Editor>(Editor.TextProperty);
+			yield return CreateBuiltInDefaultCase<Entry>(Entry.TextProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<EntryCell>(EntryCell.TextProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<FileImageSource>(FileImageSource.FileProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<Frame>(Frame.ContentProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<FlyoutPage>(FlyoutPage.IsPresentedProperty);
+			yield return CreateBuiltInDefaultCase<GraphicsView>(GraphicsView.DrawableProperty);
+			yield return CreateBuiltInDefaultCase<HtmlWebViewSource>(HtmlWebViewSource.HtmlProperty);
+			yield return CreateBuiltInDefaultCase<Image>(Image.SourceProperty);
+			yield return CreateBuiltInDefaultCase<ImageButton>(ImageButton.CommandProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<ImageCell>(ImageCell.ImageSourceProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<IndicatorView>(IndicatorView.ItemsSourceProperty);
+			yield return CreateBuiltInDefaultCase<ItemsView>(ItemsView.ItemsSourceProperty);
+			yield return CreateBuiltInDefaultCase<Label>(Label.TextProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<ListView>(ListView.ItemsSourceProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<Line>(Line.StrokeProperty);
+			yield return CreateBuiltInDefaultCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty);
+			yield return CreateBuiltInDefaultCase<MenuFlyoutItem>(MenuFlyoutItem.TextProperty);
+			yield return CreateBuiltInDefaultCase<MenuFlyoutSubItem>(MenuFlyoutSubItem.TextProperty);
+			yield return CreateBuiltInDefaultCase<MenuItem>(MenuItem.TextProperty);
+			yield return CreateBuiltInDefaultCase<MenuBarItem>(MenuBarItem.TextProperty);
+			yield return CreateBuiltInDefaultCase<NavigationPage>(Page.TitleProperty);
+			yield return CreateBuiltInDefaultCase<Page>(Page.TitleProperty);
+			yield return CreateBuiltInDefaultCase<Path>(Path.DataProperty);
+			yield return CreateBuiltInDefaultCase<Picker>(Picker.SelectedIndexProperty);
+			yield return CreateBuiltInDefaultCase<Polygon>(Polygon.PointsProperty);
+			yield return CreateBuiltInDefaultCase<Polyline>(Polyline.PointsProperty);
+			yield return CreateBuiltInDefaultCase<ProgressBar>(ProgressBar.ProgressProperty);
+			yield return CreateBuiltInDefaultCase<ReorderableItemsView>(ReorderableItemsView.ItemsSourceProperty);
+			yield return CreateBuiltInDefaultCase<RadioButton>(RadioButton.IsCheckedProperty);
+			yield return CreateBuiltInDefaultCase<RefreshView>(RefreshView.CommandProperty);
+			yield return CreateBuiltInDefaultCase<SearchBar>(SearchBar.SearchCommandProperty);
+			yield return CreateBuiltInDefaultCase<SearchHandler>(SearchHandler.CommandProperty);
+			yield return CreateBuiltInDefaultCase<Shadow>(Shadow.BrushProperty);
+			yield return CreateBuiltInDefaultCase<Shape>(Shape.FillProperty);
+			yield return CreateBuiltInDefaultCase<ShellContentQueryParameter>(ShellContentQueryParameter.ValueProperty);
+			yield return CreateBuiltInDefaultCase<Slider>(Slider.ValueProperty);
+			yield return CreateBuiltInDefaultCase<SolidColorBrush>(SolidColorBrush.ColorProperty);
+			yield return CreateBuiltInDefaultCase<Span>(Span.TextProperty);
+			yield return CreateBuiltInDefaultCase<Stepper>(Stepper.ValueProperty);
+			yield return CreateBuiltInDefaultCase<StreamImageSource>(StreamImageSource.StreamProperty);
+			yield return CreateBuiltInDefaultCase<SwipeGestureRecognizer>(SwipeGestureRecognizer.CommandProperty);
+			yield return CreateBuiltInDefaultCase<SwipeItem>(SwipeItem.CommandProperty);
+			yield return CreateBuiltInDefaultCase<Switch>(Switch.IsToggledProperty);
+			yield return CreateBuiltInDefaultCase<SwipeItemView>(SwipeItemView.ContentProperty);
+			yield return CreateBuiltInDefaultCase<SwipeView>(SwipeView.ContentProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<SwitchCell>(SwitchCell.OnProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<TabbedPage>(Page.TitleProperty);
+			yield return CreateBuiltInDefaultCase<TableRoot>(TableRoot.TitleProperty);
+			yield return CreateBuiltInDefaultCase<TableSection>(TableSection.TitleProperty);
+			yield return CreateBuiltInDefaultCase<TableSectionBase>(TableSectionBase.TitleProperty);
+			yield return CreateBuiltInDefaultCase<TapGestureRecognizer>(TapGestureRecognizer.CommandProperty);
+			yield return CreateBuiltInDefaultCase<TemplatedPage>(Page.TitleProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<TextCell>(TextCell.TextProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInDefaultCase<TemplatedView>(TemplatedView.ControlTemplateProperty);
+			yield return CreateBuiltInDefaultCase<TimePicker>(TimePicker.TimeProperty);
+			yield return CreateBuiltInDefaultCase<ToolbarItem>(ToolbarItem.CommandProperty);
+			yield return CreateBuiltInDefaultCase<UriImageSource>(UriImageSource.UriProperty);
+			yield return CreateBuiltInDefaultCase<UrlWebViewSource>(UrlWebViewSource.UrlProperty);
+			yield return CreateBuiltInDefaultCase<WebView>(WebView.SourceProperty);
+			yield return CreateBuiltInDefaultCase<Window>(Window.PageProperty);
+		}
+
+		static IEnumerable<TestCaseData> BuiltInCommandPropertyCases()
+		{
+			yield return CreateBuiltInCommandCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<Button>(Button.CommandProperty, Button.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<CheckBox>(CheckBox.CommandProperty, CheckBox.CommandParameterProperty);
+#pragma warning disable CS0618 // Type or member is obsolete
+			yield return CreateBuiltInCommandCase<TextCell>(TextCell.CommandProperty, TextCell.CommandParameterProperty);
+#pragma warning restore CS0618 // Type or member is obsolete
+			yield return CreateBuiltInCommandCase<ImageButton>(ImageButton.CommandProperty, ImageButton.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<MenuItem>(MenuItem.CommandProperty, MenuItem.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<RefreshView>(RefreshView.CommandProperty, RefreshView.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
+			yield return CreateBuiltInCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<SwipeGestureRecognizer>(SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<SwipeItemView>(SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<TapGestureRecognizer>(TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty);
+		}
+
+		static TestCaseData CreateBuiltInDefaultCase<TBindable>(BindableProperty expectedProperty) where TBindable : BindableObject =>
+			new TestCaseData((Func<BindableProperty>)DefaultBindableProperties.GetDefaultProperty<TBindable>, expectedProperty)
+				.SetArgDisplayNames(typeof(TBindable).Name);
+
+		static TestCaseData CreateBuiltInCommandCase<TBindable>(BindableProperty commandProperty, BindableProperty parameterProperty) where TBindable : BindableObject =>
+			new TestCaseData((Func<(BindableProperty, BindableProperty)>)DefaultBindableProperties.GetCommandAndCommandParameterProperty<TBindable>, commandProperty, parameterProperty)
+				.SetArgDisplayNames(typeof(TBindable).Name);
+
 		static IEnumerable<TestCaseData> DefaultPropertyCases()
 		{
 			yield return CreateDefaultPropertyCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty);
@@ -318,6 +488,10 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		[TearDown]
 		public override void TearDown()
 		{
+			DefaultBindableProperties.Register(BaseShellItem.TitleProperty);
+			DefaultBindableProperties.RegisterForCommand((SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty));
+			DefaultBindableProperties.Unregister(Entry.PlaceholderProperty);
+			DefaultBindableProperties.Unregister(SearchBar.TextProperty);
 			DefaultBindableProperties.Unregister<CustomViewWithText>();
 			DefaultBindableProperties.Unregister<CustomEntry>();
 			DefaultBindableProperties.Unregister<GenericView<int>>();
