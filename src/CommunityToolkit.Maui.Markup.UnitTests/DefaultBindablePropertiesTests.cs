@@ -309,6 +309,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
+		public void RegisterForCommandForType_BaseTypeOfBuiltInType_LeavesBuiltInPair()
+		{
+			// Act
+			DefaultBindableProperties.RegisterForCommand<View>(CustomCard.CommandProperty, CustomCard.CommandParameterProperty);
+
+			// Assert
+			Assert.Multiple(() =>
+			{
+				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<CustomView>(), Is.EqualTo((CustomCard.CommandProperty, CustomCard.CommandParameterProperty)));
+				Assert.That(DefaultBindableProperties.GetCommandAndCommandParameterProperty<SearchBar>(), Is.EqualTo((SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty)));
+			});
+		}
+
+		[Test]
 		public void RegisterForType_NullProperty_ThrowsArgumentNullException()
 		{
 			// Act & Assert
