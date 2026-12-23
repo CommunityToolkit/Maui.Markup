@@ -11,8 +11,8 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>
 /// Offers one fix for MCTM011: remove <c>async</c> from a handler that has nothing to await, or else add the handler to the event itself.
-/// It offers none when the handler could set a value after its first await, because .NET MAUI ignores that value either way.
-/// It offers none either for a handler with directives such as <c>#if</c>, or for a method that needs more than the control and the event args.
+/// It offers none when the code sets a value below its first await, because .NET MAUI can ignore that value either way.
+/// It offers none either for a handler with <c>#if</c> code for another platform, or for a method that needs more than the control and the event args.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(AsyncEventHandlerCodeFixProvider)), Shared]
 public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
@@ -44,8 +44,7 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 			}
 
 			var handler = FluentChain.StripParentheses(argument.Expression);
-			// Code for another platform isn't in this syntax tree, so an await or a value in it can't be seen
-			if (handler.ContainsDirectives)
+			if (HasCodeForAnotherPlatform(call.ArgumentList))
 			{
 				continue;
 			}
@@ -112,8 +111,8 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 				eventHandler = CreateHandler(eventArgsName, lambda.Body is ExpressionSyntax value && FindFirstAwait(value) is null ? Await(value) : lambda.Body).WithArrowToken(lambda.ArrowToken);
 				break;
 
-			case var _ when AsyncEventHandlerAnalyzer.FindMethod(handler, semanticModel, cancellationToken) is IMethodSymbol method
-				&& handledEvent.Type is INamedTypeSymbol { DelegateInvokeMethod.Parameters: [_, IParameterSymbol eventArgs] }
+			case var _ when handledEvent.Type is INamedTypeSymbol { DelegateInvokeMethod.Parameters: [_, IParameterSymbol eventArgs] }
+				&& ChooseOverload(AsyncEventHandlerAnalyzer.FindMethods(handler, semanticModel, cancellationToken), eventArgs.Type, semanticModel.Compilation) is IMethodSymbol method
 				&& TryCallMethod(handler, method, controlName, eventArgs.Type, semanticModel.Compilation, cancellationToken, out eventHandler):
 				break;
 
@@ -129,17 +128,24 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		return true;
 	}
 
+	/// <summary>Prefers the overload that takes the event args, because one without them can't set the value.</summary>
+	static IMethodSymbol? ChooseOverload(IEnumerable<IMethodSymbol> overloads, ITypeSymbol eventArgsType, Compilation compilation)
+		=> overloads.FirstOrDefault(method => method.Parameters.Any(parameter => TakesEventArgs(parameter, eventArgsType, compilation)))
+			?? overloads.FirstOrDefault(static method => method.Parameters.All(static parameter => parameter.IsOptional));
+
+	static bool TakesEventArgs(IParameterSymbol parameter, ITypeSymbol eventArgsType, Compilation compilation) => compilation.ClassifyCommonConversion(eventArgsType, parameter.Type).IsImplicit;
+
 	/// <summary>Writes the handler for a method such as <c>SaveAsync</c>. It can't when the method needs more than the control and the event args, or could set a value too late.</summary>
 	static bool TryCallMethod(ExpressionSyntax methodGroup, IMethodSymbol method, string controlName, ITypeSymbol eventArgsType, Compilation compilation, CancellationToken cancellationToken, [NotNullWhen(true)] out ExpressionSyntax? eventHandler)
 	{
 		// `Task SaveAsync(CancellationToken token = default)` is called without its token
-		var parameters = method.Parameters.TakeWhile(parameter => !parameter.IsOptional || (parameter.Type.SpecialType is not SpecialType.System_Object && TakesEventArgs(parameter))).ToImmutableArray();
+		var parameters = method.Parameters.TakeWhile(parameter => !parameter.IsOptional || (parameter.Type.SpecialType is not SpecialType.System_Object && TakesEventArgs(parameter, eventArgsType, compilation))).ToImmutableArray();
 		var eventArgsName = GetUnusedName(argsName, methodGroup);
 
 		eventHandler = parameters switch
 		{
 			[] => CallMethod(discard, string.Empty),
-			[.., IParameterSymbol last] when !TakesEventArgs(last) || CanSetValueTooLate(method, last, compilation, cancellationToken) => null,
+			[.., IParameterSymbol last] when !TakesEventArgs(last, eventArgsType, compilation) || CanSetValueTooLate(method, last, compilation, cancellationToken) => null,
 			// The event passes its sender as an `object?`, so `+=` warns about a method that takes an `object`
 			[{ Type: { SpecialType: SpecialType.System_Object, NullableAnnotation: not NullableAnnotation.NotAnnotated } }, _] when method.ReturnsVoid => methodGroup.WithoutTrivia(),
 			[_] => CallMethod(eventArgsName, eventArgsName),
@@ -148,8 +154,6 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		};
 
 		return eventHandler is not null;
-
-		bool TakesEventArgs(IParameterSymbol parameter) => compilation.ClassifyCommonConversion(eventArgsType, parameter.Type).IsImplicit;
 
 		ExpressionSyntax CallMethod(string parameterName, string arguments)
 			=> SyntaxFactory.ParseExpression($"{(method.ReturnsVoid ? string.Empty : "async ")}({discard}, {parameterName}) => {(method.ReturnsVoid ? string.Empty : "await ")}{methodGroup.WithoutTrivia()}({arguments})");
@@ -192,22 +196,25 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		// The code of an interface or another project can't be read
 		=> method.IsAbstract || method.DeclaringSyntaxReferences.IsEmpty || method.DeclaringSyntaxReferences.Any(reference => !compilation.ContainsSyntaxTree(reference.SyntaxTree)
 			|| (reference.GetSyntax(cancellationToken) is SyntaxNode declaration
-				&& (declaration.ContainsDirectives || CanSetValueTooLate(declaration, eventArgs.Name, compilation.GetSemanticModel(declaration.SyntaxTree)))));
+				&& (HasCodeForAnotherPlatform(declaration) || CanSetValueTooLate(declaration, eventArgs.Name, compilation.GetSemanticModel(declaration.SyntaxTree)))));
 
-	/// <summary>Whether the handler does more with its event args than read a number or text once it has started to wait.</summary>
+	// Such code isn't in this syntax tree, so an await or a value in it can't be seen
+	static bool HasCodeForAnotherPlatform(SyntaxNode code) => code.DescendantTrivia(code.Span).Any(static trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia));
+
+	/// <summary>Whether the handler does more with its event args than read a number, text or a page below its first await.</summary>
 	static bool CanSetValueTooLate(SyntaxNode body, string eventArgsName, SemanticModel semanticModel)
 	{
 		var firstAwait = FindFirstAwait(body);
 		// The second round of a loop runs after the await of the first one
 		var loop = firstAwait?.Parent?.AncestorsAndSelf().TakeWhile(ancestor => ancestor != body).LastOrDefault(static ancestor => ancestor is CommonForEachStatementSyntax or ForStatementSyntax or WhileStatementSyntax or DoStatementSyntax);
-		// The method that a lambda without await calls can wait at any time
-		var waitsFrom = loop?.SpanStart ?? firstAwait?.SpanStart ?? body.SpanStart;
+		var waitsFrom = loop?.SpanStart ?? firstAwait?.SpanStart;
 		var names = GetNamesOfEventArgs(body, eventArgsName, semanticModel);
 
 		return body.DescendantNodesAndSelf()
 			.OfType<IdentifierNameSyntax>()
 			.Where(identifier => names.Contains(identifier.Identifier.ValueText))
-			.Any(eventArgs => !ReadsNumberOrText(eventArgs, semanticModel) && (IsInNestedFunction(eventArgs, body) || GetOutermostExpression(eventArgs).Span.End > waitsFrom));
+			.Any(eventArgs => !ReadsHarmlessValue(eventArgs, semanticModel) && (IsInNestedFunction(eventArgs, body)
+				|| (waitsFrom is int start ? GetOutermostExpression(eventArgs).Span.End > start : IsInReturnedTask(eventArgs, body))));
 	}
 
 	/// <summary>Gets the name of the event args, and of each variable that can change them too, such as <c>state</c> in <c>var state = e.State;</c>.</summary>
@@ -219,8 +226,8 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		foreach (var variable in body.DescendantNodes().OfType<VariableDeclaratorSyntax>())
 		{
 			if (variable.Initializer is EqualsValueClauseSyntax initializer
-				&& !IsNumberOrText(initializer.Value, semanticModel)
-				&& initializer.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier => names.Contains(identifier.Identifier.ValueText) && !ReadsNumberOrText(identifier, semanticModel)))
+				&& !IsHarmlessValue(initializer.Value, semanticModel)
+				&& initializer.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier => names.Contains(identifier.Identifier.ValueText) && !ReadsHarmlessValue(identifier, semanticModel)))
 			{
 				names.Add(variable.Identifier.ValueText);
 			}
@@ -229,15 +236,22 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		return names;
 	}
 
-	static bool ReadsNumberOrText(IdentifierNameSyntax eventArgs, SemanticModel semanticModel)
+	static bool ReadsHarmlessValue(IdentifierNameSyntax eventArgs, SemanticModel semanticModel)
 		=> eventArgs.Parent is MemberAccessExpressionSyntax property
 			&& property.Expression == eventArgs
 			&& !(property.Parent is AssignmentExpressionSyntax assignment && assignment.Left == property)
-			&& IsNumberOrText(property, semanticModel);
+			&& IsHarmlessValue(property, semanticModel);
 
-	static bool IsNumberOrText(ExpressionSyntax value, SemanticModel semanticModel) => semanticModel.GetTypeInfo(value).Type is { IsValueType: true } or { SpecialType: SpecialType.System_String };
+	/// <summary>Whether a value can't change the event args it comes from: a number, text, or a page such as <c>e.Modal</c>.</summary>
+	static bool IsHarmlessValue(ExpressionSyntax value, SemanticModel semanticModel)
+		=> semanticModel.GetTypeInfo(value).Type is ITypeSymbol type
+			&& (type is { IsValueType: true } or { SpecialType: SpecialType.System_String }
+				|| (semanticModel.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") is INamedTypeSymbol bindableObject && semanticModel.Compilation.ClassifyCommonConversion(type, bindableObject).IsImplicit));
 
 	static bool IsInNestedFunction(SyntaxNode node, SyntaxNode body) => node.Ancestors().TakeWhile(ancestor => ancestor != body).Any(static ancestor => IsFunction(ancestor));
+
+	// Without an await, only what the returned task does can come too late
+	static bool IsInReturnedTask(SyntaxNode node, SyntaxNode body) => node.Ancestors().TakeWhile(ancestor => ancestor != body).OfType<StatementSyntax>().FirstOrDefault() is null or ReturnStatementSyntax;
 
 	// In `e.Cancel = !await ConfirmAsync()`, the assignment runs after the await
 	static SyntaxNode GetOutermostExpression(SyntaxNode expression) => expression.AncestorsAndSelf().TakeWhile(static node => node is ExpressionSyntax or ArgumentSyntax or BaseArgumentListSyntax).Last();

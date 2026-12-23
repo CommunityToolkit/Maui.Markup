@@ -10,6 +10,7 @@ public class AsyncEventHandlerCodeFixTests
 {
 	static readonly string[] navigating = ["OnNavigating", "WebView.Navigating", "webView", "Navigating"];
 	static readonly string[] backgrounding = ["OnBackgrounding", "Window.Backgrounding", "window", "Backgrounding"];
+	static readonly string[] modalPopping = ["OnModalPopping", "Window.ModalPopping", "window", "ModalPopping"];
 
 	[TestCase("this.webView.OnNavigating({|#0:async|} e => { e.Cancel = true; });", "this.webView.OnNavigating(e => { e.Cancel = true; });")]
 	[TestCase("webView.OnNavigating(static {|#0:async|} (_, e) => e.Cancel = true);", "webView.OnNavigating(static (_, e) => e.Cancel = true);")]
@@ -80,10 +81,23 @@ public class AsyncEventHandlerCodeFixTests
 		await VerifyCodeFixAsync(CreatePage(call), Diagnostic().WithLocation(0).WithArguments(backgrounding), CreatePage(fixedCall));
 	}
 
+	[TestCase("var page = e.Modal; e.Cancel = true; if (await page.DisplayAlertAsync(\"Discard changes?\", \"\", \"Discard\", \"Stay\")) { await page.Navigation.PopModalAsync(); }")]
+	[TestCase("e.Cancel = true; if (await ConfirmAsync(\"Discard changes?\")) { await e.Modal.Navigation.PopModalAsync(); }")]
+	public async Task Fix_ModalPageIsUsedAfterTheAwait_KeepsWhatItDoes(string body)
+	{
+		// Arrange
+		var call = $"window.OnModalPopping({{|#0:async|}} e => {{ {body} }});";
+		var fixedCall = $"window.Invoke(window => window.ModalPopping += async (_, e) => {{ {body} }});";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(call), Diagnostic().WithLocation(0).WithArguments(modalPopping), CreatePage(fixedCall));
+	}
+
 	// On another platform the hidden code can await, or set the value after the await
 	[TestCase("webView.OnNavigating({|#0:async|} e =>\n{\n\te.Cancel = true;\n#if ANDROID\n\tawait SaveAsync();\n#endif\n});")]
 	[TestCase("webView.OnNavigating({|#0:async|} e =>\n{\n\tawait SaveAsync();\n#if ANDROID\n\te.Cancel = true;\n#endif\n});")]
 	[TestCase("webView.OnNavigating({|#0:HandleForPlatform|});")]
+	[TestCase("webView.OnNavigating(\n#if ANDROID\n\te => e.Cancel = true\n#else\n\t{|#0:async|} e => await SaveAsync()\n#endif\n);")]
 	public async Task Fix_HandlerWithCodeForAnotherPlatform_IsNotOffered(string call)
 	{
 		// Arrange
@@ -93,12 +107,35 @@ public class AsyncEventHandlerCodeFixTests
 		await VerifyNoCodeFixAsync(CreatePage(call, members), Diagnostic().WithLocation(0).WithArguments(navigating));
 	}
 
+	[TestCase("webView.OnNavigating({|#0:async|} e =>\n{\n#pragma warning disable CS0618\n\te.Cancel = IsBusy;\n#pragma warning restore CS0618\n\tawait SaveAsync();\n});", "webView.Invoke(webView => webView.Navigating += async (_, e) =>\n{\n#pragma warning disable CS0618\n\te.Cancel = IsBusy;\n#pragma warning restore CS0618\n\tawait SaveAsync();\n});")]
+	[TestCase("webView.OnNavigating({|#0:HandleInRegion|});", "webView.Invoke(webView => webView.Navigating += HandleInRegion);")]
+	[TestCase("webView.OnNavigating({|#0:HandleBelowPlatformCode|});", "webView.Invoke(webView => webView.Navigating += HandleBelowPlatformCode);")]
+	public async Task Fix_HandlerWithoutCodeForAnotherPlatform_KeepsWhatItDoes(string call, string fixedCall)
+	{
+		// Arrange
+		const string members = """
+			#region Event handlers
+			async void HandleInRegion(object? sender, WebNavigatingEventArgs e) { e.Cancel = true; await SaveAsync(); }
+			#endregion
+			#if ANDROID
+			void ShowToast() { }
+			#endif
+			async void HandleBelowPlatformCode(object? sender, WebNavigatingEventArgs e) { e.Cancel = true; await SaveAsync(); }
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(call, members), Diagnostic().WithLocation(0).WithArguments(navigating), CreatePage(fixedCall, members));
+	}
+
 	[TestCase("webView.OnNavigating({|#0:OpenAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await OpenAsync(e));")]
 	[TestCase("webView.OnNavigating({|#0:this.OpenInViewAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await this.OpenInViewAsync(webView, e));")]
 	[TestCase("webView.OnNavigating({|#0:StoreAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, _) => await StoreAsync());")]
 	[TestCase("webView.OnNavigating({|#0:LogAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, _) => await LogAsync());")]
 	[TestCase("webView.OnNavigating({|#0:OpenOrCloseAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await OpenOrCloseAsync(e));")]
 	[TestCase("var e = this; webView.OnNavigating({|#0:e.OpenAsync|});", "var e = this; webView.Invoke(webView => webView.Navigating += async (_, e1) => await e.OpenAsync(e1));")]
+	[TestCase("webView.OnNavigating({|#0:OpenOutsideAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await OpenOutsideAsync(e));")]
+	[TestCase("webView.OnNavigating({|#0:SaveDraftAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, _) => await SaveDraftAsync());")]
+	[TestCase("webView.OnNavigating({|#0:BlockAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await BlockAsync(e));")]
 	public async Task Fix_MethodGroupThatReturnsTask_AwaitsIt(string call, string fixedCall)
 	{
 		// Arrange
@@ -108,6 +145,11 @@ public class AsyncEventHandlerCodeFixTests
 			async Task OpenOrCloseAsync(WebNavigatingEventArgs? e = null) { if (e is not null) { e.Cancel = true; } await SaveAsync(); }
 			Task StoreAsync(System.Threading.CancellationToken token = default) => SaveAsync();
 			Task LogAsync(object? parameter = null, bool isDetailed = false) => SaveAsync();
+			Task OpenOutsideAsync(WebNavigatingEventArgs e) { if (e.Url is "") { return Task.CompletedTask; } e.Cancel = true; return ConfirmAsync(e.Url); }
+			Task SaveDraftAsync(string draft) => SaveAsync();
+			Task SaveDraftAsync() => SaveAsync();
+			Task BlockAsync() => SaveAsync();
+			async Task BlockAsync(WebNavigatingEventArgs e) { e.Cancel = true; await SaveAsync(); }
 			""";
 		var test = new Test
 		{
@@ -125,6 +167,8 @@ public class AsyncEventHandlerCodeFixTests
 
 	[TestCase("webView.OnNavigating({|#0:ReloadAsync|});")]
 	[TestCase("webView.OnNavigating({|#0:navigationRules.DecideAsync|});")]
+	[TestCase("webView.OnNavigating({|#0:DecideOutsideAsync|});")]
+	[TestCase("webView.OnNavigating({|#0:DecideOrSaveAsync|});")]
 	public async Task Fix_MethodGroupThatCannotBeCalledOrRead_IsNotOffered(string call)
 	{
 		// Arrange
@@ -132,6 +176,9 @@ public class AsyncEventHandlerCodeFixTests
 			readonly INavigationRules navigationRules = null!;
 			interface INavigationRules { Task DecideAsync(WebNavigatingEventArgs e); }
 			Task ReloadAsync(WebView view) => SaveAsync();
+			Task DecideOutsideAsync(WebNavigatingEventArgs e) { Title = e.Url; return e.Url switch { "" => SaveAsync(), _ => navigationRules.DecideAsync(e) }; }
+			Task DecideOrSaveAsync() => SaveAsync();
+			async Task DecideOrSaveAsync(WebNavigatingEventArgs e) => e.Cancel = !await ConfirmAsync(e.Url);
 			""";
 		var test = new Test
 		{

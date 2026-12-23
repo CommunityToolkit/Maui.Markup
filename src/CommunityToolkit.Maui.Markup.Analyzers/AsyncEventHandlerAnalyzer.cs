@@ -69,7 +69,7 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 	{
 		AnonymousFunctionExpressionSyntax function when function.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) => function.AsyncKeyword.GetLocation(),
 		LambdaExpressionSyntax lambda => FindDroppedTask(lambda, semanticModel, cancellationToken)?.GetLocation(),
-		var methodGroup when FindMethod(methodGroup, semanticModel, cancellationToken) is IMethodSymbol method && (method.IsAsync || CanBeAwaited(method.ReturnType)) => methodGroup.GetLocation(),
+		var methodGroup when FindMethods(methodGroup, semanticModel, cancellationToken).FirstOrDefault() is IMethodSymbol method && (method.IsAsync || CanBeAwaited(method.ReturnType)) => methodGroup.GetLocation(),
 		_ => null
 	};
 
@@ -81,12 +81,12 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 				? body
 				: null;
 
-	/// <summary>Finds the method that a handler such as <c>HandleNavigatingAsync</c> names, also when it doesn't compile there because it returns a Task.</summary>
-	internal static IMethodSymbol? FindMethod(ExpressionSyntax methodGroup, SemanticModel semanticModel, CancellationToken cancellationToken)
+	/// <summary>Finds the method that a handler such as <c>HandleNavigatingAsync</c> names, or each overload when none compiles there because it returns a Task.</summary>
+	internal static IEnumerable<IMethodSymbol> FindMethods(ExpressionSyntax methodGroup, SemanticModel semanticModel, CancellationToken cancellationToken)
 		=> methodGroup is SimpleNameSyntax or MemberAccessExpressionSyntax
 			&& semanticModel.GetSymbolInfo(methodGroup, cancellationToken) is var symbolInfo
-				? (symbolInfo.Symbol ?? symbolInfo.CandidateSymbols.FirstOrDefault()) as IMethodSymbol
-				: null;
+				? (symbolInfo.Symbol is ISymbol symbol ? [symbol] : symbolInfo.CandidateSymbols).OfType<IMethodSymbol>()
+				: [];
 
 	static string? GetMethodName(InvocationExpressionSyntax call) => call.Expression switch
 	{

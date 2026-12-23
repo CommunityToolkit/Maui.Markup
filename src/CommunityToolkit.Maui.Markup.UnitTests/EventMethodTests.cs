@@ -100,7 +100,10 @@ class EventMethodTests : BaseMarkupTestFixture
 			.SelectMany(static mauiEvent => GetExpectedHandlers(mauiEvent).Select(handler => $"{GetEventName(mauiEvent)}: {handler}"));
 
 		// Act
-		var actual = GetEventMethods().Select(static method => $"{GetEventName(GetEvent(method))}: {DescribeHandler(GetHandlerType(method))}").ToList();
+		var actual = GetEventMethods()
+			// Methods kept by hand for an event that .NET MAUI made obsolete or hid, as AGENTS.md says
+			.Where(static method => !method.IsDefined(typeof(ObsoleteAttribute)))
+			.Select(static method => $"{GetEventName(GetEvent(method))}: {DescribeHandler(GetHandlerType(method))}").ToList();
 
 		// Assert
 		using (Assert.EnterMultipleScope())
