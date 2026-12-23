@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
 using Microsoft.Maui;
 using NUnit.Framework;
 
@@ -83,6 +84,24 @@ class AppTextAlignmentTests
 		}
 	}
 
+	[Test]
+	public void ControlWhoseAlignmentPropertiesComeFromAnotherGenerator_GetsMethodsThatAlignItsText()
+	{
+		// Act
+		var assembly = BuildAndLoad("namespace Demo { public partial class Badge : View, ITextAlignment { } }", [new CalledControl("Demo.Badge")], new AlignmentPropertiesGenerator().AsSourceGenerator());
+		var centered = CreateControl(assembly, "Calls0.Centered");
+		var leftInLeftToRight = CreateControl(assembly, "Calls0.LeftToRight.LeftAligned");
+		var leftInRightToLeft = CreateControl(assembly, "Calls0.RightToLeft.LeftAligned");
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((centered?.HorizontalTextAlignment, centered?.VerticalTextAlignment), Is.EqualTo((TextAlignment.Center, TextAlignment.Center)));
+			Assert.That(leftInLeftToRight?.HorizontalTextAlignment, Is.EqualTo(TextAlignment.Start));
+			Assert.That(leftInRightToLeft?.HorizontalTextAlignment, Is.EqualTo(TextAlignment.End));
+		}
+	}
+
 	[TestCase($"public class Page {{ class Badge : View, ITextAlignment {settableProperties} }}", TestName = "{m}(PrivateNested)")]
 	[TestCase($"public class Field : View {settableProperties} public class Page {{ class Badge : Field, ITextAlignment {{ }} }}", TestName = "{m}(PrivateNestedWithInheritedProperties)")]
 	[TestCase($"public class Page {{ protected class Badge : View, ITextAlignment {settableProperties} }}", TestName = "{m}(ProtectedNested)")]
@@ -159,6 +178,42 @@ class AppTextAlignmentTests
 	}
 
 	[Test]
+	public void ControlInTheMauiControlsNamespace_HasInternalClasses()
+	{
+		// Arrange
+		var source = AppModeHost.Usings + $"namespace Microsoft.Maui.Controls {{ public class AppBadge : View, ITextAlignment {settableProperties} }}";
+
+		// Act
+		var (output, _) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			AppModeHost.AssertNoErrors(output);
+			Assert.That(GetAlignmentClasses(output).Select(static type => type.DeclaredAccessibility), Has.Exactly(3).Items.And.All.EqualTo(Accessibility.Internal));
+		}
+	}
+
+	[Test]
+	public void NullableClassConstraint_StaysNullableOnTheMethods()
+	{
+		// Arrange
+		var source = AppModeHost.App($"public class Choice<T> : View, ITextAlignment where T : class? {settableProperties}");
+
+		// Act
+		var (output, result) = GeneratorTestHost.Run(AppModeHost.Compile(source));
+		var generated = result.Results.SelectMany(static generatorResult => generatorResult.GeneratedSources)
+			.Single(static file => file.HintName is "ChoiceTextAlignmentExtensions.g.cs");
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			AppModeHost.AssertNoErrors(output);
+			Assert.That(generated.SourceText.ToString(), Does.Contain("where T : class?"));
+		}
+	}
+
+	[Test]
 	public void ControlsWithTheSameName_GetClassesNamedAfterTheirFullNames()
 	{
 		// Arrange
@@ -185,7 +240,7 @@ class AppTextAlignmentTests
 
 	static TestCaseData CreateCase(string name, string source, params CalledControl[] controls) => new TestCaseData(source, controls).SetArgDisplayNames(name);
 
-	static Assembly BuildAndLoad(string source, CalledControl[] controls)
+	static Assembly BuildAndLoad(string source, CalledControl[] controls, params ISourceGenerator[] otherGenerators)
 	{
 		var calls = string.Concat(controls.Select(static (control, index) =>
 			$$"""
@@ -221,7 +276,7 @@ class AppTextAlignmentTests
 
 			"""));
 
-		var (output, result) = GeneratorTestHost.Run(AppModeHost.Compile(AppModeHost.Usings + source).AddSyntaxTrees(GeneratorTestHost.Parse(calls, "Calls.cs")));
+		var (output, result) = GeneratorTestHost.Run(AppModeHost.Compile(AppModeHost.Usings + source).AddSyntaxTrees(GeneratorTestHost.Parse(calls, "Calls.cs")), otherGenerators: otherGenerators);
 		Assert.That(result.Diagnostics, Is.Empty);
 		AppModeHost.AssertNoErrors(output);
 
@@ -240,4 +295,11 @@ class AppTextAlignmentTests
 
 	// The type arguments of a call, when the compiler can't infer them
 	public sealed record CalledControl(string TypeName, string TypeArguments = "");
+
+	// Stands for a generator that writes the properties, such as one that turns [AutoBindable] fields into properties
+	sealed class AlignmentPropertiesGenerator : IIncrementalGenerator
+	{
+		public void Initialize(IncrementalGeneratorInitializationContext context) => context.RegisterSourceOutput(context.CompilationProvider, static (output, _) =>
+			output.AddSource("Badge.Alignment.g.cs", SourceText.From($"using Microsoft.Maui; namespace Demo; public partial class Badge {settableProperties}", System.Text.Encoding.UTF8)));
+	}
 }

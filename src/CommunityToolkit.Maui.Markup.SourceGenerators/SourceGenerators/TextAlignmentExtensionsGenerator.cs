@@ -105,8 +105,8 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 			return null;
 		}
 
-		var canSetHorizontal = CanSetAlignment(control, "HorizontalTextAlignment", compilation);
-		var canSetVertical = CanSetAlignment(control, "VerticalTextAlignment", compilation);
+		var canSetHorizontal = CanSetAlignment(control, "HorizontalTextAlignment", textAlignmentInterface, compilation);
+		var canSetVertical = CanSetAlignment(control, "VerticalTextAlignment", textAlignmentInterface, compilation);
 		if (!canSetHorizontal && !canSetVertical)
 		{
 			return null;
@@ -138,7 +138,7 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 	static bool IsPublic(INamedTypeSymbol type) => type.DeclaredAccessibility is Accessibility.Public && (type.ContainingType is null || IsPublic(type.ContainingType));
 
 	// ITextAlignment has only getters, so a control can leave out the setter or implement the interface explicitly
-	static bool CanSetAlignment(INamedTypeSymbol control, string propertyName, Compilation compilation)
+	static bool CanSetAlignment(INamedTypeSymbol control, string propertyName, INamedTypeSymbol textAlignmentInterface, Compilation compilation)
 	{
 		for (var type = control; type is not null; type = type.BaseType)
 		{
@@ -151,7 +151,8 @@ class TextAlignmentExtensionsGenerator : IIncrementalGenerator
 			}
 		}
 
-		return false;
+		// Without any implementation, another generator writes the property, for example from an [AutoBindable] field
+		return control.FindImplementationForInterfaceMember(textAlignmentInterface.GetMembers(propertyName)[0]) is null;
 	}
 
 	static IEnumerable<AppTextAlignmentModel> GiveEachControlItsOwnName(ImmutableArray<AppTextAlignmentModel?> controls) => controls
