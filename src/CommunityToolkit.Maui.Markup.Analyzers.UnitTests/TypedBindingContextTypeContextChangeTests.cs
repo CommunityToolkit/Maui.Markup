@@ -235,6 +235,14 @@ public class TypedBindingContextTypeContextChangeTests
 			.SetName("Bind_PropertyChangedMethodHandlerAttachesALocator_ReportsNothing");
 		yield return new TestCaseData(CreatePageWithSetup("PropertyChanged += (_, e) => { if (e.PropertyName == nameof(BindingContext)) { ViewModelLocator.Attach(this); } };", string.Empty))
 			.SetName("Bind_PropertyChangedLambdaAttachesALocator_ReportsNothing");
+		yield return new TestCaseData(CreatePageWithSetup("this.OnBindingContextChanged(AttachLocator);", "void AttachLocator() => ViewModelLocator.Attach(this);"))
+			.SetName("Bind_OnBindingContextChangedMethodAttachesALocator_ReportsNothing");
+		yield return new TestCaseData(CreatePageWithSetup("this.OnBindingContextChanged(() => ViewModelLocator.Attach(this));", string.Empty))
+			.SetName("Bind_OnBindingContextChangedLambdaAttachesALocator_ReportsNothing");
+		yield return new TestCaseData(CreatePageWithSetup("this.OnBindingContextChanged((HomePage page, PersonViewModel person) => ViewModelLocator.Attach(page));", string.Empty))
+			.SetName("Bind_TypedOnBindingContextChangedLambdaAttachesALocator_ReportsNothing");
+		yield return new TestCaseData(CreatePageWithSetup("this.OnChildAdded(e => ViewModelLocator.Attach(e.Element));", string.Empty))
+			.SetName("Bind_OnChildAddedLambdaAttachesALocator_ReportsNothing");
 	}
 
 	static IEnumerable<TestCaseData> ControlsThatAttachALocator()

@@ -48,6 +48,18 @@ public class TypedBindingContextTypeContextKeptTests
 				void OnPagePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => header.Text = e.PropertyName;
 			""")).SetName("Bind_MethodHandlerOnlySetsAText_ReportsError");
 
+		yield return new TestCaseData(CreatePage("this.OnBindingContextChanged(() => header.Text = \"Home\");", string.Empty,
+			"""
+				readonly Label header = new();
+			""")).SetName("Bind_OnBindingContextChangedLambdaOnlySetsAText_ReportsError");
+
+		yield return new TestCaseData(CreatePage("this.OnPropertyChanged(ShowPropertyName);", string.Empty,
+			"""
+				readonly Label header = new();
+
+				void ShowPropertyName(System.ComponentModel.PropertyChangedEventArgs e) => header.Text = e.PropertyName;
+			""")).SetName("Bind_OnPropertyChangedMethodOnlySetsAText_ReportsError");
+
 		yield return new TestCaseData(
 			$$"""
 			class HomePage : ContentPage

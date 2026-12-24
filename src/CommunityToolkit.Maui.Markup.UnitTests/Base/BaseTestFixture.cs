@@ -70,6 +70,9 @@ abstract class BaseTestFixture
 		application.Handler.SetMauiContext(new HandlersContextStub(mauiApp.Services));
 
 		// Application.OpenWindow relies on the Handler to add the Window to Application.Windows, so the Handler must be set first
-		application.OpenWindow(new Window());
+		var window = new Window();
+		application.OpenWindow(window);
+		// OpenWindow keeps only a weak reference, so a garbage collection could take the Window before it is in Application.Windows
+		GC.KeepAlive(window);
 	}
 }

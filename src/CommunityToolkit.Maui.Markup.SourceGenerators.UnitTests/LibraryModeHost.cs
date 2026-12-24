@@ -51,7 +51,7 @@ static class LibraryModeHost
 	public static CSharpCompilation Compile(string source) => CSharpCompilation.Create(
 		"Library",
 		[
-			Parse("global using System; global using System.Collections.Generic; global using System.Linq;", "GlobalUsings.cs"),
+			Parse("global using System; global using System.Collections.Generic; global using System.Linq; global using System.Threading.Tasks;", "GlobalUsings.cs"),
 			.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "MarkupSources"), "*.cs")
 				.Order(StringComparer.Ordinal)
 				.Select(static path => Parse(File.ReadAllText(path), Path.GetFileName(path))),
@@ -76,6 +76,38 @@ static class LibraryModeHost
 		Assert.That(result.Exception, Is.Null);
 
 		return (output, result);
+	}
+
+	/// <summary>Runs the generator on a Markup build against a Microsoft.Maui.Controls that has other types.</summary>
+	public static (Compilation Output, GeneratorRunResult Result) RunOnFutureMaui(string mauiSource, string rows, string mauiMembers = "", string handWrittenSource = "")
+	{
+		var (compilation, driver) = CreateFutureMauiBuild(mauiSource, rows, mauiMembers, handWrittenSource);
+		driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+
+		return (output, driver.GetRunResult().Results.Single());
+	}
+
+	public static (CSharpCompilation Compilation, GeneratorDriver Driver) CreateFutureMauiBuild(string mauiSource, string rows, string mauiMembers = "", string handWrittenSource = "")
+	{
+		var compilation = Compile(Source("", rows).Replace("using Demo;", "", StringComparison.Ordinal));
+		var otherReferences = compilation.References
+			.Where(static reference => !Path.GetFileName(reference.Display)!.StartsWith("Microsoft.Maui.Controls", StringComparison.Ordinal)
+				&& !Path.GetFileName(reference.Display)!.StartsWith("CommunityToolkit", StringComparison.Ordinal))
+			.ToList();
+
+		var futureMaui = CSharpCompilation.Create(
+			"Microsoft.Maui.Controls",
+			[Parse(mauiSource, "Maui.cs"), Parse($"namespace Microsoft.Maui.Controls {{ {mauiMembers} }}", "Members.cs")],
+			otherReferences,
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+		using var assembly = new MemoryStream();
+		var emitResult = futureMaui.Emit(assembly);
+		Assert.That(emitResult.Diagnostics.Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
+
+		compilation = compilation.WithReferences([.. otherReferences, MetadataReference.CreateFromImage(assembly.ToArray())])
+			.AddSyntaxTrees(Parse(handWrittenSource, "HandWritten.cs"));
+
+		return (compilation, CreateDriver());
 	}
 
 	/// <summary>The generated files, each under a line with its name. Fails when the generator reports anything or a file has a warning.</summary>

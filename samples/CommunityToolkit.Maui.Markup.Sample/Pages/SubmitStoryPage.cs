@@ -79,7 +79,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 						.Row(Row.Submit).Column(Column.Label, Column.Input)
 						.Text("Submit")
 						.Style(AppStyles.ButtonStyle)
-						.Invoke(button => button.Clicked += OnSubmitClicked)));
+						.OnClicked(ShowNothingWasSent)));
 	}
 
 	static Label CreateLabel(string text) => new Label()
@@ -92,6 +92,6 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 		.Style(AppStyles.ButtonStyle)
 		.BindCommand(static (SubmitStoryViewModel vm) => vm.StartTitleWithCommand, mode: BindingMode.OneTime);
 
-	async void OnSubmitClicked(object? sender, EventArgs e) =>
-		await DisplayAlertAsync("Nothing Was Sent", $"This sample only shows the form. Your title: {BindingContext.Title}", "OK");
+	Task ShowNothingWasSent() =>
+		DisplayAlertAsync("Nothing Was Sent", $"This sample only shows the form. Your title: {BindingContext.Title}", "OK");
 }

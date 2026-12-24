@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
-sealed record LibraryModel(EquatableArray<MarkupClassModel> Classes, EquatableArray<TextAlignmentTypeModel> TextAlignmentTypes, EquatableArray<DiagnosticInfo> Diagnostics);
+sealed record LibraryModel(EquatableArray<MarkupClassModel> Classes, EquatableArray<TextAlignmentTypeModel> TextAlignmentTypes, EquatableArray<EventTypeModel> EventTypes, EquatableArray<DiagnosticInfo> Diagnostics);
 
 sealed class LibraryAnalyzer
 {
@@ -16,9 +16,12 @@ sealed class LibraryAnalyzer
 	readonly List<(INamedTypeSymbol Type, INamespaceSymbol MarkupNamespace, AttributeData Attribute)> wholeTypes = [];
 	readonly List<(INamedTypeSymbol Type, string PropertyName)> skips = [];
 	readonly List<(INamedTypeSymbol Type, string? PropertyName, string DiagnosticId)> obsoletions = [];
+	readonly List<(INamedTypeSymbol Type, string EventName, AttributeData Attribute)> eventRows = [];
+	readonly HashSet<string> documentedClasses = new(StringComparer.Ordinal);
 	readonly List<DiagnosticInfo> diagnostics = [];
 
 	AttributeData? textAlignmentRow;
+	bool hasEventsRow;
 
 	LibraryAnalyzer(Compilation compilation, CancellationToken token)
 	{
@@ -44,9 +47,10 @@ sealed class LibraryAnalyzer
 			}
 		}
 
-		var textAlignmentTypes = analyzer.CreateTextAlignmentTypes(classes);
+		var textAlignmentTypes = analyzer.CreateTextAlignmentTypes();
+		var eventTypes = analyzer.CreateEventTypes();
 
-		return new(classes, textAlignmentTypes, analyzer.diagnostics.ToImmutableArray());
+		return new(classes, textAlignmentTypes, eventTypes, analyzer.diagnostics.ToImmutableArray());
 	}
 
 	void ReadAttributes()
@@ -64,12 +68,18 @@ sealed class LibraryAnalyzer
 				continue;
 			}
 
+			if (attribute.AttributeClass.Name is "MarkupEventsAttribute")
+			{
+				hasEventsRow = true;
+				continue;
+			}
+
 			if (attribute.ConstructorArguments is not [{ Value: INamedTypeSymbol type }, ..] arguments)
 			{
 				continue;
 			}
 
-			// The second argument is a property name, except on MarkupObsoletion, where it is the diagnostic id
+			// The second argument is a property or event name, except on MarkupObsoletion, where it is the diagnostic id
 			var secondArgument = arguments.Length > 1 ? arguments[1].Value as string : null;
 
 			switch (attribute.AttributeClass.Name)
@@ -82,6 +92,9 @@ sealed class LibraryAnalyzer
 					break;
 				case "MarkupObsoletionAttribute" when secondArgument is not null:
 					obsoletions.Add((type, GetNamedArgument(attribute, "PropertyName"), secondArgument));
+					break;
+				case "MarkupEventAttribute" when secondArgument is not null:
+					eventRows.Add((type, secondArgument, attribute));
 					break;
 				case "GenerateMarkupExtensionsAttribute":
 					wholeTypes.Add((type, attribute.AttributeClass.ContainingNamespace, attribute));
@@ -141,7 +154,7 @@ sealed class LibraryAnalyzer
 					"public",
 					MarkupPropertyRules.GetTypeName(group.First().Type),
 					MarkupPropertyRules.GetCref(group.First().Type),
-					compilation.Assembly.GetTypeByMetadataName($"{markupNamespaceName}.{group.Key}") is null,
+					NeedsClassDocumentation(group.Key),
 					group.Select(static setter => setter.Setter)
 						.OrderBy(static setter => setter.MethodName, StringComparer.Ordinal)
 						.ThenBy(static setter => setter.Values.AsImmutableArray().Length)
@@ -151,7 +164,7 @@ sealed class LibraryAnalyzer
 	}
 
 	// Every MAUI control that implements ITextAlignment and whose base type doesn't, so that a new one is found
-	ImmutableArray<TextAlignmentTypeModel> CreateTextAlignmentTypes(ImmutableArray<MarkupClassModel> classes)
+	ImmutableArray<TextAlignmentTypeModel> CreateTextAlignmentTypes()
 	{
 		if (textAlignmentRow is null
 			|| compilation.GetTypeByMetadataName("Microsoft.Maui.ITextAlignment") is not INamedTypeSymbol textAlignment
@@ -184,8 +197,6 @@ sealed class LibraryAnalyzer
 				attributes = attributes.Add(MarkupObsoletionText.CreateAttribute(GetObsoleteMessage(type), obsoletion));
 			}
 
-			var className = type.Name + "Extensions";
-
 			types.Add(new(
 				type.Name,
 				MarkupPropertyRules.GetTypeName(type),
@@ -193,13 +204,103 @@ sealed class LibraryAnalyzer
 				type.IsSealed,
 				GetDeclaringCref(type, "HorizontalTextAlignment"),
 				GetDeclaringCref(type, "VerticalTextAlignment"),
-				compilation.Assembly.GetTypeByMetadataName($"{markupNamespaceName}.{className}") is null
-					&& !classes.Any(model => model.ClassName == className),
+				NeedsClassDocumentation(type.Name + "Extensions"),
 				attributes));
 		}
 
 		return types.ToImmutableArray();
 	}
+
+	// Every event of MAUI's bindable types, so that a new one is found
+	ImmutableArray<EventTypeModel> CreateEventTypes()
+	{
+		var types = GetEventTypes().Where(static type => GetPublicEvents(type).Any()).ToList();
+
+		foreach (var (type, eventName, attribute) in eventRows.Where(row => !types.Any(type => IsSameType(type, row.Type)) || !GetPublicEvents(row.Type).Any(eventSymbol => eventSymbol.Name == row.EventName)))
+		{
+			AddError(attribute, Describe(type, eventName), "the row must name an event that Markup generates methods for, and the type that declares it");
+		}
+
+		return
+		[
+			.. types.Select(type => new EventTypeModel(
+				type.Name,
+				MarkupPropertyRules.GetTypeName(type),
+				MarkupPropertyRules.GetCref(type),
+				type.IsSealed ? null : "T" + type.Name,
+				MarkupPropertyRules.GetParameterName(type.Name),
+				NeedsClassDocumentation(type.Name + "Extensions"),
+				GetPublicEvents(type).Select(eventSymbol => CreateEvent(type, eventSymbol)).ToImmutableArray()))
+		];
+	}
+
+	IEnumerable<INamedTypeSymbol> GetEventTypes()
+	{
+		if (!hasEventsRow
+			|| compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") is not INamedTypeSymbol bindableObject
+			|| compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.IGestureRecognizer") is not INamedTypeSymbol gestureRecognizer)
+		{
+			return [];
+		}
+
+		// The base types, because a method can't take MultiPage<T>, only the MultiPage<Page> that TabbedPage derives from.
+		// MAUI raises a gesture recognizer's events with the view as the sender, so they need methods of their own (#577).
+		return GetPublicClasses(bindableObject.ContainingAssembly.GlobalNamespace)
+			.Where(static type => !type.IsGenericType && !MarkupPropertyRules.IsObsolete(type))
+			.SelectMany(static type => GetBaseTypes(type).Prepend(type))
+			.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
+			.Where(type => GetBaseTypes(type).Prepend(type).Contains(bindableObject, SymbolEqualityComparer.Default)
+				&& HasWidestTypeArguments(type)
+				&& !Implements(type, gestureRecognizer)
+				&& !MarkupPropertyRules.IsObsolete(type))
+			.OrderBy(static type => type.Name, StringComparer.Ordinal);
+	}
+
+	// MAUI has a TableSectionBase<Cell> and a TableSectionBase<TableSection>, and one class can't have the same method for both
+	static bool HasWidestTypeArguments(INamedTypeSymbol type) =>
+		type.TypeParameters.Zip(type.TypeArguments, static (parameter, argument) => parameter.ConstraintTypes.Contains(argument, SymbolEqualityComparer.Default)).All(static isConstraint => isConstraint);
+
+	EventModel CreateEvent(INamedTypeSymbol type, IEventSymbol eventSymbol)
+	{
+		var argsType = GetArgsType(eventSymbol) ?? throw new InvalidOperationException($"{eventSymbol} has no event args");
+		var row = eventRows.FirstOrDefault(row => IsSameType(row.Type, type) && row.EventName == eventSymbol.Name).Attribute;
+
+		return new(
+			eventSymbol.Name,
+			MarkupPropertyRules.GetTypeName(argsType),
+			HasData(argsType),
+			row?.NamedArguments.Any(static argument => argument is { Key: "HasAsyncMethods", Value.Value: false }) is not true,
+			row?.NamedArguments.Any(static argument => argument is { Key: "IsWeak", Value.Value: true }) is true,
+			row is null ? null : GetNamedArgument(row, "Remarks"),
+			MarkupPropertyRules.GetPlatformAttributes(eventSymbol, type));
+	}
+
+	static IEnumerable<IEventSymbol> GetPublicEvents(INamedTypeSymbol type) => type.GetMembers().OfType<IEventSymbol>()
+		.Where(static eventSymbol => eventSymbol is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsOverride: false }
+			&& GetArgsType(eventSymbol) is not null
+			&& !MarkupPropertyRules.IsObsolete(eventSymbol)
+			&& !MarkupPropertyRules.IsNeverBrowsable(eventSymbol))
+		.OrderBy(static eventSymbol => eventSymbol.Name, StringComparer.Ordinal);
+
+	static ITypeSymbol? GetArgsType(IEventSymbol eventSymbol) =>
+		eventSymbol.Type is INamedTypeSymbol { DelegateInvokeMethod: { ReturnsVoid: true, Parameters: [{ Type.SpecialType: SpecialType.System_Object }, IParameterSymbol args] } } ? args.Type : null;
+
+	static bool HasData(ITypeSymbol argsType)
+	{
+		for (var type = argsType; type is not null; type = type.BaseType)
+		{
+			if (type.GetMembers().Any(static member => member is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, IsStatic: false }))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// A class can have parts in several files, and only one of them may document it
+	bool NeedsClassDocumentation(string className) =>
+		compilation.Assembly.GetTypeByMetadataName($"{markupNamespaceName}.{className}") is null && documentedClasses.Add(className);
 
 	// A cref doesn't find an inherited member through the derived type
 	static string GetDeclaringCref(INamedTypeSymbol type, string propertyName) => MarkupPropertyRules.GetCref(
@@ -316,7 +417,7 @@ sealed class LibraryAnalyzer
 			ImmutableArray.Create(subject, problem)));
 	}
 
-	static string Describe(INamedTypeSymbol type, string propertyName) => $"{type.ToDisplayString()}.{propertyName}";
+	static string Describe(INamedTypeSymbol type, string memberName) => $"{type.ToDisplayString()}.{memberName}";
 
 	static bool IsSameType(INamedTypeSymbol first, INamedTypeSymbol second) => SymbolEqualityComparer.Default.Equals(first, second);
 

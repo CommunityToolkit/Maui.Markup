@@ -136,7 +136,7 @@ static class MarkupEmitter
 		}
 	}
 
-	static void AppendConstraint(StringBuilder source, string typeParameterName, string declaringTypeName)
+	public static void AppendConstraint(StringBuilder source, string typeParameterName, string declaringTypeName)
 	{
 		var constraint = $"\n\t\twhere {typeParameterName} : {declaringTypeName}";
 

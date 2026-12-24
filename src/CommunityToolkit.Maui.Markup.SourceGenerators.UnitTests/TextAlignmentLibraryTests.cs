@@ -268,28 +268,6 @@ class TextAlignmentLibraryTests
 		}
 	}
 
-	// The library-mode generator on a Markup build against a Microsoft.Maui.Controls that has other types
-	static (Compilation Output, GeneratorRunResult Result) RunOnFutureMaui(string moreRows = "", string mauiMembers = "", string handWrittenSource = "")
-	{
-		var compilation = LibraryModeHost.Compile(LibraryModeHost.Source("", $"{rowOn}\n{moreRows}").Replace("using Demo;", "", StringComparison.Ordinal));
-		var references = compilation.References
-			.Where(static reference => !Path.GetFileName(reference.Display)!.StartsWith("Microsoft.Maui.Controls", StringComparison.Ordinal)
-				&& !Path.GetFileName(reference.Display)!.StartsWith("CommunityToolkit", StringComparison.Ordinal))
-			.ToList();
-
-		var futureMaui = CSharpCompilation.Create(
-			"Microsoft.Maui.Controls",
-			[LibraryModeHost.Parse(futureMauiSource, "Maui.cs"), LibraryModeHost.Parse($"namespace Microsoft.Maui.Controls {{ {mauiMembers} }}", "Members.cs")],
-			references,
-			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-		using var assembly = new MemoryStream();
-		var emitResult = futureMaui.Emit(assembly);
-		Assert.That(emitResult.Diagnostics.Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
-
-		compilation = compilation.WithReferences([.. references, MetadataReference.CreateFromImage(assembly.ToArray())])
-			.AddSyntaxTrees(LibraryModeHost.Parse(handWrittenSource, "HandWritten.cs"));
-		var driver = LibraryModeHost.CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
-
-		return (output, driver.GetRunResult().Results.Single());
-	}
+	static (Compilation Output, GeneratorRunResult Result) RunOnFutureMaui(string moreRows = "", string mauiMembers = "", string handWrittenSource = "") =>
+		LibraryModeHost.RunOnFutureMaui(futureMauiSource, $"{rowOn}\n{moreRows}", mauiMembers, handWrittenSource);
 }

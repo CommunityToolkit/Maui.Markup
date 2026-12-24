@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace CommunityToolkit.Maui.Markup;
 
-// The attributes of MarkupSetters.cs. [Conditional] keeps their uses out of the DLL, because only the generator reads them, from source.
+// The attributes of MarkupSetters.cs and MarkupEvents.cs. [Conditional] keeps their uses out of the DLL, because only the generator reads them, from source.
 
 [Conditional("MARKUP_GENERATOR_INPUT")]
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
@@ -44,4 +44,27 @@ sealed class MarkupObsoletionAttribute(Type declaringType, string diagnosticId) 
 	public string DiagnosticId { get; } = diagnosticId;
 
 	public string? PropertyName { get; init; }
+}
+
+// Every public event of MAUI's bindable types gets On<Event> methods
+[Conditional("MARKUP_GENERATOR_INPUT")]
+[AttributeUsage(AttributeTargets.Assembly)]
+sealed class MarkupEventsAttribute : Attribute;
+
+// What the generator can't read from an event's declaration
+[Conditional("MARKUP_GENERATOR_INPUT")]
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+sealed class MarkupEventAttribute(Type declaringType, string eventName) : Attribute
+{
+	public Type DeclaringType { get; } = declaringType;
+
+	public string EventName { get; } = eventName;
+
+	// False for an event whose args MAUI reads as soon as the handler returns: an async handler would set them too late
+	public bool HasAsyncMethods { get; init; } = true;
+
+	// True for an event that MAUI keeps in a WeakEventManager
+	public bool IsWeak { get; init; }
+
+	public string? Remarks { get; init; }
 }

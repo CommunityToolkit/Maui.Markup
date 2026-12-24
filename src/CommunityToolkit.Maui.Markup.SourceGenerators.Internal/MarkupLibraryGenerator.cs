@@ -33,6 +33,11 @@ sealed class MarkupLibraryGenerator : IIncrementalGenerator
 		context.RegisterSourceOutput(textAlignmentTypes, static (output, model) =>
 			output.AddSource(model.TypeName + "TextAlignment.g.cs", SourceText.From(TextAlignmentEmitter.EmitMethods(model), Encoding.UTF8)));
 
+		var eventTypes = library.SelectMany(static (model, _) => model.EventTypes.AsImmutableArray()).WithTrackingName("Events");
+
+		context.RegisterSourceOutput(eventTypes, static (output, model) =>
+			output.AddSource(model.TypeName + "Events.g.cs", SourceText.From(EventEmitter.EmitMethods(model), Encoding.UTF8)));
+
 		var diagnostics = library.SelectMany(static (model, _) => model.Diagnostics.AsImmutableArray()).WithTrackingName("Diagnostics");
 
 		context.RegisterSourceOutput(diagnostics.Combine(context.CompilationProvider), static (output, diagnostic) =>
