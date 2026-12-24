@@ -158,10 +158,10 @@ MCTM003 is a warning for a call to a Markup method that sets a property the cont
 
 MCTM008, MCTM010, MCTM012 and MCTM013 are for a typed binding that doesn't write back what its code asks for. `Bind`, `BindCommand` and the gestures write only through the `setter` you pass; `BindTwoWay` writes the property its lambda names.
 
-* MCTM008 (error): `BindTwoWay` can't build the binding, because the lambda names no property or field, or the control's default property can't be bound. It also covers a getter that returns the item itself with a setter, on `Bind`, commands and gestures.
+* MCTM008 (error): the call throws at run time. `BindTwoWay`'s lambda names no property or field; `Bind` or `BindTwoWay` without a `targetProperty` finds no default property that takes the value, unless a referenced project or package that uses Markup could register one; or a getter that returns the item itself comes with a setter, on `Bind`, commands and gestures.
 * MCTM010 (warning): a `Bind` that is asked to write back and has no setter, or has a setter and a `convert` without `convertBack`. It is never reported for commands and gestures.
-* MCTM012 (warning): `BindTwoWay` can't write the source property, or the control gives back a number that the source's type can't take.
-* MCTM013 (warning): the user can't change the control property, so `BindTwoWay` never writes anything back.
+* MCTM012 (warning): `BindTwoWay` can't write the source property, or the control gives back a number, a date or a time that the source's type can't take.
+* MCTM013 (warning): the control property can't be bound two-way. Either the user can't change it, so `BindTwoWay` has nothing to write back, or it is read-only, so `BindTwoWay` overwrites the source with the control's value.
 
 `TypedBindingWriteBack` and `TwoWayBindingRules` mirror what Markup does at run time (`ExpressionPathHelpers.CreateSetterOrNull`, `TypedBindingExtensions.TwoWay.cs` and `SetTypedBinding`), so change them together; `TypedBindingWriteBackRunTimeTests` fails when they disagree.
 
