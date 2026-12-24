@@ -8,6 +8,7 @@ public partial class AppStyles : ResourceDictionary
 							browserNavigationBarBackgroundColorLight = Color.FromArgb("FFE6D5"),
 							darkOrange = Color.FromArgb("C3560E"),
 							lightOrange = Color.FromArgb("FF6601"),
+							textButtonColorLight = Color.FromArgb("A84A0C"),
 							pageBackgroundColorLight = Color.FromArgb("#F6F6EF"),
 							pageBackgroundColorDark = Color.FromArgb("#1B1B1B"),
 							whiteColor = Color.FromArgb("FFFFFF");
@@ -39,6 +40,10 @@ public partial class AppStyles : ResourceDictionary
 	public static Style ButtonStyle { get; } = new Style<Button>()
 														.AddAppThemeBinding(Button.TextColorProperty, BlackColor, PrimaryTextColorDark)
 														.AddAppThemeBinding(Button.BackgroundColorProperty, lightOrange, darkOrange);
+
+	public static Style TextButtonStyle { get; } = new Style<Button>()
+														.AddAppThemeBinding(Button.TextColorProperty, textButtonColorLight, lightOrange)
+														.Add(Button.BackgroundColorProperty, Colors.Transparent);
 
 	public static Style LabelStyle { get; } = new Style<Label>()
 														.AddAppThemeBinding(Label.TextColorProperty, BlackColor, PrimaryTextColorDark)
