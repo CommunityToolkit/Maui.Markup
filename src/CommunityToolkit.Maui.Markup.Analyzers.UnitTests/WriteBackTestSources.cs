@@ -51,6 +51,15 @@ static class WriteBackTestSources
 			public Money Cost { get; set; }
 			public Code Sku { get; set; }
 			public System.Windows.Input.ICommand Command { get; set; } = null!;
+			public DateOnly Birthday { get; set; }
+			public DateOnly? MaybeBirthday { get; set; }
+			public TimeOnly Alarm { get; set; }
+			public DateTimeOffset Stamp { get; set; }
+			public DateTimeOffset? MaybeStamp { get; set; }
+			public DateTime Due { get; set; }
+			public DateTime? MaybeDue { get; set; }
+			public TimeSpan Duration { get; set; }
+			public TimeSpan? MaybeDuration { get; set; }
 		}
 
 		public struct Money

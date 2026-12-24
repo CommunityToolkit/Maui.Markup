@@ -36,8 +36,15 @@ public class TypedBindingWriteBackRunTimeTests
 			public string Hidden { get; set; } = "";
 		}
 
+		public class RegisteredView : View
+		{
+			public static readonly BindableProperty CaptionProperty = BindableProperty.Create("Caption", typeof(string), typeof(RegisteredView), null);
+		}
+
 		public class Model : Base, IReadName, INamed
 		{
+			public bool IsOn { get; set; }
+			public System.Windows.Input.ICommand Command { get; } = new Command(static () => { });
 			public override string Overridden => base.Overridden;
 			public new string Hidden { get; } = "";
 			public string Name { get; set; } = "";
@@ -151,6 +158,27 @@ public class TypedBindingWriteBackRunTimeTests
 			public static bool ArrayElement() => Edit(e => e.BindTwoWay(static (Model m) => m.Array[0]), new Model(), m => m.Array[0]);
 			public static bool ArrayLength() => Edit(e => e.BindTwoWay(static (Model m) => m.Array.Length), new Model(), m => m.Array.Length);
 			public static bool Count() => Edit(e => e.BindTwoWay(static (Model m) => m.Names.Count), new Model(), m => m.Names.Count);
+
+			// These calls only need to be created: they throw or they don't.
+			static bool Create(Action bind)
+			{
+				bind();
+				return true;
+			}
+
+			public static bool ButtonText() => Create(() => new Button().Bind(static (Model m) => m.Name));
+			public static bool ButtonItem() => Create(() => new Button().Bind(static (string m) => m));
+			public static bool ButtonCommandAsText() => Create(() => new Button().Bind(static (Model m) => m.Command, convert: static c => $"{c}"));
+			public static bool RefreshViewBool() => Create(() => new RefreshView().Bind(static (Model m) => m.IsOn));
+			public static bool SearchBarText() => Create(() => new SearchBar().Bind(static (Model m) => m.Name));
+			public static bool GridText() => Create(() => new Grid().Bind(static (Model m) => m.Name));
+			public static bool ButtonCommand() => Create(() => new Button().Bind(static (Model m) => m.Command));
+			public static bool ButtonTextAsCommand() => Create(() => new Button().Bind(static (Model m) => m.Name, convert: static name => (System.Windows.Input.ICommand)new Command(static () => { })));
+			public static bool RegisteredControl()
+			{
+				DefaultBindableProperties.Register<RegisteredView>(RegisteredView.CaptionProperty);
+				return Create(() => new RegisteredView().Bind(static (Model m) => m.Name));
+			}
 		}
 		""";
 
@@ -165,6 +193,8 @@ public class TypedBindingWriteBackRunTimeTests
 		DispatcherProvider.SetCurrent(new MockDispatcherProvider());
 		var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
 			.Split(Path.PathSeparator)
+			// An assembly that uses Markup could register a default property, which silences MCTM008.
+			.Where(static path => !Path.GetFileName(path).StartsWith("CommunityToolkit.Maui.Markup.", StringComparison.Ordinal) || Path.GetFileName(path) is "CommunityToolkit.Maui.Markup.dll")
 			.Select(static path => MetadataReference.CreateFromFile(path));
 		var compilation = CSharpCompilation.Create(
 			assemblyName,
@@ -310,7 +340,7 @@ public class TypedBindingWriteBackRunTimeTests
 		{
 			return (method.Name, (bool)method.Invoke(null, null)!, false);
 		}
-		catch (TargetInvocationException exception) when (exception.InnerException is InvalidOperationException)
+		catch (TargetInvocationException exception) when (exception.InnerException is InvalidOperationException or ArgumentException)
 		{
 			return (method.Name, false, true);
 		}

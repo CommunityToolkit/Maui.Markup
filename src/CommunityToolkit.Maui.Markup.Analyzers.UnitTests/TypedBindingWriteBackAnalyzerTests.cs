@@ -818,6 +818,188 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code, UnwritableSource().WithMessage($"BindTwoWay can't write to 'Name': its setter is {accessibility}. Use Bind with a setter, or make the setter public or internal."));
 	}
 
+	[TestCase("new DatePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Birthday|});", "'Birthday': DatePicker.Date is a date", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new DatePicker().BindTwoWay(DatePicker.DateProperty, {|#0:static (WritableViewModel vm) => vm.MaybeBirthday|});", "'MaybeBirthday': DatePicker.Date is a date", "Pass convert and convertBack.")]
+	[TestCase("new DatePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Stamp|});", "'Stamp': DatePicker.Date is a date", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new DatePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.MaybeStamp|});", "'MaybeStamp': DatePicker.Date is a date", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new DatePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Duration|});", "'Duration': DatePicker.Date is a date", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new DatePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Count|});", "'Count': DatePicker.Date is a date", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new TimePicker().BindTwoWay(TimePicker.TimeProperty, {|#0:static (WritableViewModel vm) => vm.Alarm|});", "'Alarm': TimePicker.Time is a time", "Pass convert and convertBack.")]
+	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Due|});", "'Due': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.MaybeDue|});", "'MaybeDue': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Stamp|});", "'Stamp': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
+	public async Task BindTwoWay_SourceThatADateOrTimeCannotBecome_ReportsMCTM012(string call, string sourceAndKind, string advice)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, UnwritableSource().WithMessage($"BindTwoWay can't write to {sourceAndKind}. {advice}"));
+	}
+
+	[TestCase("new DatePicker().BindTwoWay(static (WritableViewModel vm) => vm.Due);")]
+	[TestCase("new DatePicker().BindTwoWay(static (WritableViewModel vm) => vm.MaybeDue);")]
+	[TestCase("new DatePicker().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
+	[TestCase("new DatePicker().BindTwoWay(static (WritableViewModel vm) => vm.Selection);")]
+	[TestCase("new TimePicker().BindTwoWay(static (WritableViewModel vm) => vm.Duration);")]
+	[TestCase("new TimePicker().BindTwoWay(static (WritableViewModel vm) => vm.MaybeDuration);")]
+	[TestCase("new TimePicker().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
+	[TestCase("new DatePicker().BindTwoWay(DatePicker.DateProperty, static (WritableViewModel vm) => vm.Birthday, convert: static day => day.ToDateTime(default), convertBack: static date => DateOnly.FromDateTime(date));")]
+	public async Task BindTwoWay_SourceThatADateOrTimeCanBecome_ReportsNothing(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code);
+	}
+
+	[TestCase("new DatePicker().Bind(DatePicker.DateProperty, {|#0:static (WritableViewModel vm) => vm.Birthday|});", "DatePicker.Date", "Birthday")]
+	[TestCase("new TimePicker().Bind({|#0:static (WritableViewModel vm) => vm.Alarm|});", "TimePicker.Time", "Alarm")]
+	public async Task Bind_DateOrTimeThatCannotBeWrittenBack_DoesNotAdviseBindTwoWay(string call, string property, string member)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage($"{property} is two-way by default, but this Bind has no setter, so a change in the control never reaches '{member}'. Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay."));
+	}
+
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Button's default property is Command, which Bind can't bind to 'Name', so the call throws at run time. Name the property to bind.")]
+	[TestCase("new SearchBar().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchBar's default property is SearchCommand, which Bind can't bind to 'Name', so the call throws at run time. Name the property, such as SearchBar.TextProperty.")]
+	[TestCase("new RefreshView().Bind({|#0:static (ReadOnlyViewModel vm) => vm.IsOn|});", "RefreshView's default property is Command, which Bind can't bind to 'IsOn', so the call throws at run time. Name the property, such as RefreshView.IsRefreshingProperty.")]
+	[TestCase("new Button().Bind({|#0:static (string text) => text|});", "Button's default property is Command, which Bind can't bind to the item, so the call throws at run time. Name the property to bind.")]
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|}, setter: static (vm, value) => vm.Name = value!);", "Button's default property is Command, which Bind can't bind to 'Name', so the call throws at run time. Name the property to bind.")]
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Command|}, convert: static command => $\"{command}\");", "Button's default property is Command, which Bind can't bind to 'Command', so the call throws at run time. Name the property to bind.")]
+	[TestCase("new Grid().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Grid has no default property, so this Bind call throws at run time. Name the property to bind.")]
+	public async Task Bind_DefaultPropertyThatCantBeBound_ReportsMCTM008(string call, string message)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage(message));
+	}
+
+	[TestCase("new Button().Bind(static (WritableViewModel vm) => vm.Command);")]
+	[TestCase("new Button().Bind(static (WritableViewModel vm) => vm.Name, convert: static name => (System.Windows.Input.ICommand)new Command(static () => { }));")]
+	[TestCase("new Button().Bind(static (WritableViewModel vm) => vm.Selection);")]
+	[TestCase("DefaultBindableProperties.Register<SearchBar>(SearchBar.TextProperty); new SearchBar().Bind(static (WritableViewModel vm) => vm.Name);")]
+	public async Task Bind_DefaultPropertyThatTakesTheValue_ReportsNothing(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code);
+	}
+
+	const string libraryThatRegistersSearchBar =
+		"""
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+
+		namespace Shared;
+
+		public static class SharedSetup
+		{
+			public static void Use() => DefaultBindableProperties.Register<SearchBar>(SearchBar.TextProperty);
+		}
+		""";
+
+	const string libraryWithItsOwnControl =
+		"""
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+
+		namespace Shared;
+
+		public class ChipView : View
+		{
+			public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ChipView), null, BindingMode.TwoWay);
+		}
+
+		public static class SharedSetup
+		{
+			public static void Use() => DefaultBindableProperties.Register<ChipView>(ChipView.TextProperty);
+		}
+		""";
+
+	[TestCase("new SearchBar().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
+	[TestCase("new SearchBar().Bind(static (WritableViewModel vm) => vm.Name);")]
+	[TestCase("new Grid().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
+	public async Task DefaultPropertyThatAReferencedAssemblyMayRegister_ReportsNothing(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerWithReferencedAssemblyAsync(code, libraryThatRegistersSearchBar);
+	}
+
+	[Test]
+	public async Task DefaultPropertyThatAReferencedProjectMayRegister_ReportsNothing()
+	{
+		// Arrange
+		var code = Create("new SearchBar().BindTwoWay(static (WritableViewModel vm) => vm.Name);");
+
+		// Act & Assert
+		await VerifyAnalyzerWithReferencedProjectAsync(code, libraryThatRegistersSearchBar);
+	}
+
+	[TestCase("new AppChip().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
+	[TestCase("new Shared.ChipView().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
+	public async Task ControlOfAReferencedAssemblyThatRegistersItsDefaultProperty_ReportsNothing(string call)
+	{
+		// Arrange
+		var code = Create(call) + "\npublic class AppChip : Shared.ChipView;";
+
+		// Act & Assert
+		await VerifyAnalyzerWithReferencedAssemblyAsync(code, libraryWithItsOwnControl);
+	}
+
+	[TestCase("new Entry().BindTwoWay({|#0:static (ReadOnlyViewModel vm) => vm.Name|});")]
+	[TestCase("new SearchBar().BindTwoWay({|#0:static (ReadOnlyViewModel vm) => vm.Name|});")]
+	public async Task GetOnlyPropertyWhenAReferencedAssemblyMayRegister_StillReportsMCTM012(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerWithReferencedAssemblyAsync(code, libraryThatRegistersSearchBar, "Package", UnwritableSource().WithMessage("BindTwoWay can't write to 'Name': it has no setter. Give it a setter that this code can use, or use Bind to only read it."));
+	}
+
+	[TestCase("Register<SearchBar>(SearchBar.TextProperty);")]
+	[TestCase("Register(SearchBar.TextProperty);")]
+	public async Task RegisterThroughUsingStatic_ReportsNothing(string registration)
+	{
+		// Arrange
+		var code = Create("new SearchBar().BindTwoWay(static (WritableViewModel vm) => vm.Name);");
+		var setup = $$"""
+			using Microsoft.Maui.Controls;
+			using static CommunityToolkit.Maui.Markup.DefaultBindableProperties;
+
+			static class MauiProgram
+			{
+				static void CreateMauiApp() => {{registration}}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, setup);
+	}
+
+	[Test]
+	public async Task RegisterThroughGlobalUsingStaticOfAnotherFile_ReportsNothing()
+	{
+		// Arrange
+		var code = Create("Register<SearchBar>(SearchBar.TextProperty); new SearchBar().BindTwoWay(static (WritableViewModel vm) => vm.Name);");
+		const string globalUsings = "global using static CommunityToolkit.Maui.Markup.DefaultBindableProperties;";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, globalUsings);
+	}
+
 	static DiagnosticResult NothingToWriteBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Error).WithLocation(0);
 
 	static DiagnosticResult NeverWritesBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NeverWritesBackDiagnosticId, DiagnosticSeverity.Warning).WithLocation(0);

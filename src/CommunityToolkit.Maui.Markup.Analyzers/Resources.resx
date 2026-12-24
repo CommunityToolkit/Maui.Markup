@@ -82,19 +82,19 @@
     <value>The {0} returns the item itself, which nothing can write back, so this call throws at run time. Remove the {1}.</value>
   </data>
   <data name="NothingToWriteBackTitle" xml:space="preserve">
-    <value>Binding has nothing to write back to</value>
+    <value>Typed binding call throws at run time</value>
   </data>
   <data name="NothingToWriteBackDescription" xml:space="preserve">
-    <value>A binding with a setter needs a getter that reads something the setter can write, and BindTwoWay needs a lambda that names one property or field of its parameter and a control property that the value fits. Such a call throws at run time.</value>
+    <value>A typed binding call throws at run time when a setter comes with a getter that returns the item itself, when BindTwoWay's lambda doesn't name one property or field of its parameter, or when a Bind or BindTwoWay without a targetProperty finds no default property that takes the bound value.</value>
   </data>
   <data name="UnnamedSourcePropertyMessageFormat" xml:space="preserve">
     <value>BindTwoWay needs a lambda that names one property or field, such as vm =&gt; vm.Name, but this one {0}, so the call throws at run time. {1}</value>
   </data>
   <data name="CommandDefaultPropertyMessageFormat" xml:space="preserve">
-    <value>{0}'s default property is {1}, which BindTwoWay can't bind to '{2}', so the call throws at run time. {3}</value>
+    <value>{0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time. {3}</value>
   </data>
   <data name="NoDefaultPropertyMessageFormat" xml:space="preserve">
-    <value>{0} has no default property, so this BindTwoWay call throws at run time. Name the property to bind.</value>
+    <value>{0} has no default property, so this {1} call throws at run time. Name the property to bind.</value>
   </data>
   <data name="NameProperty" xml:space="preserve">
     <value>Name the property to bind.</value>
@@ -231,13 +231,13 @@
   <data name="AdviceCalculatesDefaultProperty" xml:space="preserve">
     <value>Name the property, pass the control's property, and calculate in convert and convertBack.</value>
   </data>
-  <data name="NumberSourceMessageFormat" xml:space="preserve">
-    <value>BindTwoWay can't write to '{0}': {1} is a number. {2}</value>
+  <data name="SourceTypeMessageFormat" xml:space="preserve">
+    <value>BindTwoWay can't write to '{0}': {1} {2}. {3}</value>
   </data>
-  <data name="NumberSourceAdvice" xml:space="preserve">
+  <data name="ConvertersAdvice" xml:space="preserve">
     <value>Pass convert and convertBack.</value>
   </data>
-  <data name="NumberDefaultSourceAdvice" xml:space="preserve">
+  <data name="DefaultPropertyConvertersAdvice" xml:space="preserve">
     <value>Pass the control's property, convert and convertBack.</value>
   </data>
   <data name="UseBindAdvice" xml:space="preserve">
@@ -272,5 +272,14 @@
   </data>
   <data name="NameSelectedItemAdvice" xml:space="preserve">
     <value>Name the property to bind, such as {0}.SelectedItemProperty.</value>
+  </data>
+  <data name="ValueIsNumber" xml:space="preserve">
+    <value>is a number</value>
+  </data>
+  <data name="ValueIsDate" xml:space="preserve">
+    <value>is a date</value>
+  </data>
+  <data name="ValueIsTime" xml:space="preserve">
+    <value>is a time</value>
   </data>
 </root>

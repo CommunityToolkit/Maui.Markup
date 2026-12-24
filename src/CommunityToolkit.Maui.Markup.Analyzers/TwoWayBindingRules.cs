@@ -74,10 +74,15 @@ static class TwoWayBindingRules
 
 		var sourceName = path.GetMemberDisplayName()!;
 
-		return CheckDefaultProperty(call, getterName, getter, sourceName)
-			?? CheckControlProperty(call, getterName, getter, sourceName, path)
+		if (CheckDefaultProperty(call, getterName, getter) is BindingProblem defaultPropertyProblem)
+		{
+			// With the default property unknown, only what concerns the source is certain.
+			return call.Registrations.MayRegisterElsewhere ? CheckSourceProperty(call, getterName, getter, path) : defaultPropertyProblem;
+		}
+
+		return CheckControlProperty(call, getterName, getter, sourceName, path)
 			?? CheckSourceProperty(call, getterName, getter, path)
-			?? CheckNumberProperty(call, getterName, getter, sourceName);
+			?? CheckSourceType(call, getterName, getter, sourceName);
 	}
 
 	static ParameterSyntax? GetParameter(LambdaExpressionSyntax lambda) => lambda switch
@@ -212,10 +217,10 @@ static class TwoWayBindingRules
 		_ => expression
 	};
 
-	static BindingProblem? CheckDefaultProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
+	/// <summary>Whether the call finds no default property that takes its value, and so throws.</summary>
+	public static BindingProblem? CheckDefaultProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter)
 	{
-		if (call.Method.Name is not "BindTwoWay" and not "Bind"
-			|| call.Method.Parameters.Any(static parameter => parameter.Name is "targetProperty")
+		if (call.Method.Parameters.Any(static parameter => parameter.Name is "targetProperty")
 			|| call.GetBindableType() is not INamedTypeSymbol bindableType)
 		{
 			return null;
@@ -224,9 +229,9 @@ static class TwoWayBindingRules
 		if (call.GetTargetProperty() is ControlProperty property)
 		{
 			if (FindCommandType(property) is not ITypeSymbol commandType
-				|| call.GetSourceType(getterName) is not ITypeSymbol sourceType
-				|| call.SemanticModel.Compilation.HasImplicitConversion(sourceType, commandType)
-				|| call.SemanticModel.Compilation.HasImplicitConversion(commandType, sourceType))
+				|| GetBoundType(call, getterName) is not ITypeSymbol boundType
+				|| call.SemanticModel.Compilation.HasImplicitConversion(boundType, commandType)
+				|| call.SemanticModel.Compilation.HasImplicitConversion(commandType, boundType))
 			{
 				return null;
 			}
@@ -239,12 +244,38 @@ static class TwoWayBindingRules
 				_ => Resources.NameProperty
 			};
 
-			return new(BindingRule.CommandDefaultProperty, getterName, getter, bindableType.Name, property.Name, sourceName, suggestion);
+			return new(BindingRule.CommandDefaultProperty, getterName, getter, bindableType.Name, property.Name, DescribeGetter(call, getterName), suggestion, call.Method.Name);
 		}
 
 		return HasNoDefaultProperty(call, bindableType)
-			? new(BindingRule.NoDefaultProperty, getterName, getter, bindableType.Name)
+			? new(BindingRule.NoDefaultProperty, getterName, getter, bindableType.Name, call.Method.Name)
 			: null;
+	}
+
+	// Mirrors TypedBindingExtensions.Bind, which looks for the property that takes what convert returns.
+	static ITypeSymbol? GetBoundType(in TypedBindingArguments call, string getterName)
+	{
+		if (!call.HasArgument("convert"))
+		{
+			return call.GetSourceType(getterName);
+		}
+
+		var convertedTypeIndex = call.Method.OriginalDefinition.TypeParameters.Select(static parameter => parameter.Name).ToList().IndexOf("TDest");
+
+		return convertedTypeIndex < 0 ? null : call.Method.TypeArguments[convertedTypeIndex];
+	}
+
+	static string DescribeGetter(in TypedBindingArguments call, string getterName)
+	{
+		var getter = call.FindArgument(getterName)?.Expression as LambdaExpressionSyntax;
+		var path = getter is null ? null : GetterPath.Create(getter, call.SemanticModel, call.CancellationToken);
+
+		return path switch
+		{
+			{ IsItemItself: true } => Resources.ReachedItem,
+			_ when path?.GetMemberDisplayName() is string memberName => TypedBindingWriteBack.Format(Resources.ReachedMember, memberName),
+			_ => Resources.ReachedUnnamed
+		};
 	}
 
 	static ITypeSymbol? FindCommandType(ControlProperty property)
@@ -350,14 +381,20 @@ static class TwoWayBindingRules
 		return false;
 	}
 
-	/// <summary>Whether the control gives back a number that can't become the source's type, without converters that would translate it.</summary>
-	public static bool IsNumberMismatch(in TypedBindingArguments call, string getterName)
+	/// <summary>Whether the control gives back a value that can't become the source's type, without converters that would translate it.</summary>
+	public static bool IsSourceTypeMismatch(in TypedBindingArguments call, string getterName)
 	{
 		if ((call.HasArgument("convert") && call.HasArgument("convertBack"))
 			|| call.HasArgument("converter")
-			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol valueType } property
-			|| !IsNumber(valueType)
+			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
 			|| call.GetSourceType(getterName) is not ITypeSymbol sourceType)
+		{
+			return false;
+		}
+
+		var valueType = UnwrapNullable(propertyType);
+		var isDateOrTime = IsDate(valueType) || IsTime(valueType);
+		if (!isDateOrTime && !IsNumber(propertyType))
 		{
 			return false;
 		}
@@ -368,14 +405,32 @@ static class TwoWayBindingRules
 			return true;
 		}
 
+		if (sourceType.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface))
+		{
+			return false;
+		}
+
+		var compilation = call.SemanticModel.Compilation;
+		if (isDateOrTime)
+		{
+			// C# converts a DateTime to a DateTimeOffset with an operator that .NET MAUI never calls.
+			var conversion = compilation.ClassifyCommonConversion(valueType, sourceType);
+
+			return sourceType.SpecialType is not SpecialType.System_String
+				&& !(conversion is { IsImplicit: true, IsUserDefined: false });
+		}
+
 		// A string can hold a number, but never the position of an item that the developer had in mind.
 		return sourceType.SpecialType is SpecialType.System_String or SpecialType.System_Object
 			? MauiDefaultBindingModes.IndexFields.Contains(property.Key)
-			: sourceType is { SpecialType: SpecialType.None, TypeKind: TypeKind.Class or TypeKind.Struct or TypeKind.Interface }
-				&& !call.SemanticModel.Compilation.HasImplicitConversion(sourceType, valueType);
+			: sourceType.SpecialType is SpecialType.None && !compilation.HasImplicitConversion(sourceType, propertyType);
 
 		static bool IsNumber(ITypeSymbol type) => type.SpecialType is SpecialType.System_Int32 or SpecialType.System_Double or SpecialType.System_Single;
 	}
+
+	static bool IsDate(ITypeSymbol type) => type.SpecialType is SpecialType.System_DateTime;
+
+	static bool IsTime(ITypeSymbol type) => type is { Name: "TimeSpan", ContainingNamespace.Name: "System" };
 
 	static ITypeSymbol UnwrapNullable(ITypeSymbol type)
 		=> type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol underlyingType] }
@@ -388,13 +443,15 @@ static class TwoWayBindingRules
 	public static bool IsEnumSource(in TypedBindingArguments call, string getterName)
 		=> call.GetSourceType(getterName) is ITypeSymbol sourceType && UnwrapNullable(sourceType).TypeKind is TypeKind.Enum;
 
-	static BindingProblem? CheckNumberProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
+	static BindingProblem? CheckSourceType(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
 	{
-		if (!IsNumberMismatch(call, getterName) || call.GetTargetProperty() is not ControlProperty property)
+		if (!IsSourceTypeMismatch(call, getterName) || call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property)
 		{
 			return null;
 		}
 
+		var valueType = UnwrapNullable(propertyType);
+		var valueKind = IsDate(valueType) ? Resources.ValueIsDate : IsTime(valueType) ? Resources.ValueIsTime : Resources.ValueIsNumber;
 		var isEnum = IsEnumSource(call, getterName);
 		// The items of a picker are rarely the view model's enum, so its number is what to convert.
 		var meansSelectedItem = IsPickerIndex(property) && !isEnum;
@@ -402,15 +459,24 @@ static class TwoWayBindingRules
 		{
 			(true, true) => Resources.PickerSourceAdvice,
 			(true, false) => Resources.PickerDefaultSourceAdvice,
-			(false, true) => Resources.NumberSourceAdvice,
-			(false, false) => Resources.NumberDefaultSourceAdvice
+			(false, true) => Resources.ConvertersAdvice,
+			(false, false) => Resources.DefaultPropertyConvertersAdvice
 		};
 
-		return new(BindingRule.NumberControlProperty, getterName, getter, sourceName, property.DisplayName, advice)
+		// An enum still shows as its number, a DateOnly as its date and a TimeOnly as its time.
+		var canShowValue = call.GetSourceType(getterName) is ITypeSymbol sourceType
+			&& UnwrapNullable(sourceType) is var shownType
+			&& ((isEnum && !IsDate(valueType) && !IsTime(valueType))
+				|| (IsDate(valueType) && IsSystemType(shownType, "DateOnly"))
+				|| (IsTime(valueType) && IsSystemType(shownType, "TimeOnly")));
+
+		return new(BindingRule.ControlValueType, getterName, getter, sourceName, property.DisplayName, valueKind, advice)
 		{
-			// An enum still shows as its number, so reading it works.
-			Fixes = (meansSelectedItem ? BindingFixes.UseSelectedItem : BindingFixes.None) | (isEnum ? BindingFixes.UseBindToOnlyRead : BindingFixes.None)
+			Fixes = (meansSelectedItem ? BindingFixes.UseSelectedItem : BindingFixes.None) | (canShowValue ? BindingFixes.UseBindToOnlyRead : BindingFixes.None)
 		};
+
+		static bool IsSystemType(ITypeSymbol type, string name)
+			=> string.Equals(type.Name, name, StringComparison.Ordinal) && type.ContainingNamespace?.Name is "System";
 	}
 
 	static BindingProblem? CheckSourceProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, GetterPath path)

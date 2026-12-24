@@ -20,7 +20,7 @@ enum BindingRule
 	ReadOnlyControlProperty,
 	OneWayToSourceByDefaultWithoutSetter,
 	UnchangeableDefaultProperty,
-	NumberControlProperty
+	ControlValueType
 }
 
 [Flags]
@@ -86,7 +86,8 @@ static class TypedBindingWriteBack
 				Add(found, TwoWayBindingRules.Check(call, "sourceProperty"));
 				break;
 			case "Bind":
-				Add(found, CheckItemItselfWithSetter(call, "getter", "setter", "mode", isGestureCommand: false) ?? CheckBind(call));
+				// Bind looks for the default property before anything else can throw.
+				Add(found, CheckDefaultProperty(call) ?? CheckItemItselfWithSetter(call, "getter", "setter", "mode", isGestureCommand: false) ?? CheckBind(call));
 				break;
 			default:
 				var commandModeName = method.Parameters.Any(static parameter => parameter.Name is "commandBindingMode") ? "commandBindingMode" : "mode";
@@ -105,6 +106,11 @@ static class TypedBindingWriteBack
 			}
 		}
 	}
+
+	static BindingProblem? CheckDefaultProperty(in TypedBindingArguments call)
+		=> !call.Registrations.MayRegisterElsewhere && call.FindArgument("getter") is ArgumentSyntax getter
+			? TwoWayBindingRules.CheckDefaultProperty(call, "getter", getter)
+			: null;
 
 	static BindingProblem? CheckItemItselfWithSetter(in TypedBindingArguments call, string getterName, string setterName, string modeName, bool isGestureCommand)
 	{
@@ -169,10 +175,10 @@ static class TypedBindingWriteBack
 		}
 
 		// A setter alone can't write a number into an enum or an object either.
-		var isNumberMismatch = path is not null && TwoWayBindingRules.IsNumberMismatch(call, "getter");
+		var isSourceTypeMismatch = path is not null && TwoWayBindingRules.IsSourceTypeMismatch(call, "getter");
 		var isMissingConvertBack = call.HasArgument("convert") && !call.HasArgument("convertBack");
 		var passSetterLambda = path is { StartsAtItem: true } && call.GetSourceType("getter") is ITypeSymbol sourceType
-			&& !isMissingConvertBack && !isNumberMismatch
+			&& !isMissingConvertBack && !isSourceTypeMismatch
 			? path.CreateSetterLambda(call.Invocation, sourceType)
 			: null;
 		var passSetter = passSetterLambda is null ? BindingFixes.None : BindingFixes.PassSetter;
@@ -207,7 +213,7 @@ static class TypedBindingWriteBack
 			(false, false, _) => isMissingConvertBack ? Resources.PassSetterAndConvertBackAdvice : Resources.PassSetterAdvice,
 			(false, true, true) => Resources.UseBindTwoWayAdvice,
 			_ when isMissingConvertBack => Resources.PassSetterAndConvertBackOrOneWayAdvice,
-			_ when isNumberMismatch => target is not null && TwoWayBindingRules.IsPickerIndex(target) && !TwoWayBindingRules.IsEnumSource(call, "getter")
+			_ when isSourceTypeMismatch => target is not null && TwoWayBindingRules.IsPickerIndex(target) && !TwoWayBindingRules.IsEnumSource(call, "getter")
 				? Resources.PickerNeverWritesBackAdvice
 				: Resources.PassSetterAndConvertersOrOneWayAdvice,
 			_ => Resources.PassSetterOrOneWayAdvice

@@ -196,7 +196,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0}'s default property is {1}, which BindTwoWay can't bind to '{2}', so the call throws at run time. {3}.
+        ///   Looks up a localized string similar to {0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time. {3}.
         /// </summary>
         internal static string CommandDefaultPropertyMessageFormat {
             get {
@@ -340,7 +340,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} has no default property, so this BindTwoWay call throws at run time. Name the property to bind..
+        ///   Looks up a localized string similar to {0} has no default property, so this {1} call throws at run time. Name the property to bind..
         /// </summary>
         internal static string NoDefaultPropertyMessageFormat {
             get {
@@ -349,7 +349,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A binding with a setter needs a getter that reads something the setter can write, and BindTwoWay needs a lambda that names one property or field of its parameter and a control property that the value fits. Such a call throws at run time..
+        ///   Looks up a localized string similar to A typed binding call throws at run time when a setter comes with a getter that returns the item itself, when BindTwoWay's lambda doesn't name one property or field of its parameter, or when a Bind or BindTwoWay without a targetProperty finds no default property that takes the bound value..
         /// </summary>
         internal static string NothingToWriteBackDescription {
             get {
@@ -358,7 +358,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Binding has nothing to write back to.
+        ///   Looks up a localized string similar to Typed binding call throws at run time.
         /// </summary>
         internal static string NothingToWriteBackTitle {
             get {
@@ -717,29 +717,29 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1} is a number. {2}.
+        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1} {2}. {3}.
         /// </summary>
-        internal static string NumberSourceMessageFormat {
+        internal static string SourceTypeMessageFormat {
             get {
-                return ResourceManager.GetString("NumberSourceMessageFormat", resourceCulture);
+                return ResourceManager.GetString("SourceTypeMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Pass convert and convertBack..
         /// </summary>
-        internal static string NumberSourceAdvice {
+        internal static string ConvertersAdvice {
             get {
-                return ResourceManager.GetString("NumberSourceAdvice", resourceCulture);
+                return ResourceManager.GetString("ConvertersAdvice", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Pass the control's property, convert and convertBack..
         /// </summary>
-        internal static string NumberDefaultSourceAdvice {
+        internal static string DefaultPropertyConvertersAdvice {
             get {
-                return ResourceManager.GetString("NumberDefaultSourceAdvice", resourceCulture);
+                return ResourceManager.GetString("DefaultPropertyConvertersAdvice", resourceCulture);
             }
         }
         
@@ -839,6 +839,33 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string NameSelectedItemAdvice {
             get {
                 return ResourceManager.GetString("NameSelectedItemAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a number.
+        /// </summary>
+        internal static string ValueIsNumber {
+            get {
+                return ResourceManager.GetString("ValueIsNumber", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a date.
+        /// </summary>
+        internal static string ValueIsDate {
+            get {
+                return ResourceManager.GetString("ValueIsDate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a time.
+        /// </summary>
+        internal static string ValueIsTime {
+            get {
+                return ResourceManager.GetString("ValueIsTime", resourceCulture);
             }
         }
         

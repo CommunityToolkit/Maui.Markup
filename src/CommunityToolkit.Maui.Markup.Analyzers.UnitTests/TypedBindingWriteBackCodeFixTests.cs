@@ -1154,6 +1154,53 @@ public class TypedBindingWriteBackCodeFixTests
 		await VerifyCodeFixAsync(code, ItemItself(), Create("new Label().Bind(Label.TextProperty, static (string text) => text, setter: null);"));
 	}
 
+	[TestCase("DatePicker", "DatePicker.DateProperty", "Birthday", "DatePicker.Date is a date")]
+	[TestCase("TimePicker", "TimePicker.TimeProperty", "Alarm", "TimePicker.Time is a time")]
+	public async Task CodeFix_DateOnlyOrTimeOnly_CanOnlyBeRead(string control, string property, string member, string reason)
+	{
+		// Arrange
+		var code = Create($$"""new {{control}}().BindTwoWay({{property}}, {|#0:static (WritableViewModel vm) => vm.{{member}}|});""");
+		var fixedCode = Create($$"""new {{control}}().Bind({{property}}, static (WritableViewModel vm) => vm.{{member}}, mode: BindingMode.OneWay);""");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(code, UnwritableSource().WithMessage($"BindTwoWay can't write to '{member}': {reason}. Pass convert and convertBack."), fixedCode, useBindToOnlyRead);
+	}
+
+	[TestCase("new DatePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Stamp|});")]
+	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Due|});")]
+	public async Task CodeFix_ValueThatTheControlCannotShow_OffersNothing(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(code, UnwritableSource());
+	}
+
+	[TestCase(useBindTwoWay)]
+	[TestCase(passSetter)]
+	public async Task CodeFix_BindOfADateOnly_DoesNotOfferToWriteBack(string equivalenceKey)
+	{
+		// Arrange
+		var code = Create("new DatePicker().Bind(DatePicker.DateProperty, {|#0:static (WritableViewModel vm) => vm.Birthday|});");
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(code, equivalenceKey, WriteBack());
+	}
+
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|});")]
+	[TestCase("new Grid().Bind({|#0:static (WritableViewModel vm) => vm.Name|});")]
+	[TestCase("new Button().Bind({|#0:static (string text) => text|}, setter: static (string text, string? value) => { });")]
+	[TestCase("new SearchBar().BindTwoWay({|#0:static (string text) => text|});")]
+	public async Task CodeFix_DefaultPropertyThatStillThrows_OffersNothing(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(code, NothingToWriteBack());
+	}
+
 	static DiagnosticResult ItemItself() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Error).WithLocation(0);
 
 	static DiagnosticResult NothingToWriteBack() => ItemItself();

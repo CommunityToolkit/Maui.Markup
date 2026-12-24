@@ -33,7 +33,7 @@ public sealed class TypedBindingWriteBackAnalyzer : DiagnosticAnalyzer
 
 	static readonly DiagnosticDescriptor oneWayToSourceByDefaultWithoutSetterRule = CreateRule(NeverWritesBackDiagnosticId, nameof(Resources.NeverWritesBackTitle), nameof(Resources.OneWayToSourceByDefaultMessageFormat), nameof(Resources.NeverWritesBackDescription), DiagnosticSeverity.Warning);
 	static readonly DiagnosticDescriptor unchangeableDefaultPropertyRule = CreateRule(ControlCannotBindTwoWayDiagnosticId, nameof(Resources.ControlCannotBindTwoWayTitle), nameof(Resources.UnchangeableDefaultPropertyMessageFormat), nameof(Resources.ControlCannotBindTwoWayDescription), DiagnosticSeverity.Warning);
-	static readonly DiagnosticDescriptor numberControlPropertyRule = CreateRule(UnwritableSourceDiagnosticId, nameof(Resources.UnwritableSourceTitle), nameof(Resources.NumberSourceMessageFormat), nameof(Resources.UnwritableSourceDescription), DiagnosticSeverity.Warning);
+	static readonly DiagnosticDescriptor controlValueTypeRule = CreateRule(UnwritableSourceDiagnosticId, nameof(Resources.UnwritableSourceTitle), nameof(Resources.SourceTypeMessageFormat), nameof(Resources.UnwritableSourceDescription), DiagnosticSeverity.Warning);
 
 	static readonly ImmutableDictionary<BindingRule, DiagnosticDescriptor> rules = new Dictionary<BindingRule, DiagnosticDescriptor>
 	{
@@ -50,7 +50,7 @@ public sealed class TypedBindingWriteBackAnalyzer : DiagnosticAnalyzer
 		{ BindingRule.ReadOnlyControlProperty, readOnlyControlPropertyRule },
 		{ BindingRule.OneWayToSourceByDefaultWithoutSetter, oneWayToSourceByDefaultWithoutSetterRule },
 		{ BindingRule.UnchangeableDefaultProperty, unchangeableDefaultPropertyRule },
-		{ BindingRule.NumberControlProperty, numberControlPropertyRule }
+		{ BindingRule.ControlValueType, controlValueTypeRule }
 	}.ToImmutableDictionary();
 
 	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [.. rules.Values];
