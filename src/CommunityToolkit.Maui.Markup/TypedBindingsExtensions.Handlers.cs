@@ -1,5 +1,7 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls.Internals;
@@ -12,6 +14,8 @@ namespace CommunityToolkit.Maui.Markup;
 public static partial class TypedBindingExtensions
 {
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
+	// Once per process, so that a DataTemplate doesn't repeat the warning for every item.
+	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
@@ -90,6 +94,18 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
@@ -119,6 +135,23 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="convert">Converts the value from <c>getter</c> to the value to show</param>
+	/// <param name="convertBack">Converts the shown value back to the value to write</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
+	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
@@ -154,6 +187,25 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TParam">The type of <c>converterParameter</c></typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="convert">Converts the value from <c>getter</c> to the value to show</param>
+	/// <param name="convertBack">Converts the shown value back to the value to write</param>
+	/// <param name="converterParameter">Passed to the conversion</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
+	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
@@ -190,6 +242,24 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TParam">The type of <c>converterParameter</c></typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="converter">Converts the value in both directions</param>
+	/// <param name="converterParameter">Passed to the conversion</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
+	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
@@ -406,6 +476,38 @@ public static partial class TypedBindingExtensions
 		{
 			bindable.BindingContextChanged -= checkBindingContextType;
 		}
+	}
+
+	// Only at run time is the default mode of another library's or the app's own property known. For .NET MAUI's properties the build warns (MCTM010).
+	static void TraceWhenEditsAreLost<TBindingContext, TSource>(
+		BindableObject bindable,
+		BindableProperty targetProperty,
+		Expression<Func<TBindingContext, TSource>> getter,
+		(Func<TBindingContext, object?>, string)[]? handlers,
+		Action<TBindingContext, TSource?>? setter,
+		BindingMode mode)
+	{
+		// Without handlers the getter reads nothing of the binding context that an edit could be written to.
+		if (setter is not null
+			|| handlers is null
+			|| mode is not BindingMode.Default
+			|| targetProperty.DefaultBindingMode is not (BindingMode.TwoWay or BindingMode.OneWayToSource)
+			|| IsDeclaredByMaui(targetProperty))
+		{
+			return;
+		}
+
+		var sourceMember = ExpressionPathHelpers.GetGetterMember(getter).Member;
+		if (tracedBindings.TryAdd((targetProperty, sourceMember.DeclaringType, sourceMember.Name), true))
+		{
+			Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} writes back to its source by default, but its Bind has no setter, so a change in the control never reaches '{sourceMember.Name}'. Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay.");
+		}
+	}
+
+	static bool IsDeclaredByMaui(BindableProperty property)
+	{
+		var assemblyName = property.DeclaringType.Assembly.GetName().Name;
+		return assemblyName is "Microsoft.Maui" || assemblyName?.StartsWith("Microsoft.Maui.", StringComparison.Ordinal) is true;
 	}
 
 	static bool CanWriteBack<TBindingContext, TSource>(Action<TBindingContext, TSource?>? setter, BindingMode resolvedMode, IValueConverter? converter)
@@ -719,10 +821,19 @@ public static partial class TypedBindingExtensions
 			var expectedTargetValue = lastTargetValue;
 
 			return Equals(expectedTargetValue, targetValue)
+				|| IsShownDecimal(expectedTargetValue, targetValue)
 				|| (targetValue is string targetText
 					&& expectedTargetValue is not null and not string
 					&& string.Equals(targetText, ConvertToTargetText(expectedTargetValue), StringComparison.Ordinal));
 		}
+
+		// As of .NET 11 a double converts to its exact decimal, so a 19.99 that a Stepper only shows would be written back as 19.989999999999998436805981328.
+		static bool IsShownDecimal(object? shownValue, object? targetValue) => (shownValue, targetValue) switch
+		{
+			(decimal shownDecimal, double targetNumber) => (double)shownDecimal == targetNumber,
+			(decimal shownDecimal, float targetNumber) => (float)shownDecimal == targetNumber,
+			_ => false
+		};
 
 		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
 		// (current culture), anything else IFormattable with the UI culture.

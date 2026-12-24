@@ -32,7 +32,7 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 					.AlignSelf(FlexAlignSelf.Stretch)
 					.Paddings(bottom: 20)
 					.Style(AppStyles.LabelStyle)
-					.Bind(Label.TextProperty, static (NewsDetailViewModel vm) => vm.ScoreDescription, mode: BindingMode.OneWay)
+					.Bind(static (NewsDetailViewModel vm) => vm.ScoreDescription, mode: BindingMode.OneWay)
 					.SemanticHint("Displays the score of the news article."));
 	}
 }

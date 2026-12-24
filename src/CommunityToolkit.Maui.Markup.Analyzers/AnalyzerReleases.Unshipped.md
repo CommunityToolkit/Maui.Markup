@@ -6,3 +6,7 @@ MCTM001 | Usage    | Error    | Typed binding's BindingContext can never be the 
 MCTM002 | Usage    | Error    | DataTemplate subclass's typed binding can never take the items it's given
 MCTM003 | Usage    | Warning  | Markup method sets a property that the control hides
 MCTM007 | Usage    | Info     | Object initializer sets properties that have a Markup method
+MCTM008 | Usage    | Error    | Typed binding has nothing to write back to, so the call throws
+MCTM010 | Usage    | Warning  | Bind never writes back
+MCTM012 | Usage    | Warning  | BindTwoWay can't write to the source's property
+MCTM013 | Usage    | Warning  | The control's property can't be bound two-way

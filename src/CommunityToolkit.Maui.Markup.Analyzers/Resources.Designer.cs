@@ -61,6 +61,51 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Name the property, and calculate in convert and convertBack..
+        /// </summary>
+        internal static string AdviceCalculates {
+            get {
+                return ResourceManager.GetString("AdviceCalculates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, and give convert and convertBack its own type, {0}..
+        /// </summary>
+        internal static string AdviceConverts {
+            get {
+                return ResourceManager.GetString("AdviceConverts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give the view model a property for it, or pass that object as source..
+        /// </summary>
+        internal static string AdviceIndexer {
+            get {
+                return ResourceManager.GetString("AdviceIndexer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind to only read it..
+        /// </summary>
+        internal static string AdviceItemItself {
+            get {
+                return ResourceManager.GetString("AdviceItemItself", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass that object as source, or use Bind to only read it..
+        /// </summary>
+        internal static string AdviceOutside {
+            get {
+                return ResourceManager.GetString("AdviceOutside", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to set by the {0} constructor.
         /// </summary>
         internal static string BindingContextOriginBaseConstructor {
@@ -115,6 +160,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
+        /// </summary>
+        internal static string BindingContextOriginTemplateSubclassItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant..
         /// </summary>
         internal static string BindingContextTypeDescription {
@@ -142,11 +196,380 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
+        ///   Looks up a localized string similar to {0}'s default property is {1}, which BindTwoWay can't bind to '{2}', so the call throws at run time. {3}.
         /// </summary>
-        internal static string BindingContextOriginTemplateSubclassItem {
+        internal static string CommandDefaultPropertyMessageFormat {
             get {
-                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
+                return ResourceManager.GetString("CommandDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A two-way binding writes back what the user changes. A property that the user can't change never sends anything back, and a read-only property can't show the source's value..
+        /// </summary>
+        internal static string ControlCannotBindTwoWayDescription {
+            get {
+                return ResourceManager.GetString("ControlCannotBindTwoWayDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The control's property can't be bound two-way.
+        /// </summary>
+        internal static string ControlCannotBindTwoWayTitle {
+            get {
+                return ResourceManager.GetString("ControlCannotBindTwoWayTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the property directly.
+        /// </summary>
+        internal static string HiddenPropertyAdviceAssign {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceAssign", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use .Set({0}.{1}, value).
+        /// </summary>
+        internal static string HiddenPropertyAdviceSet {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceSet", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value..
+        /// </summary>
+        internal static string HiddenPropertyDescription {
+            get {
+                return ResourceManager.GetString("HiddenPropertyDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}..
+        /// </summary>
+        internal static string HiddenPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("HiddenPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup method sets a property that the control hides.
+        /// </summary>
+        internal static string HiddenPropertyTitle {
+            get {
+                return ResourceManager.GetString("HiddenPropertyTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The {0} returns the item itself, which nothing can write back, so this call throws at run time. Remove the {1}..
+        /// </summary>
+        internal static string ItemItselfSetterMessageFormat {
+            get {
+                return ResourceManager.GetString("ItemItselfSetterMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This {0} has a convert but no convertBack, so its setter never runs. Pass a convertBack, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string MissingConvertBackMessageFormat {
+            get {
+                return ResourceManager.GetString("MissingConvertBackMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind..
+        /// </summary>
+        internal static string NameProperty {
+            get {
+                return ResourceManager.GetString("NameProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, such as RefreshView.IsRefreshingProperty..
+        /// </summary>
+        internal static string NameRefreshViewProperty {
+            get {
+                return ResourceManager.GetString("NameRefreshViewProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, such as SearchBar.TextProperty..
+        /// </summary>
+        internal static string NameSearchBarProperty {
+            get {
+                return ResourceManager.GetString("NameSearchBarProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, such as SearchHandler.QueryProperty..
+        /// </summary>
+        internal static string NameSearchHandlerProperty {
+            get {
+                return ResourceManager.GetString("NameSearchHandlerProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Bind writes back to its source only through the setter that you pass. Without one, what the user enters never reaches the source. BindTwoWay reads and writes the property that its lambda names..
+        /// </summary>
+        internal static string NeverWritesBackDescription {
+            get {
+                return ResourceManager.GetString("NeverWritesBackDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Bind never writes back.
+        /// </summary>
+        internal static string NeverWritesBackTitle {
+            get {
+                return ResourceManager.GetString("NeverWritesBackTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} has no default property, so this BindTwoWay call throws at run time. Name the property to bind..
+        /// </summary>
+        internal static string NoDefaultPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("NoDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A binding with a setter needs a getter that reads something the setter can write, and BindTwoWay needs a lambda that names one property or field of its parameter and a control property that the value fits. Such a call throws at run time..
+        /// </summary>
+        internal static string NothingToWriteBackDescription {
+            get {
+                return ResourceManager.GetString("NothingToWriteBackDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Binding has nothing to write back to.
+        /// </summary>
+        internal static string NothingToWriteBackTitle {
+            get {
+                return ResourceManager.GetString("NothingToWriteBackTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer..
+        /// </summary>
+        internal static string ObjectInitializerDescription {
+            get {
+                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set '{1}' of '{0}' with Markup methods.
+        /// </summary>
+        internal static string ObjectInitializerLastPropertiesMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerTitle {
+            get {
+                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This {0} asks for BindingMode.OneWayToSource, but has no setter, so it does nothing. {1}.
+        /// </summary>
+        internal static string OneWayToSourceMessageFormat {
+            get {
+                return ResourceManager.GetString("OneWayToSourceMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter..
+        /// </summary>
+        internal static string PassSetterAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSetterOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a source object with a property, and a setter..
+        /// </summary>
+        internal static string PassSourceAndSetterAdvice {
+            get {
+                return ResourceManager.GetString("PassSourceAndSetterAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a source object with a property, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSourceOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSourceOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the item.
+        /// </summary>
+        internal static string ReachedItem {
+            get {
+                return ResourceManager.GetString("ReachedItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}'.
+        /// </summary>
+        internal static string ReachedMember {
+            get {
+                return ResourceManager.GetString("ReachedMember", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to what the getter reads.
+        /// </summary>
+        internal static string ReachedUnnamed {
+            get {
+                return ResourceManager.GetString("ReachedUnnamed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is read-only, so BindTwoWay never shows '{1}' and overwrites it with the control's value. Use Bind with a setter, which only writes to '{1}'..
+        /// </summary>
+        internal static string ReadOnlyControlMessageFormat {
+            get {
+                return ResourceManager.GetString("ReadOnlyControlMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to calculates a value.
+        /// </summary>
+        internal static string ReasonCalculates {
+            get {
+                return ResourceManager.GetString("ReasonCalculates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to converts '{0}' to {1}.
+        /// </summary>
+        internal static string ReasonConverts {
+            get {
+                return ResourceManager.GetString("ReasonConverts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to reads through an indexer.
+        /// </summary>
+        internal static string ReasonIndexer {
+            get {
+                return ResourceManager.GetString("ReasonIndexer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to its setter is init-only.
+        /// </summary>
+        internal static string ReasonInitOnlySetter {
+            get {
+                return ResourceManager.GetString("ReasonInitOnlySetter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to returns the item itself.
+        /// </summary>
+        internal static string ReasonItemItself {
+            get {
+                return ResourceManager.GetString("ReasonItemItself", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to it has no setter.
+        /// </summary>
+        internal static string ReasonNoSetter {
+            get {
+                return ResourceManager.GetString("ReasonNoSetter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to reads an object from outside the lambda.
+        /// </summary>
+        internal static string ReasonOutside {
+            get {
+                return ResourceManager.GetString("ReasonOutside", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the field is readonly.
+        /// </summary>
+        internal static string ReasonReadOnlyField {
+            get {
+                return ResourceManager.GetString("ReasonReadOnlyField", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to its setter is {0}.
+        /// </summary>
+        internal static string ReasonRestrictedSetter {
+            get {
+                return ResourceManager.GetString("ReasonRestrictedSetter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the build sees no setter that this code can use.
+        /// </summary>
+        internal static string ReasonUnseenSetter {
+            get {
+                return ResourceManager.GetString("ReasonUnseenSetter", resourceCulture);
             }
         }
         
@@ -178,84 +601,219 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the property directly
+        ///   Looks up a localized string similar to {0} is two-way by default, but this {1} has no setter, so a change in the control never reaches {2}. {3}.
         /// </summary>
-        internal static string HiddenPropertyAdviceAssign {
+        internal static string TwoWayByDefaultMessageFormat {
             get {
-                return ResourceManager.GetString("HiddenPropertyAdviceAssign", resourceCulture);
+                return ResourceManager.GetString("TwoWayByDefaultMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use .Set({0}.{1}, value)
+        ///   Looks up a localized string similar to This {0} asks for BindingMode.TwoWay, but has no setter, so a change in the control never reaches {1}. {2}.
         /// </summary>
-        internal static string HiddenPropertyAdviceSet {
+        internal static string TwoWayModeMessageFormat {
             get {
-                return ResourceManager.GetString("HiddenPropertyAdviceSet", resourceCulture);
+                return ResourceManager.GetString("TwoWayModeMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value.
+        ///   Looks up a localized string similar to BindTwoWay needs a lambda that names one property or field, such as vm =&gt; vm.Name, but this one {0}, so the call throws at run time. {1}.
         /// </summary>
-        internal static string HiddenPropertyDescription {
+        internal static string UnnamedSourcePropertyMessageFormat {
             get {
-                return ResourceManager.GetString("HiddenPropertyDescription", resourceCulture);
+                return ResourceManager.GetString("UnnamedSourcePropertyMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}.
+        ///   Looks up a localized string similar to BindTwoWay writes the property that its lambda names. When it can't, the control only shows the value, and what the user enters is lost..
         /// </summary>
-        internal static string HiddenPropertyMessageFormat {
+        internal static string UnwritableSourceDescription {
             get {
-                return ResourceManager.GetString("HiddenPropertyMessageFormat", resourceCulture);
+                return ResourceManager.GetString("UnwritableSourceDescription", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup method sets a property that the control hides
+        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1}. Give it a setter that this code can use, or use Bind to only read it..
         /// </summary>
-        internal static string HiddenPropertyTitle {
+        internal static string UnwritableSourceMessageFormat {
             get {
-                return ResourceManager.GetString("HiddenPropertyTitle", resourceCulture);
+                return ResourceManager.GetString("UnwritableSourceMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
+        ///   Looks up a localized string similar to BindTwoWay can't write to the source's property.
         /// </summary>
-        internal static string ObjectInitializerTitle {
+        internal static string UnwritableSourceTitle {
             get {
-                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
+                return ResourceManager.GetString("UnwritableSourceTitle", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
+        ///   Looks up a localized string similar to Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay..
         /// </summary>
-        internal static string ObjectInitializerMessageFormat {
+        internal static string UseBindTwoWayAdvice {
             get {
-                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+                return ResourceManager.GetString("UseBindTwoWayAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set '{1}' of '{0}' with Markup methods.
+        ///   Looks up a localized string similar to The user can't change {0}, so BindTwoWay has nothing to write back to '{1}'. Use Bind. If your own code changes {0}, use Bind with a setter and mode: BindingMode.TwoWay..
         /// </summary>
-        internal static string ObjectInitializerLastPropertiesMessageFormat {
+        internal static string UserCannotChangeMessageFormat {
             get {
-                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
+                return ResourceManager.GetString("UserCannotChangeMessageFormat", resourceCulture);
+            }
+        }
+        /// <summary>
+        ///   Looks up a localized string similar to Give it a setter that this code can use, or use Bind to only read it..
+        /// </summary>
+        internal static string UnwritableSourceAdvice {
+            get {
+                return ResourceManager.GetString("UnwritableSourceAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
+        ///   Looks up a localized string similar to Use Bind with a setter, or make the setter public or internal..
         /// </summary>
-        internal static string ObjectInitializerDescription {
+        internal static string UseBindWithSetterAdvice {
             get {
-                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+                return ResourceManager.GetString("UseBindWithSetterAdvice", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, such as {0}..
+        /// </summary>
+        internal static string AdviceRemoveConversion {
+            get {
+                return ResourceManager.GetString("AdviceRemoveConversion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, pass the control's property, and give convert and convertBack its own type, {0}..
+        /// </summary>
+        internal static string AdviceConvertsDefaultProperty {
+            get {
+                return ResourceManager.GetString("AdviceConvertsDefaultProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, pass the control's property, and calculate in convert and convertBack..
+        /// </summary>
+        internal static string AdviceCalculatesDefaultProperty {
+            get {
+                return ResourceManager.GetString("AdviceCalculatesDefaultProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1} is a number. {2}.
+        /// </summary>
+        internal static string NumberSourceMessageFormat {
+            get {
+                return ResourceManager.GetString("NumberSourceMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass convert and convertBack..
+        /// </summary>
+        internal static string NumberSourceAdvice {
+            get {
+                return ResourceManager.GetString("NumberSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty..
+        /// </summary>
+        internal static string PickerSourceAdvice {
+            get {
+                return ResourceManager.GetString("PickerSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name another property, such as Picker.SelectedItemProperty, or pass the control's property with convert and convertBack..
+        /// </summary>
+        internal static string PickerDefaultSourceAdvice {
+            get {
+                return ResourceManager.GetString("PickerDefaultSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSetterAndConvertersOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertersOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter and a convertBack, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSetterAndConvertBackOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertBackOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter and a convertBack..
+        /// </summary>
+        internal static string PassSetterAndConvertBackAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertBackAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} only writes to the source by default, but this {1} has no setter, so it does nothing. {2}.
+        /// </summary>
+        internal static string OneWayToSourceByDefaultMessageFormat {
+            get {
+                return ResourceManager.GetString("OneWayToSourceByDefaultMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}'s default property is {1}, which the user can't change, so BindTwoWay has nothing to write back to '{2}'. {3}.
+        /// </summary>
+        internal static string UnchangeableDefaultPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("UnchangeableDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind, or use Bind..
+        /// </summary>
+        internal static string NamePropertyOrUseBindAdvice {
+            get {
+                return ResourceManager.GetString("NamePropertyOrUseBindAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty, or use Bind..
+        /// </summary>
+        internal static string NameSelectedItemOrUseBindAdvice {
+            get {
+                return ResourceManager.GetString("NameSelectedItemOrUseBindAdvice", resourceCulture);
+            }
+        }
+        
     }
 }

@@ -835,10 +835,10 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		getterLocation = call.GetLocation();
 
 		if (!TypedBindingCall.IsTypedBindingMethod(method, symbols)
-			|| method.Name is not "Bind"
+			|| method.Name is not "Bind" and not "BindTwoWay"
 			|| TypedBindingCall.FindArgument(call, method, "targetProperty") is not ArgumentSyntax targetArgument
 			|| !symbols.IsItemsSourceProperty(semanticModel.GetSymbolInfo(targetArgument.Expression, cancellationToken).Symbol)
-			|| TypedBindingCall.FindArgument(call, method, "getter") is not ArgumentSyntax getterArgument)
+			|| TypedBindingCall.FindArgument(call, method, method.Name is "BindTwoWay" ? "sourceProperty" : "getter") is not ArgumentSyntax getterArgument)
 		{
 			return false;
 		}

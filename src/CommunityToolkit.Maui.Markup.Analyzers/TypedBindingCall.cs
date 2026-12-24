@@ -18,7 +18,7 @@ static class TypedBindingCall
 	const int defaultBindingModeArgumentIndex = 4;
 
 	public static bool IsCandidateName(string name)
-		=> name is "Bind" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture";
+		=> name is "Bind" or "BindTwoWay" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture";
 
 	public static bool IsTypedBindingMethod(IMethodSymbol method, MarkupSymbols symbols)
 		=> method.ContainingType is INamedTypeSymbol containingType
@@ -30,7 +30,7 @@ static class TypedBindingCall
 	{
 		var uses = new List<TypedBindingContextUse>();
 
-		if (method.Name is "Bind" && IsBindingContextTarget(invocation, method, semanticModel, symbols, cancellationToken))
+		if (method.Name is "Bind" or "BindTwoWay" && IsBindingContextTarget(invocation, method, semanticModel, symbols, cancellationToken))
 		{
 			return uses;
 		}
@@ -41,7 +41,7 @@ static class TypedBindingCall
 			var typeParameterName = definitionTypeParameters[index].Name;
 			var (getterParameterName, sourceParameterName) = typeParameterName switch
 			{
-				BindingContextTypeParameter or CommandBindingContextTypeParameter => ("getter", "source"),
+				BindingContextTypeParameter or CommandBindingContextTypeParameter => (method.Name is "BindTwoWay" ? "sourceProperty" : "getter", "source"),
 				ParameterBindingContextTypeParameter => ("parameterGetter", "parameterSource"),
 				_ => (null, null)
 			};
@@ -76,6 +76,12 @@ static class TypedBindingCall
 	/// </summary>
 	static bool IsBindingCreated(InvocationExpressionSyntax invocation, IMethodSymbol method, string typeParameterName, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
+		// BindTwoWay is two-way whatever the target property's default.
+		if (method.Name is "BindTwoWay")
+		{
+			return true;
+		}
+
 		var isParameterBinding = string.Equals(typeParameterName, ParameterBindingContextTypeParameter, StringComparison.Ordinal);
 		var setterName = isParameterBinding ? "parameterSetter" : "setter";
 
@@ -113,7 +119,7 @@ static class TypedBindingCall
 
 	static bool TargetPropertyNeverDefaultsToOneWayToSource(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
-		// BindCommand and the gesture methods bind Command and CommandParameter, which never default to OneWayToSource.
+		// These calls bind a default property, or Command and CommandParameter, and none of the built-in ones defaults to OneWayToSource.
 		if (FindArgument(invocation, method, "targetProperty") is not ArgumentSyntax targetArgument)
 		{
 			return true;

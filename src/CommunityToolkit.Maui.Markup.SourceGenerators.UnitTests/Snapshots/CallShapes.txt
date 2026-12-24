@@ -363,6 +363,11 @@ label.Bind(Label.TextProperty, binding, binding, binding, binding, ((string?, st
 label.Bind(Label.TextProperty, binding, binding, binding, binding, ((string?, string?, string?, string?) values, int parameter) => values.Item1, converterParameter: 1);
 
 // TypedBindingExtensions
+label.Bind(static (ViewModel vm) => vm.Name);
+label.Bind(static (ViewModel vm) => vm.Name, mode: BindingMode.OneWay, stringFormat: "{0}", source: viewModel);
+label.Bind(getter: static (ViewModel vm) => vm.Name, setter: static (ViewModel vm, string? name) => vm.Name = name!);
+label.Bind(static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString());
+label.Bind(static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString(), convertBack: static (string? text) => int.Parse(text!), targetNullValue: "");
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name);
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString());
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count, int parameter) => count.ToString(), converterParameter: 1);
@@ -379,6 +384,9 @@ button.BindCommand(static (ViewModel vm) => vm.Command);
 button.BindCommand(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
 button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
 button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);
+label.BindTwoWay(static (ViewModel vm) => vm.Name);
+label.BindTwoWay(Label.TextProperty, static (ViewModel vm) => vm.Name, source: viewModel);
+label.BindTwoWay(Label.TextProperty, sourceProperty: static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString(), convertBack: static (string? text) => int.Parse(text!));
 label.RemoveTypedBinding(Label.TextProperty);
 
 // Gestures
