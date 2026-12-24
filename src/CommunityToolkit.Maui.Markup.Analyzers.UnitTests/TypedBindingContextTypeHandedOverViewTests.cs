@@ -176,22 +176,29 @@ public class TypedBindingContextTypeHandedOverViewTests
 		await VerifyAnalyzerAsync(CreateSource(code + appCode));
 	}
 
-	[Test]
-	public async Task Bind_HandlerInTheContentSetsTheContextOfTheDetails_ReportsNothing()
+	[TestCase(".Invoke(list => list.SelectionChanged += OnCompanySelected)", TestName = "Bind_HandlerInTheContentSetsTheContextOfTheDetails_ReportsNothing")]
+	[TestCase(".OnSelectionChanged(ShowDetails)", TestName = "Bind_OnSelectionChangedMethodInTheContentSetsTheContextOfTheDetails_ReportsNothing")]
+	[TestCase(".OnSelectionChanged(() => ShowDetails())", TestName = "Bind_OnSelectionChangedLambdaInTheContentSetsTheContextOfTheDetails_ReportsNothing")]
+	[TestCase(".OnSelectionChanged(e => details!.Set(BindableObject.BindingContextProperty, e.CurrentSelection[0]))", TestName = "Bind_OnSelectionChangedLambdaInTheContentSetsTheContextPropertyOfTheDetails_ReportsNothing")]
+	[TestCase(".OnSelectionChanged((list, _) => details!.Bind(BindableObject.BindingContextProperty, static (CollectionView list) => list.SelectedItem, source: list))", TestName = "Bind_OnSelectionChangedLambdaInTheContentBindsTheContextOfTheDetails_ReportsNothing")]
+	[TestCase(".OnSelectionChanged(showSelectedCompany)", TestName = "Bind_OnSelectionChangedDelegateInTheContentSetsTheContextOfTheDetails_ReportsNothing")]
+	public async Task Bind_HandlerInTheContentSetsTheContextOfTheDetails_ReportsNothing(string addHandler)
 	{
 		// Arrange
-		const string code =
+		var code =
 			$$"""
 			class CompaniesPage : ContentPage
 			{
 				readonly CollectionView companies;
 				readonly VerticalStackLayout details;
+				readonly Action showSelectedCompany;
 
 				public CompaniesPage(PersonViewModel viewModel)
 				{
+					showSelectedCompany = () => ShowDetails();
 					Content = new VerticalStackLayout
 					{
-						new CollectionView { ItemsSource = new[] { "Contoso" }, SelectionMode = SelectionMode.Single }.Assign(out companies).Invoke(list => list.SelectionChanged += OnCompanySelected),
+						new CollectionView { ItemsSource = new[] { "Contoso" }, SelectionMode = SelectionMode.Single }.Assign(out companies){{addHandler}},
 						new VerticalStackLayout { {{companyLabel}} }.Assign(out details)
 					};
 					companies.SelectedItem = "Contoso";

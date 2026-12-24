@@ -39,7 +39,7 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 		var call = (InvocationExpressionSyntax)context.Node;
 
 		if (call.ArgumentList.Arguments.LastOrDefault() is ArgumentSyntax handler
-			&& GetMethodName(call)?.StartsWith(MarkupSymbols.EventMethodPrefix, StringComparison.Ordinal) is true
+			&& MarkupSymbols.IsNamedLikeEventMethod(call)
 			&& TryGetCall(call, context.SemanticModel, symbols, context.CancellationToken, out var method, out var handledEvent)
 			&& FindAsyncHandler(handler.Expression, context.SemanticModel, context.CancellationToken) is Location location)
 		{
@@ -87,14 +87,6 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 			&& semanticModel.GetSymbolInfo(methodGroup, cancellationToken) is var symbolInfo
 				? (symbolInfo.Symbol is ISymbol symbol ? [symbol] : symbolInfo.CandidateSymbols).OfType<IMethodSymbol>()
 				: [];
-
-	static string? GetMethodName(InvocationExpressionSyntax call) => call.Expression switch
-	{
-		MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.ValueText,
-		MemberBindingExpressionSyntax memberBinding => memberBinding.Name.Identifier.ValueText,
-		SimpleNameSyntax name => name.Identifier.ValueText,
-		_ => null
-	};
 
 	// `e => viewModel?.SaveAsync()` is a `ValueTask?` when SaveAsync returns a ValueTask
 	static bool CanBeAwaited(ITypeSymbol type)

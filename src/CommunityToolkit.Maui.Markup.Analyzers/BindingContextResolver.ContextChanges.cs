@@ -120,6 +120,7 @@ sealed partial class BindingContextResolver
 				&& semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol @event
 				&& IsRaisedWhilePageIsBuilt(@event)
 				&& CouldHandlerChangeContext(assignment.Right, new ContextChangeSearch(IncludesContentChanges: false)),
+			InvocationExpressionSyntax call => AddsHandlerThatCouldChangeContext(call, IsRaisedWhilePageIsBuilt, new ContextChangeSearch(IncludesContentChanges: false)),
 			BaseObjectCreationExpressionSyntax creation => semanticModel.GetTypeInfo(creation, cancellationToken).Type is INamedTypeSymbol type
 				&& (IsBehaviorThatCouldChangeContext(type, new ContextChangeSearch(IncludesContentChanges: false))
 					|| ((symbols.DerivesFrom(type, symbols.Setter) || symbols.DerivesFrom(type, symbols.MarkupStyle)) && CouldChangeContext(creation, ContextChangeQuestion.Context))),
@@ -140,7 +141,8 @@ sealed partial class BindingContextResolver
 					&& !IsRaisedAfterPageIsBuilt(@event)
 					&& CouldHandlerChangeContext(assignment.Right, search)),
 			AnonymousFunctionExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } } lambda => !symbols.DerivesFrom(semanticModel.GetTypeInfo(creation, cancellationToken).Type, symbols.DataTemplate) && CouldChangeContext(lambda, search),
-			InvocationExpressionSyntax call => CanReachExistingView(call) && CouldCallChangeContext(call, search),
+			InvocationExpressionSyntax call => (CanReachExistingView(call) && CouldCallChangeContext(call, search))
+				|| AddsHandlerThatCouldChangeContext(call, @event => !IsRaisedAfterPageIsBuilt(@event), search),
 			BaseObjectCreationExpressionSyntax creation => GetsExistingView(creation) && CouldNewObjectChangeContext(creation, search),
 			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, pageTypes, search),
 			_ => false
@@ -236,7 +238,7 @@ sealed partial class BindingContextResolver
 
 		if (symbols.IsMarkupFluentMethod(method))
 		{
-			return !IsHarmlessMarkupCall(call, method, search);
+			return !IsHarmlessMarkupCall(call, method, search) || AddsHandlerThatCouldChangeContext(call, @event => CouldBeRaisedBeforePageIsBuilt(@event, search), search);
 		}
 
 		var target = GetObjectOfCall(call);
@@ -359,6 +361,21 @@ sealed partial class BindingContextResolver
 	bool IsRaisedAfterPageIsBuilt(IEventSymbol @event)
 		=> eventsRaisedAfterPageIsBuilt.Contains(@event.Name) && symbols.IsControlsType(@event.ContainingType);
 
+	/// <summary>Finds the event that a call such as <c>button.OnClicked(HandleClicked)</c> adds its handler to.</summary>
+	IEventSymbol? FindHandledEvent(InvocationExpressionSyntax call)
+		// Looking up every call in a long Content would be slow
+		=> MarkupSymbols.IsNamedLikeEventMethod(call)
+			&& semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
+				? symbols.FindHandledEvent(method)
+				: null;
+
+	/// <summary>Whether a call such as <c>companies.OnSelectionChanged(ShowDetails)</c> adds a handler, of an event that counts, that could change a BindingContext.</summary>
+	bool AddsHandlerThatCouldChangeContext(InvocationExpressionSyntax call, Func<IEventSymbol, bool> isRaised, ContextChangeSearch search)
+		=> call.ArgumentList.Arguments.LastOrDefault() is ArgumentSyntax handler
+			&& FindHandledEvent(call) is IEventSymbol @event
+			&& isRaised(@event)
+			&& CouldHandlerChangeContext(handler.Expression, search);
+
 	bool CouldBeRaisedBeforePageIsBuilt(IEventSymbol @event, ContextChangeSearch search)
 		=> search switch
 		{
@@ -368,7 +385,7 @@ sealed partial class BindingContextResolver
 			_ => IsRaisedWhilePageIsBuilt(@event)
 		};
 
-	/// <summary>Whether this is the lambda in <c>button.Clicked += (_, _) => ...</c>, an argument of <c>TapGesture</c>, or a command or a method that is set for a click or a tap.</summary>
+	/// <summary>Whether this is the lambda in <c>button.Clicked += (_, _) => ...</c>, an argument of <c>OnClicked</c> or <c>TapGesture</c>, or a command or a method that is set for a click or a tap.</summary>
 	bool IsHandlerThatRunsAfterPageIsBuilt(SyntaxNode node)
 		=> node switch
 		{
@@ -376,6 +393,7 @@ sealed partial class BindingContextResolver
 			// Setting IsRefreshing runs the command of a RefreshView, and setting IsChecked that of a CheckBox
 			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Command" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } assignment => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IPropertySymbol { ContainingType: INamedTypeSymbol { Name: not ("RefreshView" or "CheckBox") } owner } && symbols.IsControlsType(owner),
 			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "TapGesture" } } call } => IsMarkupFluentCall(call),
+			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => FindHandledEvent(call) is IEventSymbol @event && IsRaisedAfterPageIsBuilt(@event),
 			ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } => semanticModel.GetTypeInfo(creation, cancellationToken).Type is INamedTypeSymbol { Name: "ToolbarItem" } type && symbols.IsControlsType(type),
 			_ => false
 		};
@@ -383,7 +401,7 @@ sealed partial class BindingContextResolver
 	bool CouldHandlerChangeContext(ExpressionSyntax handler, ContextChangeSearch search)
 		=> handler is AnonymousFunctionExpressionSyntax lambda
 			? CouldChangeContext(lambda, search)
-			: semanticModel.GetSymbolInfo(handler, cancellationToken).Symbol is not IMethodSymbol method || !IsHarmlessAppMember(method, search);
+			: semanticModel.GetSymbolInfo(handler, cancellationToken).Symbol is not IMethodSymbol method || !(IsFrameworkAssembly(method.ContainingAssembly) || IsHarmlessAppMember(method, search));
 
 	/// <summary>Whether the object initializer sets an extension property that could change the context, as in <c>new Border { ViewModel = company }</c>.</summary>
 	bool CouldInitializerChangeContext(BaseObjectCreationExpressionSyntax creation)
