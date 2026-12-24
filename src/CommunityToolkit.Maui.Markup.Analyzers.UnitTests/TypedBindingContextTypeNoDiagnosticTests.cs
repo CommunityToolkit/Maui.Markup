@@ -739,12 +739,26 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(page, card);
 	}
 
-	[Test]
-	public async Task Bind_ControlWithSourceGeneratedXamlThatSetsNoBindingContext_ReportsError()
+	// The two ways in which .NET MAUI's XAML source generator writes `local:ViewModelLocator.AutoWire="True"`.
+	[TestCase("__root.SetValue(global::Sample.ViewModelLocator.AutoWireProperty, true);")]
+	[TestCase("global::Sample.ViewModelLocator.SetAutoWire(__root, true);")]
+	public async Task Bind_ControlWithSourceGeneratedXamlThatTurnsOnAViewModelLocator_ReportsNothing(string statement)
+	{
+		// Arrange
+		var page = CreatePageWithCompanyCard("new CompanyCard()" + bindingToCompany) + TypedBindingContextTypePageSetupTests.Locator;
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(page, CreateCardWithSourceGeneratedXaml(statement));
+	}
+
+	// A Debug build adds the second statement for XAML Hot Reload. Debug and Release must give the same answer.
+	[TestCase("", TestName = "Bind_ControlWithSourceGeneratedXamlThatSetsNoBindingContext_ReportsError")]
+	[TestCase("global::Microsoft.Maui.Controls.Xaml.XamlIncrementalHotReloadHandler.Track(this);", TestName = "Bind_ControlWithSourceGeneratedXamlOfADebugBuild_ReportsError")]
+	public async Task Bind_ControlWithSourceGeneratedXamlThatSetsNoBindingContext_ReportsError(string hotReloadStatement)
 	{
 		// Arrange
 		var page = CreatePageWithCompanyCard("new CompanyCard()" + bindingWithExpectedError, pageBindingContext: "{|#1:person|}");
-		var card = CreateCardWithSourceGeneratedXaml("__root.SetValue(global::Microsoft.Maui.Controls.ContentView.ContentProperty, new Label());");
+		var card = CreateCardWithSourceGeneratedXaml($"__root.SetValue(global::Microsoft.Maui.Controls.ContentView.ContentProperty, new Label()); {hotReloadStatement}");
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(page, card, CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
