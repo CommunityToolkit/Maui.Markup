@@ -36,8 +36,15 @@ public class TypedBindingWriteBackRunTimeTests
 			public string Hidden { get; set; } = "";
 		}
 
+		public class RegisteredView : View
+		{
+			public static readonly BindableProperty CaptionProperty = BindableProperty.Create("Caption", typeof(string), typeof(RegisteredView), null);
+		}
+
 		public class Model : Base, IReadName, INamed
 		{
+			public bool IsOn { get; set; }
+			public System.Windows.Input.ICommand Command { get; } = new Command(static () => { });
 			public override string Overridden => base.Overridden;
 			public new string Hidden { get; } = "";
 			public string Name { get; set; } = "";
@@ -67,6 +74,12 @@ public class TypedBindingWriteBackRunTimeTests
 			public long Big { get; set; }
 			public Kind Kind { get; set; }
 			public object? Anything { get; set; }
+			public DateOnly Birthday { get; set; }
+			public DateOnly? MaybeBirthday { get; set; }
+			public TimeOnly Alarm { get; set; }
+			public DateTimeOffset Stamp { get; set; }
+			public DateTime Due { get; set; }
+			public TimeSpan Duration { get; set; }
 			public (string Text, int Count) Pair { get; set; }
 			public static bool PrivateSetInItsOwnClass()
 			{
@@ -151,6 +164,57 @@ public class TypedBindingWriteBackRunTimeTests
 			public static bool ArrayElement() => Edit(e => e.BindTwoWay(static (Model m) => m.Array[0]), new Model(), m => m.Array[0]);
 			public static bool ArrayLength() => Edit(e => e.BindTwoWay(static (Model m) => m.Array.Length), new Model(), m => m.Array.Length);
 			public static bool Count() => Edit(e => e.BindTwoWay(static (Model m) => m.Names.Count), new Model(), m => m.Names.Count);
+
+			static bool PickDate(Func<DatePicker, DatePicker> bind, Func<Model, object?> read)
+			{
+				var model = new Model();
+				var before = read(model);
+				bind(new DatePicker { BindingContext = model }).Date = new DateTime(2020, 2, 3);
+				return !Equals(read(model), before);
+			}
+
+			static bool PickTime(Func<TimePicker, TimePicker> bind, Func<Model, object?> read)
+			{
+				var model = new Model();
+				var before = read(model);
+				bind(new TimePicker { BindingContext = model }).Time = new TimeSpan(8, 30, 0);
+				return !Equals(read(model), before);
+			}
+
+			public static bool DateToDateOnly() => PickDate(p => p.BindTwoWay(static (Model m) => m.Birthday), m => m.Birthday);
+			public static bool DateToNullableDateOnly() => PickDate(p => p.BindTwoWay(static (Model m) => m.MaybeBirthday), m => m.MaybeBirthday);
+			public static bool DateToDateTimeOffset() => PickDate(p => p.BindTwoWay(static (Model m) => m.Stamp), m => m.Stamp);
+			public static bool DateToTimeSpan() => PickDate(p => p.BindTwoWay(static (Model m) => m.Duration), m => m.Duration);
+			public static bool DateToDateTime() => PickDate(p => p.BindTwoWay(static (Model m) => m.Due), m => m.Due);
+			public static bool DateToObject() => PickDate(p => p.BindTwoWay(static (Model m) => m.Anything), m => m.Anything);
+			public static bool TimeToTimeOnly() => PickTime(p => p.BindTwoWay(static (Model m) => m.Alarm), m => m.Alarm);
+			public static bool TimeToDateTime() => PickTime(p => p.BindTwoWay(static (Model m) => m.Due), m => m.Due);
+			public static bool TimeToTimeSpan() => PickTime(p => p.BindTwoWay(static (Model m) => m.Duration), m => m.Duration);
+
+			// These calls only need to be created: they throw or they don't.
+			static bool Create(Action bind)
+			{
+				bind();
+				return true;
+			}
+
+			public static bool ButtonText() => Create(() => new Button().Bind(static (Model m) => m.Name));
+			public static bool ButtonItem() => Create(() => new Button().Bind(static (string m) => m));
+			public static bool ButtonCommandAsText() => Create(() => new Button().Bind(static (Model m) => m.Command, convert: static c => $"{c}"));
+			public static bool RefreshViewBool() => Create(() => new RefreshView().Bind(static (Model m) => m.IsOn));
+			public static bool SearchBarText() => Create(() => new SearchBar().Bind(static (Model m) => m.Name));
+			static Button BindAny<T>(System.Linq.Expressions.Expression<Func<Model, T>> getter) => new Button().Bind(getter);
+			public static bool GenericHelper() => Create(() => BindAny(static m => m.Command));
+			static Button ConvertAny<T>(Func<string, T> convert) => new Button().Bind(static (Model m) => m.Name, convert: convert);
+			public static bool GenericConvert() => Create(() => ConvertAny<System.Windows.Input.ICommand>(static _ => new Command(static () => { })));
+			public static bool GridText() => Create(() => new Grid().Bind(static (Model m) => m.Name));
+			public static bool ButtonCommand() => Create(() => new Button().Bind(static (Model m) => m.Command));
+			public static bool ButtonTextAsCommand() => Create(() => new Button().Bind(static (Model m) => m.Name, convert: static name => (System.Windows.Input.ICommand)new Command(static () => { })));
+			public static bool RegisteredControl()
+			{
+				DefaultBindableProperties.Register<RegisteredView>(RegisteredView.CaptionProperty);
+				return Create(() => new RegisteredView().Bind(static (Model m) => m.Name));
+			}
 		}
 		""";
 
@@ -165,6 +229,8 @@ public class TypedBindingWriteBackRunTimeTests
 		DispatcherProvider.SetCurrent(new MockDispatcherProvider());
 		var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
 			.Split(Path.PathSeparator)
+			// An assembly that uses Markup could register a default property, which silences MCTM008.
+			.Where(static path => !Path.GetFileName(path).StartsWith("CommunityToolkit.Maui.Markup.", StringComparison.Ordinal) || Path.GetFileName(path) is "CommunityToolkit.Maui.Markup.dll")
 			.Select(static path => MetadataReference.CreateFromFile(path));
 		var compilation = CSharpCompilation.Create(
 			assemblyName,
@@ -310,7 +376,7 @@ public class TypedBindingWriteBackRunTimeTests
 		{
 			return (method.Name, (bool)method.Invoke(null, null)!, false);
 		}
-		catch (TargetInvocationException exception) when (exception.InnerException is InvalidOperationException)
+		catch (TargetInvocationException exception) when (exception.InnerException is InvalidOperationException or ArgumentException)
 		{
 			return (method.Name, false, true);
 		}

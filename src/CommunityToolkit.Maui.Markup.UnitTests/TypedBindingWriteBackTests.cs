@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
+using Microsoft.Maui.Controls.Xaml.Diagnostics;
 using NUnit.Framework;
 using Switch = Microsoft.Maui.Controls.Switch;
 
@@ -11,6 +12,8 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 class TypedBindingWriteBackTests : BaseMarkupTestFixture
 {
+	const string mauiDiagnosticsSwitch = "Microsoft.Maui.RuntimeFeature.EnableMauiDiagnostics";
+
 	[Test]
 	public void BindTwoWay_EntryText_WritesBack()
 	{
@@ -360,10 +363,24 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var viewModel = new WriteBackViewModel();
+		var failures = new List<string>();
+		EventHandler<BindingBaseErrorEventArgs> recordFailure = (_, args) => failures.Add(string.Format(CultureInfo.InvariantCulture, args.Message, args.MessageArgs));
+		// .NET MAUI reports binding failures only when diagnostics are on.
+		AppContext.SetSwitch(mauiDiagnosticsSwitch, true);
+		BindingDiagnostics.BindingFailed += recordFailure;
 		var entry = new Entry { BindingContext = viewModel }.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.Rejecting);
 
-		// Act & Assert
-		Assert.DoesNotThrow(() => entry.Text = "rejected");
+		try
+		{
+			// Act & Assert
+			Assert.DoesNotThrow(() => entry.Text = "rejected");
+			Assert.That(failures, Has.Some.Contains("Rejected"));
+		}
+		finally
+		{
+			BindingDiagnostics.BindingFailed -= recordFailure;
+			AppContext.SetSwitch(mauiDiagnosticsSwitch, false);
+		}
 	}
 
 	[Test]
@@ -662,7 +679,7 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 		public string Rejecting
 		{
 			get => Email ?? "unchanged";
-			set => throw new ArgumentOutOfRangeException(nameof(value), value, "Rejected");
+			set => throw new ArgumentException("Rejected", nameof(value));
 		}
 
 		void SetProperty<T>(ref T backingStore, T value, [CallerMemberName] string propertyName = "")

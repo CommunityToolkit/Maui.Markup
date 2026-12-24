@@ -124,7 +124,7 @@ public class MauiDefaultBindingModesTests
 		});
 	}
 
-	// Each entry is here because the control's own value can change, so BindTwoWay has something to write.
+	// This proves only that a change in the control is written back. Whether the user or the platform changes the property is checked by hand when an entry is added.
 	[TestCaseSource(nameof(GetOneWayFieldsThatTheUserChanges))]
 	public void BindTwoWay_OneWayFieldThatTheUserChanges_WritesTheSource(string key)
 	{
