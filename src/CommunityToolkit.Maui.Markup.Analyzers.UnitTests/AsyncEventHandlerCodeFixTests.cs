@@ -68,6 +68,14 @@ public class AsyncEventHandlerCodeFixTests
 		await VerifyNoCodeFixAsync(CreatePage(call, members), Diagnostic().WithLocation(0).WithArguments(navigating));
 	}
 
+	[TestCase("hybridWebView.OnWebResourceRequested({|#0:async|} e => { if (Array.Exists(new[] { \"/api\", \"/images\" }, route => e.Uri.AbsolutePath.StartsWith(route, StringComparison.Ordinal))) { e.Handled = true; e.SetResponse(404, \"Not Found\"); } });", "hybridWebView.OnWebResourceRequested(e => { if (Array.Exists(new[] { \"/api\", \"/images\" }, route => e.Uri.AbsolutePath.StartsWith(route, StringComparison.Ordinal))) { e.Handled = true; e.SetResponse(404, \"Not Found\"); } });")]
+	[TestCase("hybridWebView.OnWebResourceRequested({|#0:async|} e => { e.Handled = true; e.SetResponse(404, \"Not Found\"); Dispatcher.Dispatch(() => Title = e.Uri.ToString()); });", "hybridWebView.OnWebResourceRequested(e => { e.Handled = true; e.SetResponse(404, \"Not Found\"); Dispatcher.Dispatch(() => Title = e.Uri.ToString()); });")]
+	public async Task Fix_NestedFunctionThatOnlyReadsTheUri_RemovesAsync(string call, string fixedCall)
+	{
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(call), Diagnostic().WithLocation(0).WithArguments("OnWebResourceRequested", "HybridWebView.WebResourceRequested", "hybridWebView", "WebResourceRequested"), CreatePage(fixedCall));
+	}
+
 	[TestCase("window.OnBackgrounding({|#0:async|} e => { await SaveAsync(); e.State[\"title\"] = Title; });")]
 	[TestCase("window.OnBackgrounding({|#0:async|} e => { var state = e.State; await SaveAsync(); state[\"title\"] = Title; });")]
 	public async Task Fix_WouldLoseTheState_IsNotOffered(string call)
