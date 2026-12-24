@@ -1201,6 +1201,69 @@ public class TypedBindingWriteBackCodeFixTests
 		await VerifyNoCodeFixAsync(code, NothingToWriteBack());
 	}
 
+	const string pageWithABinding =
+		"""
+		#nullable enable
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+
+		namespace Sample;
+
+		public class Views
+		{
+			void Create() => new Entry().BindTwoWay(Entry.TextProperty, LAMBDA);
+		}
+		""";
+
+	const string viewModelWithASetter =
+		"""
+		#nullable enable
+		namespace Sample;
+
+		public class ViewModel
+		{
+			public string? Name { get; SETTER; }
+		}
+		""";
+
+	[TestCase("private set")]
+	[TestCase("protected set")]
+	public async Task CodeFix_SetterInAnotherFile_CanBeMadeAccessible(string setter)
+	{
+		// Arrange
+		var test = new CSharpCodeFixVerifier<TypedBindingWriteBackAnalyzer, MakeSetterAccessibleCodeFixProvider>.Test();
+		test.TestState.Sources.Add(pageWithABinding.Replace("LAMBDA", "{|#0:static (ViewModel vm) => vm.Name|}", StringComparison.Ordinal));
+		test.TestState.Sources.Add(viewModelWithASetter.Replace("SETTER", setter, StringComparison.Ordinal));
+		test.FixedState.Sources.Add(pageWithABinding.Replace("LAMBDA", "static (ViewModel vm) => vm.Name", StringComparison.Ordinal));
+		test.FixedState.Sources.Add(viewModelWithASetter.Replace("SETTER", "set", StringComparison.Ordinal));
+		test.ExpectedDiagnostics.Add(new DiagnosticResult("MCTM012", DiagnosticSeverity.Warning).WithLocation(0));
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	[TestCase("private set")]
+	[TestCase("protected set")]
+	public async Task CodeFix_SetterInAnotherProject_CanBeMadeAccessible(string setter)
+	{
+		// Arrange
+		var test = new CSharpCodeFixVerifier<TypedBindingWriteBackAnalyzer, MakeSetterAccessibleCodeFixProvider>.Test();
+		test.TestState.Sources.Add(pageWithABinding.Replace("LAMBDA", "{|#0:static (ViewModel vm) => vm.Name|}", StringComparison.Ordinal));
+		var core = test.TestState.AdditionalProjects["Core"];
+		core.Sources.Add(viewModelWithASetter.Replace("SETTER", setter, StringComparison.Ordinal));
+		core.AdditionalReferences.AddRange(test.TestState.AdditionalReferences);
+		test.TestState.AdditionalProjectReferences.Add("Core");
+		test.FixedState.Sources.Add(pageWithABinding.Replace("LAMBDA", "static (ViewModel vm) => vm.Name", StringComparison.Ordinal));
+		var fixedCore = test.FixedState.AdditionalProjects["Core"];
+		fixedCore.Sources.Add(viewModelWithASetter.Replace("SETTER", "set", StringComparison.Ordinal));
+		fixedCore.AdditionalReferences.AddRange(test.TestState.AdditionalReferences);
+		test.FixedState.AdditionalProjectReferences.Add("Core");
+		test.ExpectedDiagnostics.Add(new DiagnosticResult("MCTM012", DiagnosticSeverity.Warning).WithLocation(0));
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	static DiagnosticResult ItemItself() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Error).WithLocation(0);
 
 	static DiagnosticResult NothingToWriteBack() => ItemItself();

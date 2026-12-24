@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿#pragma warning disable MCTM008 // These tests run the calls that the analyzer reports, to prove that they throw
+using System.ComponentModel;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.Shapes;
 using NUnit.Framework;

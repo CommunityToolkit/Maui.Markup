@@ -1000,6 +1000,79 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code, globalUsings);
 	}
 
+	const string libraryWithoutMarkup =
+		"""
+		using Microsoft.Maui.Controls;
+
+		namespace Library;
+
+		public class RatingView : View;
+		""";
+
+	// The library may register its control's default property by a way that this project doesn't see.
+	[Test]
+	public async Task BindTwoWay_ControlOfAReferencedAssembly_ReportsNothing()
+	{
+		// Arrange
+		var code = Create("new Library.RatingView().BindTwoWay(static (WritableViewModel vm) => vm.Count);");
+
+		// Act & Assert
+		await VerifyAnalyzerWithReferencedAssemblyAsync(code, libraryWithoutMarkup);
+	}
+
+	[Test]
+	public async Task BindTwoWay_OwnControlWithoutADefaultProperty_ReportsMCTM008()
+	{
+		// Arrange
+		var code = Create("new AppControl().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage("AppControl has no default property, so this BindTwoWay call throws at run time. Name the property to bind."));
+	}
+
+	[Test]
+	public async Task BindTwoWay_DefaultPropertyRegisteredInAnotherFile_ReportsNothing()
+	{
+		// Arrange
+		var code = Create("""
+			new AppControl().BindTwoWay(static (WritableViewModel vm) => vm.Name);
+			new AppEntry().BindTwoWay(static (WritableViewModel vm) => vm.Name);
+			""");
+		const string mauiProgram =
+			"""
+			using CommunityToolkit.Maui.Markup;
+			using Sample;
+
+			static class MauiProgram
+			{
+				static void CreateMauiApp() => DefaultBindableProperties.Register<AppControl>(AppControl.TextProperty);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, mauiProgram);
+	}
+
+	[Test]
+	public async Task Bind_HandlersOverloadWithTheItemItselfAndASetter_ReportsNothing()
+	{
+		// Arrange
+		var code = Create("new Entry().Bind(Entry.TextProperty, static (WritableViewModel vm) => vm, [(static (WritableViewModel vm) => vm, nameof(WritableViewModel.Name)), (static (WritableViewModel vm) => vm, nameof(WritableViewModel.Count))], static (WritableViewModel vm, WritableViewModel? value) => { }, convert: static (WritableViewModel? vm) => vm!.Name + vm.Count, convertBack: static (string? text) => new WritableViewModel());");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code);
+	}
+
+	[Test]
+	public async Task Bind_ConvertersOnTheDefaultProperty_DoesNotAdviseBindTwoWay()
+	{
+		// Arrange
+		var code = Create("new Entry().Bind({|#0:static (WritableViewModel vm) => vm.Count|}, convert: static (int count) => $\"{count}\", convertBack: static (string? text) => 0);");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("Entry.Text is two-way by default, but this Bind has no setter, so a change in the control never reaches 'Count'. Pass a setter, or only read with mode: BindingMode.OneWay."));
+	}
+
 	static DiagnosticResult NothingToWriteBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Error).WithLocation(0);
 
 	static DiagnosticResult NeverWritesBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NeverWritesBackDiagnosticId, DiagnosticSeverity.Warning).WithLocation(0);
