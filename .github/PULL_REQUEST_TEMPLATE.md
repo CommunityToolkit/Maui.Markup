@@ -37,6 +37,7 @@
  - [ ] Rebased on top of `main` at time of PR
  - [ ] Changes adhere to [coding standard](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md#contributing-code---best-practices)
  - [ ] Trim and NativeAOT safe: no new IL warnings, no new RequiresUnreferencedCode/RequiresDynamicCode/suppressions (see [.github/instructions/trimming-aot.instructions.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/instructions/trimming-aot.instructions.md))
+ - [ ] New or changed binding methods, if any: every getter and setter accepts logic, with tests (what applies until Proposal #560 ships: [CONTRIBUTING.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md#logic-in-every-binding))
  - [ ] PR title says what the PR does, starts with a verb, and matches the diff
  - [ ] Breaking change to the public API: `breaking change` label added and the "Breaking changes and release notes" section filled in (for a behavior change: section filled in, and a maintainer decides on the label)
  - [ ] Documentation created or updated: https://github.com/MicrosoftDocs/CommunityToolkit/pulls <!-- Replace this link to the direct link to your Pull Request in the MicrosoftDocs/CommunityToolkit repo  -->

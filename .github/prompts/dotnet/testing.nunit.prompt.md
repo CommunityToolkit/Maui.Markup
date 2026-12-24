@@ -11,6 +11,7 @@ Markup's unit tests use NUnit 5 on the Microsoft Testing Platform, in `src/Commu
 - Mark `// Arrange`, `// Act` and `// Assert`; use `// Act & Assert` when the act runs inside `Assert.Throws`.
 - Prefer `[TestCase]` and `[TestCaseSource]` over copying a test.
 - Check an extension method with `TestPropertiesSet` (from `BaseMarkupTestFixture`), plus a `SupportDerivedFrom<Control>` test that chains the calls on a subclass.
+- Test a new or changed binding method with logic in each getter and setter it has. `CONTRIBUTING.md`, "Logic in every binding", has examples, the exceptions and what applies until the pull request for Proposal #560 is merged.
 - Test culture-taking code with `[SetCulture("tr-TR")]` and `[SetUICulture("tr-TR")]`; see `.github/instructions/culture.instructions.md`.
 
 ## Assertions
