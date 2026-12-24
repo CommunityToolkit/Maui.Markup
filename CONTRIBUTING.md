@@ -203,6 +203,46 @@ These come from the existing code in `src/CommunityToolkit.Maui.Markup`. Follow 
 * **Keep legacy overloads apart.** String-path bindings sit in `BindableObjectExtensions.Obsolete.cs` and `StringGesturesExtensions.cs`. They carry `[RequiresUnreferencedCode]`, not `[Obsolete]`, so apps that call them get IL2026 when they publish trimmed. Never call them from new code.
 * **Return the same instance.** Hand-written methods don't null-check the object they extend. Delegate arguments they store or call get `ArgumentNullException.ThrowIfNull` (`Invoke`, `Bind`, `BindCommand`), or go to a MAUI constructor that throws (`TapGesture`, `ItemTemplate`), and the generated text-alignment methods also check the control. A setter that is hand-written because its value must not be null checks that value too (`RowDefinitions` with a collection or text).
 
+### Logic in every binding
+
+Every binding method accepts logic in each getter and setter it has, not only a plain property such as `vm.Name`. That covers `Bind`, `BindCommand`, `BindTapGesture`, `BindSwipeGesture`, their parameter getters and setters, and every binding method added later, hand-written or generated. String-path overloads and overloads that take `BindingBase` objects have no getter, so the rule doesn't apply to them. The rule is about what a method accepts: an app may still bind a plain property.
+
+```csharp
+// Updates when either name changes
+new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => $"{vm.FirstName} {vm.LastName}");
+
+// Switches the command when IsVip changes
+new Button().BindCommand(static (CustomerViewModel vm) => vm.IsVip ? vm.VipCommand : vm.OrderCommand);
+
+// Has logic in both directions
+new Entry().Bind(Entry.TextProperty,
+	static (PersonViewModel vm) => $"{vm.Age}",
+	static (PersonViewModel vm, string? text) =>
+	{
+		if (int.TryParse(text, out var age))
+		{
+			vm.Age = age;
+		}
+	});
+```
+
+A PR that adds or changes a binding method:
+
+* Accepts logic in every getter and setter of that method. Never add a method or an overload that takes only a plain property path, or a check that refuses logic.
+* With an expression getter, watches every property that the getter reads from the binding context, so the control updates when any of them changes. With a `Func` getter, the caller names those properties in `handlers`.
+* Has a test with logic in each getter and setter. One test can cover several methods, for example all generated ones.
+
+When you review a PR, a new or changed binding method that breaks one of these points is a finding.
+
+**Exceptions:**
+
+* The `sourceProperty` lambda of `BindTwoWay` (comes with #345) names the property that Markup reads and writes, so it takes no logic. For logic in both directions, use `Bind` with a getter and a setter, or pass `convert` and `convertBack` to `BindTwoWay`.
+* C# doesn't allow `?.` (CS8072), `switch` expressions (CS8514) and `is` patterns such as `is null` and `is not null` (CS8122) in an expression getter. Use `?:`, `== null` and `!= null` there. For longer logic, use `convert`, or a `Func` getter with `handlers`.
+* With #560, a getter that calls a method, such as `vm.GetFullName()`, updates after every change of the object that the method is called on or gets as an argument. Markup can't see that a method reads another object, so read that object's properties in the getter.
+* A getter that returns the item itself (`static (PersonViewModel vm) => vm`) takes no setter, because it has no property to write to. A getter that uses a span, such as `Contains` on an array, throws. Use `Enumerable.Contains`.
+
+**Until the pull request for Proposal #560 is merged,** an expression getter with logic or a method call still throws `InvalidOperationException`, also in a new method or overload. `BindTwoWay` has no overload with a getter and a setter. Markup also doesn't call a setter for every edit: it skips it when the getter already returns the new value, or when an object on the getter's path is null. Until then, a PR doesn't have to make a getter accept logic, add tests with logic, or change when a setter runs. It must not add a new limit on logic. That pull request removes this paragraph and updates every other mention of #560 in the guidance files and the PR template.
+
 ## Keep the guidance in sync with CommunityToolkit.Maui
 
 The guidance files in this repository (`CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`, `.editorconfig`, `.github/copilot-instructions.md`, `.github/instructions/*`, `.github/prompts/*`, the PR template and the issue forms) follow [CommunityToolkit.Maui's](https://github.com/CommunityToolkit/Maui). CommunityToolkit.Maui is the source and is usually ahead.
