@@ -385,6 +385,44 @@ public class ObjectInitializerGridDefinitionsTests
 		await VerifyFixAsync(before, after);
 	}
 
+	[TestCase("[", "]")]
+	[TestCase("new RowDefinitionCollection\n\t\t{", "}")]
+	public async Task Fix_LengthOverSeveralLinesInNewCollection_IndentsItBelowItsRow(string open, string close)
+	{
+		// Arrange
+		var before = $$"""
+			class V
+			{
+				Grid Create(bool tall) => [|new Grid|]
+				{
+					RowDefinitions = {{open}}
+						new RowDefinition
+						{
+							Height = tall
+								? 200
+								: 100
+						},
+						new RowDefinition { Height = 50 }
+					{{close}}
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create(bool tall) => new Grid()
+					.RowDefinitions(
+						tall
+							? 200
+							: 100,
+						50);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
 	[Test]
 	public async Task Fix_DefineWithNamedRows_KeepsItsLines()
 	{
