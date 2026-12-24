@@ -8,6 +8,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 sealed class MarkupSymbols
 {
+	const string eventMethodPrefix = "On";
 	const string markupNamespace = "CommunityToolkit.Maui.Markup";
 	const string controlsNamespace = "Microsoft.Maui.Controls";
 
@@ -182,6 +183,29 @@ sealed class MarkupSymbols
 		=> !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, MarkupAssembly)
 			&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute"
 				&& attribute.ConstructorArguments is [{ Value: "CommunityToolkit.Maui.Markup.SourceGenerators" }, ..]);
+
+	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
+	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call)
+		=> call.Expression switch
+		{
+			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
+			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
+			ExpressionSyntax expression => expression as SimpleNameSyntax
+		} is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith(eventMethodPrefix, StringComparison.Ordinal);
+
+	/// <summary>Finds the event that a Markup method such as OnClicked adds its handler to.</summary>
+	public IEventSymbol? FindHandledEvent(IMethodSymbol method)
+	{
+		if (!method.Name.StartsWith(eventMethodPrefix, StringComparison.Ordinal) || !method.IsExtensionMethod || !IsMarkupFluentMethod(method))
+		{
+			return null;
+		}
+
+		var controlType = (method.ReducedFrom ?? method).OriginalDefinition.Parameters[0].Type;
+		var eventOwner = controlType is ITypeParameterSymbol typeParameter ? typeParameter.ConstraintTypes.FirstOrDefault() : controlType;
+
+		return eventOwner?.GetMembers(method.Name.Substring(eventMethodPrefix.Length)).OfType<IEventSymbol>().FirstOrDefault();
+	}
 
 	/// <summary>Finds the property that Markup's setters for an interface, such as TextColor, look up in MarkupPropertyRegistry for a control outside MAUI.</summary>
 	public IPropertySymbol? FindRegisteredProperty(INamedTypeSymbol controlType, string propertyName)

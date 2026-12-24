@@ -170,7 +170,7 @@ static class MarkupPropertyRules
 
 	static bool IsMauiWindow(INamedTypeSymbol type) => type.Name is "Window" && type.ContainingNamespace.ToDisplayString() is "Microsoft.Maui.Controls";
 
-	static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
+	public static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
 		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
 
 	// [Obsolete(error: true)] is an error that the generated file's #pragma can't suppress

@@ -295,6 +295,8 @@ public class TypedBindingContextTypeContentCodeTests
 	}
 
 	[TestCase("CompanyPicker.SelectedIndexChanged += OnCompanyPicked;", TestName = "Bind_EventHandlerAddedBeforeTheContentShowsACompany_ReportsNothing")]
+	[TestCase("CompanyPicker.OnSelectedIndexChanged(() => OpenCompany(CompanyPicker.SelectedItem));", TestName = "Bind_OnSelectedIndexChangedLambdaBeforeTheContentShowsACompany_ReportsNothing")]
+	[TestCase("CompanyPicker.OnSelectedIndexChanged(ShowPickedCompany);", TestName = "Bind_OnSelectedIndexChangedMethodBeforeTheContentShowsACompany_ReportsNothing")]
 	[TestCase("companySelector.CompanySelected += OnCompanyPicked; CompanyPicker = companySelector;", TestName = "Bind_HandlerOfTheAppsOwnControlShowsACompany_ReportsNothing")]
 	[TestCase("CompanyPicker.Behaviors.Add(new CompanyPickedBehavior { Command = new Command(OpenCompany) });", TestName = "Bind_CommandAddedBeforeTheContentShowsACompany_ReportsNothing")]
 	public async Task Bind_StatementBeforeTheContentAddsAMethodThatShowsACompany_ReportsNothing(string statement)
@@ -304,6 +306,8 @@ public class TypedBindingContextTypeContentCodeTests
 			"""
 
 				void OnCompanyPicked(object? sender, EventArgs e) => ShowCompany(CompanyPicker.SelectedItem);
+
+				void ShowPickedCompany() => ShowCompany(CompanyPicker.SelectedItem);
 
 				void OpenCompany(object? company) => ShowCompany(company);
 
@@ -426,6 +430,9 @@ public class TypedBindingContextTypeContentCodeTests
 	}
 
 	[TestCase("new Button().Invoke(button => button.Clicked += OnShowCompany)", TestName = "Bind_InvokeInTheContentAddsAClickHandler_ReportsError")]
+	[TestCase("new Button().OnClicked(OpenCompany)", TestName = "Bind_OnClickedInTheContentGetsAMethod_ReportsError")]
+	[TestCase("new Button().OnClicked(() => OpenCompany())", TestName = "Bind_OnClickedInTheContentGetsALambda_ReportsError")]
+	[TestCase("new Button().OnClicked(async () => { await System.Threading.Tasks.Task.Yield(); OpenCompany(); })", TestName = "Bind_OnClickedInTheContentGetsAnAsyncLambda_ReportsError")]
 	[TestCase("new Entry().Invoke(entry => entry.Completed += OnShowCompany)", TestName = "Bind_InvokeInTheContentAddsACompletedHandler_ReportsError")]
 	[TestCase("new Label().Invoke(label => label.Loaded += OnShowCompany)", TestName = "Bind_InvokeInTheContentAddsALoadedHandler_ReportsError")]
 	[TestCase("CreateCompanyButton()", TestName = "Bind_MethodInTheContentAddsAClickLambda_ReportsError")]
@@ -472,6 +479,9 @@ public class TypedBindingContextTypeContentCodeTests
 	[TestCase("ToolbarItems.Add(new ToolbarItem(\"Company\", \"company.png\", OpenCompany));", TestName = "Bind_ToolbarItemCreatedWithAMethodBeforeTheContent_ReportsError")]
 	[TestCase("saveButton.Command = new Command(OpenCompany);", TestName = "Bind_ButtonCommandSetBeforeTheContent_ReportsError")]
 	[TestCase("companies.RefreshFailed += OnShowCompany;", TestName = "Bind_HandlerOfAViewModelEventAddedBeforeTheContent_ReportsError")]
+	[TestCase("this.OnLoaded(OpenCompany);", TestName = "Bind_OnLoadedMethodAddedBeforeTheContent_ReportsError")]
+	[TestCase("this.OnPropertyChanged(saveCommand.Execute);", TestName = "Bind_CommandExecuteIsTheHandlerBeforeTheContent_ReportsError")]
+	[TestCase("saveButton.OnClicked(() => OpenCompany());", TestName = "Bind_OnClickedLambdaAddedBeforeTheContent_ReportsError")]
 	[TestCase("Loaded += OnShowCompany;", TestName = "Bind_LoadedHandlerAddedBeforeTheContent_ReportsError")]
 	[TestCase("Title = PageTitle;", TestName = "Bind_VirtualTitleReadBeforeTheContent_ReportsError")]
 	public async Task Bind_StatementBeforeTheContentKeepsEveryContext_ReportsError(string statement)
@@ -483,6 +493,8 @@ public class TypedBindingContextTypeContentCodeTests
 				readonly CompanyList companies = new();
 
 				readonly Button saveButton = new();
+
+				readonly Command saveCommand = new(static () => { });
 
 				protected virtual string PageTitle => "Home";
 			""";

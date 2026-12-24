@@ -61,6 +61,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Add the async handler with Invoke and +=.
+        /// </summary>
+        internal static string AddHandlerInInvokeTitle {
+            get {
+                return ResourceManager.GetString("AddHandlerInInvokeTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Change the binding's type to '{0}'.
         /// </summary>
         internal static string ChangeBindingContextTypeTitle {
@@ -93,6 +102,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string PassSourceTitle {
             get {
                 return ResourceManager.GetString("PassSourceTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove 'async'.
+        /// </summary>
+        internal static string RemoveAsyncTitle {
+            get {
+                return ResourceManager.GetString("RemoveAsyncTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the cast.
+        /// </summary>
+        internal static string RemoveCastTitle {
+            get {
+                return ResourceManager.GetString("RemoveCastTitle", resourceCulture);
             }
         }
         
@@ -165,14 +192,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string UseOneWayTitle {
             get {
                 return ResourceManager.GetString("UseOneWayTitle", resourceCulture);
-            }
-        }
-        /// <summary>
-        ///   Looks up a localized string similar to Remove the cast.
-        /// </summary>
-        internal static string RemoveCastTitle {
-            get {
-                return ResourceManager.GetString("RemoveCastTitle", resourceCulture);
             }
         }
         

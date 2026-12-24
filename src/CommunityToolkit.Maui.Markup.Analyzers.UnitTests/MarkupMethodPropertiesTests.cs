@@ -188,7 +188,7 @@ public class MarkupMethodPropertiesTests
 	{
 		if (method.IsGenericMethodDefinition)
 		{
-			method = method.MakeGenericMethod([bindable.GetType(), .. method.GetGenericArguments().Skip(1).Select(static argument => argument.BaseType == typeof(Enum) ? typeof(DayOfWeek) : throw new NotSupportedException(argument.Name))]);
+			method = method.MakeGenericMethod([bindable.GetType(), .. method.GetGenericArguments().Skip(1).Select(static argument => argument.BaseType == typeof(Enum) ? typeof(DayOfWeek) : typeof(object))]);
 		}
 
 		Type[] valueTypes = [.. method.GetParameters().Skip(1).Select(static parameter => parameter.ParameterType)];

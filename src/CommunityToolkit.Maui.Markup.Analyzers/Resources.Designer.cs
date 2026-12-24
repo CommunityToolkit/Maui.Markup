@@ -70,11 +70,29 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Name the property, pass the control's property, and calculate in convert and convertBack..
+        /// </summary>
+        internal static string AdviceCalculatesDefaultProperty {
+            get {
+                return ResourceManager.GetString("AdviceCalculatesDefaultProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Name the property without the conversion, and give convert and convertBack its own type, {0}..
         /// </summary>
         internal static string AdviceConverts {
             get {
                 return ResourceManager.GetString("AdviceConverts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, pass the control's property, and give convert and convertBack its own type, {0}..
+        /// </summary>
+        internal static string AdviceConvertsDefaultProperty {
+            get {
+                return ResourceManager.GetString("AdviceConvertsDefaultProperty", resourceCulture);
             }
         }
         
@@ -102,6 +120,42 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string AdviceOutside {
             get {
                 return ResourceManager.GetString("AdviceOutside", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, such as {0}..
+        /// </summary>
+        internal static string AdviceRemoveConversion {
+            get {
+                return ResourceManager.GetString("AdviceRemoveConversion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup's methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn't async. A handler that sets nothing after its first await can be added to the event itself, with Invoke and +=.
+        /// </summary>
+        internal static string AsyncEventHandlerDescription {
+            get {
+                return ResourceManager.GetString("AsyncEventHandlerDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass {0} a handler that isn't async. .NET MAUI uses what a '{1}' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets nothing after that, use '.Invoke({2} =&gt; {2}.{3} += ...)' instead.
+        /// </summary>
+        internal static string AsyncEventHandlerMessageFormat {
+            get {
+                return ResourceManager.GetString("AsyncEventHandlerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Async handler for an event that doesn't wait for it.
+        /// </summary>
+        internal static string AsyncEventHandlerTitle {
+            get {
+                return ResourceManager.GetString("AsyncEventHandlerTitle", resourceCulture);
             }
         }
         
@@ -223,7 +277,25 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the property directly.
+        ///   Looks up a localized string similar to Pass convert and convertBack..
+        /// </summary>
+        internal static string ConvertersAdvice {
+            get {
+                return ResourceManager.GetString("ConvertersAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass the control's property, convert and convertBack..
+        /// </summary>
+        internal static string DefaultPropertyConvertersAdvice {
+            get {
+                return ResourceManager.GetString("DefaultPropertyConvertersAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the property directly
         /// </summary>
         internal static string HiddenPropertyAdviceAssign {
             get {
@@ -232,7 +304,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use .Set({0}.{1}, value).
+        ///   Looks up a localized string similar to Use .Set({0}.{1}, value)
         /// </summary>
         internal static string HiddenPropertyAdviceSet {
             get {
@@ -241,7 +313,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value..
+        ///   Looks up a localized string similar to A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value.
         /// </summary>
         internal static string HiddenPropertyDescription {
             get {
@@ -250,7 +322,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}..
+        ///   Looks up a localized string similar to Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}.
         /// </summary>
         internal static string HiddenPropertyMessageFormat {
             get {
@@ -259,7 +331,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup method sets a property that the control hides.
+        ///   Looks up a localized string similar to Markup method sets a property that the control hides
         /// </summary>
         internal static string HiddenPropertyTitle {
             get {
@@ -295,6 +367,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind, or use Bind..
+        /// </summary>
+        internal static string NamePropertyOrUseBindAdvice {
+            get {
+                return ResourceManager.GetString("NamePropertyOrUseBindAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Name the property, such as RefreshView.IsRefreshingProperty..
         /// </summary>
         internal static string NameRefreshViewProperty {
@@ -318,6 +399,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string NameSearchHandlerProperty {
             get {
                 return ResourceManager.GetString("NameSearchHandlerProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty..
+        /// </summary>
+        internal static string NameSelectedItemAdvice {
+            get {
+                return ResourceManager.GetString("NameSelectedItemAdvice", resourceCulture);
             }
         }
         
@@ -367,7 +457,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer..
+        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
         /// </summary>
         internal static string ObjectInitializerDescription {
             get {
@@ -403,6 +493,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} only writes to the source by default, but this {1} has no setter, so it does nothing. {2}.
+        /// </summary>
+        internal static string OneWayToSourceByDefaultMessageFormat {
+            get {
+                return ResourceManager.GetString("OneWayToSourceByDefaultMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to This {0} asks for BindingMode.OneWayToSource, but has no setter, so it does nothing. {1}.
         /// </summary>
         internal static string OneWayToSourceMessageFormat {
@@ -417,6 +516,33 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string PassSetterAdvice {
             get {
                 return ResourceManager.GetString("PassSetterAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter and a convertBack..
+        /// </summary>
+        internal static string PassSetterAndConvertBackAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertBackAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter and a convertBack, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSetterAndConvertBackOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertBackOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSetterAndConvertersOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertersOrOneWayAdvice", resourceCulture);
             }
         }
         
@@ -444,6 +570,33 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string PassSourceOrOneWayAdvice {
             get {
                 return ResourceManager.GetString("PassSourceOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name another property, such as Picker.SelectedItemProperty, or pass the control's property with convert and convertBack..
+        /// </summary>
+        internal static string PickerDefaultSourceAdvice {
+            get {
+                return ResourceManager.GetString("PickerDefaultSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PickerNeverWritesBackAdvice {
+            get {
+                return ResourceManager.GetString("PickerNeverWritesBackAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty..
+        /// </summary>
+        internal static string PickerSourceAdvice {
+            get {
+                return ResourceManager.GetString("PickerSourceAdvice", resourceCulture);
             }
         }
         
@@ -574,6 +727,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1} {2}. {3}.
+        /// </summary>
+        internal static string SourceTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("SourceTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match..
         /// </summary>
         internal static string TemplateSubclassDescription {
@@ -619,11 +781,29 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0}'s default property is {1}, which the user can't change, so BindTwoWay has nothing to write back to '{2}'. {3}.
+        /// </summary>
+        internal static string UnchangeableDefaultPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("UnchangeableDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to BindTwoWay needs a lambda that names one property or field, such as vm =&gt; vm.Name, but this one {0}, so the call throws at run time. {1}.
         /// </summary>
         internal static string UnnamedSourcePropertyMessageFormat {
             get {
                 return ResourceManager.GetString("UnnamedSourcePropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give it a setter that this code can use, or use Bind to only read it..
+        /// </summary>
+        internal static string UnwritableSourceAdvice {
+            get {
+                return ResourceManager.GetString("UnwritableSourceAdvice", resourceCulture);
             }
         }
         
@@ -655,28 +835,20 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use Bind..
+        /// </summary>
+        internal static string UseBindAdvice {
+            get {
+                return ResourceManager.GetString("UseBindAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay..
         /// </summary>
         internal static string UseBindTwoWayAdvice {
             get {
                 return ResourceManager.GetString("UseBindTwoWayAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The user can't change {0}, so BindTwoWay has nothing to write back to '{1}'. Use Bind. If your own code changes {0}, use Bind with a setter and mode: BindingMode.TwoWay..
-        /// </summary>
-        internal static string UserCannotChangeMessageFormat {
-            get {
-                return ResourceManager.GetString("UserCannotChangeMessageFormat", resourceCulture);
-            }
-        }
-        /// <summary>
-        ///   Looks up a localized string similar to Give it a setter that this code can use, or use Bind to only read it..
-        /// </summary>
-        internal static string UnwritableSourceAdvice {
-            get {
-                return ResourceManager.GetString("UnwritableSourceAdvice", resourceCulture);
             }
         }
         
@@ -690,164 +862,11 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Name the property without the conversion, such as {0}..
+        ///   Looks up a localized string similar to The user can't change {0}, so BindTwoWay has nothing to write back to '{1}'. Use Bind. If your own code changes {0}, use Bind with a setter and mode: BindingMode.TwoWay..
         /// </summary>
-        internal static string AdviceRemoveConversion {
+        internal static string UserCannotChangeMessageFormat {
             get {
-                return ResourceManager.GetString("AdviceRemoveConversion", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Name the property without the conversion, pass the control's property, and give convert and convertBack its own type, {0}..
-        /// </summary>
-        internal static string AdviceConvertsDefaultProperty {
-            get {
-                return ResourceManager.GetString("AdviceConvertsDefaultProperty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Name the property, pass the control's property, and calculate in convert and convertBack..
-        /// </summary>
-        internal static string AdviceCalculatesDefaultProperty {
-            get {
-                return ResourceManager.GetString("AdviceCalculatesDefaultProperty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1} {2}. {3}.
-        /// </summary>
-        internal static string SourceTypeMessageFormat {
-            get {
-                return ResourceManager.GetString("SourceTypeMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass convert and convertBack..
-        /// </summary>
-        internal static string ConvertersAdvice {
-            get {
-                return ResourceManager.GetString("ConvertersAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass the control's property, convert and convertBack..
-        /// </summary>
-        internal static string DefaultPropertyConvertersAdvice {
-            get {
-                return ResourceManager.GetString("DefaultPropertyConvertersAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Use Bind..
-        /// </summary>
-        internal static string UseBindAdvice {
-            get {
-                return ResourceManager.GetString("UseBindAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay..
-        /// </summary>
-        internal static string PickerNeverWritesBackAdvice {
-            get {
-                return ResourceManager.GetString("PickerNeverWritesBackAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty..
-        /// </summary>
-        internal static string PickerSourceAdvice {
-            get {
-                return ResourceManager.GetString("PickerSourceAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Name another property, such as Picker.SelectedItemProperty, or pass the control's property with convert and convertBack..
-        /// </summary>
-        internal static string PickerDefaultSourceAdvice {
-            get {
-                return ResourceManager.GetString("PickerDefaultSourceAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay..
-        /// </summary>
-        internal static string PassSetterAndConvertersOrOneWayAdvice {
-            get {
-                return ResourceManager.GetString("PassSetterAndConvertersOrOneWayAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass a setter and a convertBack, or only read with mode: BindingMode.OneWay..
-        /// </summary>
-        internal static string PassSetterAndConvertBackOrOneWayAdvice {
-            get {
-                return ResourceManager.GetString("PassSetterAndConvertBackOrOneWayAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Pass a setter and a convertBack..
-        /// </summary>
-        internal static string PassSetterAndConvertBackAdvice {
-            get {
-                return ResourceManager.GetString("PassSetterAndConvertBackAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} only writes to the source by default, but this {1} has no setter, so it does nothing. {2}.
-        /// </summary>
-        internal static string OneWayToSourceByDefaultMessageFormat {
-            get {
-                return ResourceManager.GetString("OneWayToSourceByDefaultMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0}'s default property is {1}, which the user can't change, so BindTwoWay has nothing to write back to '{2}'. {3}.
-        /// </summary>
-        internal static string UnchangeableDefaultPropertyMessageFormat {
-            get {
-                return ResourceManager.GetString("UnchangeableDefaultPropertyMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Name the property to bind, or use Bind..
-        /// </summary>
-        internal static string NamePropertyOrUseBindAdvice {
-            get {
-                return ResourceManager.GetString("NamePropertyOrUseBindAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty..
-        /// </summary>
-        internal static string NameSelectedItemAdvice {
-            get {
-                return ResourceManager.GetString("NameSelectedItemAdvice", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to is a number.
-        /// </summary>
-        internal static string ValueIsNumber {
-            get {
-                return ResourceManager.GetString("ValueIsNumber", resourceCulture);
+                return ResourceManager.GetString("UserCannotChangeMessageFormat", resourceCulture);
             }
         }
         
@@ -857,6 +876,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string ValueIsDate {
             get {
                 return ResourceManager.GetString("ValueIsDate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a number.
+        /// </summary>
+        internal static string ValueIsNumber {
+            get {
+                return ResourceManager.GetString("ValueIsNumber", resourceCulture);
             }
         }
         

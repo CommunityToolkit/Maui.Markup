@@ -458,6 +458,46 @@ searchBar.TextCenterVertical();
 searchBar.TextBottom();
 searchBar.TextCenter();
 
+// On<Event>: each kind of handler, on an event without data, an event with data, and an event that has no async methods
+button.OnClicked(() => { });
+button.OnClicked(() => viewModel.Command.Execute(null));
+button.OnClicked(async () => await Task.Yield());
+button.OnClicked(() => Task.CompletedTask);
+button.OnClicked(LoadAsync);
+button.OnClicked((sender, e) => sender.Text = "");
+button.OnClicked(async (sender, e) => await Task.Yield());
+button.OnClicked(HandleClicked);
+button.OnClicked(handleClicked: () => { });
+button.OnClicked(handleClickedAsync: () => Task.CompletedTask);
+entry.OnTextChanged(() => { });
+entry.OnTextChanged(async () => await Task.Yield());
+entry.OnTextChanged(e => viewModel.Name = e.NewTextValue);
+entry.OnTextChanged(async e => await Task.Yield());
+entry.OnTextChanged((sender, e) => sender.Text = e.NewTextValue);
+entry.OnTextChanged(async (sender, e) => await Task.Yield());
+entry.OnTextChanged(HandleTextChanged);
+webView.OnNavigating(() => { });
+webView.OnNavigating(e => e.Cancel = true);
+webView.OnNavigating((sender, e) => e.Cancel = true);
+rowDefinition.OnSizeChanged((sender, e) => { });
+tabbedPage.OnCurrentPageChanged((sender, e) => sender.Title = "");
+searchBar.OnSearchButtonPressed();
+searchBar.OnSearchButtonPressed(() => { });
+myCollectionView.OnSelectionChanged((sender, e) => sender.SelectedItem = null);
+page.OnAppearing(LoadAsync);
+tabbedPage.OnPagesChanged(e => viewModel.Name = $"{e.Action}");
+label.OnPropertyChanged(e => viewModel.Name = e.PropertyName ?? "");
+shell.OnNavigating(e => { e.Cancel(); });
+shell.OnNavigating(async () => await Task.Yield());
+shell.OnNavigating(async e => { await Task.Yield(); e.Cancel(); });
+shell.OnNavigating(async (sender, e) => { await Task.Yield(); e.Cancel(); });
+label.OnBindingContextChanged(() => { });
+label.OnBindingContextChanged((sender, e) => sender.Text = "");
+label.OnBindingContextChanged((Label sender, string context) => sender.Text = context);
+label.OnBindingContextChanged(async (Label sender, string context) => await Task.Yield());
+label.OnBindingContextChanged<Label, string>(ShowContext);
+label.OnBindingContextChanged<Label, string>(LoadContextAsync);
+
 [using CommunityToolkit.Maui.Markup.LeftToRight;]
 label.Left();
 label.Right();

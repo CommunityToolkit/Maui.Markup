@@ -22,7 +22,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
 				.BackgroundColor(Colors.Transparent)
 				.ItemTemplate(new StoryDataTemplate())
-				.Invoke(collectionView => collectionView.SelectionChanged += HandleSelectionChanged)
+				.OnSelectionChanged(HandleSelectionChanged)
 				.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
 				.AutomationId("NewsCollectionView"))
 			.BindTwoWay(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing)
@@ -44,11 +44,8 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		static bool IsNullOrEmpty(in IEnumerable? enumerable) => !enumerable?.GetEnumerator().MoveNext() ?? true;
 	}
 
-	async void HandleSelectionChanged(object? sender, SelectionChangedEventArgs e)
+	async Task HandleSelectionChanged(CollectionView collectionView, SelectionChangedEventArgs e)
 	{
-		ArgumentNullException.ThrowIfNull(sender);
-
-		var collectionView = (CollectionView)sender;
 		collectionView.SelectedItem = null;
 
 		if (e.CurrentSelection.FirstOrDefault() is StoryModel storyModel)
