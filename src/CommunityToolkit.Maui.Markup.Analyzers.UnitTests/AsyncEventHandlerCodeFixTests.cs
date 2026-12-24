@@ -42,6 +42,7 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("webView.OnNavigating({|#0:async|} e => await Dispatcher.DispatchAsync(() => e.Cancel = true));")]
 	[TestCase("webView.OnNavigating({|#0:async|} e => { void Decide() => e.Cancel = true; await SaveAsync(); Decide(); });")]
 	[TestCase("webView.OnNavigating({|#0:async|} e => { var decideTask = DecideAsync(e); await SaveAsync(); await decideTask; });")]
+	[TestCase("webView.OnNavigating({|#0:async|} e => { var decideTask = DecideValueAsync(e); await SaveAsync(); await decideTask; });")]
 	[TestCase("webView.OnNavigating({|#0:async|} e => { foreach (var page in Navigation.ModalStack) { if (page.IsBusy) { e.Cancel = true; } await SaveAsync(); } });")]
 	[TestCase("webView.OnNavigating({|#0:async|} e => { do { e.Cancel = IsBusy; } while (await ConfirmAsync(e.Url)); });")]
 	[TestCase("webView.OnNavigating(e => {|#0:DecideAsync(e)|});")]
@@ -54,6 +55,7 @@ public class AsyncEventHandlerCodeFixTests
 		// Arrange
 		const string members = """
 			async Task DecideAsync(WebNavigatingEventArgs e) => e.Cancel = !await ConfirmAsync(e.Url);
+			async ValueTask DecideValueAsync(WebNavigatingEventArgs e) => e.Cancel = !await ConfirmAsync(e.Url);
 			async void DecideLate(object? sender, WebNavigatingEventArgs e) => e.Cancel = !await ConfirmAsync(e.Url);
 			async void DecideLateForEvent(WebNavigatingEventArgs @event) => @event.Cancel = !await ConfirmAsync(@event.Url);
 			""";
@@ -169,7 +171,7 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("webView.OnNavigating({|#0:navigationRules.DecideAsync|});")]
 	[TestCase("webView.OnNavigating({|#0:DecideOutsideAsync|});")]
 	[TestCase("webView.OnNavigating({|#0:DecideOrSaveAsync|});")]
-	public async Task Fix_MethodGroupThatCannotBeCalledOrRead_IsNotOffered(string call)
+	public async Task Fix_MethodGroupWithoutASafeFix_IsNotOffered(string call)
 	{
 		// Arrange
 		const string members = """

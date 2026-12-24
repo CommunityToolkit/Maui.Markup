@@ -401,7 +401,8 @@ sealed partial class BindingContextResolver
 	bool CouldHandlerChangeContext(ExpressionSyntax handler, ContextChangeSearch search)
 		=> handler is AnonymousFunctionExpressionSyntax lambda
 			? CouldChangeContext(lambda, search)
-			: semanticModel.GetSymbolInfo(handler, cancellationToken).Symbol is not IMethodSymbol method || !(IsFrameworkAssembly(method.ContainingAssembly) || IsHarmlessAppMember(method, search));
+			// `handler.Invoke` runs a delegate, whose code can't be followed
+			: semanticModel.GetSymbolInfo(handler, cancellationToken).Symbol is not IMethodSymbol { MethodKind: not MethodKind.DelegateInvoke } method || !(IsFrameworkAssembly(method.ContainingAssembly) || IsHarmlessAppMember(method, search));
 
 	/// <summary>Whether the object initializer sets an extension property that could change the context, as in <c>new Border { ViewModel = company }</c>.</summary>
 	bool CouldInitializerChangeContext(BaseObjectCreationExpressionSyntax creation)

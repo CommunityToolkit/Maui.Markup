@@ -15,9 +15,12 @@ sealed class SingleThreadSynchronizationContext : SynchronizationContext
 
 		try
 		{
-			var workTask = RunToEndAsync();
-			foreach (var (callback, state) in context.queue.GetConsumingEnumerable())
+			var workTask = runAsync();
+			// Ends the loop without closing the queue: a late Post to a closed queue throws on its own thread, which ends the whole test run
+			workTask.GetAwaiter().OnCompleted(() => context.Post(static _ => { }, null));
+			while (!workTask.IsCompleted || context.queue.Count > 0)
 			{
+				var (callback, state) = context.queue.Take();
 				callback(state);
 			}
 
@@ -26,18 +29,6 @@ sealed class SingleThreadSynchronizationContext : SynchronizationContext
 		finally
 		{
 			SetSynchronizationContext(originalContext);
-		}
-
-		async Task RunToEndAsync()
-		{
-			try
-			{
-				await runAsync();
-			}
-			finally
-			{
-				context.queue.CompleteAdding();
-			}
 		}
 	}
 

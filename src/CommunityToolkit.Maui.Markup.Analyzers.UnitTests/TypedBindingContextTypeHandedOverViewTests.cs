@@ -182,7 +182,9 @@ public class TypedBindingContextTypeHandedOverViewTests
 	[TestCase(".OnSelectionChanged(e => details!.Set(BindableObject.BindingContextProperty, e.CurrentSelection[0]))", TestName = "Bind_OnSelectionChangedLambdaInTheContentSetsTheContextPropertyOfTheDetails_ReportsNothing")]
 	[TestCase(".OnSelectionChanged((list, _) => details!.Bind(BindableObject.BindingContextProperty, static (CollectionView list) => list.SelectedItem, source: list))", TestName = "Bind_OnSelectionChangedLambdaInTheContentBindsTheContextOfTheDetails_ReportsNothing")]
 	[TestCase(".OnSelectionChanged(showSelectedCompany)", TestName = "Bind_OnSelectionChangedDelegateInTheContentSetsTheContextOfTheDetails_ReportsNothing")]
-	public async Task Bind_HandlerInTheContentSetsTheContextOfTheDetails_ReportsNothing(string addHandler)
+	[TestCase(".OnSelectionChanged(showSelectedCompany.Invoke)", TestName = "Bind_OnSelectionChangedInvokeOfADelegateInTheContentSetsTheContextOfTheDetails_ReportsNothing")]
+	[TestCase("", "companies.OnSelectionChanged(showSelectedCompany);", TestName = "Bind_OnSelectionChangedDelegateAfterTheContentSetsTheContextOfTheDetails_ReportsNothing")]
+	public async Task Bind_HandlerInTheContentSetsTheContextOfTheDetails_ReportsNothing(string addHandler, string statementAfterContent = "")
 	{
 		// Arrange
 		var code =
@@ -201,6 +203,7 @@ public class TypedBindingContextTypeHandedOverViewTests
 						new CollectionView { ItemsSource = new[] { "Contoso" }, SelectionMode = SelectionMode.Single }.Assign(out companies){{addHandler}},
 						new VerticalStackLayout { {{companyLabel}} }.Assign(out details)
 					};
+					{{statementAfterContent}}
 					companies.SelectedItem = "Contoso";
 					BindingContext = viewModel;
 				}

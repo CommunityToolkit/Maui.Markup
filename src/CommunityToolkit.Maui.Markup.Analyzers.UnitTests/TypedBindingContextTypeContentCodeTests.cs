@@ -480,6 +480,7 @@ public class TypedBindingContextTypeContentCodeTests
 	[TestCase("saveButton.Command = new Command(OpenCompany);", TestName = "Bind_ButtonCommandSetBeforeTheContent_ReportsError")]
 	[TestCase("companies.RefreshFailed += OnShowCompany;", TestName = "Bind_HandlerOfAViewModelEventAddedBeforeTheContent_ReportsError")]
 	[TestCase("this.OnLoaded(OpenCompany);", TestName = "Bind_OnLoadedMethodAddedBeforeTheContent_ReportsError")]
+	[TestCase("this.OnPropertyChanged(saveCommand.Execute);", TestName = "Bind_CommandExecuteIsTheHandlerBeforeTheContent_ReportsError")]
 	[TestCase("saveButton.OnClicked(() => OpenCompany());", TestName = "Bind_OnClickedLambdaAddedBeforeTheContent_ReportsError")]
 	[TestCase("Loaded += OnShowCompany;", TestName = "Bind_LoadedHandlerAddedBeforeTheContent_ReportsError")]
 	[TestCase("Title = PageTitle;", TestName = "Bind_VirtualTitleReadBeforeTheContent_ReportsError")]
@@ -492,6 +493,8 @@ public class TypedBindingContextTypeContentCodeTests
 				readonly CompanyList companies = new();
 
 				readonly Button saveButton = new();
+
+				readonly Command saveCommand = new(static () => { });
 
 				protected virtual string PageTitle => "Home";
 			""";

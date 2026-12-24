@@ -245,7 +245,8 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 	/// <summary>Whether a value can't change the event args it comes from: a number, text, or a page such as <c>e.Modal</c>.</summary>
 	static bool IsHarmlessValue(ExpressionSyntax value, SemanticModel semanticModel)
 		=> semanticModel.GetTypeInfo(value).Type is ITypeSymbol type
-			&& (type is { IsValueType: true } or { SpecialType: SpecialType.System_String }
+			// A struct can hold an object: the method behind a ValueTask, for example, can still change the event args
+			&& (type is { IsUnmanagedType: true } or { SpecialType: SpecialType.System_String }
 				|| (semanticModel.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") is INamedTypeSymbol bindableObject && semanticModel.Compilation.ClassifyCommonConversion(type, bindableObject).IsImplicit));
 
 	static bool IsInNestedFunction(SyntaxNode node, SyntaxNode body) => node.Ancestors().TakeWhile(ancestor => ancestor != body).Any(static ancestor => IsFunction(ancestor));
