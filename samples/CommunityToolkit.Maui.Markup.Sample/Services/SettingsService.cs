@@ -4,6 +4,7 @@ public class SettingsService
 {
 	public const int MinimumStoriesToFetch = 1;
 	public const int MaximumStoriesToFetch = 50;
+	public const int DefaultStoriesToFetch = 25;
 
 	static readonly WeakEventManager numberOfTopStoriesToFetchChangedEventManager = new();
 
@@ -19,7 +20,7 @@ public class SettingsService
 
 	public int NumberOfTopStoriesToFetch
 	{
-		get => preferences.Get(nameof(NumberOfTopStoriesToFetch), 25, nameof(Sample));
+		get => preferences.Get(nameof(NumberOfTopStoriesToFetch), DefaultStoriesToFetch, nameof(Sample));
 		set
 		{
 			var clampedValue = Math.Clamp(value, MinimumStoriesToFetch, MaximumStoriesToFetch);

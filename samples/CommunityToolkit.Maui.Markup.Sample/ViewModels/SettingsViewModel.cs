@@ -11,4 +11,13 @@ sealed partial class SettingsViewModel(SettingsService settingsService) : BaseVi
 	{
 		settingsService.NumberOfTopStoriesToFetch = value;
 	}
+
+	[RelayCommand]
+	void ResetNumberOfTopStoriesToFetch()
+	{
+		NumberOfTopStoriesToFetch = SettingsService.DefaultStoriesToFetch;
+
+		// Text that isn't a number, such as an emptied box, never reaches the count, so an unchanged count must still refresh the box
+		OnPropertyChanged(nameof(NumberOfTopStoriesToFetch));
+	}
 }
