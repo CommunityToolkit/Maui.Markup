@@ -567,7 +567,8 @@ public static partial class TypedBindingExtensions
 
 	sealed class TypedBindingFuncConverter<TSource, TDest, TParam>(
 		Func<TSource?, TParam?, TDest>? convert,
-		Func<TDest?, TParam?, TSource>? convertBack) : IValueConverter, ITypedBindingFuncConverter
+		Func<TDest?, TParam?, TSource>? convertBack,
+		bool takesAnyNumber = false) : IValueConverter, ITypedBindingFuncConverter
 	{
 		public bool CanConvertBack => convertBack is not null;
 
@@ -605,13 +606,22 @@ public static partial class TypedBindingExtensions
 				return convertBack(default, typedParameter);
 			}
 
-			return value is TDest typedValue
-				? convertBack(typedValue, typedParameter)
+			if (value is TDest typedValue)
+			{
+				return convertBack(typedValue, typedParameter);
+			}
+
+			// Without converters, MAUI converts the double of a Slider or Stepper to the source's number type too.
+			var destinationType = Nullable.GetUnderlyingType(typeof(TDest)) ?? typeof(TDest);
+			return takesAnyNumber && IsNumber(value.GetType()) && IsNumber(destinationType)
+				? convertBack((TDest)System.Convert.ChangeType(value, destinationType, CultureInfo.InvariantCulture), typedParameter)
 				: BindableProperty.UnsetValue;
 		}
 
 		public override string? ToString() => new FuncConverter<TSource, TDest, TParam>(convert, convertBack).ToString();
 	}
+
+	static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
 
 	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
 	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
@@ -821,19 +831,30 @@ public static partial class TypedBindingExtensions
 			var expectedTargetValue = lastTargetValue;
 
 			return Equals(expectedTargetValue, targetValue)
-				|| IsShownDecimal(expectedTargetValue, targetValue)
+				|| IsShownNumber(expectedTargetValue, targetValue)
 				|| (targetValue is string targetText
 					&& expectedTargetValue is not null and not string
 					&& string.Equals(targetText, ConvertToTargetText(expectedTargetValue), StringComparison.Ordinal));
 		}
 
-		// As of .NET 11 a double converts to its exact decimal, so a 19.99 that a Stepper only shows would be written back as 19.989999999999998436805981328.
-		static bool IsShownDecimal(object? shownValue, object? targetValue) => (shownValue, targetValue) switch
+		// The control holds the number as its own type, such as the double 19.989999999999998436805981328 (.NET 11) for a decimal 19.99,
+		// which only showing the value must not write back.
+		static bool IsShownNumber(object? shownValue, object? targetValue)
 		{
-			(decimal shownDecimal, double targetNumber) => (double)shownDecimal == targetNumber,
-			(decimal shownDecimal, float targetNumber) => (float)shownDecimal == targetNumber,
-			_ => false
-		};
+			if (shownValue is null || targetValue is null || !IsNumber(shownValue.GetType()) || !IsNumber(targetValue.GetType()))
+			{
+				return false;
+			}
+
+			try
+			{
+				return System.Convert.ChangeType(shownValue, targetValue.GetType(), CultureInfo.InvariantCulture).Equals(targetValue);
+			}
+			catch (OverflowException)
+			{
+				return false;
+			}
+		}
 
 		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
 		// (current culture), anything else IFormattable with the UI culture.

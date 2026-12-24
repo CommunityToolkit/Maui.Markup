@@ -97,6 +97,158 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void BindTwoWayWritesAnEnumThroughAnIntFromAStepper()
+	{
+		// Arrange
+		var viewModel = new NumberViewModel();
+		var stepper = new Stepper { Maximum = 2, BindingContext = viewModel }.BindTwoWay(
+			Stepper.ValueProperty,
+			static (NumberViewModel vm) => vm.Unit,
+			convert: static unit => (int)unit,
+			convertBack: static value => (Unit)value);
+
+		// Act
+		stepper.Value = 1;
+
+		// Assert
+		Assert.That(viewModel.Unit, Is.EqualTo(Unit.Imperial));
+	}
+
+	[Test]
+	public void BindTwoWayWritesAnEnumThroughAnIntFromASlider()
+	{
+		// Arrange
+		var viewModel = new NumberViewModel();
+		var slider = new Slider { Maximum = 2, BindingContext = viewModel }.BindTwoWay(
+			Slider.ValueProperty,
+			static (NumberViewModel vm) => vm.Unit,
+			convert: static unit => (int)unit,
+			convertBack: static value => (Unit)value);
+
+		// Act
+		slider.Value = 1;
+
+		// Assert
+		Assert.That(viewModel.Unit, Is.EqualTo(Unit.Imperial));
+	}
+
+	[Test]
+	public void BindTwoWayWithAConverterToANullableIntWritesBackFromASlider()
+	{
+		// Arrange
+		var viewModel = new NumberViewModel();
+		var slider = new Slider { Maximum = 10, BindingContext = viewModel }.BindTwoWay(
+			Slider.ValueProperty,
+			static (NumberViewModel vm) => vm.Count,
+			convert: static count => (int?)count,
+			convertBack: static value => value ?? 0);
+
+		// Act
+		slider.Value = 4;
+
+		// Assert
+		Assert.That(viewModel.Count, Is.EqualTo(4));
+	}
+
+	[Test]
+	public void BindTwoWayWithAConverterToADecimalWritesBackFromAStepper()
+	{
+		// Arrange
+		var viewModel = new NumberViewModel();
+		var stepper = new Stepper { BindingContext = viewModel }.BindTwoWay(
+			Stepper.ValueProperty,
+			static (NumberViewModel vm) => vm.Count,
+			convert: static count => (decimal)count,
+			convertBack: static value => (int)value);
+
+		// Act
+		stepper.Value = 3;
+
+		// Assert
+		Assert.That(viewModel.Count, Is.EqualTo(3));
+	}
+
+	[TestCase(typeof(int))]
+	[TestCase(typeof(float))]
+	[TestCase(typeof(decimal))]
+	public void BindTwoWayThatOnlyShowsANumberNeverWritesIt(Type converterType)
+	{
+		// Arrange
+		var viewModel = new NumberViewModel { Amount = new Amount(1.25m) };
+		var slider = new Slider { Maximum = 10, BindingContext = viewModel };
+
+		// Act
+		if (converterType == typeof(int))
+		{
+			slider.BindTwoWay(Slider.ValueProperty, static (NumberViewModel vm) => vm.Amount, convert: static amount => (int)amount!.Value, convertBack: static value => new Amount(value));
+		}
+		else if (converterType == typeof(float))
+		{
+			slider.BindTwoWay(Slider.ValueProperty, static (NumberViewModel vm) => vm.Amount, convert: static amount => (float)amount!.Value, convertBack: static value => new Amount((decimal)value));
+		}
+		else
+		{
+			slider.BindTwoWay(Slider.ValueProperty, static (NumberViewModel vm) => vm.Amount, convert: static amount => amount!.Value, convertBack: static value => new Amount(value));
+		}
+
+		viewModel.Amount = new Amount(2.75m);
+
+		// Assert
+		Assert.That(viewModel.AmountSetCount, Is.EqualTo(2));
+	}
+
+	[Test]
+	public void BindWithASetterAndAnIntConverterStillIgnoresTheDoubleOfAStepper()
+	{
+		// Arrange
+		var viewModel = new NumberViewModel();
+		var stepper = new Stepper { BindingContext = viewModel }.Bind(
+			Stepper.ValueProperty,
+			static (NumberViewModel vm) => vm.Count,
+			setter: static (vm, count) => vm.Count = count,
+			convert: static count => count,
+			convertBack: static value => value);
+
+		// Act
+		stepper.Value = 3;
+
+		// Assert
+		Assert.That(viewModel.Count, Is.Zero);
+	}
+
+	[TestCase("de-DE", "en-US")]
+	[TestCase("tr-TR", "tr-TR")]
+	public void BindTwoWayWithAnIntConverterNeverWritesAWrongNumberFromAnEntry(string cultureName, string uiCultureName)
+	{
+		// Arrange
+		var originalCulture = CultureInfo.CurrentCulture;
+		var originalUICulture = CultureInfo.CurrentUICulture;
+		CultureInfo.CurrentCulture = new CultureInfo(cultureName);
+		CultureInfo.CurrentUICulture = new CultureInfo(uiCultureName);
+		var viewModel = new NumberViewModel { Count = 7 };
+
+		try
+		{
+			var entry = new Entry { BindingContext = viewModel }.BindTwoWay(
+				Entry.TextProperty,
+				static (NumberViewModel vm) => vm.Count,
+				convert: static count => count,
+				convertBack: static value => value);
+
+			// Act
+			entry.Text = "2,5";
+
+			// Assert
+			Assert.That(viewModel.Count, Is.EqualTo(7));
+		}
+		finally
+		{
+			CultureInfo.CurrentCulture = originalCulture;
+			CultureInfo.CurrentUICulture = originalUICulture;
+		}
+	}
+
+	[Test]
 	public void BindTwoWayWithoutATargetPropertyUsesTheDefaultProperty()
 	{
 		// Arrange
@@ -403,6 +555,33 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 	sealed class OverridingViewModel : TitledViewModel
 	{
 		public override string Title => base.Title;
+	}
+
+	sealed class Amount(decimal value)
+	{
+		public decimal Value { get; } = value;
+	}
+
+	sealed class NumberViewModel : INotifyPropertyChanged
+	{
+		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public int Count { get; set; }
+
+		public Unit Unit { get; set; }
+
+		public int AmountSetCount { get; private set; }
+
+		public Amount? Amount
+		{
+			get;
+			set
+			{
+				field = value;
+				AmountSetCount++;
+				PropertyChanged?.Invoke(this, new(nameof(Amount)));
+			}
+		}
 	}
 
 	sealed class TwoWayViewModel : INotifyPropertyChanged

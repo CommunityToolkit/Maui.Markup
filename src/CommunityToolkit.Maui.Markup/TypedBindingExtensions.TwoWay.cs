@@ -64,7 +64,7 @@ public static partial class TypedBindingExtensions
 			bindable,
 			targetProperty,
 			sourceProperty,
-			new TypedBindingFuncConverter<TSource, TDest, object>((value, _) => convert(value), (value, _) => convertBack(value)),
+			new TypedBindingFuncConverter<TSource, TDest, object>((value, _) => convert(value), (value, _) => convertBack(value), takesAnyNumber: true),
 			source);
 	}
 
