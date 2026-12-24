@@ -99,6 +99,18 @@ public class TypedBindingWriteBackSourceTests
 		await WriteBackFix.VerifyCodeFixAsync(Create(call), expected, Create(fixedCall), TypedBindingWriteBackCodeFixProvider.UseBindEquivalenceKey);
 	}
 
+	[TestCase("new Entry().BindTwoWay(Entry.TextProperty, {|#0:static (Entry entry) => entry.Width|}, source: Relative.Self);", TypedBindingWriteBackAnalyzer.UnwritableSourceDiagnosticId)]
+	[TestCase("new Label().BindTwoWay(Label.TextProperty, {|#0:static (Label label) => label.AutomationId|}, source: Relative.Self);", TypedBindingWriteBackAnalyzer.ControlCannotBindTwoWayDiagnosticId)]
+	public async Task BindTwoWay_ThroughSelf_JudgesWhatTheLambdaReads(string call, string diagnosticId)
+	{
+		// Arrange
+		var code = Create(call);
+		var expected = new DiagnosticResult(diagnosticId, DiagnosticSeverity.Warning).WithLocation(0);
+
+		// Act & Assert
+		await WriteBackFix.VerifyAnalyzerAsync(code, expected);
+	}
+
 	[TestCase(
 		"""new Label().Bind(Label.TextProperty, {|#0:static (string text) => text|}, static (text, value) => { }, source: "a");""",
 		"""new Label().Bind(Label.TextProperty, static (string text) => text, source: "a");""")]
