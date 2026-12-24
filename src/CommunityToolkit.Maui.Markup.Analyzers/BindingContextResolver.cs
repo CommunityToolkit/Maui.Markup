@@ -165,7 +165,9 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			// For a parent, its children get it while its object initializer runs, or in the call that places them.
 			var callsBeforeBinding = (bindingCallIndex ?? placingCallIndex) is int index ? chain.Calls.Take(index) : [];
 			var origin = isParent ? BindingContextOrigin.Inherited : BindingContextOrigin.SetOnObject;
-			return AreCallsSafe(callsBeforeBinding) && TryGetAssignedType(bindingContextAssignment.Right, origin, MarkupSymbols.GetDisplayName(createdType), out context);
+			return AreCallsSafe(callsBeforeBinding)
+				&& !(isParent && CouldChangeContext(placingCallIndex is int placingIndex ? chain.Calls[placingIndex].ArgumentList : creation, ContextChangeQuestion.ContextInContent))
+				&& TryGetAssignedType(bindingContextAssignment.Right, origin, MarkupSymbols.GetDisplayName(createdType), out context);
 		}
 
 		// Every call in the chain runs before the object is placed in its parent and receives the parent's context.
@@ -359,10 +361,9 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		var bindingContextIndex = statements.IndexOf(bindingContextStatement);
 		var couldChangeContext = useIndex > bindingContextIndex
 			? statements.Skip(bindingContextIndex + 1).Take(useIndex - bindingContextIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
-			: CouldChangeContext(useStatement, ContextChangeQuestion.ContextInHandler)
-				|| statements.Skip(useIndex + 1).Take(bindingContextIndex - useIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrBuiltContent));
+			: statements.Skip(useIndex + 1).Take(bindingContextIndex - useIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrBuiltContent));
 
-		if (couldChangeContext)
+		if (couldChangeContext || CouldChangeContext(useStatement, ContextChangeQuestion.ContextInContent))
 		{
 			return false;
 		}
@@ -417,6 +418,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		return useIndex >= 0
 			&& !body.Statements.Take(useIndex).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
+			&& !CouldChangeContext(useStatement, ContextChangeQuestion.ContextInContent)
 			&& TryGetAssignedType(argument, BindingContextOrigin.BaseConstructor, MarkupSymbols.GetDisplayName(FindBaseType(type, contextParameter.TypeThatSetsContext)), out context);
 	}
 
@@ -474,8 +476,8 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		if (contextWrites.Count is 0)
 		{
 			return constructor.Initializer is ConstructorInitializerSyntax nextCall
-				&& !(constructor.ExpressionBody is ArrowExpressionClauseSyntax expressionBody && CouldChangeContext(expressionBody, ContextChangeQuestion.Context))
-				&& !statements.Any(statement => CouldChangeContext(statement, ContextChangeQuestion.Context))
+				&& !(constructor.ExpressionBody is ArrowExpressionClauseSyntax expressionBody && CouldChangeContext(expressionBody, ContextChangeQuestion.ContextInBaseConstructor))
+				&& !statements.Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextInBaseConstructor))
 					? FindPassedOnParameter(constructor, nextCall, nextCall.ArgumentList, depth)
 					: null;
 		}
@@ -500,7 +502,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			}
 
 			var contextIndex = statements.IndexOf(contextStatement);
-			if (statements.Take(contextIndex).Any(CanReturn) || statements.Skip(contextIndex + 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.Context)))
+			if (statements.Take(contextIndex).Any(CanReturn) || statements.Skip(contextIndex + 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextInBaseConstructor)))
 			{
 				return null;
 			}
@@ -716,7 +718,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				=> TryGetItemContextOfItemsView(FluentChain.FromCall(itemTemplateCall), depth, out context),
 
 			_ => false
-		};
+		} && !CouldChangeContext(lambda, ContextChangeQuestion.ContextInContent);
 	}
 
 	bool TryGetItemContextOfTemplate(BaseObjectCreationExpressionSyntax templateCreation, int depth, out ProvenBindingContext context)
@@ -922,19 +924,18 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 	/// <summary>Whether this is a Markup call that can't change the BindingContext of the object it returns.</summary>
 	bool IsSafeCall(InvocationExpressionSyntax call, ContextChangeSearch search)
-	{
-		if (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol method
-			|| !symbols.IsMarkupFluentMethod(method)
-			// Nothing in the views that a call places can set this object's BindingContext, and searching them for every binding is slow.
-			|| (!IsPlacingCall(call) && (NamesBindingContextPropertyOfItsObject(call) || SetsAttachedPropertyThatCouldChangeContext(call, search)))
-			|| (symbols.IsGeneratedForApp(method) && SetsPropertyThatCouldChangeContext(method, search)))
-		{
-			return false;
-		}
+		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
+			&& symbols.IsMarkupFluentMethod(method)
+			&& KeepsContextOfItsObject(call, method, search)
+			&& (!IsInvoke(method) || (call.ArgumentList.Arguments is [{ Expression: LambdaExpressionSyntax action }] && IsHarmlessAction(action)));
 
-		return !symbols.IsMarkupMethod(method, symbols.ObjectExtensions, "Invoke")
-			|| (call.ArgumentList.Arguments is [{ Expression: LambdaExpressionSyntax action }] && IsHarmlessAction(action));
-	}
+	bool IsInvoke(IMethodSymbol method) => symbols.IsMarkupMethod(method, symbols.ObjectExtensions, "Invoke");
+
+	/// <summary>Whether what this Markup call sets keeps the BindingContext of its object. It doesn't look into the action of <c>Invoke</c>.</summary>
+	bool KeepsContextOfItsObject(InvocationExpressionSyntax call, IMethodSymbol markupMethod, ContextChangeSearch search)
+		// Nothing in the views that a call places can set this object's BindingContext, and searching them for every binding is slow.
+		=> (IsPlacingCall(call) || !(NamesBindingContextPropertyOfItsObject(call) || SetsAttachedPropertyThatCouldChangeContext(call, search)))
+			&& !(symbols.IsGeneratedForApp(markupMethod) && SetsPropertyThatCouldChangeContext(markupMethod, search));
 
 	// The arguments of `.ItemTemplate(...)` or `.Behaviors(...)` can hold other objects. A Markup call in there, such as `new Border().Bind(BindableObject.BindingContextProperty, ...)`, sets the context of its own object.
 	bool NamesBindingContextPropertyOfItsObject(InvocationExpressionSyntax call)

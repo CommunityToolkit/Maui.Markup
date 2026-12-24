@@ -102,6 +102,33 @@ public class TypedBindingContextTypeContextKeptTests
 
 		yield return new TestCaseData(CreatePage(string.Empty, "Initialize();", "\tvoid Initialize() => Title = \"Home\";"))
 			.SetName("Bind_PageInitializeOnlySetsTheTitle_ReportsError");
+
+		yield return new TestCaseData(
+			$$"""
+			abstract class BasePage : ContentPage
+			{
+				protected override void OnBindingContextChanged()
+				{
+					base.OnBindingContextChanged();
+					Title = "Home";
+				}
+			}
+
+			class HomePage : BasePage
+			{
+				public HomePage(PersonViewModel viewModel)
+				{
+					BindingContext = {|#1:viewModel|};
+					Content = {{wrongLabel}};
+				}
+
+				protected override void OnBindingContextChanged()
+				{
+					base.OnBindingContextChanged();
+					IsBusy = false;
+				}
+			}
+			""").SetName("Bind_OverrideCallsTheHarmlessOverrideOfItsBasePage_ReportsError");
 	}
 
 	static IEnumerable<TestCaseData> BasePagesThatKeepTheContext()

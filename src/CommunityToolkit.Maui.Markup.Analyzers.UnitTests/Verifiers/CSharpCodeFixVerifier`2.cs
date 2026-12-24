@@ -52,8 +52,16 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 	}
 
 	/// <summary>Verifies the analyzer on a project that references a compiled assembly, as an app references a package.</summary>
-	public static async Task VerifyAnalyzerWithReferencedAssemblyAsync(string source, string referencedAssemblySource)
-		=> await VerifyWithReferencedAssemblyAsync(new Test { TestCode = source }, referencedAssemblySource);
+	public static async Task VerifyAnalyzerWithReferencedAssemblyAsync(string source, string referencedAssemblySource, string assemblyName = "Package", params IReadOnlyList<DiagnosticResult> expected)
+	{
+		var test = new Test
+		{
+			TestCode = source
+		};
+
+		test.ExpectedDiagnostics.AddRange(expected);
+		await VerifyWithReferencedAssemblyAsync(test, referencedAssemblySource, assemblyName);
+	}
 
 	/// <summary>Verifies the analyzer on a project that has two source files and references a compiled assembly.</summary>
 	public static async Task VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(string source, string secondFileSource, string referencedAssemblySource)
@@ -67,13 +75,13 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await VerifyWithReferencedAssemblyAsync(test, referencedAssemblySource);
 	}
 
-	static async Task VerifyWithReferencedAssemblyAsync(Test test, string referencedAssemblySource)
+	static async Task VerifyWithReferencedAssemblyAsync(Test test, string referencedAssemblySource, string assemblyName = "Package")
 	{
 		var cancellationToken = TestContext.CurrentContext.CancellationToken;
 
 		var referenceAssemblies = await test.ReferenceAssemblies.ResolveAsync(LanguageNames.CSharp, cancellationToken);
 		var package = CSharpCompilation.Create(
-			"Package",
+			assemblyName,
 			[CSharpSyntaxTree.ParseText(referencedAssemblySource, cancellationToken: cancellationToken)],
 			[.. referenceAssemblies, .. test.TestState.AdditionalReferences],
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));

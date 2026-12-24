@@ -16,8 +16,14 @@ enum ContextChangeQuestion
 	/// <summary>The same for code that runs after the Content is built. It can give a view in there its own context before the page gets one, also in an event handler.</summary>
 	ContextOrBuiltContent,
 
-	/// <summary>Could an event handler or a command that is added in this Content do it, as in <c>companies.SelectionChanged += OnCompanySelected</c>, when later code sets <c>companies.SelectedItem</c>?</summary>
-	ContextInHandler,
+	/// <summary>
+	/// Could code that this Content runs give a view that exists already its own context? <c>CreateCompanyPicker()</c> does when its handler shows the company that it selects first.
+	/// An event handler or a command that is added here counts too, because later code can run it, for example by setting <c>companies.SelectedItem</c>.
+	/// </summary>
+	ContextInContent,
+
+	/// <summary>Could this code of a base page's constructor do it, or add an event handler or a command that does when the derived page builds its Content?</summary>
+	ContextInBaseConstructor,
 
 	/// <summary>Could an override, an event handler, a behavior or a style in this type do it when .NET MAUI runs it?</summary>
 	ContextInCallback
@@ -35,6 +41,15 @@ sealed partial class BindingContextResolver
 		"BindingContextChanged", "PropertyChanged", "PropertyChanging", "ChildAdded", "DescendantAdded", "ParentChanging", "ParentChanged"
 	};
 
+	// The user, the window or a layout pass raises these, so their handlers run after the constructor. Code can call SendClicked() or Command.Execute(), but a page doesn't click its own button while it's built.
+	static readonly HashSet<string> eventsRaisedAfterPageIsBuilt = new(StringComparer.Ordinal)
+	{
+		"Clicked", "Pressed", "Released", "Tapped", "Invoked", "SearchButtonPressed", "Completed", "Focused", "Unfocused", "Loaded", "Unloaded", "Appearing", "Disappearing", "NavigatedTo", "NavigatedFrom", "SizeChanged"
+	};
+
+	// Without this, every level of a deeply nested Content would search all the levels below it again.
+	readonly Dictionary<BaseObjectCreationExpressionSyntax, bool> getsExistingViewByCreation = [];
+
 	static ExpressionSyntax? GetObjectOfCall(InvocationExpressionSyntax call)
 		=> call.Expression switch
 		{
@@ -42,6 +57,12 @@ sealed partial class BindingContextResolver
 			MemberBindingExpressionSyntax => call.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression,
 			_ => null
 		};
+
+	/// <summary>The whole name that ends with this one, such as <c>AvatarView.TextProperty</c>.</summary>
+	static ExpressionSyntax GetQualifiedName(SimpleNameSyntax name)
+		=> name.Parent is MemberAccessExpressionSyntax memberAccess && memberAccess.Name == name ? memberAccess : name;
+
+	static bool IsAssigned(ExpressionSyntax target) => target.Parent is AssignmentExpressionSyntax assignment && assignment.Left == target;
 
 	static bool IsMethodOrPropertyName(ExpressionSyntax expression) => expression is SimpleNameSyntax or MemberAccessExpressionSyntax;
 
@@ -57,8 +78,12 @@ sealed partial class BindingContextResolver
 			return question switch
 			{
 				ContextChangeQuestion.ContextInCallback => resolverForCode.HasCallbackThatCouldChangeContext(code),
-				ContextChangeQuestion.ContextInHandler => resolverForCode.HasHandlerThatCouldChangeContext(code),
-				_ => resolverForCode.CouldChangeContext(code, new ContextChangeSearch(IncludesContentChanges: question is not ContextChangeQuestion.Context) { IsContentBuilt = question is ContextChangeQuestion.ContextOrBuiltContent })
+				ContextChangeQuestion.ContextInContent => resolverForCode.CouldContentChangeContext(code),
+				_ => resolverForCode.CouldChangeContext(code, new ContextChangeSearch(IncludesContentChanges: question is ContextChangeQuestion.ContextOrContent or ContextChangeQuestion.ContextOrBuiltContent)
+				{
+					IncludesHandlers = question is not ContextChangeQuestion.Context,
+					IsContentBuilt = question is ContextChangeQuestion.ContextOrBuiltContent
+				})
 			};
 		});
 
@@ -101,31 +126,106 @@ sealed partial class BindingContextResolver
 			_ => false
 		});
 
-	bool HasHandlerThatCouldChangeContext(SyntaxNode content)
+	bool CouldContentChangeContext(SyntaxNode content)
 	{
-		var search = new ContextChangeSearch(IncludesContentChanges: false) { IsContentBuilt = true };
+		var pageTypes = GetOwnTypes(content);
+		var search = new ContextChangeSearch(IncludesContentChanges: false) { IncludesHandlers = true, IsContentBuilt = true };
 
-		return content.DescendantNodes().Any(node => node switch
+		return content.DescendantNodes(node => !IsHandlerThatRunsAfterPageIsBuilt(node)).Any(node => node switch
 		{
-			AssignmentExpressionSyntax assignment => assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-				&& semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol
-				&& CouldHandlerChangeContext(assignment.Right, search),
+			AssignmentExpressionSyntax assignment => IsBindingContextWrite(assignment)
+				|| GivesViewToOtherCode(assignment)
+				|| (assignment.IsKind(SyntaxKind.AddAssignmentExpression)
+					&& semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol @event
+					&& !IsRaisedAfterPageIsBuilt(@event)
+					&& CouldHandlerChangeContext(assignment.Right, search)),
 			AnonymousFunctionExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } } lambda => !symbols.DerivesFrom(semanticModel.GetTypeInfo(creation, cancellationToken).Type, symbols.DataTemplate) && CouldChangeContext(lambda, search),
-			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search),
+			InvocationExpressionSyntax call => CanReachExistingView(call) && CouldCallChangeContext(call, search),
+			BaseObjectCreationExpressionSyntax creation => GetsExistingView(creation) && CouldNewObjectChangeContext(creation, search),
+			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, pageTypes, search),
 			_ => false
 		});
 	}
 
+	// `CreateCard(company)` can reach the page's other views through its fields. `new Border().Rounded()` gets only a new view, and the view that was checked knows its own parents.
+	bool CanReachExistingView(InvocationExpressionSyntax call)
+	{
+		var target = GetObjectOfCall(call);
+
+		return semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
+			&& !symbols.IsMarkupFluentMethod(method)
+			&& ((target is null && !method.IsStatic)
+				|| (target is not null && IsExistingView(target))
+				|| call.ArgumentList.Arguments.Any(argument => IsExistingView(argument.Expression)));
+	}
+
+	/// <summary>Whether this is a view or a collection of views that exists already, or a new one that gets an existing view.</summary>
+	bool IsExistingView(ExpressionSyntax expression)
+		=> IsView(expression)
+			&& ((expression is InvocationExpressionSyntax call ? FluentChain.FromCall(call).Root : FluentChain.StripParentheses(expression)) is not BaseObjectCreationExpressionSyntax creation
+				|| GetsExistingView(creation));
+
+	bool GetsExistingView(BaseObjectCreationExpressionSyntax creation)
+	{
+		if (!getsExistingViewByCreation.TryGetValue(creation, out var getsExistingView))
+		{
+			getsExistingView = creation.ArgumentList?.Arguments.Any(argument => IsExistingView(argument.Expression)) is true
+				|| (creation.Initializer is InitializerExpressionSyntax initializer && PlacesExistingView(initializer))
+				|| FluentChain.FromRoot(creation).Calls.Any(call => !OnlyNamesView(call) && call.ArgumentList.Arguments.Any(argument => IsExistingView(argument.Expression)));
+			getsExistingViewByCreation[creation] = getsExistingView;
+		}
+
+		return getsExistingView;
+	}
+
+	// `.Assign(out saveButton)` and `.BindCommand(..., source: this)` don't give the new view another one.
+	static bool OnlyNamesView(InvocationExpressionSyntax call)
+		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" || TypedBindingCall.IsCandidateName(name));
+
+	/// <summary>Whether an existing view is in this initializer, or in one inside it, such as <c>Panels = { companyPanel }</c>.</summary>
+	bool PlacesExistingView(InitializerExpressionSyntax initializer)
+		=> initializer.Expressions.Any(member => (member is AssignmentExpressionSyntax assignment ? assignment.Right : member) switch
+		{
+			InitializerExpressionSyntax nestedInitializer => PlacesExistingView(nestedInitializer),
+			ExpressionSyntax value => IsExistingView(value)
+		});
+
+	// `new CompanySelector(companyPanel)` and `selector.Panel = companyPanel` can keep the view, so any code of the control could change its context later.
+	bool CouldControlChangeContextOfItsView(INamedTypeSymbol control)
+		=> symbols.IsDeclaredInThisProject(control) && GetAppTypes(control).Any(CouldCodeOfControlChangeContext);
+
+	/// <summary>The type that this code is in, and its base types.</summary>
+	List<INamedTypeSymbol> GetOwnTypes(SyntaxNode code)
+	{
+		var enclosingSymbol = semanticModel.GetEnclosingSymbol(code.SpanStart, cancellationToken);
+		return [.. GetAppTypes(enclosingSymbol as INamedTypeSymbol ?? enclosingSymbol?.ContainingType)];
+	}
+
+	/// <summary>Whether this is a property of the page, such as <c>View CompanyPicker => ...</c>, whose code could change a BindingContext.</summary>
+	bool NamesOwnPropertyThatCouldChangeContext(SimpleNameSyntax name, List<INamedTypeSymbol> ownTypes, ContextChangeSearch search)
+		// Looking up every name in a long Content would be slow
+		=> ownTypes.Any(type => type.GetMembers(name.Identifier.ValueText).Any(static member => member is IPropertySymbol))
+			&& semanticModel.GetSymbolInfo(name, cancellationToken).Symbol is IPropertySymbol property
+			// Reading text or a number, such as the title that a derived page chooses, gives no view a context
+			&& (property.Type is { IsValueType: false, SpecialType: not SpecialType.System_String } || IsAssigned(GetQualifiedName(name)))
+			&& ownTypes.Any(type => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, property.ContainingType.OriginalDefinition))
+			// `new TViewModel BindingContext { get => ...; set => base.BindingContext = value; }` changes nothing when it's read
+			&& !IsHarmlessAppMember(IsAssigned(GetQualifiedName(name)) ? property : property.GetMethod ?? (ISymbol)property, search);
+
 	bool CouldChangeContext(SyntaxNode code, ContextChangeSearch search)
-		=> code.DescendantNodesAndSelf().Any(node => node switch
+	{
+		var ownTypes = search.IncludesHandlers ? GetOwnTypes(code) : [];
+
+		return code.DescendantNodesAndSelf(node => !IsHandlerThatRunsAfterPageIsBuilt(node)).Any(node => node switch
 		{
 			InvocationExpressionSyntax call => !IsNameOf(call) && CouldCallChangeContext(call, search),
 			AssignmentExpressionSyntax assignment => CouldAssignmentChangeContext(assignment, search),
 			BaseObjectCreationExpressionSyntax creation => CouldNewObjectChangeContext(creation, search),
-			SimpleNameSyntax name => NamesPropertyThatCouldChangeContext(name, search) || NamesCallbackThatCouldChangeContext(name, search),
+			SimpleNameSyntax name => (!NamesOwnPropertyOfNewView(name) && NamesPropertyThatCouldChangeContext(name, search)) || NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, ownTypes, search),
 			ThisExpressionSyntax => CouldThisReachOtherCode(node, search),
 			_ => false
 		});
+	}
 
 	bool CouldCallChangeContext(InvocationExpressionSyntax call, ContextChangeSearch search)
 	{
@@ -141,7 +241,7 @@ sealed partial class BindingContextResolver
 
 		var target = GetObjectOfCall(call);
 		var isOnThis = !method.IsStatic && target is (null or ThisExpressionSyntax or BaseExpressionSyntax);
-		var passesView = call.ArgumentList.Arguments.Any(argument => IsView(argument.Expression));
+		var passesView = call.ArgumentList.Arguments.Any(argument => IsExistingView(argument.Expression));
 
 		if (method.MethodKind is MethodKind.DelegateInvoke)
 		{
@@ -159,7 +259,7 @@ sealed partial class BindingContextResolver
 		}
 
 		// A method that gets no view can still reach one through its own object, or through a static field.
-		return (passesView || isOnThis || (target is not null && !method.IsStatic && IsView(target)) || (method.IsStatic && symbols.IsDeclaredInThisProject(method.ContainingType)))
+		return (passesView || isOnThis || (target is not null && !method.IsStatic && IsExistingView(target)) || (method.IsStatic && symbols.IsDeclaredInThisProject(method.ContainingType)))
 			&& !IsHarmlessAppMember(method.ReducedFrom ?? method, search);
 	}
 
@@ -195,7 +295,9 @@ sealed partial class BindingContextResolver
 		if (!search.IncludesContentChanges || FluentChain.FromCall(call).Root is not ThisExpressionSyntax)
 		{
 			// Another view that replaces its own Content doesn't touch the page's.
-			return IsSafeCall(call, search with { IncludesContentChanges = false });
+			return KeepsContextOfItsObject(call, method, search with { IncludesContentChanges = false })
+				// The search reads the code of a lambda or a named method in `Invoke` too.
+				&& (!IsInvoke(method) || (call.ArgumentList.Arguments is [ArgumentSyntax action] && semanticModel.GetSymbolInfo(action.Expression, cancellationToken).Symbol is IMethodSymbol));
 		}
 
 		return IsSafeCall(call, search)
@@ -205,7 +307,7 @@ sealed partial class BindingContextResolver
 
 	bool CouldAssignmentChangeContext(AssignmentExpressionSyntax assignment, ContextChangeSearch search)
 	{
-		if (KeepsViewInOtherObject(assignment) || (search.IsContentBuilt && GivesViewToOtherCode(assignment, search)))
+		if (KeepsViewInOtherObject(assignment) || (search.IsContentBuilt && GivesViewToOtherCode(assignment)))
 		{
 			return true;
 		}
@@ -218,7 +320,7 @@ sealed partial class BindingContextResolver
 		return IsBindingContextWrite(assignment)
 			|| (assignment.Left is TupleExpressionSyntax tuple ? tuple.Arguments.Select(static argument => argument.Expression) : [assignment.Left]).Any(target => semanticModel.GetSymbolInfo(target, cancellationToken).Symbol switch
 			{
-				IEventSymbol @event => assignment.IsKind(SyntaxKind.AddAssignmentExpression) && (search.IsContentBuilt || IsRaisedWhilePageIsBuilt(@event)) && CouldHandlerChangeContext(assignment.Right, search),
+				IEventSymbol @event => assignment.IsKind(SyntaxKind.AddAssignmentExpression) && CouldBeRaisedBeforePageIsBuilt(@event, search) && CouldHandlerChangeContext(assignment.Right, search),
 				IPropertySymbol property => (IsThisMember(target) || IsExtensionProperty(property)) && !IsHarmlessPropertyOfThis(property, search),
 				null => IsThisMember(target),
 				_ => false
@@ -237,13 +339,13 @@ sealed partial class BindingContextResolver
 				&& !symbols.DerivesFrom(owner, symbols.Element)
 				&& !symbols.DerivesFrom(owner, symbols.Behavior);
 
-	// In `presenter.Panel = companyLayout`, the presenter can change the context of companyLayout later. A view can do it only in its own code, which is followed.
-	bool GivesViewToOtherCode(AssignmentExpressionSyntax assignment, ContextChangeSearch search)
+	// In `presenter.Panel = companyLayout`, the presenter can change the context of companyLayout later.
+	bool GivesViewToOtherCode(AssignmentExpressionSyntax assignment)
 		=> !IsThisMember(assignment.Left)
-			&& semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is (IPropertySymbol or IFieldSymbol) and { ContainingType: INamedTypeSymbol owner } member
+			&& semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is (IPropertySymbol or IFieldSymbol) and { ContainingType: INamedTypeSymbol owner }
 			&& !IsFrameworkAssembly(owner.ContainingAssembly)
-			&& IsView(assignment.Right)
-			&& (!symbols.DerivesFrom(owner, symbols.Element) || (symbols.IsDeclaredInThisProject(owner) && !IsHarmlessAppMember(member, search)));
+			&& IsExistingView(assignment.Right)
+			&& (!symbols.DerivesFrom(owner, symbols.Element) || CouldControlChangeContextOfItsView(owner));
 
 	// A behavior often copies the context of its view, as in `BindingContext = associatedObject.BindingContext`. That changes only its own.
 	bool SetsContextOfBehavior(AssignmentExpressionSyntax assignment)
@@ -253,6 +355,30 @@ sealed partial class BindingContextResolver
 
 	bool IsRaisedWhilePageIsBuilt(IEventSymbol @event)
 		=> eventsRaisedWhilePageIsBuilt.Contains(@event.Name) && symbols.IsControlsType(@event.ContainingType);
+
+	bool IsRaisedAfterPageIsBuilt(IEventSymbol @event)
+		=> eventsRaisedAfterPageIsBuilt.Contains(@event.Name) && symbols.IsControlsType(@event.ContainingType);
+
+	bool CouldBeRaisedBeforePageIsBuilt(IEventSymbol @event, ContextChangeSearch search)
+		=> search switch
+		{
+			{ IsContentBuilt: true } => !IsRaisedAfterPageIsBuilt(@event),
+			// A binding in the Content can select an item, for example. That raises the event of the picker, not an event of the view model.
+			{ IncludesHandlers: true } => !IsRaisedAfterPageIsBuilt(@event) && (symbols.IsControlsType(@event.ContainingType) || symbols.DerivesFrom(@event.ContainingType, symbols.Element)),
+			_ => IsRaisedWhilePageIsBuilt(@event)
+		};
+
+	/// <summary>Whether this is the lambda in <c>button.Clicked += (_, _) => ...</c>, an argument of <c>TapGesture</c>, or a command or a method that is set for a click or a tap.</summary>
+	bool IsHandlerThatRunsAfterPageIsBuilt(SyntaxNode node)
+		=> node switch
+		{
+			AnonymousFunctionExpressionSyntax { Parent: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.AddAssignmentExpression } assignment } => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol @event && IsRaisedAfterPageIsBuilt(@event),
+			// Setting IsRefreshing runs the command of a RefreshView, and setting IsChecked that of a CheckBox
+			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Command" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } assignment => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IPropertySymbol { ContainingType: INamedTypeSymbol { Name: not ("RefreshView" or "CheckBox") } owner } && symbols.IsControlsType(owner),
+			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "TapGesture" } } call } => IsMarkupFluentCall(call),
+			ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } => semanticModel.GetTypeInfo(creation, cancellationToken).Type is INamedTypeSymbol { Name: "ToolbarItem" } type && symbols.IsControlsType(type),
+			_ => false
+		};
 
 	bool CouldHandlerChangeContext(ExpressionSyntax handler, ContextChangeSearch search)
 		=> handler is AnonymousFunctionExpressionSyntax lambda
@@ -280,40 +406,53 @@ sealed partial class BindingContextResolver
 			return false;
 		}
 
-		if (IsBehaviorThatCouldChangeContext(type, search))
+		if (IsBehaviorThatCouldChangeContext(type, search)
+			|| (search.IsContentBuilt && symbols.DerivesFrom(type, symbols.Element) && GetsExistingView(creation) && CouldControlChangeContextOfItsView(type)))
 		{
 			return true;
 		}
 
-		if (creation.ArgumentList is not ArgumentListSyntax argumentList || !argumentList.Arguments.Any(argument => IsView(argument.Expression)))
+		if (creation.ArgumentList is not ArgumentListSyntax argumentList || !argumentList.Arguments.Any(argument => IsExistingView(argument.Expression)))
 		{
 			return false;
 		}
 
 		return !symbols.DerivesFrom(type, symbols.Element)
 			|| argumentList.Arguments.Any(static argument => argument.Expression is ThisExpressionSyntax)
+			// The control can pass the view on to another control
 			|| (search.IsContentBuilt && symbols.IsDeclaredInThisProject(type) && semanticModel.GetSymbolInfo(creation, cancellationToken).Symbol is IMethodSymbol constructor && !IsHarmlessAppMember(constructor, search));
 	}
 
-	// .NET MAUI gives a behavior the view it's added to. The behaviors of CommunityToolkit.Maui leave its context alone.
+	// .NET MAUI gives a behavior the view it's added to.
 	bool IsBehaviorThatCouldChangeContext(INamedTypeSymbol type, ContextChangeSearch search)
 		=> symbols.DerivesFrom(type, symbols.Behavior)
-			&& GetAppTypes(type).Any(behavior => behavior.ContainingAssembly.Name is not "CommunityToolkit.Maui" && !IsHarmlessAppMember(behavior, search));
+			&& GetAppTypes(type).Any(behavior => !IsBehaviorOfMauiToolkit(behavior) && !IsHarmlessAppMember(behavior, search));
+
+	// The behaviors of CommunityToolkit.Maui, and their properties, leave the context of the view alone.
+	bool IsBehaviorOfMauiToolkit(INamedTypeSymbol type)
+		=> type.ContainingAssembly.Name is "CommunityToolkit.Maui" && symbols.DerivesFrom(type, symbols.Behavior);
 
 	// The propertyChanged callback of a view model locator's attached property gets the view and sets its BindingContext.
 	bool NamesPropertyThatCouldChangeContext(SimpleNameSyntax name, ContextChangeSearch search)
 		=> name.Identifier.ValueText.Contains("Property")
 			&& semanticModel.GetSymbolInfo(name, cancellationToken).Symbol is (IFieldSymbol { Type.Name: "BindableProperty" or "BindablePropertyKey" } or IPropertySymbol { Type.Name: "BindableProperty" or "BindablePropertyKey" }) and ISymbol property
-			&& (symbols.IsBindingContextProperty(property) || (!symbols.IsControlsType(property.ContainingType) && !IsHarmlessAppMember(property, search)));
+			&& (symbols.IsBindingContextProperty(property) || (!symbols.IsControlsType(property.ContainingType) && !IsBehaviorOfMauiToolkit(property.ContainingType) && !IsHarmlessAppMember(property, search)));
+
+	// In `new AvatarView().Bind(AvatarView.TextProperty, ...)`, the property's callback gets only the new view. The check of the call covers BindingContextProperty and attached properties.
+	bool NamesOwnPropertyOfNewView(SimpleNameSyntax name)
+		=> name.Identifier.ValueText.Contains("Property")
+			&& GetQualifiedName(name).Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
+			&& IsMarkupFluentCall(call)
+			&& FluentChain.FromCall(call).Root is BaseObjectCreationExpressionSyntax;
 
 	/// <summary>Whether a method that this code hands over, as in <c>viewModel.Load(OnLoaded)</c>, could change a BindingContext.</summary>
 	bool NamesCallbackThatCouldChangeContext(SimpleNameSyntax name, ContextChangeSearch search)
 	{
-		ExpressionSyntax callback = name.Parent is MemberAccessExpressionSyntax memberAccess && memberAccess.Name == name ? memberAccess : name;
+		var callback = GetQualifiedName(name);
 
-		return callback.Parent is ArgumentSyntax { Parent.Parent: ExpressionSyntax receiver }
-			// A call can run it at once. A command, for example, runs it later.
-			&& (receiver is InvocationExpressionSyntax || search.IsContentBuilt)
+		// A call can run it at once. A command, or a control that gets it in a property, runs it later.
+		return (callback.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax }
+				|| (search.IncludesHandlers && callback.Parent is ArgumentSyntax or AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression }))
 			&& semanticModel.GetSymbolInfo(callback, cancellationToken).Symbol is IMethodSymbol method
 			&& !IsFrameworkAssembly(method.ContainingAssembly)
 			&& !IsHarmlessAppMember(method.ReducedFrom ?? method, search);
@@ -395,7 +534,10 @@ sealed partial class BindingContextResolver
 /// </param>
 sealed record ContextChangeSearch(bool IncludesContentChanges)
 {
-	/// <summary>Whether the views whose context is checked exist already, so that a method that runs later, such as the one in <c>new Command(ShowCompany)</c>, could change theirs.</summary>
+	/// <summary>Whether a method that runs later, such as the one in <c>new Command(ShowCompany)</c> or an event handler, could run before the page is built.</summary>
+	public bool IncludesHandlers { get; init; }
+
+	/// <summary>Whether the views whose context is checked exist already, so that a control or an object that gets one could change its context.</summary>
 	public bool IsContentBuilt { get; init; }
 
 	readonly HashSet<ISymbol> followedMembers = new(SymbolEqualityComparer.Default);

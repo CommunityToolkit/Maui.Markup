@@ -12,7 +12,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 readonly record struct ContextParameter(int Ordinal, INamedTypeSymbol TypeThatSetsContext);
 
 /// <summary>
-/// Finds the app's own types whose code writes a BindingContext itself, and keeps the answers that many bindings ask for. It reads syntax only, matching names rather than symbols,
+/// Finds the members of a page or view whose code writes a BindingContext itself, and keeps the answers that many bindings ask for. It reads syntax only, matching names rather than symbols,
 /// so a member that merely shares the name also counts: that keeps the analyzer silent, never wrong. The resolver finds the code that lets other code write one.
 /// </summary>
 sealed class BindingContextWriterCache(MarkupSymbols symbols)

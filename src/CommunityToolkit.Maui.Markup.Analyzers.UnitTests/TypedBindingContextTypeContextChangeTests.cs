@@ -311,6 +311,16 @@ public class TypedBindingContextTypeContextChangeTests
 
 	static IEnumerable<TestCaseData> StylesThatTurnOnALocator()
 	{
+		yield return new TestCaseData(CreatePageWithStatementAfterContext("SetValue(CompanyLocator.IsOnProperty, true);")
+			+ """
+			static class CompanyLocator
+			{
+				public static readonly BindableProperty IsOnProperty;
+
+				static CompanyLocator() => IsOnProperty = BindableProperty.CreateAttached("IsOn", typeof(bool), typeof(CompanyLocator), false, propertyChanged: static (view, _, _) => ViewModelLocator.Attach(view));
+			}
+
+			""").SetName("Bind_LocatorPropertyCreatedInAStaticConstructor_ReportsNothing");
 		yield return new TestCaseData(CreatePageWithStatementAfterContext("SetValue(StyleProperty, new Style(typeof(ContentPage)) { Setters = { new Setter { Property = ViewModelLocator.AutoWireProperty, Value = true } } });"))
 			.SetName("Bind_StyleSetterSetWithSetValueTurnsOnALocator_ReportsNothing");
 		yield return new TestCaseData(CreatePageWithStatementAfterContext("SetValue(StyleProperty, (Style)new Style<HomePage>((ViewModelLocator.AutoWireProperty, true)));"))
@@ -319,6 +329,16 @@ public class TypedBindingContextTypeContextChangeTests
 			.SetName("Bind_MarkupStyleMethodTurnsOnALocator_ReportsNothing");
 		yield return new TestCaseData(CreatePageWithLayout("companyLayout.SetValue(VisualElement.StyleProperty, new Style(typeof(VerticalStackLayout)) { Setters = { new Setter { Property = ViewModelLocator.AutoWireProperty, Value = true } } });", string.Empty))
 			.SetName("Bind_StyleSetterOnAChildTurnsOnALocator_ReportsNothing");
+		yield return new TestCaseData(CreatePageWithMembers(
+			"""
+				readonly Style autoWired = new(typeof(VerticalStackLayout)) { Setters = { new Setter { Property = ViewModelLocator.AutoWireProperty, Value = true } } };
+
+				protected override void OnChildAdded(Element child)
+				{
+					((VisualElement)child).Style = autoWired;
+					base.OnChildAdded(child);
+				}
+			""")).SetName("Bind_OverrideSetsAStyleFromAFieldThatTurnsOnALocator_ReportsNothing");
 	}
 
 	static IEnumerable<TestCaseData> BaseConstructorsThatReplaceTheParameter()

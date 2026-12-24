@@ -11,6 +11,8 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		yield return Case("OverrideOnlyCallsThePagesOwnHarmlessMethod", static () => _ = new CountingOverridePage(new PersonViewModel()));
 		yield return Case("BasePageSetsItsOwnBindablePropertyWithoutACallback", static () => _ = new HeaderDerivedPage(new PersonViewModel()));
 		yield return Case("InitializeOnlySetsTheTitle", static () => _ = new TitleInitializingPage(new PersonViewModel()));
+		yield return Case("MethodInTheContentOnlyAddsAHandler", static () => _ = new ButtonMethodPage(new PersonViewModel()));
+		yield return Case("HandlersOfEventsThatAreRaisedAfterThePageIsBuilt", static () => _ = new LateEventsPage(new PersonViewModel()));
 	}
 
 	static IEnumerable<TestCaseData> ContextChangeReplacedContextCases()
@@ -30,6 +32,9 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		yield return ReplacedContextCase("StyleSetterTurnsOnALocator", static () => new LocatorStylePage(new PersonViewModel()).Label);
 		yield return ReplacedContextCase("GeneratedMethodSetsAPropertyWhoseCallbackSetsTheContext", static () => new GeneratedMethodPage().Label);
 		yield return ReplacedContextCase("HandlerInTheContentSetsTheChildContext", static () => new SelectionHandlerPage(new PersonViewModel()).Label);
+		yield return ReplacedContextCase("MethodInTheContentSelectsACompany", static () => new CompanyPickerPage(new PersonViewModel()).Label);
+		yield return ReplacedContextCase("MethodInACardSelectsACompany", static () => new CompanyCardPage(new PersonViewModel()).Label);
+		yield return ReplacedContextCase("HandlerAddedBeforeTheContentRunsWhenABindingSelectsACompany", static () => new BoundCompanyPickerPage(new PersonViewModel()).Label);
 		yield return ReplacedContextCase("CommandInTheContentSetsTheChildContext", static () => new RefreshCommandPage(new PersonViewModel()).Label);
 		yield return ReplacedContextCase("PresenterThatKeepsTheChildSetsItsContext", static () => new PresenterPage(new PersonViewModel()).Label);
 	}
@@ -90,6 +95,59 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		}
 
 		void Initialize() => Title = "Home";
+	}
+
+	sealed class LateEventsPage : ContentPage
+	{
+		readonly VerticalStackLayout panel;
+
+		public LateEventsPage(PersonViewModel viewModel)
+		{
+			BindingContext = viewModel;
+			Appearing += AttachLocator;
+			Disappearing += AttachLocator;
+			NavigatedTo += AttachLocator;
+			NavigatedFrom += AttachLocator;
+			Loaded += AttachLocator;
+			Unloaded += AttachLocator;
+			SizeChanged += AttachLocator;
+			Content = new VerticalStackLayout
+			{
+				new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) }.Assign(out panel)
+					.Invoke(layout =>
+					{
+						layout.Loaded += AttachLocator;
+						layout.Unloaded += AttachLocator;
+						layout.SizeChanged += AttachLocator;
+					})
+			};
+		}
+
+		void AttachLocator(object? sender, EventArgs e) => ViewModelLocator.Attach(panel);
+	}
+
+	sealed class ButtonMethodPage : ContentPage
+	{
+		readonly Label status = new();
+
+		public ButtonMethodPage(PersonViewModel viewModel)
+		{
+			BindingContext = viewModel;
+			Content = new VerticalStackLayout
+			{
+				CreateButton(OnSaveClicked),
+				new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name)
+			};
+		}
+
+		static Button CreateButton(EventHandler clicked)
+		{
+			var button = new Button { Text = "Save" };
+			button.Clicked += clicked;
+			return button;
+		}
+
+		void OnSaveClicked(object? sender, EventArgs e) => status.Text = "Saved";
 	}
 #pragma warning restore MCTM001
 
@@ -206,6 +264,76 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		void OnCompanySelected(object? sender, SelectionChangedEventArgs e) => ShowCompany();
 
 		void ShowCompany() => ViewModelLocator.Attach(Label);
+	}
+
+	sealed class CompanyPickerPage : ContentPage
+	{
+		public CompanyPickerPage(PersonViewModel viewModel)
+		{
+			BindingContext = viewModel;
+			Content = new VerticalStackLayout
+			{
+				(Label = new Label()).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name),
+				CreateCompanyPicker()
+			};
+		}
+
+		public Label Label { get; private set; }
+
+		Picker CreateCompanyPicker()
+		{
+			var picker = new Picker { ItemsSource = new[] { "Contoso" } };
+			picker.SelectedIndexChanged += OnCompanyPicked;
+			picker.SelectedIndex = 0;
+			return picker;
+		}
+
+		void OnCompanyPicked(object? sender, EventArgs e) => ViewModelLocator.Attach(Label);
+	}
+
+	sealed class CompanyCardPage : ContentPage
+	{
+		public CompanyCardPage(PersonViewModel viewModel) => Content = new Border
+		{
+			BindingContext = viewModel,
+			Content = new VerticalStackLayout
+			{
+				(Label = new Label()).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name),
+				CreateCompanyPicker()
+			}
+		};
+
+		public Label Label { get; private set; }
+
+		Picker CreateCompanyPicker()
+		{
+			var picker = new Picker { ItemsSource = new[] { "Contoso" } };
+			picker.SelectedIndexChanged += OnCompanyPicked;
+			picker.SelectedIndex = 0;
+			return picker;
+		}
+
+		void OnCompanyPicked(object? sender, EventArgs e) => ViewModelLocator.Attach(Label);
+	}
+
+	sealed class BoundCompanyPickerPage : ContentPage
+	{
+		readonly Picker companyPicker = new() { ItemsSource = new[] { "Contoso" } };
+
+		public BoundCompanyPickerPage(PersonViewModel viewModel)
+		{
+			BindingContext = viewModel;
+			companyPicker.SelectedIndexChanged += OnCompanyPicked;
+			Content = new VerticalStackLayout
+			{
+				companyPicker.Bind(Picker.SelectedIndexProperty, static (PersonViewModel vm) => vm.Name.Length),
+				(Label = new Label()).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name)
+			};
+		}
+
+		public Label Label { get; private set; }
+
+		void OnCompanyPicked(object? sender, EventArgs e) => ViewModelLocator.Attach(Label);
 	}
 
 	sealed class RefreshCommandPage : ContentPage
