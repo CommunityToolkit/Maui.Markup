@@ -834,11 +834,11 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty, or use Bind..
+        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty..
         /// </summary>
-        internal static string NameSelectedItemOrUseBindAdvice {
+        internal static string NameSelectedItemAdvice {
             get {
-                return ResourceManager.GetString("NameSelectedItemOrUseBindAdvice", resourceCulture);
+                return ResourceManager.GetString("NameSelectedItemAdvice", resourceCulture);
             }
         }
         

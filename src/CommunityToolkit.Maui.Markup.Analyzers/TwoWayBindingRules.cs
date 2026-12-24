@@ -327,7 +327,7 @@ static class TwoWayBindingRules
 		var advice = (hasSelectedItem, fitsProperty) switch
 		{
 			(true, true) => Resources.UseBindAdvice,
-			(true, false) => TypedBindingWriteBack.Format(Resources.NameSelectedItemOrUseBindAdvice, bindableType.Name),
+			(true, false) => TypedBindingWriteBack.Format(Resources.NameSelectedItemAdvice, bindableType.Name),
 			_ => Resources.NamePropertyOrUseBindAdvice
 		};
 

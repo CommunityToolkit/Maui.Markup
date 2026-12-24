@@ -270,7 +270,7 @@
   <data name="NamePropertyOrUseBindAdvice" xml:space="preserve">
     <value>Name the property to bind, or use Bind.</value>
   </data>
-  <data name="NameSelectedItemOrUseBindAdvice" xml:space="preserve">
-    <value>Name the property to bind, such as {0}.SelectedItemProperty, or use Bind.</value>
+  <data name="NameSelectedItemAdvice" xml:space="preserve">
+    <value>Name the property to bind, such as {0}.SelectedItemProperty.</value>
   </data>
 </root>

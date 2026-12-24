@@ -622,7 +622,7 @@ public class TypedBindingWriteBackAnalyzerTests
 
 	[TestCase("new Label().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "Label", "Text", "Name", "Name the property to bind, or use Bind.")]
 	[TestCase("new SearchBar().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Command|});", "SearchBar", "SearchCommand", "Command", "Name the property to bind, or use Bind.")]
-	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "CollectionView", "ItemsSource", "Name", "Name the property to bind, such as CollectionView.SelectedItemProperty, or use Bind.")]
+	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "CollectionView", "ItemsSource", "Name", "Name the property to bind, such as CollectionView.SelectedItemProperty.")]
 	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Cities|});", "CollectionView", "ItemsSource", "Cities", "Use Bind.")]
 	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Towns|});", "CollectionView", "ItemsSource", "Towns", "Use Bind.")]
 	public async Task BindTwoWay_DefaultPropertyThatTheUserCantChange_ReportsMCTM013(string call, string control, string property, string member, string advice)
@@ -700,6 +700,16 @@ public class TypedBindingWriteBackAnalyzerTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("Picker.SelectedIndex is two-way by default, but this Bind has no setter, so a change in the control never reaches 'Day'. Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay."));
+	}
+
+	[Test]
+	public async Task Bind_ObjectOnASliderWithoutASetter_DoesNotNameAPropertyOfPicker()
+	{
+		// Arrange
+		var code = Create("new Slider().Bind({|#0:static (WritableViewModel vm) => vm.Child|});");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("Slider.Value is two-way by default, but this Bind has no setter, so a change in the control never reaches 'Child'. Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay."));
 	}
 
 	[TestCase("new Picker().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Name")]
