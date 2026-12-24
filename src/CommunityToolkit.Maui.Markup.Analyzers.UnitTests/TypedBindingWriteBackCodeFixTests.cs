@@ -442,12 +442,154 @@ public class TypedBindingWriteBackCodeFixTests
 		"""new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Name|});""",
 		"""new Picker().BindTwoWay(Picker.SelectedItemProperty, static (WritableViewModel vm) => vm.Name);""")]
 	[TestCase(
-		"""new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Day|});""",
-		"""new Picker().BindTwoWay(Picker.SelectedItemProperty, static (WritableViewModel vm) => vm.Day);""")]
+		"""new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Selection|});""",
+		"""new Picker().BindTwoWay(Picker.SelectedItemProperty, static (WritableViewModel vm) => vm.Selection);""")]
 	public async Task CodeFix_SourceThatAPickersIndexCannotBecome_BindsTheSelectedItem(string call, string fixedCall)
 	{
 		// Act & Assert
 		await VerifyCodeFixAsync(Create(call), UnwritableSource(), Create(fixedCall), useSelectedItem);
+	}
+
+	[TestCase("new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Day|});")]
+	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Day|});")]
+	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Holiday|});")]
+	public async Task CodeFix_EnumOnAPickersIndex_DoesNotOfferTheSelectedItem(string call)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(code, useSelectedItem, UnwritableSource());
+	}
+
+	[TestCase("Picker", "Picker.SelectedIndexProperty")]
+	[TestCase("Slider", "Slider.ValueProperty")]
+	public async Task CodeFix_EnumOnANumber_UsesBindToOnlyRead(string control, string property)
+	{
+		// Arrange
+		var code = Create($"new {control}().BindTwoWay({property}, {{|#0:static (WritableViewModel vm) => vm.Day|}});");
+		var fixedCode = Create($"new {control}().Bind({property}, static (WritableViewModel vm) => vm.Day, mode: BindingMode.OneWay);");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(code, UnwritableSource(), fixedCode, useBindToOnlyRead);
+	}
+
+	[TestCase("Cities")]
+	[TestCase("Towns")]
+	public async Task CodeFix_CollectionViewDefaultPropertyWithAList_UsesBind(string member)
+	{
+		// Arrange
+		var code = Create(
+			$$"""
+			new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.{{member}}|});
+			new CollectionView().BindTwoWay({|#1:static (WritableViewModel vm) => vm.{{member}}|});
+			""");
+		var fixedCode = Create(
+			$$"""
+			new CollectionView().Bind(static (WritableViewModel vm) => vm.{{member}});
+			new CollectionView().Bind(static (WritableViewModel vm) => vm.{{member}});
+			""");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(code, [ControlCannotBindTwoWay(), new DiagnosticResult(TypedBindingWriteBackAnalyzer.ControlCannotBindTwoWayDiagnosticId, DiagnosticSeverity.Warning).WithLocation(1)], fixedCode, useBind);
+	}
+
+	[TestCase("Cities")]
+	[TestCase("Towns")]
+	public async Task CodeFix_CollectionViewDefaultPropertyWithAList_DoesNotOfferTheSelectedItem(string member)
+	{
+		// Arrange
+		var code = Create($"new CollectionView().BindTwoWay({{|#0:static (WritableViewModel vm) => vm.{member}|}});");
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(code, useSelectedItem, ControlCannotBindTwoWay());
+	}
+
+	[TestCase("static (WritableViewModel vm) => (string)vm.Cost")]
+	[TestCase("static (WritableViewModel vm) => (string)vm.Sku")]
+	public async Task CodeFix_ConversionThatTheAppDefines_DoesNotOfferToRemoveTheCast(string lambda)
+	{
+		// Arrange
+		var code = Create($$"""new Entry().BindTwoWay(Entry.TextProperty, {|#0:{{lambda}}|});""");
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(code, removeCast, NothingToWriteBack());
+	}
+
+	[TestCase(
+		"""
+		new Entry().Bind(
+						// both ways
+						mode: BindingMode.TwoWay, // yes
+						// the text
+						targetProperty: Entry.TextProperty,
+						getter: {|#0:static (WritableViewModel vm) => vm.Name|});
+		""",
+		"""
+		new Entry().BindTwoWay(
+						// both ways
+						// yes
+						// the text
+						targetProperty: Entry.TextProperty,
+						sourceProperty: static (WritableViewModel vm) => vm.Name);
+		""")]
+	[TestCase(
+		"""
+		new Entry().Bind(mode: BindingMode.TwoWay, // yes
+						targetProperty: Entry.TextProperty,
+						getter: {|#0:static (WritableViewModel vm) => vm.Name|});
+		""",
+		"""
+		new Entry().BindTwoWay(// yes
+						targetProperty: Entry.TextProperty,
+						sourceProperty: static (WritableViewModel vm) => vm.Name);
+		""")]
+	[TestCase(
+		"""new Entry().Bind(mode: BindingMode.TwoWay, /* yes */ targetProperty: Entry.TextProperty, getter: {|#0:static (WritableViewModel vm) => vm.Name|});""",
+		"""new Entry().BindTwoWay(/* yes */ targetProperty: Entry.TextProperty, sourceProperty: static (WritableViewModel vm) => vm.Name);""")]
+	[TestCase(
+		"""new Entry().Bind(mode: BindingMode.TwoWay /* yes */, targetProperty: Entry.TextProperty, getter: {|#0:static (WritableViewModel vm) => vm.Name|});""",
+		"""new Entry().BindTwoWay(/* yes */ targetProperty: Entry.TextProperty, sourceProperty: static (WritableViewModel vm) => vm.Name);""")]
+	public async Task CodeFix_UseBindTwoWayWithACommentBehindTheRemovedFirstArgument_KeepsIt(string call, string fixedCall)
+	{
+		// Act & Assert
+		await VerifyCodeFixAsync(Create(call), WriteBack(), Create(fixedCall), useBindTwoWay);
+	}
+
+	[TestCase(0, "Use BindTwoWay", """new Entry().BindTwoWay(Entry.TextProperty, static (WritableViewModel vm) => vm.Name);""")]
+	[TestCase(1, "Pass a setter that writes back", """new Entry().Bind(Entry.TextProperty, static (WritableViewModel vm) => vm.Name, setter: static (vm, value) => { if (value is not null) vm.Name = value; });""")]
+	[TestCase(2, "Only read with mode: BindingMode.OneWay", """new Entry().Bind(Entry.TextProperty, static (WritableViewModel vm) => vm.Name, mode: BindingMode.OneWay);""")]
+	public async Task CodeFix_BindWithoutASetter_OffersTheFixesThatKeepWritingBackFirst(int index, string title, string fixedCall)
+	{
+		// Arrange
+		var code = Create("""new Entry().Bind(Entry.TextProperty, {|#0:static (WritableViewModel vm) => vm.Name|});""");
+
+		// Act & Assert
+		await VerifyCodeFixAtIndexAsync(code, WriteBack(), Create(fixedCall), index, title);
+	}
+
+	[TestCase(0, "Remove the cast", """new Entry().BindTwoWay(Entry.TextProperty, static (WritableViewModel vm) => vm.Count);""")]
+	[TestCase(1, "Use Bind to only read", """new Entry().Bind(Entry.TextProperty, static (WritableViewModel vm) => (object)vm.Count, mode: BindingMode.OneWay);""")]
+	public async Task CodeFix_CastInTheLambda_OffersToRemoveItFirst(int index, string title, string fixedCall)
+	{
+		// Arrange
+		var code = Create("""new Entry().BindTwoWay(Entry.TextProperty, {|#0:static (WritableViewModel vm) => (object)vm.Count|});""");
+
+		// Act & Assert
+		await VerifyCodeFixAtIndexAsync(code, NothingToWriteBack(), Create(fixedCall), index, title);
+	}
+
+	[TestCase("CollectionView", "Child")]
+	[TestCase("Picker", "Selection")]
+	public async Task CodeFix_UseSelectedItem_TitleNamesTheControl(string control, string member)
+	{
+		// Arrange
+		var code = Create($"new {control}().BindTwoWay({{|#0:static (WritableViewModel vm) => vm.{member}|}});");
+		var fixedCode = Create($"new {control}().BindTwoWay({control}.SelectedItemProperty, static (WritableViewModel vm) => vm.{member});");
+		var diagnostic = control is "Picker" ? UnwritableSource() : ControlCannotBindTwoWay();
+
+		// Act & Assert
+		await VerifyCodeFixTitleAsync(code, diagnostic, fixedCode, useSelectedItem, $"Bind {control}.SelectedItemProperty");
 	}
 
 	[Test]

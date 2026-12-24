@@ -144,13 +144,29 @@ static class ArgumentListEditor
 		else
 		{
 			var followingTrivia = separators[index].TrailingTrivia;
-			if (ownLineComments.Count > 0)
+			// The first argument has no argument before it, so the comments on its line move down with those above it.
+			IReadOnlyList<SyntaxTrivia> orphaned = index is 0 ? [.. comments, .. followingTrivia.Where(IsComment)] : [];
+			if (ownLineComments.Count > 0 || orphaned.Count > 0)
 			{
 				var next = arguments[index + 1];
-				var nextTrivia = next.GetLeadingTrivia().Any(SyntaxKind.WhitespaceTrivia)
-					? next.GetLeadingTrivia()
-					: GetIndentation(argument).AddRange(next.GetLeadingTrivia());
-				arguments[index + 1] = next.WithLeadingTrivia(SyntaxFactory.TriviaList(ownLineComments).AddRange(nextTrivia));
+				var endsLine = followingTrivia.Concat(argument.GetTrailingTrivia()).Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
+				var nextTrivia = next.GetLeadingTrivia();
+				if ((orphaned.Count is 0 || endsLine) && !nextTrivia.Any(SyntaxKind.WhitespaceTrivia))
+				{
+					nextTrivia = GetIndentation(argument).AddRange(nextTrivia);
+				}
+
+				var above = SyntaxFactory.TriviaList(ownLineComments);
+				if (orphaned.Count > 0)
+				{
+					above = above.AddRange(GetIndentation(argument)).AddRange(orphaned.SelectMany(static comment => new[] { comment, SyntaxFactory.Space }));
+					if (endsLine)
+					{
+						above = above.RemoveAt(above.Count - 1).Add(GetLineBreak(argumentList));
+					}
+				}
+
+				arguments[index + 1] = next.WithLeadingTrivia(above.AddRange(nextTrivia));
 			}
 
 			if (index > 0 && (comments.Count > 0 || HasComment(followingTrivia)))

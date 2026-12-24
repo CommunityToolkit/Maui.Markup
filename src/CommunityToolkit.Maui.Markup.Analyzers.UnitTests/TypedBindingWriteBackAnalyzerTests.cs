@@ -623,6 +623,8 @@ public class TypedBindingWriteBackAnalyzerTests
 	[TestCase("new Label().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "Label", "Text", "Name", "Name the property to bind, or use Bind.")]
 	[TestCase("new SearchBar().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Command|});", "SearchBar", "SearchCommand", "Command", "Name the property to bind, or use Bind.")]
 	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "CollectionView", "ItemsSource", "Name", "Name the property to bind, such as CollectionView.SelectedItemProperty, or use Bind.")]
+	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Cities|});", "CollectionView", "ItemsSource", "Cities", "Use Bind.")]
+	[TestCase("new CollectionView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Towns|});", "CollectionView", "ItemsSource", "Towns", "Use Bind.")]
 	public async Task BindTwoWay_DefaultPropertyThatTheUserCantChange_ReportsMCTM013(string call, string control, string property, string member, string advice)
 	{
 		// Arrange
@@ -655,11 +657,17 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code, ControlCannotBindTwoWay());
 	}
 
-	[TestCase("new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Day|});", "'Day': Picker.SelectedIndex", "Name another property, such as Picker.SelectedItemProperty, or pass the control's property with convert and convertBack.")]
+	[TestCase("new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Day|});", "'Day': Picker.SelectedIndex", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Day|});", "'Day': Picker.SelectedIndex", "Pass convert and convertBack.")]
+	[TestCase("new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Holiday|});", "'Holiday': Picker.SelectedIndex", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Holiday|});", "'Holiday': Picker.SelectedIndex", "Pass convert and convertBack.")]
+	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Selection|});", "'Selection': Picker.SelectedIndex", "Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty.")]
+	[TestCase("new CarouselView().BindTwoWay(CarouselView.PositionProperty, {|#0:static (WritableViewModel vm) => vm.Selection|});", "'Selection': CarouselView.Position", "Pass convert and convertBack.")]
+	[TestCase("new Stepper().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Day|});", "'Day': Stepper.Value", "Pass the control's property, convert and convertBack.")]
 	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Name|});", "'Name': Picker.SelectedIndex", "Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty.")]
 	[TestCase("new Picker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Child|});", "'Child': Picker.SelectedIndex", "Name another property, such as Picker.SelectedItemProperty, or pass the control's property with convert and convertBack.")]
 	[TestCase("new Slider().BindTwoWay(Slider.ValueProperty, {|#0:static (WritableViewModel vm) => vm.Day|});", "'Day': Slider.Value", "Pass convert and convertBack.")]
-	[TestCase("new Slider().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Child|});", "'Child': Slider.Value", "Pass convert and convertBack.")]
+	[TestCase("new Slider().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Child|});", "'Child': Slider.Value", "Pass the control's property, convert and convertBack.")]
 	public async Task BindTwoWay_SourceThatANumberCannotBecome_ReportsMCTM012(string call, string sourceAndProperty, string advice)
 	{
 		// Arrange
@@ -671,6 +679,7 @@ public class TypedBindingWriteBackAnalyzerTests
 
 	[TestCase("new Picker().BindTwoWay(static (WritableViewModel vm) => vm.Count);")]
 	[TestCase("new Slider().BindTwoWay(static (WritableViewModel vm) => vm.Price);")]
+	[TestCase("new Picker().BindTwoWay(static (WritableViewModel vm) => vm.MaybeCount);")]
 	[TestCase("new Slider().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
 	[TestCase("new Picker().BindTwoWay(Picker.SelectedItemProperty, static (WritableViewModel vm) => vm.Day);")]
 	[TestCase("new Picker().BindTwoWay(Picker.SelectedIndexProperty, static (WritableViewModel vm) => vm.Day, static day => (int)day, static index => (DayOfWeek)index);")]
@@ -691,6 +700,93 @@ public class TypedBindingWriteBackAnalyzerTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("Picker.SelectedIndex is two-way by default, but this Bind has no setter, so a change in the control never reaches 'Day'. Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay."));
+	}
+
+	[TestCase("new Picker().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Name")]
+	[TestCase("new Picker().Bind(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Selection|});", "Selection")]
+	public async Task Bind_StringOrObjectOnAPickersIndexWithoutASetter_NamesSelectedItemProperty(string call, string member)
+	{
+		// Arrange
+		var code = Create(call);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage($"Picker.SelectedIndex is two-way by default, but this Bind has no setter, so a change in the control never reaches '{member}'. Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay."));
+	}
+
+	[Test]
+	public async Task Bind_EnumOnANumberWithAValueConverter_AsksOnlyForASetter()
+	{
+		// Arrange
+		var code = Create("new Picker().Bind<Picker, WritableViewModel, DayOfWeek, int>(Picker.SelectedIndexProperty, {|#0:static (WritableViewModel vm) => vm.Day|}, converter: new CommunityToolkit.Maui.Markup.FuncConverter<DayOfWeek, int>(static day => (int)day));");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("Picker.SelectedIndex is two-way by default, but this Bind has no setter, so a change in the control never reaches 'Day'. Pass a setter, or only read with mode: BindingMode.OneWay."));
+	}
+
+	[TestCase("Cost", "Money", "(string)vm.Cost")]
+	[TestCase("Sku", "Code", "(string)vm.Sku")]
+	public async Task BindTwoWay_ConversionThatTheAppDefines_AsksForConverters(string member, string type, string body)
+	{
+		// Arrange
+		var code = Create($"new Entry().BindTwoWay(Entry.TextProperty, {{|#0:static (WritableViewModel vm) => {body}|}});");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage($"BindTwoWay needs a lambda that names one property or field, such as vm => vm.Name, but this one converts '{member}' to string, so the call throws at run time. Name the property without the conversion, and give convert and convertBack its own type, {type}."));
+	}
+
+	[Test]
+	public async Task BindTwoWay_PropertyThatAPartInAnotherFileSetsWithSet_ReportsNothing()
+	{
+		// Arrange
+		var code = CreateClass(
+			"""
+			public partial class Views
+			{
+				Label title = new();
+
+				void Create() => title.BindTwoWay(Label.TextProperty, static (WritableViewModel vm) => vm.Name);
+			}
+			""");
+		const string otherPart =
+			"""
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			namespace Sample;
+
+			public partial class Views
+			{
+				void Change() => title.Set(Label.TextProperty, "a");
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, otherPart);
+	}
+
+	[Test]
+	public async Task BindTwoWay_SetThatIsNotMarkups_ReportsMCTM013()
+	{
+		// Arrange
+		var code = CreateClass(
+			"""
+			class Views
+			{
+				void Create()
+				{
+					var title = new Label().BindTwoWay(Label.TextProperty, {|#0:static (WritableViewModel vm) => vm.Name|});
+					title.Set(Label.TextProperty, 1);
+				}
+			}
+
+			static class AppExtensions
+			{
+				public static Label Set(this Label label, BindableProperty property, int count) => label;
+			}
+			""");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, ControlCannotBindTwoWay());
 	}
 
 	[TestCase("public string? Name { get; private set; }", "private")]

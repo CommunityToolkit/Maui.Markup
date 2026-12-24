@@ -326,7 +326,7 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 			companyPicker.SelectedIndexChanged += OnCompanyPicked;
 			Content = new VerticalStackLayout
 			{
-				companyPicker.Bind(Picker.SelectedIndexProperty, static (PersonViewModel vm) => vm.Name.Length),
+				companyPicker.Bind(Picker.SelectedIndexProperty, static (PersonViewModel vm) => vm.Name.Length, mode: BindingMode.OneWay),
 				(Label = new Label()).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name)
 			};
 		}

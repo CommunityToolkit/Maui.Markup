@@ -179,6 +179,21 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	/// <summary>Verifies the title and the change of the fix at this place in the editor's menu.</summary>
+	public static async Task VerifyCodeFixAtIndexAsync(string source, DiagnosticResult expected, string fixedSource, int codeActionIndex, string title)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource,
+			CodeActionIndex = codeActionIndex,
+			CodeActionVerifier = (codeAction, _) => Assert.That(codeAction.Title, Is.EqualTo(title))
+		};
+
+		test.ExpectedDiagnostics.Add(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	public static async Task VerifyCodeFixAsync(string source, string otherSource, DiagnosticResult expected, string fixedSource)
 	{
 		var test = new Test

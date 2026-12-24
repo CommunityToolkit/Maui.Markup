@@ -94,6 +94,9 @@ static class TwoWayBindingRules
 		var expression = StripWrappers(body);
 		var converted = expression is CastExpressionSyntax cast ? StripWrappers(cast.Expression) : expression;
 		var type = semanticModel.GetTypeInfo(converted, cancellationToken).Type;
+		var conversionTarget = expression is CastExpressionSyntax ? semanticModel.GetTypeInfo(expression, cancellationToken).Type : sourceType;
+		var isUserDefined = type is not null && conversionTarget is not null
+			&& semanticModel.Compilation.ClassifyCommonConversion(type, conversionTarget).IsUserDefined;
 
 		// The expression tree keeps every cast that is written, also to the same type, and the conversions that C# adds for a value type.
 		var isConverted = converted != expression
@@ -101,8 +104,8 @@ static class TwoWayBindingRules
 
 		var (kind, member) = Classify(semanticModel, converted, item, cancellationToken);
 		var namesTargetProperty = call.FindArgument("targetProperty") is not null;
-		// An enum still needs converters on a number, so only other types work once the conversion is gone.
-		var needsConverters = call.HasArgument("convert") || call.HasArgument("convertBack") || type?.TypeKind is TypeKind.Enum;
+		// An enum still needs converters on a number, and without the app's own conversion the control gets another value.
+		var needsConverters = call.HasArgument("convert") || call.HasArgument("convertBack") || type?.TypeKind is TypeKind.Enum || isUserDefined;
 		var canRemoveCast = !needsConverters && converted != expression;
 		var adviceForConversion = (kind, isConverted) is not (LambdaKind.Member, true)
 			? string.Empty
@@ -319,15 +322,18 @@ static class TwoWayBindingRules
 		var fitsProperty = property.ValueType is ITypeSymbol valueType && sourceType is not null
 			&& sourceType.SpecialType is not SpecialType.System_String
 			&& call.SemanticModel.Compilation.HasImplicitConversion(sourceType, valueType);
-		var advice = hasSelectedItem
-			? TypedBindingWriteBack.Format(Resources.NameSelectedItemOrUseBindAdvice, bindableType.Name)
-			: Resources.NamePropertyOrUseBindAdvice;
+		// A list that fits the default property is meant for it, and only the selected item of another value is.
+		var meansSelectedItem = hasSelectedItem && !fitsProperty;
+		var advice = (hasSelectedItem, fitsProperty) switch
+		{
+			(true, true) => Resources.UseBindAdvice,
+			(true, false) => TypedBindingWriteBack.Format(Resources.NameSelectedItemOrUseBindAdvice, bindableType.Name),
+			_ => Resources.NamePropertyOrUseBindAdvice
+		};
 
 		return new(BindingRule.UnchangeableDefaultProperty, getterName, getter, bindableType.Name, property.Name, sourceName, advice)
 		{
-			Fixes = hasSelectedItem
-				? BindingFixes.UseSelectedItem | (fitsProperty ? BindingFixes.UseBind : BindingFixes.None)
-				: BindingFixes.UseBind
+			Fixes = meansSelectedItem ? BindingFixes.UseSelectedItem : BindingFixes.UseBind
 		};
 	}
 
@@ -356,11 +362,7 @@ static class TwoWayBindingRules
 			return false;
 		}
 
-		if (sourceType is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol underlyingType] })
-		{
-			sourceType = underlyingType;
-		}
-
+		sourceType = UnwrapNullable(sourceType);
 		if (sourceType.TypeKind is TypeKind.Enum)
 		{
 			return true;
@@ -375,6 +377,17 @@ static class TwoWayBindingRules
 		static bool IsNumber(ITypeSymbol type) => type.SpecialType is SpecialType.System_Int32 or SpecialType.System_Double or SpecialType.System_Single;
 	}
 
+	static ITypeSymbol UnwrapNullable(ITypeSymbol type)
+		=> type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol underlyingType] }
+			? underlyingType
+			: type;
+
+	public static bool IsPickerIndex(ControlProperty property)
+		=> string.Equals(property.Key, "Microsoft.Maui.Controls.Picker.SelectedIndexProperty", StringComparison.Ordinal);
+
+	public static bool IsEnumSource(in TypedBindingArguments call, string getterName)
+		=> call.GetSourceType(getterName) is ITypeSymbol sourceType && UnwrapNullable(sourceType).TypeKind is TypeKind.Enum;
+
 	static BindingProblem? CheckNumberProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
 	{
 		if (!IsNumberMismatch(call, getterName) || call.GetTargetProperty() is not ControlProperty property)
@@ -382,19 +395,21 @@ static class TwoWayBindingRules
 			return null;
 		}
 
-		var isPicker = string.Equals(property.Key, "Microsoft.Maui.Controls.Picker.SelectedIndexProperty", StringComparison.Ordinal);
-		var isEnum = call.GetSourceType(getterName) is { TypeKind: TypeKind.Enum };
-		var advice = (isPicker, call.FindArgument("targetProperty") is not null) switch
+		var isEnum = IsEnumSource(call, getterName);
+		// The items of a picker are rarely the view model's enum, so its number is what to convert.
+		var meansSelectedItem = IsPickerIndex(property) && !isEnum;
+		var advice = (meansSelectedItem, call.FindArgument("targetProperty") is not null) switch
 		{
 			(true, true) => Resources.PickerSourceAdvice,
 			(true, false) => Resources.PickerDefaultSourceAdvice,
-			_ => Resources.NumberSourceAdvice
+			(false, true) => Resources.NumberSourceAdvice,
+			(false, false) => Resources.NumberDefaultSourceAdvice
 		};
 
 		return new(BindingRule.NumberControlProperty, getterName, getter, sourceName, property.DisplayName, advice)
 		{
 			// An enum still shows as its number, so reading it works.
-			Fixes = (isPicker ? BindingFixes.UseSelectedItem : BindingFixes.None) | (isEnum ? BindingFixes.UseBindToOnlyRead : BindingFixes.None)
+			Fixes = (meansSelectedItem ? BindingFixes.UseSelectedItem : BindingFixes.None) | (isEnum ? BindingFixes.UseBindToOnlyRead : BindingFixes.None)
 		};
 	}
 

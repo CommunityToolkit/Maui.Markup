@@ -207,7 +207,9 @@ static class TypedBindingWriteBack
 			(false, false, _) => isMissingConvertBack ? Resources.PassSetterAndConvertBackAdvice : Resources.PassSetterAdvice,
 			(false, true, true) => Resources.UseBindTwoWayAdvice,
 			_ when isMissingConvertBack => Resources.PassSetterAndConvertBackOrOneWayAdvice,
-			_ when isNumberMismatch => Resources.PassSetterAndConvertersOrOneWayAdvice,
+			_ when isNumberMismatch => target is not null && TwoWayBindingRules.IsPickerIndex(target) && !TwoWayBindingRules.IsEnumSource(call, "getter")
+				? Resources.PickerNeverWritesBackAdvice
+				: Resources.PassSetterAndConvertersOrOneWayAdvice,
 			_ => Resources.PassSetterOrOneWayAdvice
 		};
 
