@@ -11,9 +11,9 @@ class StoryDataTemplate() : DataTemplate(CreateGrid)
 	static Grid CreateGrid() => new Grid()
 		.RowSpacing(1)
 		.RowDefinitions(
-			(Row.Title, 22),
-			(Row.Description, 22),
-			(Row.BottomPadding, 1))
+			(Row.Title, Auto),
+			(Row.Description, Auto),
+			(Row.BottomPadding, 6))
 		.ColumnDefinitions(
 			(Column.Story, Star),
 			(Column.Hide, Auto))
@@ -25,7 +25,8 @@ class StoryDataTemplate() : DataTemplate(CreateGrid)
 				.Bind(Label.TextProperty, static (StoryModel m) => m.Title, mode: BindingMode.OneTime)
 				.SemanticHint("The title of the news article."),
 
-			new Label().Row(Row.Description).Column(Column.Story)
+			new Label { LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 }
+				.Row(Row.Description).Column(Column.Story)
 				.Font(size: 13).AppThemeBinding(Label.TextColorProperty, AppStyles.SecondaryTextColorLight, AppStyles.SecondaryTextColorDark)
 				.Padding(10, 0)
 				// StoryModel.ToString() returns the description

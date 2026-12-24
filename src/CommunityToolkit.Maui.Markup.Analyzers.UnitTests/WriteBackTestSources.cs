@@ -43,7 +43,24 @@ static class WriteBackTestSources
 			public decimal Price { get; set; }
 			public WritableViewModel Fixed { get; } = null!;
 			public DayOfWeek Day { get; set; }
+			public DayOfWeek? Holiday { get; set; }
+			public int? MaybeCount { get; set; }
+			public object? Selection { get; set; }
+			public System.Collections.Generic.List<string> Cities { get; set; } = [];
+			public System.Collections.ObjectModel.ObservableCollection<string> Towns { get; set; } = [];
+			public Money Cost { get; set; }
+			public Code Sku { get; set; }
 			public System.Windows.Input.ICommand Command { get; set; } = null!;
+		}
+
+		public struct Money
+		{
+			public static explicit operator string(Money money) => "money";
+		}
+
+		public struct Code
+		{
+			public static implicit operator string(Code code) => "code";
 		}
 
 		public class AppEntry : Entry;

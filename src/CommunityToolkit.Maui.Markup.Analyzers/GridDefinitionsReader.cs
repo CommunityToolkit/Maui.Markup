@@ -38,6 +38,14 @@ sealed class GridDefinitionsReader(SemanticModel semanticModel, MarkupSymbols sy
 		_ => CollectionElements.TryGet(value, out var elements) ? elements : null
 	};
 
+	/// <summary>Finds the length in <c>new RowDefinition { Height = length }</c> and <c>new RowDefinition(length)</c>.</summary>
+	public static ExpressionSyntax? FindLength(ExpressionSyntax definition) => definition switch
+	{
+		BaseObjectCreationExpressionSyntax { Initializer.Expressions: [AssignmentExpressionSyntax { Right: ExpressionSyntax length }] } => length,
+		BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [ArgumentSyntax { Expression: ExpressionSyntax length }] } => length,
+		_ => null
+	};
+
 	ExpressionSyntax? GetLength(ExpressionSyntax element)
 	{
 		if (element is not BaseObjectCreationExpressionSyntax definition

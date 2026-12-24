@@ -735,6 +735,33 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Pass the control's property, convert and convertBack..
+        /// </summary>
+        internal static string NumberDefaultSourceAdvice {
+            get {
+                return ResourceManager.GetString("NumberDefaultSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind..
+        /// </summary>
+        internal static string UseBindAdvice {
+            get {
+                return ResourceManager.GetString("UseBindAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PickerNeverWritesBackAdvice {
+            get {
+                return ResourceManager.GetString("PickerNeverWritesBackAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty..
         /// </summary>
         internal static string PickerSourceAdvice {
@@ -807,11 +834,11 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty, or use Bind..
+        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty..
         /// </summary>
-        internal static string NameSelectedItemOrUseBindAdvice {
+        internal static string NameSelectedItemAdvice {
             get {
-                return ResourceManager.GetString("NameSelectedItemOrUseBindAdvice", resourceCulture);
+                return ResourceManager.GetString("NameSelectedItemAdvice", resourceCulture);
             }
         }
         

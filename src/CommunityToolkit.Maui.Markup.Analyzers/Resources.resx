@@ -237,6 +237,15 @@
   <data name="NumberSourceAdvice" xml:space="preserve">
     <value>Pass convert and convertBack.</value>
   </data>
+  <data name="NumberDefaultSourceAdvice" xml:space="preserve">
+    <value>Pass the control's property, convert and convertBack.</value>
+  </data>
+  <data name="UseBindAdvice" xml:space="preserve">
+    <value>Use Bind.</value>
+  </data>
+  <data name="PickerNeverWritesBackAdvice" xml:space="preserve">
+    <value>Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay.</value>
+  </data>
   <data name="PickerSourceAdvice" xml:space="preserve">
     <value>Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty.</value>
   </data>
@@ -261,7 +270,7 @@
   <data name="NamePropertyOrUseBindAdvice" xml:space="preserve">
     <value>Name the property to bind, or use Bind.</value>
   </data>
-  <data name="NameSelectedItemOrUseBindAdvice" xml:space="preserve">
-    <value>Name the property to bind, such as {0}.SelectedItemProperty, or use Bind.</value>
+  <data name="NameSelectedItemAdvice" xml:space="preserve">
+    <value>Name the property to bind, such as {0}.SelectedItemProperty.</value>
   </data>
 </root>

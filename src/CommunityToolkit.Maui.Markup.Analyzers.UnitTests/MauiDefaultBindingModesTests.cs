@@ -107,6 +107,23 @@ public class MauiDefaultBindingModesTests
 		});
 	}
 
+	[Test]
+	public void IndexFields_EveryEntry_ExistsAndIsATwoWayInt()
+	{
+		// Arrange
+		var entries = MauiDefaultBindingModes.IndexFields;
+
+		// Act
+		var others = entries.Where(static key => GetProperty(key) is not { IsReadOnly: false, DefaultBindingMode: BindingMode.TwoWay } property || property.ReturnType != typeof(int));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(entries, Has.Count.EqualTo(3));
+			Assert.That(others, Is.Empty);
+		});
+	}
+
 	// Each entry is here because the control's own value can change, so BindTwoWay has something to write.
 	[TestCaseSource(nameof(GetOneWayFieldsThatTheUserChanges))]
 	public void BindTwoWay_OneWayFieldThatTheUserChanges_WritesTheSource(string key)

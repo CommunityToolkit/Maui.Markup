@@ -643,7 +643,6 @@ public static partial class TypedBindingExtensions
 			return;
 		}
 
-		var skippedContext = bindable.BindingContext;
 		handlers.Add(targetProperty, OnBindablePropertyChanged);
 		bindable.PropertyChanged += OnBindablePropertyChanged;
 
@@ -657,7 +656,7 @@ public static partial class TypedBindingExtensions
 			}
 
 			ForgetSkippedWrite(bindable, targetProperty);
-			if (ReferenceEquals(bindable.BindingContext, skippedContext) && getBinding() is BindingBase binding)
+			if (getBinding() is BindingBase binding)
 			{
 				bindable.RemoveBinding(targetProperty);
 				bindable.SetBinding(targetProperty, binding);

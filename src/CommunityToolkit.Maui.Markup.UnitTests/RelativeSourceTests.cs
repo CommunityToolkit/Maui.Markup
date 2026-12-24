@@ -507,6 +507,45 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That((rating.Choice, picker.SelectedItem), Is.EqualTo(("b", "b")));
 	}
 
+	[TestCase(true)]
+	[TestCase(false)]
+	public void AncestorItemsSource_ViewWithASourceObjectLeavesAndReturns_ShowsTheObjectsChoiceAgain(bool isBoundWithASetter)
+	{
+		// Arrange
+		var rating = new Rating { Choice = "b" };
+		var picker = new Picker()
+			.Bind(Picker.ItemsSourceProperty, static (NewsViewModel vm) => vm.Choices, source: Relative.AncestorBindingContext<NewsViewModel>());
+		_ = isBoundWithASetter
+			? picker.Bind(Picker.SelectedItemProperty, static (Rating rating) => rating.Choice, static (rating, choice) => rating.Choice = choice, source: rating)
+			: picker.BindTwoWay(Picker.SelectedItemProperty, static (Rating rating) => rating.Choice, source: rating);
+		var section = new VerticalStackLayout { picker };
+		var layout = new VerticalStackLayout { section };
+		_ = new NewsPage { BindingContext = new NewsViewModel { Choices = ["a", "b", "c"] }, Content = layout };
+
+		// Act
+		layout.Remove(section);
+		layout.Add(section);
+
+		// Assert
+		Assert.That((rating.Choice, picker.SelectedItem), Is.EqualTo(("b", "b")));
+	}
+
+	[Test]
+	public void OneWayToSource_SourceObjectNextToAnAncestorBinding_WritesTheFirstValueOnThePage()
+	{
+		// Arrange
+		var rating = new Rating { Choice = "old" };
+		var entry = new Entry { Text = "typed" }
+			.Bind(Entry.PlaceholderProperty, static (NewsViewModel vm) => vm.Filter, source: Relative.AncestorBindingContext<NewsViewModel>())
+			.Bind(Entry.TextProperty, static (Rating rating) => rating.Choice, static (rating, choice) => rating.Choice = choice, BindingMode.OneWayToSource, source: rating);
+
+		// Act
+		_ = new NewsPage { BindingContext = new NewsViewModel { Filter = "hint" }, Content = entry };
+
+		// Assert
+		Assert.That(rating.Choice, Is.EqualTo("typed"));
+	}
+
 	[Test]
 	public void AncestorItemsSource_BindingRemovedWhileTheRowIsOffThePage_DoesNotComeBack()
 	{
