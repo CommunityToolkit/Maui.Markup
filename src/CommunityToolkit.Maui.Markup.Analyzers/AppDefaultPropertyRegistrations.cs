@@ -46,7 +46,15 @@ sealed class AppDefaultPropertyRegistrations(Compilation compilation)
 
 			if (name is GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax typeArgument] })
 			{
-				typeNames.Add(GetRightmostName(typeArgument) ?? string.Empty);
+				if (IsTypeParameter(typeArgument))
+				{
+					hasUnknownType = true;
+				}
+				else
+				{
+					typeNames.Add(GetRightmostName(typeArgument) ?? string.Empty);
+				}
+
 				continue;
 			}
 
@@ -65,6 +73,17 @@ sealed class AppDefaultPropertyRegistrations(Compilation compilation)
 
 		return (typeNames, hasUnknownType);
 	}
+
+	static bool IsTypeParameter(TypeSyntax type) => type is IdentifierNameSyntax name
+		&& type.Ancestors()
+			.Select(static ancestor => ancestor switch
+			{
+				MethodDeclarationSyntax method => method.TypeParameterList,
+				LocalFunctionStatementSyntax localFunction => localFunction.TypeParameterList,
+				TypeDeclarationSyntax declaringType => declaringType.TypeParameterList,
+				_ => null
+			})
+			.Any(typeParameters => typeParameters?.Parameters.Any(parameter => parameter.Identifier.ValueText == name.Identifier.ValueText) is true);
 
 	static bool ImportsStatically(SyntaxTree tree, bool isGlobalOnly)
 		=> tree.GetRoot().DescendantNodes(static node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax)

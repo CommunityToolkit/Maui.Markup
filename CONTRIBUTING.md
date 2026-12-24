@@ -156,7 +156,7 @@ The analyzer for MCTM001 and MCTM002, and their code fixes. Both are build error
 
 MCTM003 is a warning for a call to a Markup method that sets a property the control hides with `new`. `MarkupMethodProperties` lists the methods that aren't named after the one property they set. When you add such a method, add its line there: `FindSetProperties_EveryMarkupMethodOnEveryMauiType_FindsWhatTheMethodSets` fails until you do.
 
-MCTM008, MCTM010, MCTM012 and MCTM013 are for a typed binding that doesn't write back what its code asks for. `Bind`, `BindCommand` and the gestures write only through the `setter` you pass; `BindTwoWay` writes the property its lambda names.
+MCTM008 is for a typed binding call that throws at run time. MCTM010, MCTM012 and MCTM013 are for a typed binding that doesn't write back what its code asks for. `Bind`, `BindCommand` and the gestures write only through the `setter` you pass; `BindTwoWay` writes the property its lambda names.
 
 * MCTM008 (error): the call throws at run time. `BindTwoWay`'s lambda names no property or field; `Bind` or `BindTwoWay` without a `targetProperty` finds no default property that takes the value, unless a referenced project or package that uses Markup could register one; or a getter that returns the item itself comes with a setter, on `Bind`, commands and gestures.
 * MCTM010 (warning): a `Bind` that is asked to write back and has no setter, or has a setter and a `convert` without `convertBack`. It is never reported for commands and gestures.

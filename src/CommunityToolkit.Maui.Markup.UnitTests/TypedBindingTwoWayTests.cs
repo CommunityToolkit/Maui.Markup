@@ -218,7 +218,7 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 
 	[TestCase("de-DE", "en-US")]
 	[TestCase("tr-TR", "tr-TR")]
-	public void BindTwoWayWithAnIntConverterNeverWritesAWrongNumberFromAnEntry(string cultureName, string uiCultureName)
+	public void BindTwoWayWithADecimalConverterNeverWritesAWrongNumberFromAnEntry(string cultureName, string uiCultureName)
 	{
 		// Arrange
 		var originalCulture = CultureInfo.CurrentCulture;
@@ -232,8 +232,8 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 			var entry = new Entry { BindingContext = viewModel }.BindTwoWay(
 				Entry.TextProperty,
 				static (NumberViewModel vm) => vm.Count,
-				convert: static count => count,
-				convertBack: static value => value);
+				convert: static count => (decimal)count,
+				convertBack: static value => (int)value);
 
 			// Act
 			entry.Text = "2,5";

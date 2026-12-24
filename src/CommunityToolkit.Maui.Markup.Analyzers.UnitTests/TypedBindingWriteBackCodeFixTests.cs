@@ -1155,6 +1155,7 @@ public class TypedBindingWriteBackCodeFixTests
 	}
 
 	[TestCase("DatePicker", "DatePicker.DateProperty", "Birthday", "DatePicker.Date is a date")]
+	[TestCase("DatePicker", "DatePicker.DateProperty", "MaybeBirthday", "DatePicker.Date is a date")]
 	[TestCase("TimePicker", "TimePicker.TimeProperty", "Alarm", "TimePicker.Time is a time")]
 	public async Task CodeFix_DateOnlyOrTimeOnly_CanOnlyBeRead(string control, string property, string member, string reason)
 	{

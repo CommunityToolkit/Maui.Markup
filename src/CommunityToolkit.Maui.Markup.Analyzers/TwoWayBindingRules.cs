@@ -229,7 +229,7 @@ static class TwoWayBindingRules
 		if (call.GetTargetProperty() is ControlProperty property)
 		{
 			if (FindCommandType(property) is not ITypeSymbol commandType
-				|| GetBoundType(call, getterName) is not ITypeSymbol boundType
+				|| GetBoundType(call, getterName) is not ITypeSymbol { TypeKind: not TypeKind.TypeParameter } boundType
 				|| call.SemanticModel.Compilation.HasImplicitConversion(boundType, commandType)
 				|| call.SemanticModel.Compilation.HasImplicitConversion(commandType, boundType))
 			{

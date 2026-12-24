@@ -1053,6 +1053,24 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code, mauiProgram);
 	}
 
+	[TestCase("static class MauiProgram { static void Register<TControl>(BindableProperty property) where TControl : BindableObject => DefaultBindableProperties.Register<TControl>(property); }")]
+	[TestCase("static class MauiProgram<TControl> where TControl : BindableObject { static void Register(BindableProperty property) => DefaultBindableProperties.Register<TControl>(property); }")]
+	[TestCase("static class MauiProgram { static void CreateMauiApp() { static void Register<TControl>(BindableProperty property) where TControl : BindableObject => DefaultBindableProperties.Register<TControl>(property); } }")]
+	public async Task DefaultPropertyRegisteredByAGenericHelper_ReportsNothing(string helper)
+	{
+		// Arrange
+		var code = Create("new SearchBar().Bind(static (WritableViewModel vm) => vm.Name);");
+		var setup = $$"""
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			{{helper}}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, setup);
+	}
+
 	[Test]
 	public async Task Bind_HandlersOverloadWithTheItemItselfAndASetter_ReportsNothing()
 	{
