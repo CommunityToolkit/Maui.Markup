@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
@@ -1026,6 +1027,11 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 
 	class CompanyViewModel
 	{
+		// .NET MAUI holds an inherited BindingContext weakly, and most tests keep only the label of a page.
+		static readonly ConcurrentBag<CompanyViewModel> createdViewModels = [];
+
+		public CompanyViewModel() => createdViewModels.Add(this);
+
 		public string Name { get; set; } = "Contoso";
 
 		public bool IsListed { get; set; } = true;
