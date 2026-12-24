@@ -51,7 +51,8 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 
 			if (handler is LambdaExpressionSyntax asyncLambda && asyncLambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) && FindFirstAwait(asyncLambda.Body) is null
 				// `async e => SaveAsync()` lacks an await, and without `async` it would still be reported
-				&& AsyncEventHandlerAnalyzer.FindDroppedTask(asyncLambda, semanticModel, context.CancellationToken) is null)
+				&& AsyncEventHandlerAnalyzer.FindDroppedTask(asyncLambda, semanticModel, context.CancellationToken) is null
+				&& !CanNestedFunctionSetValue(asyncLambda, semanticModel))
 			{
 				Register(CodeFixResources.RemoveAsyncTitle, RemoveAsyncEquivalenceKey, asyncLambda, RemoveAsync(asyncLambda));
 			}
@@ -87,12 +88,7 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		switch (handler)
 		{
 			case LambdaExpressionSyntax lambda:
-				string[] parameterNames = lambda switch
-				{
-					SimpleLambdaExpressionSyntax simple => [simple.Parameter.Identifier.Text],
-					ParenthesizedLambdaExpressionSyntax parenthesized => [.. parenthesized.ParameterList.Parameters.Select(static parameter => parameter.Identifier.Text)],
-					_ => []
-				};
+				var parameterNames = GetParameterNames(lambda);
 				var eventArgsName = parameterNames.LastOrDefault() ?? discard;
 				// `await viewModel?.SaveAsync()` throws when viewModel is null
 				if (lambda.Body is ConditionalAccessExpressionSyntax
@@ -177,6 +173,13 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		return SyntaxFactory.AwaitExpression(SyntaxFactory.Token(SyntaxKind.AwaitKeyword).WithTrailingTrivia(SyntaxFactory.Space), awaited).WithLeadingTrivia(task.GetLeadingTrivia());
 	}
 
+	static string[] GetParameterNames(LambdaExpressionSyntax lambda) => lambda switch
+	{
+		SimpleLambdaExpressionSyntax simple => [simple.Parameter.Identifier.Text],
+		ParenthesizedLambdaExpressionSyntax parenthesized => [.. parenthesized.ParameterList.Parameters.Select(static parameter => parameter.Identifier.Text)],
+		_ => []
+	};
+
 	static ImmutableHashSet<string> GetNames(SyntaxNode code)
 		=> code.DescendantTokens().Where(static token => token.IsKind(SyntaxKind.IdentifierToken)).Select(static token => token.ValueText).ToImmutableHashSet(StringComparer.Ordinal);
 
@@ -201,6 +204,11 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 	// Such code isn't in this syntax tree, so an await or a value in it can't be seen
 	static bool HasCodeForAnotherPlatform(SyntaxNode code) => code.DescendantTrivia(code.Span).Any(static trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia));
 
+	/// <summary>Whether a function inside the handler, such as the lambda in <c>Dispatcher.Dispatch(async () => ...)</c>, could set the value. It can run after the handler has returned.</summary>
+	static bool CanNestedFunctionSetValue(LambdaExpressionSyntax lambda, SemanticModel semanticModel)
+		=> GetParameterNames(lambda).LastOrDefault() is string eventArgsName and not discard
+			&& FindUsesThatCanSetValue(lambda.Body, eventArgsName, semanticModel).Any(eventArgs => IsInNestedFunction(eventArgs, lambda.Body));
+
 	/// <summary>Whether the handler does more with its event args than read a number, text or a page below its first await.</summary>
 	static bool CanSetValueTooLate(SyntaxNode body, string eventArgsName, SemanticModel semanticModel)
 	{
@@ -208,13 +216,18 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		// The second round of a loop runs after the await of the first one
 		var loop = firstAwait?.Parent?.AncestorsAndSelf().TakeWhile(ancestor => ancestor != body).LastOrDefault(static ancestor => ancestor is CommonForEachStatementSyntax or ForStatementSyntax or WhileStatementSyntax or DoStatementSyntax);
 		var waitsFrom = loop?.SpanStart ?? firstAwait?.SpanStart;
+
+		return FindUsesThatCanSetValue(body, eventArgsName, semanticModel).Any(eventArgs => IsInNestedFunction(eventArgs, body)
+			|| (waitsFrom is int start ? GetOutermostExpression(eventArgs).Span.End > start : IsInReturnedTask(eventArgs, body)));
+	}
+
+	static IEnumerable<IdentifierNameSyntax> FindUsesThatCanSetValue(SyntaxNode body, string eventArgsName, SemanticModel semanticModel)
+	{
 		var names = GetNamesOfEventArgs(body, eventArgsName, semanticModel);
 
 		return body.DescendantNodesAndSelf()
 			.OfType<IdentifierNameSyntax>()
-			.Where(identifier => names.Contains(identifier.Identifier.ValueText))
-			.Any(eventArgs => !ReadsHarmlessValue(eventArgs, semanticModel) && (IsInNestedFunction(eventArgs, body)
-				|| (waitsFrom is int start ? GetOutermostExpression(eventArgs).Span.End > start : IsInReturnedTask(eventArgs, body))));
+			.Where(identifier => names.Contains(identifier.Identifier.ValueText) && !ReadsHarmlessValue(identifier, semanticModel));
 	}
 
 	/// <summary>Gets the name of the event args, and of each variable that can change them too, such as <c>state</c> in <c>var state = e.State;</c>.</summary>

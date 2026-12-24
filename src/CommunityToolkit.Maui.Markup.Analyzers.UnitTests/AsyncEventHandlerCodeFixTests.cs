@@ -30,6 +30,9 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("optionalView?.OnNavigating({|#0:async|} e => await SaveAsync());", "optionalView?.Invoke(webView => webView.Navigating += async (_, e) => await SaveAsync());")]
 	[TestCase("Content = new WebView().OnNavigating({|#0:async|} e => { e.Cancel = !Uri.TryCreate(e.Url, UriKind.Absolute, out _); await SaveAsync(); });", "Content = new WebView().Invoke(webView => webView.Navigating += async (sender, e) => { e.Cancel = !Uri.TryCreate(e.Url, UriKind.Absolute, out _); await SaveAsync(); });")]
 	[TestCase("Content = new WebView().OnNavigating({|#0:async|} () => { await SaveAsync(); _ = ConfirmAsync(Title); });", "Content = new WebView().Invoke(webView => webView.Navigating += async (_, _) => { await SaveAsync(); _ = ConfirmAsync(Title); });")]
+	[TestCase("Content = new WebView().OnNavigating({|#0:async|} e => { var uri = new Uri(e.Url); e.Cancel = true; await ConfirmAsync(uri.ToString()); });", "Content = new WebView().Invoke(webView => webView.Navigating += async (_, e) => { var uri = new Uri(e.Url); e.Cancel = true; await ConfirmAsync(uri.ToString()); });")]
+	[TestCase("webView.OnNavigating({|#0:async|} e => { e.Cancel = true; Dispatcher.Dispatch(async () => await ConfirmAsync(e.Url)); });", "webView.OnNavigating(e => { e.Cancel = true; Dispatcher.Dispatch(async () => await ConfirmAsync(e.Url)); });")]
+	[TestCase("webView.OnNavigating({|#0:async|} (_, _) => Dispatcher.Dispatch(() => _ = SaveAsync()));", "webView.OnNavigating((_, _) => Dispatcher.Dispatch(() => _ = SaveAsync()));")]
 	public async Task Fix_HandlerThatSetsItsValueInTime_KeepsWhatItDoes(string call, string fixedCall)
 	{
 		// Act & Assert
@@ -45,6 +48,7 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("webView.OnNavigating({|#0:async|} e => { var decideTask = DecideValueAsync(e); await SaveAsync(); await decideTask; });")]
 	[TestCase("webView.OnNavigating({|#0:async|} e => { foreach (var page in Navigation.ModalStack) { if (page.IsBusy) { e.Cancel = true; } await SaveAsync(); } });")]
 	[TestCase("webView.OnNavigating({|#0:async|} e => { do { e.Cancel = IsBusy; } while (await ConfirmAsync(e.Url)); });")]
+	[TestCase("webView.OnNavigating({|#0:async|} e => { Dispatcher.Dispatch(async () => { if (!await ConfirmAsync(e.Url)) { e.Cancel = true; } }); });")]
 	[TestCase("webView.OnNavigating(e => {|#0:DecideAsync(e)|});")]
 	[TestCase("webView.OnNavigating({|#0:DecideLate|});")]
 	[TestCase("webView.OnNavigating({|#0:DecideLateForEvent|});")]
@@ -138,11 +142,13 @@ public class AsyncEventHandlerCodeFixTests
 	[TestCase("webView.OnNavigating({|#0:OpenOutsideAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await OpenOutsideAsync(e));")]
 	[TestCase("webView.OnNavigating({|#0:SaveDraftAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, _) => await SaveDraftAsync());")]
 	[TestCase("webView.OnNavigating({|#0:BlockAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await BlockAsync(e));")]
+	[TestCase("webView.OnNavigating({|#0:OpenForSenderAsync|});", "webView.Invoke(webView => webView.Navigating += async (_, e) => await OpenForSenderAsync(webView, e));")]
 	public async Task Fix_MethodGroupThatReturnsTask_AwaitsIt(string call, string fixedCall)
 	{
 		// Arrange
 		const string members = """
 			async Task OpenAsync(WebNavigatingEventArgs e) { e.Cancel = true; await ConfirmAsync(e.Url); }
+			async Task OpenForSenderAsync(object? sender, WebNavigatingEventArgs e) { e.Cancel = true; await ConfirmAsync(e.Url); }
 			async Task OpenInViewAsync(WebView view, WebNavigatingEventArgs e) { e.Cancel = true; await ConfirmAsync(e.Url); }
 			async Task OpenOrCloseAsync(WebNavigatingEventArgs? e = null) { if (e is not null) { e.Cancel = true; } await SaveAsync(); }
 			Task StoreAsync(System.Threading.CancellationToken token = default) => SaveAsync();
