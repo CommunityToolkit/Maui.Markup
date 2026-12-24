@@ -579,6 +579,53 @@ public class TypedBindingWriteBackCodeFixTests
 		await VerifyCodeFixAtIndexAsync(code, NothingToWriteBack(), Create(fixedCall), index, title);
 	}
 
+	[TestCase(0, "Use Bind to only read", "Bind(Entry.TextProperty, static (ViewModel vm) => vm.Name, mode: BindingMode.OneWay)")]
+	[TestCase(1, "Use Bind with a setter", "Bind(Entry.TextProperty, static (ViewModel vm) => vm.Name, setter: static (vm, value) => vm.Name = value)")]
+	public async Task CodeFix_PrivateSetterInItsOwnClass_OffersToOnlyReadFirst(int index, string title, string fixedCall)
+	{
+		// Arrange
+		string Source(string call) => CreateClass(
+			$$"""
+			public class ViewModel
+			{
+				public string? Name { get; private set; }
+
+				void Create() => new Entry().{{call}};
+			}
+			""");
+
+		// Act & Assert
+		await VerifyCodeFixAtIndexAsync(
+			Source("BindTwoWay(Entry.TextProperty, {|#0:static (ViewModel vm) => vm.Name|})"),
+			UnwritableSource(),
+			Source(fixedCall),
+			index,
+			title);
+	}
+
+	[Test]
+	public async Task CodeFix_UseBind_HasItsTitle()
+	{
+		// Arrange
+		var code = Create("new Label().BindTwoWay(Label.TextProperty, {|#0:static (WritableViewModel vm) => vm.Name|});");
+		var fixedCode = Create("new Label().Bind(Label.TextProperty, static (WritableViewModel vm) => vm.Name);");
+
+		// Act & Assert
+		await VerifyCodeFixTitleAsync(code, ControlCannotBindTwoWay(), fixedCode, useBind, "Use Bind");
+	}
+
+	[TestCase("Label", "Remove the setter", "static (string text) => text")]
+	[TestCase("Entry", "Remove the setter and use mode: BindingMode.OneWay", "static (string text) => text, mode: BindingMode.OneWay")]
+	public async Task CodeFix_RemoveSetter_TitleSaysWhatChanges(string control, string title, string fixedArguments)
+	{
+		// Arrange
+		var code = Create($"new {control}().Bind({control}.TextProperty, {{|#0:static (string text) => text|}}, static (text, value) => {{ }});");
+		var fixedCode = Create($"new {control}().Bind({control}.TextProperty, {fixedArguments});");
+
+		// Act & Assert
+		await VerifyCodeFixTitleAsync(code, ItemItself(), fixedCode, TypedBindingWriteBackCodeFixProvider.RemoveSetterEquivalenceKey, title);
+	}
+
 	[TestCase("CollectionView", "Child")]
 	[TestCase("Picker", "Selection")]
 	public async Task CodeFix_UseSelectedItem_TitleNamesTheControl(string control, string member)
