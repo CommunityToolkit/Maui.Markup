@@ -341,6 +341,89 @@ public class ObjectInitializerGridDefinitionsTests
 	}
 
 	[Test]
+	public async Task Fix_LengthOverSeveralLines_IndentsItBelowItsRow()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				Grid Create(bool wide) => [|new Grid|]
+				{
+					ColumnDefinitions =
+					{
+						new ColumnDefinition { Width = wide ? 200 : 100 },
+						new ColumnDefinition
+						{
+							Width = wide
+								? new GridLength(2, GridUnitType.Star)
+								: new GridLength(1, GridUnitType.Star)
+						},
+						new ColumnDefinition(
+							wide
+								? 300
+								: 150)
+					}
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create(bool wide) => new Grid()
+					.ColumnDefinitions(
+						wide ? 200 : 100,
+						wide
+							? new GridLength(2, GridUnitType.Star)
+							: new GridLength(1, GridUnitType.Star),
+						wide
+							? 300
+							: 150);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[TestCase("[", "]")]
+	[TestCase("new RowDefinitionCollection\n\t\t{", "}")]
+	public async Task Fix_LengthOverSeveralLinesInNewCollection_IndentsItBelowItsRow(string open, string close)
+	{
+		// Arrange
+		var before = $$"""
+			class V
+			{
+				Grid Create(bool tall) => [|new Grid|]
+				{
+					RowDefinitions = {{open}}
+						new RowDefinition
+						{
+							Height = tall
+								? 200
+								: 100
+						},
+						new RowDefinition { Height = 50 }
+					{{close}}
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Grid Create(bool tall) => new Grid()
+					.RowDefinitions(
+						tall
+							? 200
+							: 100,
+						50);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_DefineWithNamedRows_KeepsItsLines()
 	{
 		// Arrange
