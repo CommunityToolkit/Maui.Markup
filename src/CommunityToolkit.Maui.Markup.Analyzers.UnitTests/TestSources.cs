@@ -99,6 +99,8 @@ static class TestSources
 	/// <summary>Another file of the same project: <see cref="CreateSource"/> already declares the models.</summary>
 	public static string CreateOtherSource(string code) => usings + code;
 
+	public static string AdviseAncestorBindingContext(string getterType) => $"Relative.AncestorBindingContext<{getterType}>()";
+
 	public static DiagnosticResult CreateExpectedDiagnostic(string getterType, string bindingContextType, string origin, string method = "Bind getter", string sourceParameterName = "source")
-		=> Diagnostic().WithLocation(0).WithLocation(1).WithArguments(method, getterType, bindingContextType, origin, sourceParameterName);
+		=> Diagnostic().WithLocation(0).WithLocation(1).WithArguments(method, getterType, bindingContextType, origin, sourceParameterName, AdviseAncestorBindingContext(getterType));
 }

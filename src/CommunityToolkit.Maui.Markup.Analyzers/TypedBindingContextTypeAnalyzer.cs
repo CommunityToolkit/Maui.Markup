@@ -19,6 +19,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 	public const string TypeParameterNameProperty = "TypeParameterName";
 	public const string BindingContextTypeIdProperty = "BindingContextTypeId";
 	public const string SourceParameterNameProperty = "SourceParameterName";
+	public const string RelativeSourceProperty = "RelativeSource";
 
 	const string category = "Usage";
 	const string helpLinkUri = "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#";
@@ -55,7 +56,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			var templateSubclassChecker = new TemplateSubclassChecker();
 			compilationContext.RegisterSyntaxNodeAction(nodeContext => AnalyzeInvocation(nodeContext, symbols, writerCache, templateSubclassChecker), SyntaxKind.InvocationExpression);
 			compilationContext.RegisterSyntaxNodeAction(nodeContext => AddTemplateSubclassPlacement(nodeContext, symbols, writerCache, templateSubclassChecker), SyntaxKind.ObjectCreationExpression);
-			compilationContext.RegisterCompilationEndAction(endContext => ReportTemplateSubclassMismatches(endContext, templateSubclassChecker));
+			compilationContext.RegisterCompilationEndAction(endContext => ReportTemplateSubclassMismatches(endContext, symbols, templateSubclassChecker));
 		});
 	}
 
@@ -124,7 +125,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 		foreach (var (use, bindingContext) in mismatches)
 		{
-			context.ReportDiagnostic(CreateBindingDiagnostic(rule, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true));
+			context.ReportDiagnostic(CreateBindingDiagnostic(rule, symbols, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true, isInItemTemplate: bindingContext.Origin is BindingContextOrigin.ItemsSourceItem));
 		}
 	}
 
@@ -153,7 +154,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 		templateSubclassChecker.AddPlacement(new(constructor, templateCreation.GetLocation(), MarkupSymbols.GetDisplayName(placedInType), itemContext));
 	}
 
-	static void ReportTemplateSubclassMismatches(CompilationAnalysisContext context, TemplateSubclassChecker templateSubclassChecker)
+	static void ReportTemplateSubclassMismatches(CompilationAnalysisContext context, MarkupSymbols symbols, TemplateSubclassChecker templateSubclassChecker)
 	{
 		var (wrongBindings, wrongPlacements) = templateSubclassChecker.FindMismatches(context.Compilation, context.CancellationToken);
 
@@ -170,12 +171,14 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 			context.ReportDiagnostic(CreateBindingDiagnostic(
 				templateSubclassBindingRule,
+				symbols,
 				binding.MethodName,
 				binding.Use,
 				itemType,
 				origin,
 				placements.SelectMany(static placement => new[] { placement.ItemContext.Source, placement.CreationLocation }),
-				canChangeType: placements.All(placement => SymbolEqualityComparer.Default.Equals(placement.ItemContext.Type, itemType))));
+				canChangeType: placements.All(placement => SymbolEqualityComparer.Default.Equals(placement.ItemContext.Type, itemType)),
+				isInItemTemplate: true));
 		}
 
 		foreach (var (placement, bindings) in wrongPlacements)
@@ -195,7 +198,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 		}
 	}
 
-	static Diagnostic CreateBindingDiagnostic(DiagnosticDescriptor descriptor, string methodName, TypedBindingContextUse use, ITypeSymbol bindingContextType, string origin, IEnumerable<Location> bindingContextLocations, bool canChangeType)
+	static Diagnostic CreateBindingDiagnostic(DiagnosticDescriptor descriptor, MarkupSymbols symbols, string methodName, TypedBindingContextUse use, ITypeSymbol bindingContextType, string origin, IEnumerable<Location> bindingContextLocations, bool canChangeType, bool isInItemTemplate)
 	{
 		var properties = ImmutableDictionary<string, string?>.Empty
 			.Add(TypeParameterNameProperty, use.TypeParameterName)
@@ -209,6 +212,16 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 		var (getterTypeName, bindingContextTypeName) = MarkupSymbols.GetDistinctDisplayNames(use.BindingContextType, bindingContextType);
 
+		// AncestorBindingContext<APage> would look for a BindingContext that is a page, find none, and show nothing without an error.
+		var relativeSourceMethod = symbols.DerivesFrom(use.BindingContextType, symbols.Element) ? "Ancestor" : "AncestorBindingContext";
+		var ancestorSource = $"Relative.{relativeSourceMethod}<{getterTypeName}>()";
+
+		// Outside an item template, nothing shows that a parent could have this type, so the light bulb would offer a source that finds nothing.
+		if (use.CanBeTheBoundObject || isInItemTemplate)
+		{
+			properties = properties.Add(RelativeSourceProperty, use.CanBeTheBoundObject ? "Relative.Self" : ancestorSource);
+		}
+
 		return Diagnostic.Create(
 			descriptor,
 			use.TypeLocation,
@@ -218,7 +231,8 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			getterTypeName,
 			bindingContextTypeName,
 			origin,
-			use.SourceParameterName);
+			use.SourceParameterName,
+			use.CanBeTheBoundObject ? $"Relative.Self for the control itself, or {ancestorSource}" : ancestorSource);
 	}
 
 	static string DescribeGetter(string methodName, TypedBindingContextUse use) => string.Concat(methodName, " ", use.GetterParameterName);

@@ -20,7 +20,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" Version="1.1.4" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" Version="1.1.4" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="$(CodeAnalysisVersion)" />
+    <!-- Newer than the analyzers' own pin: these tests compile calls that convert to BindingSource, a union, which needs a C# 15 compiler -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiPackageVersion)" />
     <!-- Microsoft.CodeAnalysis.Testing brings in a vulnerable 9.0 version through NuGet.Packaging (same pin as CommunityToolkit.Maui.Analyzers.UnitTests) -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />

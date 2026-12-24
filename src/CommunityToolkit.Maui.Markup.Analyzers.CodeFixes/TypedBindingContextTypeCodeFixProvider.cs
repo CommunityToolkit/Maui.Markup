@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.Simplification;
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>
-/// Offers two fixes for MCTM001 and MCTM002: change the binding's type to the BindingContext's type, or pass an object in scope as the source to bind to.
+/// Offers two fixes for MCTM001 and MCTM002: change the binding's type to the BindingContext's type, or pass a relative source or an object in scope as the source to bind to.
 /// A fix is offered only when the changed call compiles and the analyzer no longer reports it.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TypedBindingContextTypeCodeFixProvider)), Shared]
@@ -68,8 +68,14 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 				continue;
 			}
 
+			var candidates = FindSourceCandidates(semanticModel, invocation, expectedType, cancellationToken);
+			if (diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.RelativeSourceProperty, out var relativeSource) && relativeSource is not null)
+			{
+				candidates = candidates.Prepend(relativeSource);
+			}
+
 			var sourceFixCount = 0;
-			foreach (var candidate in FindSourceCandidates(semanticModel, invocation, expectedType, cancellationToken))
+			foreach (var candidate in candidates)
 			{
 				if (sourceFixCount is maximumSourceFixes)
 				{

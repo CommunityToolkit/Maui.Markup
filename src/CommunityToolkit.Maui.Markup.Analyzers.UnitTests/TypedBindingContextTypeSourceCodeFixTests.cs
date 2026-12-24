@@ -36,6 +36,202 @@ public class TypedBindingContextTypeSourceCodeFixTests
 	}
 
 	[Test]
+	public async Task PassSource_PagesCommandInAnItemTemplate_AddsTheRelativeSource()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = {|#1:person.Stories|},
+						ItemTemplate = new DataTemplate(static () => new Button()
+							.BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!, parameterGetter: static (StoryModel story) => story))
+					}
+				};
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = person.Stories,
+						ItemTemplate = new DataTemplate(static () => new Button()
+							.BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static (StoryModel story) => story, source: Relative.AncestorBindingContext<PersonViewModel>()))
+					}
+				};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("PersonViewModel", "StoryModel", "an item of the CollectionView's ItemsSource", "BindCommand getter"), CreateSource(fixedCode), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()");
+	}
+
+	[Test]
+	public async Task PassSource_PageInAnItemTemplate_AddsRelativeAncestor()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				static View Create(List<StoryModel> stories) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = {|#1:stories|},
+						ItemTemplate = new DataTemplate(static () => new Label().Bind(Label.TextProperty, static ({|#0:ContentPage|} page) => page.Title))
+					}
+				};
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				static View Create(List<StoryModel> stories) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = stories,
+						ItemTemplate = new DataTemplate(static () => new Label().Bind(Label.TextProperty, static (ContentPage page) => page.Title, source: Relative.Ancestor<ContentPage>()))
+					}
+				};
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "ContentPage", "StoryModel", "an item of the CollectionView's ItemsSource", "source", "Relative.Ancestor<ContentPage>()");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Ancestor<ContentPage>()");
+	}
+
+	[Test]
+	public async Task PassSource_GetterOfTheControlsOwnType_AddsRelativeSelf()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Entry Create(PersonViewModel person) => new Entry { BindingContext = {|#1:person|} }
+					.Bind(Entry.PlaceholderProperty, static ({|#0:Entry|} entry) => entry.AutomationId);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Entry Create(PersonViewModel person) => new Entry { BindingContext = person }
+					.Bind(Entry.PlaceholderProperty, static (Entry entry) => entry.AutomationId, source: Relative.Self);
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "Entry", "PersonViewModel", "set on this Entry", "source", "Relative.Self for the control itself, or Relative.Ancestor<Entry>()");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Self");
+	}
+
+	[Test]
+	public async Task PassSource_CommandParameterOfTheControlsOwnType_AddsRelativeSelf()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Button Create(PersonViewModel person) => new Button { BindingContext = {|#1:person|} }
+					.BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static ({|#0:Button|} button) => button.Text);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Button Create(PersonViewModel person) => new Button { BindingContext = person }
+					.BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static (Button button) => button.Text, parameterSource: Relative.Self);
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("BindCommand parameterGetter", "Button", "PersonViewModel", "set on this Button", "parameterSource", "Relative.Self for the control itself, or Relative.Ancestor<Button>()");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Self");
+	}
+
+	[Test]
+	public async Task PassSource_BindTwoWayInAnItemTemplate_AddsTheRelativeSource()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = {|#1:person.Stories|},
+						ItemTemplate = new DataTemplate(static () => new Entry()
+							.BindTwoWay(Entry.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name))
+					}
+				};
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = person.Stories,
+						ItemTemplate = new DataTemplate(static () => new Entry()
+							.BindTwoWay(Entry.TextProperty, static (PersonViewModel vm) => vm.Name, source: Relative.AncestorBindingContext<PersonViewModel>()))
+					}
+				};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("PersonViewModel", "StoryModel", "an item of the CollectionView's ItemsSource", "BindTwoWay sourceProperty"), CreateSource(fixedCode), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()");
+	}
+
+	[Test]
+	public async Task PassSource_WrongViewModelOutsideAnItemTemplate_DoesNotOfferARelativeSource()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(CreateSource(code), "PassSource_Relative.AncestorBindingContext<CompanyViewModel>()", CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
 	public async Task PassSource_TwoLevelBasePageInAnotherFile_AddsSourceArgument()
 	{
 		// Arrange
@@ -171,8 +367,11 @@ public class TypedBindingContextTypeSourceCodeFixTests
 			}
 			""";
 
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "GreetingPage", "PersonViewModel", "set in the GreetingPage constructor", "source", "Relative.Ancestor<GreetingPage>()");
+
 		// Act & Assert
-		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("GreetingPage", "PersonViewModel", "set in the GreetingPage constructor"), CreateSource(fixedCode), "PassSource_this");
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_this");
 	}
 
 	[Test]

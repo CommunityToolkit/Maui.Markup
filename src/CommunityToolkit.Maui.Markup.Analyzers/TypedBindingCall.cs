@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>One binding that a typed Bind, BindCommand or gesture call creates, and the type it expects its BindingContext to be.</summary>
-readonly record struct TypedBindingContextUse(string TypeParameterName, ITypeSymbol BindingContextType, Location TypeLocation, string GetterParameterName, string SourceParameterName);
+readonly record struct TypedBindingContextUse(string TypeParameterName, ITypeSymbol BindingContextType, Location TypeLocation, string GetterParameterName, string SourceParameterName, bool CanBeTheBoundObject);
 
 static class TypedBindingCall
 {
@@ -64,11 +64,18 @@ static class TypedBindingCall
 			}
 
 			var bindingContextType = method.TypeArguments[index];
-			uses.Add(new(typeParameterName, bindingContextType, GetTypeLocation(invocation, index, getterArgument), getterParameterName, sourceParameterName));
+			uses.Add(new(typeParameterName, bindingContextType, GetTypeLocation(invocation, index, getterArgument), getterParameterName, sourceParameterName, CanBeTheBoundObject(method, bindingContextType, symbols)));
 		}
 
 		return uses;
 	}
+
+	// The gesture methods bind the recognizer they create, not the view they are called on.
+	static bool CanBeTheBoundObject(IMethodSymbol method, ITypeSymbol bindingContextType, MarkupSymbols symbols)
+		=> method.Name is "Bind" or "BindTwoWay" or "BindCommand"
+			&& bindingContextType is INamedTypeSymbol elementType
+			&& symbols.DerivesFrom(elementType, symbols.Element)
+			&& symbols.DerivesFrom(method.TypeArguments[0], elementType);
 
 	/// <summary>
 	/// Whether Markup creates this binding at run time, and so checks its BindingContext. It creates none when the mode is OneWayToSource and nothing can write back.

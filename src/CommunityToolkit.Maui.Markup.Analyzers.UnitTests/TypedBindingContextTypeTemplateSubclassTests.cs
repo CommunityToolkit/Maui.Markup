@@ -95,7 +95,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		[
 			CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label").WithSeverity(mctm001Severity),
 			new DiagnosticResult(TemplateBindingRule).WithLocation(2).WithLocation(3).WithLocation(4)
-				.WithArguments("Bind getter", "CommentModel", "StoryModel", "an item of the ItemsSource of the CollectionView that uses CommentTemplate in Pages", "source")
+				.WithArguments("Bind getter", "CommentModel", "StoryModel", "an item of the ItemsSource of the CollectionView that uses CommentTemplate in Pages", "source", AdviseAncestorBindingContext("CommentModel"))
 				.WithSeverity(mctm002Severity),
 			new DiagnosticResult(TemplateUseRule).WithLocation(5).WithLocation(6).WithLocation(7)
 				.WithArguments("StoryTemplate", "Bind getter", "StoryModel", "CollectionView", "CommentModel")
@@ -587,7 +587,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		DiagnosticResult[] expected =
 		[
 			CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin),
-			new DiagnosticResult(TemplateBindingRule).WithLocation(3).WithLocation(1).WithLocation(2).WithArguments("Bind getter", "CommentModel", "StoryModel", newsPageOrigin, "source")
+			new DiagnosticResult(TemplateBindingRule).WithLocation(3).WithLocation(1).WithLocation(2).WithArguments("Bind getter", "CommentModel", "StoryModel", newsPageOrigin, "source", AdviseAncestorBindingContext("CommentModel"))
 		];
 
 		// Act & Assert
@@ -632,7 +632,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	}
 
 	static DiagnosticResult CreateExpectedTemplateBindingDiagnostic(string getterType, string itemType, string origin, string methodAndGetter = "Bind getter", string sourceParameterName = "source")
-		=> new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(methodAndGetter, getterType, itemType, origin, sourceParameterName);
+		=> new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(methodAndGetter, getterType, itemType, origin, sourceParameterName, AdviseAncestorBindingContext(getterType));
 
 	static DiagnosticResult CreateExpectedTemplateUseDiagnostic(string templateType, string getterType, string itemType)
 		=> new DiagnosticResult(TemplateUseRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(templateType, "Bind getter", getterType, "CollectionView", itemType);
