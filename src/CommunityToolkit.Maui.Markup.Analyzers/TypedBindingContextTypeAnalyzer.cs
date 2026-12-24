@@ -82,6 +82,14 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			return [];
 		}
 
+		var quickResolver = new BindingContextResolver(semanticModel, symbols, writerCache, cancellationToken) { SkipsContextChanges = true };
+		if (quickResolver.TryGetBindingContext(invocation, out var uncheckedContext)
+			? uses.All(use => CanTake(use, uncheckedContext))
+			: quickResolver.TemplateSubclassConstructors.IsEmpty)
+		{
+			return [];
+		}
+
 		var resolver = new BindingContextResolver(semanticModel, symbols, writerCache, cancellationToken);
 		if (!resolver.TryGetBindingContext(invocation, out var bindingContext))
 		{
@@ -93,11 +101,14 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			return [];
 		}
 
-		// Only a type that no object of the BindingContext's type could ever be: an interface, an unsealed base type or object always converts.
 		return uses
-			.Where(use => !semanticModel.Compilation.ClassifyConversion(bindingContext.Type, use.BindingContextType).Exists)
+			.Where(use => !CanTake(use, bindingContext))
 			.Select(use => new TypedBindingContextMismatch(use, bindingContext))
 			.ToList();
+
+		// Only a type that no object of the BindingContext's type could ever be doesn't fit: an interface, an unsealed base type or object always converts.
+		bool CanTake(TypedBindingContextUse use, ProvenBindingContext provenContext)
+			=> semanticModel.Compilation.ClassifyConversion(provenContext.Type, use.BindingContextType).Exists;
 	}
 
 	static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, MarkupSymbols symbols, BindingContextWriterCache writerCache, TemplateSubclassChecker templateSubclassChecker)

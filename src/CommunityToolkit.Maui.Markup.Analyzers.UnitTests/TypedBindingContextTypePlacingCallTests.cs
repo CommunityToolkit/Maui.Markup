@@ -172,6 +172,99 @@ public class TypedBindingContextTypePlacingCallTests
 		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
 	}
 
+	[TestCase("this.Model(new CompanyViewModel()); Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);")]
+	[TestCase("this.Model(new CompanyViewModel()).Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name));")]
+	[TestCase("this.Model(new CompanyViewModel()).Bind(TitleProperty, static (CompanyViewModel vm) => vm.Name);")]
+	public async Task Bind_AfterGeneratedMethodWhosePropertySetsTheContext_ReportsNothing(string statements)
+	{
+		// Arrange
+		var source = CreatePageWithGeneratedMethod(
+			"BindingContext = person; " + statements,
+			"propertyChanged: static (page, _, model) => page.BindingContext = model");
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator));
+	}
+
+	[Test]
+	public async Task Bind_AfterGeneratedMethodOfBasePageWhosePropertySetsTheContext_ReportsNothing()
+	{
+		// Arrange
+		var source = CreateSource("""
+			class HomePage : PersonPage
+			{
+				public HomePage(PersonViewModel person) : base(person)
+				{
+					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);
+				}
+			}
+
+			""") + CreatePageMembers("BindingContext = person; this.Model(new CompanyViewModel());", "propertyChanged: static (page, _, _) => ViewModelLocator.Attach(page)") + TypedBindingContextTypePageSetupTests.Locator;
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(OptIn(source), typeof(GenerateMarkupExtensionsGenerator));
+	}
+
+	[Test]
+	public async Task Bind_AfterGeneratedMethodWhosePropertySetsTheTitle_ReportsPageContext()
+	{
+		// Arrange
+		var source = CreatePageWithGeneratedMethod(
+			"BindingContext = {|#1:person|}; this.Model(new CompanyViewModel()); Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);",
+			"propertyChanged: static (page, _, model) => ((PersonPage)page).Title = ((CompanyViewModel)model).Name");
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+	}
+
+	// Following the callback of each nested FolderView again would never end.
+	[TestCase("Content = new FolderView().Bind(FolderProperty, static (Folder folder) => folder.Child, source: Folder);")]
+	[TestCase("Content = new FolderView().Set(FolderProperty, Folder?.Child);")]
+	[TestCase("Content = new FolderView().Folder(Folder?.Child);")]
+	public async Task Bind_ControlWhosePropertyChangedCallbackNestsAnotherOfItself_ReportsPageContext(string showChild)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Folder
+			{
+				public Folder? Child { get; set; }
+			}
+
+			class FolderView : ContentView
+			{
+				public static readonly BindableProperty FolderProperty = BindableProperty.Create(nameof(Folder), typeof(Folder), typeof(FolderView), propertyChanged: static (view, _, _) => ((FolderView)view).ShowChild());
+
+				public Folder? Folder
+				{
+					get => (Folder?)GetValue(FolderProperty);
+					set => SetValue(FolderProperty, value);
+				}
+
+				void ShowChild()
+				{
+					if (Folder?.Child is not null)
+					{
+						{{showChild}}
+					}
+				}
+			}
+
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel person)
+				{
+					BindingContext = {|#1:person|};
+					Content = new FolderView().Bind(FolderView.FolderProperty, static ({|#0:Folder|} folder) => folder.Child);
+				}
+			}
+			""";
+		var source = CreateSource(code).Replace("namespace Sample;", "[assembly: GenerateMarkupExtensions(typeof(Sample.FolderView))]\n\nnamespace Sample;", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator), CreateExpectedDiagnostic("Folder", "PersonViewModel", "set in the PersonPage constructor"));
+	}
+
 	[Test]
 	public async Task Bind_InsideContentMethodOfTheApp_ReportsNothing()
 	{
@@ -224,6 +317,49 @@ public class TypedBindingContextTypePlacingCallTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
+	// The constraint of TNode names TNode itself, so following it without a check never ends.
+	[Test]
+	public async Task Bind_PagePassesATreeWhoseTypeParameterNamesItself_ReportsPageContext()
+	{
+		// Arrange
+		const string code = """
+			abstract class TreeNode<TNode> : List<TNode>
+				where TNode : TreeNode<TNode>;
+
+			class Folder : TreeNode<Folder>;
+
+			static class TreeExtensions
+			{
+				public static int CountAll<TNode>(this TNode node)
+					where TNode : TreeNode<TNode>
+				{
+					var count = 1;
+					foreach (var child in node)
+					{
+						count += CountAll(child);
+					}
+
+					return count;
+				}
+			}
+
+			class FoldersPage : ContentPage
+			{
+				readonly Folder folder = [];
+
+				public FoldersPage(PersonViewModel person)
+				{
+					BindingContext = {|#1:person|};
+					Title = $"{TreeExtensions.CountAll(folder)} folders";
+					Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the FoldersPage constructor"));
+	}
+
 	// `Content = ...` isn't followed to a ContentPresenter, so `.Content(...)` isn't either.
 	[TestCase("new ContentPresenter { Content = LABEL }")]
 	[TestCase("new ContentPresenter().Content(LABEL)")]
@@ -244,4 +380,29 @@ public class TypedBindingContextTypePlacingCallTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
+
+	static string CreatePageWithGeneratedMethod(string constructorStatements, string propertyChangedArgument)
+		=> OptIn(CreateSource(CreatePageMembers(constructorStatements, propertyChangedArgument)));
+
+	static string CreatePageMembers(string constructorStatements, string propertyChangedArgument)
+		=> $$"""
+			class PersonPage : ContentPage
+			{
+				public static readonly BindableProperty ModelProperty = BindableProperty.Create(nameof(Model), typeof(CompanyViewModel), typeof(PersonPage), {{propertyChangedArgument}});
+
+				public PersonPage(PersonViewModel person)
+				{
+					{{constructorStatements}}
+				}
+
+				public CompanyViewModel? Model
+				{
+					get => (CompanyViewModel?)GetValue(ModelProperty);
+					set => SetValue(ModelProperty, value);
+				}
+			}
+			""";
+
+	static string OptIn(string source)
+		=> source.Replace("namespace Sample;", "[assembly: GenerateMarkupExtensions(typeof(Sample.PersonPage))]\n\nnamespace Sample;", StringComparison.Ordinal);
 }

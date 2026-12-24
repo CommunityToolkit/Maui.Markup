@@ -898,9 +898,7 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 	[TestCase("if (viewModel is not null) { base.BindingContext = viewModel; }", "", "")]
-	[TestCase("base.BindingContext = viewModel; Title = CreateTitle();", "", "")]
 	[TestCase("base.BindingContext = new CompanyViewModel();", "", "")]
-	[TestCase("base.BindingContext = viewModel;", "Initialize();", "")]
 	[TestCase("base.BindingContext = viewModel;", "Configure(this);", "")]
 	[TestCase("BindingContextChanged += (sender, args) => Reset(); base.BindingContext = viewModel;", "", "protected void Reset() => base.BindingContext = new CompanyViewModel();")]
 	[TestCase("base.BindingContext = viewModel;", "", "protected override void OnBindingContextChanged() { base.OnBindingContextChanged(); if (Content is not null) { Content.BindingContext = new CompanyViewModel(); } }")]
@@ -917,8 +915,6 @@ public class TypedBindingContextTypeAnalyzerTests
 				}
 
 				{{baseMembers}}
-
-				static string CreateTitle() => "People";
 			}
 
 			sealed class PersonPage : BaseContentPage
@@ -929,14 +925,45 @@ public class TypedBindingContextTypeAnalyzerTests
 					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);
 				}
 
-				void Initialize() => Title = "People";
-
 				static void Configure(Page page) => page.BindingContext = new CompanyViewModel();
 			}
 			""";
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[TestCase("base.BindingContext = viewModel; Title = CreateTitle();", "", TestName = "Bind_AfterHarmlessStaticMethodInTheBaseConstructor_ReportsError")]
+	[TestCase("base.BindingContext = viewModel;", "Initialize();", TestName = "Bind_AfterHarmlessMethodInThePageConstructor_ReportsError")]
+	public async Task Bind_AfterHarmlessMethodOfThePage_ReportsError(string baseStatements, string derivedStatements)
+	{
+		// Arrange
+		var code =
+			$$"""
+			abstract class BaseContentPage : ContentPage
+			{
+				protected BaseContentPage(object viewModel)
+				{
+					{{baseStatements}}
+				}
+
+				static string CreateTitle() => "People";
+			}
+
+			sealed class PersonPage : BaseContentPage
+			{
+				public PersonPage(PersonViewModel personViewModel) : base({|#1:personViewModel|})
+				{
+					{{derivedStatements}}
+					Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				}
+
+				void Initialize() => Title = "People";
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BaseContentPage constructor"));
 	}
 
 	[Test]
