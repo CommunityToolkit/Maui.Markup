@@ -51,7 +51,7 @@ class CallBindingTests
 		var uncalledMethods = GetPublicTypes(markupAssembly.GlobalNamespace)
 			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
 			.Where(static method => method is { MethodKind: MethodKind.Ordinary, DeclaredAccessibility: Accessibility.Public })
-			.Where(method => !calledMethods.Contains(method))
+			.Where(method => !calledMethods.Contains(method) && !IsGeneratedEventMethod(method))
 			.Select(Describe);
 
 		// Assert
@@ -76,6 +76,10 @@ class CallBindingTests
 		// Assert
 		Assert.That(expected.Except(actual, StringComparer.Ordinal), Is.Empty);
 	}
+
+	// All events have the same overloads, so CallShapes.txt has one event of each kind and EventMethodTests runs every method
+	static bool IsGeneratedEventMethod(IMethodSymbol method) => method is { Parameters: [_, { Type.TypeKind: TypeKind.Delegate }] }
+		&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute");
 
 	static string GetReceiverTypeName(IMethodSymbol method) => method.Parameters[0].Type switch
 	{

@@ -40,7 +40,7 @@ Names tell the story of the code, so it needs no comment that says *what* it doe
   - A method that handles an event keeps the .NET `On<EventName>` form, such as `OnRegexPropertyChanged`. A callback passed as a parameter is still a verb: `handleFrame`, not `onFrame`.
   - Name every delegate for what calling it does, wherever it is stored (parameter, field, property or local): `runTest`, `getExpectedHeight`, `cancelTheLatestTransition`, not `test`, `height`, `cancellation`. A delegate is a verb even where other fields, properties and locals are nouns.
   - A delegate that returns a `bool` asks a question, like the method `IsLatest(animationId)`: `isRowExpanded(index)`, not `rowsAreOpen`.
-- **Public extension methods are the exception.** They are named after the property they set, not with a verb (see Markup API conventions): `FontSize`, not `SetFontSize`.
+- **Public extension methods are the exception.** They are named after the property they set, not with a verb (see Markup API conventions): `FontSize`, not `SetFontSize`. A method that adds an event handler is named `On<Event>`, after the event: `OnClicked`.
 - **Past tense is only for events.** A method that records that something happened still starts with a verb.
   - `RecordHandOverToApp(animationId)`, not `HandedOverToApp(animationId)`
 - **A method that returns a `bool` to say whether it succeeded follows the [Try-Parse pattern](https://learn.microsoft.com/dotnet/standard/design-guidelines/exceptions-and-performance#try-parse-pattern).**

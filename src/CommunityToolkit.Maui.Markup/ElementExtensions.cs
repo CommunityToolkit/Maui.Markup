@@ -3,7 +3,7 @@
 /// <summary>
 /// Extension Methods for Elements
 /// </summary>
-public static class ElementExtensions
+public static partial class ElementExtensions
 {
 	/// <summary>Set Padding.</summary>
 	/// <typeparam name="TVisualElement">The <see cref="VisualElement"/> type implementing <see cref="IPadding"/>.</typeparam>

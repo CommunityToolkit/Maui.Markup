@@ -61,6 +61,18 @@ new Entry().Size(200, 40);
 
 For further details on the possible options for the `Size` method refer to the [`VisualElement` extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/visual-element-extensions).
 
+### Events
+
+Markup allows us to add event handlers without leaving the method chain:
+
+```csharp
+new Button()
+    .Text("Refresh")
+    .OnClicked(() => viewModel.RefreshAsync());
+```
+
+For further details refer to the [event extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/events).
+
 ### In-depth example
 
 This example creates a `Grid` object, with child `Label` and `Entry` objects. The `Label` displays text, and the `Entry` data binds to the `RegistrationCode` property of the viewmodel. Each child view is set to appear in a specific row and column of the `Grid`. In addition, the height of the `Entry` is set, along with its keyboard, colors, the font size of its text, and its `Margin`. 

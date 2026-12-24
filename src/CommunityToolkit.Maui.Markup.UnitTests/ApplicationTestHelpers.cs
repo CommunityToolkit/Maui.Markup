@@ -19,10 +19,13 @@ public static class ApplicationTestHelpers
 
 			ArgumentNullException.ThrowIfNull(Application.Current);
 
-			Application.Current.OpenWindow(new Window(new ContentPage
+			var window = new Window(new ContentPage
 			{
 				Content = bindable
-			}));
+			});
+			Application.Current.OpenWindow(window);
+			// OpenWindow keeps only a weak reference, so a garbage collection could take the Window before it is in Application.Windows
+			GC.KeepAlive(window);
 
 			Application.Current.UserAppTheme = appTheme;
 
