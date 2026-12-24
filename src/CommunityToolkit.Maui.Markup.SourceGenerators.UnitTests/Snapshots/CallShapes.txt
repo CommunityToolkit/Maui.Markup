@@ -379,6 +379,9 @@ label.Bind(Label.TextProperty, (Func<ViewModel, int>)(static vm => vm.Count), [(
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: converter, targetNullValue: "");
 label.Bind<Label, ViewModel, string, object?, object?>(Label.TextProperty, static (ViewModel vm) => vm.Name, null, BindingMode.OneWay, null, null, null, "{0}", viewModel);
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, targetNullValue: "");
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converterParameter: 1, targetNullValue: "");
+label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], targetNullValue: "");
+label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converterParameter: 1, targetNullValue: "");
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: converter, converterParameter: 1, targetNullValue: "");
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, targetNullValue: "");
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, converterParameter: 1, targetNullValue: "");

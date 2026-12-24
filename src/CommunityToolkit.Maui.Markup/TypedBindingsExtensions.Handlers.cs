@@ -394,7 +394,7 @@ public static partial class TypedBindingExtensions
 			hasEveryNestedOwner is null
 				? bindingContext => (getter(bindingContext), true)
 				: bindingContext => hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false),
-			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, CreateIsCurrentSourceOrNullForFixedSource(sourceObject, bindable, targetProperty, () => binding)),
+			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, CreateCanWriteToSourceOrNull(sourceObject, bindable, targetProperty, () => binding)),
 			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
 		{
 			Mode = bindingMode.Value,
@@ -579,11 +579,11 @@ public static partial class TypedBindingExtensions
 		Func<TBindingContext, TSource> getter,
 		Action<TBindingContext, TSource?> setter,
 		WriteBackConverter<TSource> writeBackConverter,
-		Func<object?, bool>? isCurrentSource)
+		Func<object?, bool>? canWriteToSource)
 		=> (sourceObject, sourceValue) =>
 		{
 			if (writeBackConverter.ConsumeSkipRequest()
-				|| (isCurrentSource is not null && !isCurrentSource(sourceObject))
+				|| (canWriteToSource is not null && !canWriteToSource(sourceObject))
 				|| !TryGetCurrentSourceValue(sourceObject, getter, out var currentSourceValue)
 				|| Equals(currentSourceValue, sourceValue))
 			{
@@ -593,11 +593,13 @@ public static partial class TypedBindingExtensions
 			setter(sourceObject, sourceValue);
 		};
 
-	static Func<object?, bool>? CreateIsCurrentSourceOrNullForFixedSource(object? source, BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding) => source switch
+	// Only a binding on BindingContext itself needs no check: its source is the parent's context, which the control never holds.
+	static Func<object?, bool>? CreateCanWriteToSourceOrNull(object? source, BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding) => source switch
 	{
 		null when targetProperty != BindableObject.BindingContextProperty => sourceObject => ReferenceEquals(bindable.BindingContext, sourceObject) && !TrySkipWriteUntilAncestorsAreFound(bindable, targetProperty, getBinding),
-		RelativeBindingSource { Mode: RelativeBindingSourceMode.FindAncestor or RelativeBindingSourceMode.FindAncestorBindingContext } relativeSource => sourceObject => ReferenceEquals(FindAncestorSource(bindable, relativeSource), sourceObject),
-		_ => null
+		RelativeBindingSource { Mode: RelativeBindingSourceMode.FindAncestor or RelativeBindingSourceMode.FindAncestorBindingContext } relativeSource => sourceObject => ReferenceEquals(FindAncestorSource(bindable, relativeSource), sourceObject) && !TrySkipWriteUntilAncestorsAreFound(bindable, targetProperty, getBinding),
+		null => null,
+		_ => _ => !TrySkipWriteUntilAncestorsAreFound(bindable, targetProperty, getBinding)
 	};
 
 	static void RememberAncestorSource(BindableObject bindable, BindableProperty targetProperty, object? source)

@@ -544,6 +544,83 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That(rating.Choice, Is.EqualTo("typed"));
 	}
 
+	[Test]
+	public void AncestorSourceNotFoundInATitleBar_EditOfTheItem_IsWritten()
+	{
+		// Arrange
+		var rating = new Rating { Choice = "a" };
+		var entry = new Entry { BindingContext = rating }
+			.Bind(Entry.PlaceholderProperty, static (NewsViewModel vm) => vm.Filter, source: Relative.AncestorBindingContext<NewsViewModel>())
+			.BindTwoWay(Entry.TextProperty, static (Rating rating) => rating.Choice);
+		_ = new Window(new ContentPage()) { TitleBar = new TitleBar { Content = entry } };
+
+		// Act
+		entry.Text = "typed";
+
+		// Assert
+		Assert.That(rating.Choice, Is.EqualTo("typed"));
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void RowsOwnAncestorSource_WithTheItemsSourceOfThePage_KeepsTheItemsChoice(bool isBoundWithASetter)
+	{
+		// Arrange
+		var ratings = new[] { new Rating { Choice = "b" }, new Rating { Choice = "c" } };
+		var list = new VerticalStackLayout()
+			.ItemTemplate(new DataTemplate(() =>
+			{
+				var picker = new Picker()
+					.Bind(Picker.ItemsSourceProperty, static (NewsViewModel vm) => vm.Choices, source: Relative.AncestorBindingContext<NewsViewModel>());
+				_ = isBoundWithASetter
+					? picker.Bind(Picker.SelectedItemProperty, static (Rating rating) => rating.Choice, static (rating, choice) => rating.Choice = choice, source: Relative.AncestorBindingContext<Rating>())
+					: picker.BindTwoWay(Picker.SelectedItemProperty, static (Rating rating) => rating.Choice, source: Relative.AncestorBindingContext<Rating>());
+
+				// The content has its own BindingContext, so the picker has to look further up for the item
+				return new Grid
+				{
+					new VerticalStackLayout { picker }.Bind(BindableObject.BindingContextProperty, static (Rating rating) => rating.Stars)
+				};
+			}));
+		_ = new NewsPage { BindingContext = new NewsViewModel { Choices = ["a", "b", "c"] }, Content = list };
+		list.ItemsSource(ratings);
+		var row = list.Children[0];
+
+		// Act
+		list.Remove(row);
+		list.Insert(0, row);
+
+		// Assert
+		Assert.That(ratings.Select(static rating => rating.Choice), Is.EqualTo(new[] { "b", "c" }));
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void TemplatedParentSource_WithTheMaximumOfThePage_KeepsTheItemsValue(bool isBoundWithASetter)
+	{
+		// Arrange
+		var ratings = new[] { new Rating { Stars = 80 }, new Rating { Stars = 60 } };
+		var list = new VerticalStackLayout()
+			.ItemTemplate(new DataTemplate(() => new StarsCard
+			{
+				ControlTemplate = new ControlTemplate(() =>
+				{
+					var slider = new Slider()
+						.Bind(Slider.MaximumProperty, static (NewsViewModel vm) => vm.Maximum, source: Relative.AncestorBindingContext<NewsViewModel>());
+					return isBoundWithASetter
+						? slider.Bind(Slider.ValueProperty, static (StarsCard card) => card.Stars, static (card, stars) => card.Stars = stars, source: Relative.TemplatedParent)
+						: slider.BindTwoWay(Slider.ValueProperty, static (StarsCard card) => card.Stars, source: Relative.TemplatedParent);
+				})
+			}.BindTwoWay(StarsCard.StarsProperty, static (Rating rating) => rating.Stars)));
+		_ = new NewsPage { BindingContext = new NewsViewModel { Maximum = 100 }, Content = list };
+
+		// Act
+		list.ItemsSource(ratings);
+
+		// Assert
+		Assert.That(ratings.Select(static rating => rating.Stars), Is.EqualTo(new[] { 80d, 60d }));
+	}
+
 	[TestCase(true)]
 	[TestCase(false)]
 	public void AncestorSourceRemovedOrReplaced_ViewWithoutAPage_WritesTheItemAgain(bool isRemoved)
@@ -741,6 +818,24 @@ class RelativeSourceTests : BaseMarkupTestFixture
 			Assert.That(ancestorElement?.ParamName, Is.EqualTo("source"));
 			Assert.That(otherAncestorType?.ParamName, Is.EqualTo("source"));
 			Assert.That(button.IsSet(Button.CommandProperty), Is.False);
+		}
+	}
+
+	[Test]
+	public void BindTwoWay_SourceThatCannotSupplyTheLambda_DoesNotTalkAboutAGetter()
+	{
+		// Arrange
+		var entry = new Entry();
+
+		// Act
+		var wrongSelf = Assert.Throws<ArgumentException>(() => entry.BindTwoWay(Entry.TextProperty, static (NewsViewModel vm) => vm.Filter, source: Relative.Self));
+		var otherAncestorType = Assert.Throws<ArgumentException>(() => entry.BindTwoWay(Entry.TextProperty, static (NewsViewModel vm) => vm.Filter, source: Relative.AncestorBindingContext<Story>()));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(wrongSelf?.Message, Does.Contain("but the lambda takes a").And.Not.Contains("getter"));
+			Assert.That(otherAncestorType?.Message, Does.Contain("but the lambda takes a").And.Not.Contains("getter"));
 		}
 	}
 
@@ -965,6 +1060,17 @@ class RelativeSourceTests : BaseMarkupTestFixture
 
 		public double Stars { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Stars))); } }
 		public string? Choice { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choice))); } }
+	}
+
+	sealed class StarsCard : ContentView
+	{
+		public static readonly BindableProperty StarsProperty = BindableProperty.Create(nameof(Stars), typeof(double), typeof(StarsCard), 0d, BindingMode.TwoWay);
+
+		public double Stars
+		{
+			get => (double)GetValue(StarsProperty);
+			set => SetValue(StarsProperty, value);
+		}
 	}
 
 	sealed class CardView : ContentView
