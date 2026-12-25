@@ -1,0 +1,194 @@
+using System.Collections.Immutable;
+using System.Composition;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Editing;
+using Microsoft.CodeAnalysis.Simplification;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers;
+
+/// <summary>
+/// Offers one fix for MCTM014, when what the template creates tells what was meant: leave out a page or cell around a view, put a view in the page that is needed,
+/// use a template that was created inside another one, give a layout its DataTemplateSelector as its ItemTemplateSelector, or give a Header the view instead of a function that creates it.
+/// It offers none for a type with content of its own, such as <c>() => new PersonPage()</c> in a CollectionView.
+/// </summary>
+[ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TemplateContentCodeFixProvider)), Shared]
+public sealed class TemplateContentCodeFixProvider : CodeFixProvider
+{
+	public const string UseItemTemplateSelectorEquivalenceKey = "UseItemTemplateSelector";
+	public const string UseInnerTemplateEquivalenceKey = "UseInnerTemplate";
+	public const string LeaveOutParentEquivalenceKey = "LeaveOutParent";
+	public const string AddPageEquivalenceKey = "AddPage";
+	public const string PassCreatedContentEquivalenceKey = "PassCreatedContent";
+
+	const string itemTemplate = "ItemTemplate";
+	const string itemTemplateSelector = "ItemTemplateSelector";
+
+	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [TemplateContentAnalyzer.DiagnosticId];
+
+	public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+
+	public override async Task RegisterCodeFixesAsync(CodeFixContext context)
+	{
+		var cancellationToken = context.CancellationToken;
+		var root = await context.Document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+		var semanticModel = await context.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+		if (root is null || semanticModel is null || !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols))
+		{
+			return;
+		}
+
+		foreach (var diagnostic in context.Diagnostics)
+		{
+			var span = diagnostic.Location.SourceSpan;
+			foreach (var node in root.FindNode(span, getInnermostNodeForTie: true).AncestorsAndSelf())
+			{
+				if (TemplateContentAnalyzer.TryGetTemplateValue(node, semanticModel, symbols, cancellationToken, out var value) && value.Expression.Span.Contains(span))
+				{
+					RegisterFix(node, value, diagnostic);
+					break;
+				}
+			}
+		}
+
+		void RegisterFix(SyntaxNode place, TemplateValue value, Diagnostic diagnostic)
+		{
+			if (value.IsSelectorForItemTemplateOfLayout(semanticModel, symbols, cancellationToken))
+			{
+				if (TryRenameToItemTemplateSelector(place, out var oldName, out var newName))
+				{
+					Register(CodeFixResources.UseItemTemplateSelectorTitle, UseItemTemplateSelectorEquivalenceKey, oldName, newName);
+				}
+
+				return;
+			}
+
+			if (value.IsFunctionForValueProperty(semanticModel, cancellationToken))
+			{
+				if (TryGetCreatedContent(value.Expression, out var createdContent))
+				{
+					Register(CodeFixResources.PassCreatedContentTitle, PassCreatedContentEquivalenceKey, value.Expression, createdContent);
+				}
+
+				return;
+			}
+
+			var content = value.FindWrongContent(semanticModel, symbols, cancellationToken).FirstOrDefault(content => TemplateContentAnalyzer.GetTypeName(content.Creator).Span == diagnostic.Location.SourceSpan);
+			if (content.Creator is null)
+			{
+				return;
+			}
+
+			if (TryGetInnerTemplate(content, value, semanticModel, symbols, out var innerTemplate))
+			{
+				Register(CodeFixResources.UseInnerTemplateTitle, UseInnerTemplateEquivalenceKey, content.Template, innerTemplate);
+			}
+			else if (TryGetOnlyChild(content, value, semanticModel, symbols, cancellationToken, out var child))
+			{
+				Register(string.Format(CultureInfo.InvariantCulture, CodeFixResources.LeaveOutParentTitle, MarkupSymbols.GetDisplayName(content.Type)), LeaveOutParentEquivalenceKey, content.Creator, child);
+			}
+			else if (TryPutInPage(content, value, SyntaxGenerator.GetGenerator(context.Document), symbols, out var page))
+			{
+				Register(CodeFixResources.AddPageTitle, AddPageEquivalenceKey, content.Creator, page);
+			}
+
+			void Register(string title, string equivalenceKey, SyntaxNode oldNode, SyntaxNode newNode)
+				=> context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(oldNode, newNode.WithTriviaFrom(oldNode)))), equivalenceKey), diagnostic);
+		}
+	}
+
+	static bool TryRenameToItemTemplateSelector(SyntaxNode place, [NotNullWhen(true)] out SimpleNameSyntax? oldName, [NotNullWhen(true)] out SimpleNameSyntax? newName)
+	{
+		oldName = place is InvocationExpressionSyntax call
+			// The parameter of the other method has another name
+			&& call.ArgumentList.Arguments.All(static argument => argument.NameColon is null)
+				? call.Expression switch
+				{
+					MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
+					MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
+					ExpressionSyntax name => name as SimpleNameSyntax
+				}
+				: null;
+		newName = oldName?.WithIdentifier(SyntaxFactory.Identifier(oldName.Identifier.ValueText.Replace(itemTemplate, itemTemplateSelector)));
+
+		return newName is not null;
+	}
+
+	static bool TryGetCreatedContent(ExpressionSyntax function, [NotNullWhen(true)] out ExpressionSyntax? createdContent)
+	{
+		createdContent = FluentChain.StripParentheses(function) switch
+		{
+			LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax body } => Alignment.MoveTo(body, function),
+			AnonymousFunctionExpressionSyntax => null,
+			ExpressionSyntax methodName => SyntaxFactory.InvocationExpression(methodName.WithoutTrivia())
+		};
+
+		return createdContent is not null;
+	}
+
+	/// <summary>Finds the template that <c>.ItemTemplate(() => new DataTemplate(...))</c> and <c>.ItemTemplate(CreateTemplate)</c> were meant to use.</summary>
+	static bool TryGetInnerTemplate(CreatedContent content, TemplateValue value, SemanticModel semanticModel, MarkupSymbols symbols, [NotNullWhen(true)] out ExpressionSyntax? innerTemplate)
+	{
+		innerTemplate = null;
+
+		var neededTemplateType = value.Property.Name is "ControlTemplate" ? symbols.ControlTemplate : symbols.DataTemplate;
+		if (neededTemplateType is null
+			|| !semanticModel.Compilation.ClassifyConversion(content.Type, neededTemplateType).IsImplicit
+			|| symbols.DerivesFrom(content.Type, symbols.DataTemplateSelector))
+		{
+			return false;
+		}
+
+		innerTemplate = content switch
+		{
+			{ Creator: SimpleNameSyntax or MemberAccessExpressionSyntax } when semanticModel.GetSymbolInfo(content.Creator).Symbol is IMethodSymbol => SyntaxFactory.InvocationExpression(content.Creator.WithoutTrivia()),
+			_ when FluentChain.GetContainingNode(content.Creator, out _) is LambdaExpressionSyntax => content.Creator,
+			_ => null
+		};
+
+		return innerTemplate is not null;
+	}
+
+	/// <summary>Finds the view in a page or cell that holds nothing else, as in <c>new ViewCell { View = new Grid() }</c>, which a ListView needs and a CollectionView can't show.</summary>
+	static bool TryGetOnlyChild(CreatedContent content, TemplateValue value, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken, [NotNullWhen(true)] out ExpressionSyntax? child)
+	{
+		child = null;
+
+		if (content.Creator is not BaseObjectCreationExpressionSyntax { ArgumentList: null or { Arguments.Count: 0 }, Initializer.Expressions: [AssignmentExpressionSyntax assignment] }
+			|| semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is not IPropertySymbol property
+			|| !symbols.IsChildContentProperty(property)
+			|| !CanCreate(semanticModel.GetTypeInfo(assignment.Right, cancellationToken).Type, value, semanticModel, symbols))
+		{
+			return false;
+		}
+
+		child = Alignment.MoveTo(assignment.Right, content.Creator);
+		return true;
+	}
+
+	static bool TryPutInPage(CreatedContent content, TemplateValue value, SyntaxGenerator generator, MarkupSymbols symbols, [NotNullWhen(true)] out ExpressionSyntax? page)
+	{
+		page = null;
+
+		if (value.Property.ContentTypeName is not "Page"
+			|| symbols.ContentPage is null
+			|| !symbols.DerivesFrom(content.Type, symbols.FindControlsType("View"))
+			|| FluentChain.GetContainingNode(content.Creator, out _) is not (LambdaExpressionSyntax or ReturnStatementSyntax))
+		{
+			return false;
+		}
+
+		var pageType = (TypeSyntax)generator.TypeExpression(symbols.ContentPage).WithAdditionalAnnotations(Simplifier.Annotation, Simplifier.AddImportsAnnotation);
+		var newPage = (ObjectCreationExpressionSyntax)SyntaxFactory.ParseExpression($"new ContentPage {{ Content = {content.Creator.WithoutTrivia().ToFullString()} }}");
+		page = newPage.WithType(pageType.WithTriviaFrom(newPage.Type));
+		return true;
+	}
+
+	static bool CanCreate(ITypeSymbol? type, TemplateValue value, SemanticModel semanticModel, MarkupSymbols symbols)
+		=> type is not null && value.Property.ContentTypeName is string contentTypeName && symbols.FindControlsType(contentTypeName) is INamedTypeSymbol neededType && semanticModel.Compilation.ClassifyConversion(type, neededType).IsImplicit;
+}

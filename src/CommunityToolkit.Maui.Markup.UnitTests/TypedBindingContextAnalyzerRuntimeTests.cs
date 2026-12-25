@@ -55,6 +55,23 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		yield return Case("BindableLayoutItemTemplate", static () => new VerticalStackLayout()
 			.ItemTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))
 			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("TemplateSelectorCase", static () => new VerticalStackLayout()
+			.ItemTemplateSelector(new TemplateSelector<object>().Case<StoryModel>(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text)))
+			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("TemplateSelectorWhen", static () => new VerticalStackLayout()
+			.ItemTemplateSelector(new TemplateSelector<StoryModel>().When(static _ => true, () => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text)))
+			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("ControlTemplate", static () => new ContentView { BindingContext = new PersonViewModel() }.ControlTemplate(() => new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name)));
+		yield return Case("ControlTemplateWithContextOfPage", static () => _ = new ContentPage
+		{
+			BindingContext = new PersonViewModel(),
+			Content = new ContentView().ControlTemplate(() => new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name))
+		});
+		yield return Case("LayoutEmptyViewTemplate", static () => _ = new ContentPage
+		{
+			BindingContext = new PersonViewModel(),
+			Content = new VerticalStackLayout().ItemsSource(Array.Empty<StoryModel>()).EmptyViewTemplate(() => new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name))
+		});
 		yield return Case("TemplateSubclassPassesViewFactory", static () => new VerticalStackLayout()
 			.ItemTemplate(new CommentDataTemplate())
 			.ItemsSource(new[] { new StoryModel() }));
@@ -300,6 +317,30 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 	}
 
 #pragma warning restore MCTM001, MCTM002
+
+	static readonly Func<Func<object>, BindableObject>[] controlsWhoseTemplateHasNoContext =
+	[
+		static loadTemplate => new ContentPage { AutomationId = "Control", BindingContext = new PersonViewModel() }.ControlTemplate(loadTemplate),
+		static loadTemplate => new RadioButton { AutomationId = "Control", BindingContext = new PersonViewModel() }.ControlTemplate(loadTemplate),
+		static loadTemplate => new ContentPage { BindingContext = new PersonViewModel(), Content = new RadioButton { AutomationId = "Control" }.ControlTemplate(loadTemplate) }
+	];
+
+	[TestCaseSource(nameof(controlsWhoseTemplateHasNoContext))]
+	public void ControlTemplateOfPageOrRadioButton_BindsOnlyToTheTemplatedParent(Func<Func<object>, BindableObject> createControl)
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, BindingBase.Create(static (Element control) => control.AutomationId, source: RelativeBindingSource.TemplatedParent));
+
+		// Act
+		createControl(() => label);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.BindingContext, Is.Null);
+			Assert.That(label.Text, Is.EqualTo("Control"));
+		}
+	}
 
 	[Test]
 	public void InvokeThatSetsTheContext_LabelEndsWithTheMatchingContext()

@@ -49,6 +49,29 @@ public class TypedBindingContextTypeCultureTests
 
 	[TestCase("tr-TR")]
 	[TestCase("az-Latn-AZ")]
+	public async Task Bind_InHeaderTemplateWithDotlessI_ReportsOriginUnchanged(string cultureName)
+	{
+		// Arrange
+		using var culture = new CultureScope(cultureName);
+		const string code =
+			"""
+			class Views
+			{
+				ContentView Create(IdentificationNumber identification) => new()
+				{
+					Content = new CollectionView()
+						.Header({|#1:identification|})
+						.HeaderTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:InvoiceViewModel|} invoice) => invoice.Title))
+				};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code) + invoiceModels, CreateExpectedDiagnostic("InvoiceViewModel", "IdentificationNumber", "the CollectionView's Header"));
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
 	public async Task Bind_ConstructorAndItemOriginsWithDotlessI_ReportsOriginsUnchanged(string cultureName)
 	{
 		// Arrange

@@ -14,7 +14,10 @@ enum BindingContextOrigin
 	Constructor,
 	BaseConstructor,
 	Inherited,
-	ItemsSourceItem
+	ItemsSourceItem,
+	ItemsSourceGroup,
+	ItemsViewProperty,
+	SelectedItem
 }
 
 /// <summary>A BindingContext type that the code proves, the expression that provides it, and where the code sets it (<paramref name="OwnerName"/> is the object or type that does).</summary>
@@ -51,7 +54,8 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		=> type is not null
 			&& type.SpecialType is not SpecialType.System_Object
 			&& type.TypeKind is not (TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter or TypeKind.Pointer or TypeKind.FunctionPointer)
-			&& !ContainsTypeParameter(type);
+			&& !ContainsTypeParameter(type)
+			&& !HasUnknownBaseType(type);
 
 	/// <summary>Whether this syntax places a new template as an ItemTemplate. It skips the many object creations that aren't templates before any semantic work.</summary>
 	public static bool IsItemTemplatePlacement(ObjectCreationExpressionSyntax creation)
@@ -92,7 +96,19 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		itemContext = default;
 
 		// An object initializer can replace LoadTemplate.
-		return templateCreation.Initializer is null && TryGetItemContextOfTemplate(templateCreation, depth: 0, out itemContext);
+		return templateCreation.Initializer is null && TryGetContextOfTemplateContent(templateCreation, depth: 0, out itemContext) && itemContext.Origin is BindingContextOrigin.ItemsSourceItem;
+	}
+
+	// While a package isn't restored yet, a page that derives from one of its pages looks like a type that isn't a page
+	static bool HasUnknownBaseType(ITypeSymbol type)
+	{
+		var baseType = type.BaseType;
+		while (baseType is not null && baseType.TypeKind is not TypeKind.Error)
+		{
+			baseType = baseType.BaseType;
+		}
+
+		return baseType is not null;
 	}
 
 	static bool ContainsTypeParameter(ITypeSymbol type)
@@ -708,45 +724,82 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		return argumentOwner switch
 		{
-			BaseObjectCreationExpressionSyntax templateCreation
-				when SymbolEqualityComparer.Default.Equals(semanticModel.GetTypeInfo(templateCreation, cancellationToken).Type, symbols.DataTemplate)
-				=> TryGetItemContextOfTemplate(templateCreation, depth, out context),
-
-			InvocationExpressionSyntax itemTemplateCall
-				when semanticModel.GetSymbolInfo(itemTemplateCall, cancellationToken).Symbol is IMethodSymbol method
-					&& symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, "ItemTemplate")
-				=> TryGetItemContextOfItemsView(FluentChain.FromCall(itemTemplateCall), depth, out context),
-
+			BaseObjectCreationExpressionSyntax templateCreation => symbols.IsDataTemplateOrControlTemplate(semanticModel.GetTypeInfo(templateCreation, cancellationToken).Type) && TryGetContextOfTemplateContent(templateCreation, depth, out context),
+			InvocationExpressionSyntax => TryGetContextOfTemplateContent(lambda, depth, out context),
 			_ => false
 		} && !CouldChangeContext(lambda, ContextChangeQuestion.ContextInContent);
 	}
 
-	bool TryGetItemContextOfTemplate(BaseObjectCreationExpressionSyntax templateCreation, int depth, out ProvenBindingContext context)
+	/// <summary>Finds the BindingContext of what a template creates, where the code gives the template, or a lambda that creates its content, to a control or to Markup's TemplateSelector.</summary>
+	bool TryGetContextOfTemplateContent(ExpressionSyntax template, int depth, out ProvenBindingContext context)
 	{
 		context = default;
 
-		switch (FluentChain.GetContainingNode(templateCreation, out var templateExpression))
+		switch (FluentChain.GetContainingNode(template, out var templateExpression))
 		{
-			case ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax itemTemplateCall } }
-				when semanticModel.GetSymbolInfo(itemTemplateCall, cancellationToken).Symbol is IMethodSymbol method
-					&& (symbols.IsMarkupMethod(method, symbols.ItemsViewExtensions, "ItemTemplate") || symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, "ItemTemplate")):
-				return TryGetItemContextOfItemsView(FluentChain.FromCall(itemTemplateCall), depth, out context);
+			case ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax templateCall } when semanticModel.GetSymbolInfo(templateCall, cancellationToken).Symbol is IMethodSymbol method:
+				if (symbols.IsTemplateSelector(method.ContainingType))
+				{
+					return TryGetContextOfSelectedItem(templateCall, method, out context);
+				}
 
-			case AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "ItemTemplate" } } assignment
+				return symbols.IsMarkupFluentMethod(method)
+					&& TemplateProperty.TryFindSetBy(method, symbols, out var setProperty)
+					&& TryGetContextFromTemplatedControl(setProperty, FluentChain.FromCall(templateCall), templateCall, depth, out context);
+
+			case AssignmentExpressionSyntax { Left: IdentifierNameSyntax propertyName } assignment
 				when assignment.Right == templateExpression && IsObjectInitializerMember(assignment)
-					&& assignment.Parent?.Parent is BaseObjectCreationExpressionSyntax itemsViewCreation:
-				return TryGetItemContextOfItemsView(FluentChain.FromRoot(itemsViewCreation), depth, out context);
+					&& assignment.Parent?.Parent is BaseObjectCreationExpressionSyntax controlCreation
+					&& semanticModel.GetSymbolInfo(propertyName, cancellationToken).Symbol is IPropertySymbol property:
+				return TemplateProperty.TryFind(property, symbols, out var assignedProperty)
+					&& TryGetContextFromTemplatedControl(assignedProperty, FluentChain.FromRoot(controlCreation), null, depth, out context);
 
 			default:
 				return false;
 		}
 	}
 
+	bool TryGetContextFromTemplatedControl(TemplateProperty template, FluentChain controlChain, InvocationExpressionSyntax? templateCall, int depth, out ProvenBindingContext context)
+	{
+		context = default;
+
+		return template.ContextPropertyName switch
+		{
+			null => false,
+			// Of .NET MAUI's templated views, only ContentView gives its BindingContext to what its ControlTemplate creates. For a RadioButton it stays null.
+			"BindingContext" => controlChain.Root is BaseObjectCreationExpressionSyntax controlCreation
+				&& (template.OwnerName is not "TemplatedView" || symbols.DerivesFrom(semanticModel.GetTypeInfo(controlCreation, cancellationToken).Type, symbols.FindControlsType("ContentView")))
+				&& TryGetContextOfCreatedObject(controlCreation, controlChain, null, depth, out context, templateCall is null ? null : controlChain.IndexOf(templateCall)),
+			string contextPropertyName => TryGetContextFromItemsView(template, contextPropertyName, controlChain, depth, out context)
+		};
+	}
+
+	/// <summary><c>Case&lt;Cat&gt;</c> uses its template only for a Cat, and <c>When</c> only for an item of the selector's own type. <c>Default</c> takes any other object, so it proves nothing.</summary>
+	bool TryGetContextOfSelectedItem(InvocationExpressionSyntax selectorCall, IMethodSymbol method, out ProvenBindingContext context)
+	{
+		context = default;
+
+		var (itemType, name) = method switch
+		{
+			{ Name: "Case", TypeArguments: [ITypeSymbol caseType] } => (caseType, $"Case<{MarkupSymbols.GetDisplayName(caseType)}>"),
+			{ Name: "When" } => (method.ContainingType.TypeArguments[0], "When"),
+			_ => (null, string.Empty)
+		};
+
+		if (itemType is null || !IsProvableType(itemType) || selectorCall.Expression is not MemberAccessExpressionSyntax { Name: SimpleNameSyntax selectorMethodName })
+		{
+			return false;
+		}
+
+		context = new(itemType, selectorMethodName.GetLocation(), BindingContextOrigin.SelectedItem, name);
+		return true;
+	}
+
 	/// <summary>
-	/// Each item view of an ItemsView or BindableLayout gets its item as its BindingContext.
-	/// The item type is certain only when the ItemsSource and ItemTemplate are each set once, in this chain, and nothing else can reach the view to change them.
+	/// Each item view of an ItemsView or BindableLayout gets its item as its BindingContext, each group header its group, and the header the value of Header.
+	/// The type is certain only when the template and the property that gives its context are each set once, in this chain, and nothing else can reach the view to change them.
 	/// </summary>
-	bool TryGetItemContextOfItemsView(FluentChain itemsViewChain, int depth, out ProvenBindingContext context)
+	bool TryGetContextFromItemsView(TemplateProperty template, string contextPropertyName, FluentChain itemsViewChain, int depth, out ProvenBindingContext context)
 	{
 		context = default;
 
@@ -767,26 +820,14 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		}
 
 		var templateCount = 0;
-		var itemsSources = new List<(ITypeSymbol Type, Location Location)>();
+		var isGrouped = false;
+		var contextValues = new List<(ITypeSymbol Type, Location Location)>();
 
-		if (itemsViewCreation.Initializer is InitializerExpressionSyntax initializer)
+		foreach (var member in itemsViewCreation.Initializer?.Expressions.OfType<AssignmentExpressionSyntax>() ?? [])
 		{
-			foreach (var member in initializer.Expressions.OfType<AssignmentExpressionSyntax>())
+			if (member.Left is IdentifierNameSyntax propertyName && !TryReadProperty(propertyName.Identifier.ValueText, member.Right, isControlsProperty: IsControlsProperty(propertyName)))
 			{
-				switch ((member.Left as IdentifierNameSyntax)?.Identifier.ValueText)
-				{
-					// An app's own control, such as a calendar, can wrap each item before it hands it to the template.
-					case "ItemsSource" or "ItemTemplate" when !IsControlsProperty(member.Left):
-						return false;
-					case "ItemTemplate":
-						templateCount++;
-						break;
-					case "ItemsSource" when TryGetStaticType(member.Right, out var itemsSourceType):
-						itemsSources.Add((itemsSourceType, member.Right.GetLocation()));
-						break;
-					case "ItemsSource" or "ItemTemplateSelector" or "IsGrouped" or "IsGroupingEnabled" or "BindingContext":
-						return false;
-				}
+				return false;
 			}
 		}
 
@@ -797,36 +838,104 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				return false;
 			}
 
-			if (symbols.IsMarkupMethod(method, symbols.ItemsViewExtensions, "ItemTemplate") || symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, "ItemTemplate"))
+			if (string.Equals(contextPropertyName, "ItemsSource", StringComparison.Ordinal) && TryGetTypedItemsSourceBinding(call, method, out var boundItemsSourceType, out var getterLocation))
 			{
-				templateCount++;
+				contextValues.Add((boundItemsSourceType, getterLocation));
+				continue;
 			}
-			else if ((symbols.IsMarkupMethod(method, symbols.ItemsViewExtensions, "ItemsSource") || symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, "ItemsSource"))
-				&& call.ArgumentList.Arguments is [var itemsSourceArgument]
-				&& TryGetStaticType(itemsSourceArgument.Expression, out var itemsSourceType))
-			{
-				itemsSources.Add((itemsSourceType, itemsSourceArgument.Expression.GetLocation()));
-			}
-			else if (TryGetTypedItemsSourceBinding(call, method, out var boundItemsSourceType, out var getterLocation))
-			{
-				itemsSources.Add((boundItemsSourceType, getterLocation));
-			}
-			else if (symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, "ItemTemplateSelector")
-				|| ReferencesItemsProperty(call)
-				|| IsAssignCall(call)
-				|| !AreCallsSafe([call]))
+
+			var setPropertyNames = GetSetPropertyNames(method).ToList();
+			var setsTemplateOrContext = setPropertyNames.Exists(name => string.Equals(name, template.Name, StringComparison.Ordinal) || string.Equals(name, contextPropertyName, StringComparison.Ordinal));
+			if ((!setsTemplateOrContext && (ReferencesItemsProperty(call, contextPropertyName) || IsAssignCall(call) || !AreCallsSafe([call])))
+				|| (call.ArgumentList.Arguments is [var argument] && !setPropertyNames.TrueForAll(name => TryReadProperty(name, argument.Expression, isControlsProperty: true))))
 			{
 				return false;
 			}
 		}
 
-		if (templateCount != 1 || itemsSources.Count != 1 || !TryGetItemType(itemsSources[0].Type, out var itemType))
+		if (templateCount is not 1 || contextValues is not [var contextValue])
 		{
 			return false;
 		}
 
-		context = new(itemType, itemsSources[0].Location, BindingContextOrigin.ItemsSourceItem, MarkupSymbols.GetDisplayName(itemsViewType));
-		return true;
+		var typeName = MarkupSymbols.GetDisplayName(itemsViewType);
+		switch (template.Name)
+		{
+			case "ItemTemplate":
+				if (!TryGetElementType(contextValue.Type, out var itemType)
+					|| (isGrouped && !TryGetElementType(itemType, out itemType))
+					// Grouping can also be turned on elsewhere, for example in a style, so a collection item type proves nothing.
+					|| (!isGrouped && IsCollection(itemType)))
+				{
+					return false;
+				}
+
+				context = new(itemType, contextValue.Location, BindingContextOrigin.ItemsSourceItem, typeName);
+				return true;
+
+			case "GroupHeaderTemplate" or "GroupFooterTemplate":
+				if (!isGrouped || !TryGetElementType(contextValue.Type, out var groupType))
+				{
+					return false;
+				}
+
+				context = new(groupType, contextValue.Location, BindingContextOrigin.ItemsSourceGroup, typeName);
+				return true;
+
+			default:
+				// A Header that is a view is shown itself, and the template isn't used.
+				if (symbols.FindControlsType("View") is not INamedTypeSymbol view || semanticModel.Compilation.ClassifyConversion(contextValue.Type, view).Exists)
+				{
+					return false;
+				}
+
+				context = new(contextValue.Type, contextValue.Location, BindingContextOrigin.ItemsViewProperty, $"{typeName}'s {contextPropertyName}");
+				return true;
+		}
+
+		// Returns false when what the property gets leaves the context unknown.
+		bool TryReadProperty(string name, ExpressionSyntax value, bool isControlsProperty)
+		{
+			if (string.Equals(name, template.Name, StringComparison.Ordinal))
+			{
+				templateCount++;
+				// An app's own control, such as a calendar, can wrap each item before it hands it to the template.
+				return isControlsProperty;
+			}
+
+			if (string.Equals(name, contextPropertyName, StringComparison.Ordinal))
+			{
+				if (!isControlsProperty || !TryGetStaticType(value, out var valueType))
+				{
+					return false;
+				}
+
+				contextValues.Add((valueType, value.GetLocation()));
+				return true;
+			}
+
+			if (name is "IsGrouped" && semanticModel.GetConstantValue(value, cancellationToken) is { HasValue: true, Value: bool isGroupedValue })
+			{
+				isGrouped = isGroupedValue;
+				return true;
+			}
+
+			return name is not ("ItemTemplateSelector" or "IsGrouped" or "IsGroupingEnabled" or "BindingContext");
+		}
+	}
+
+	IEnumerable<string> GetSetPropertyNames(IMethodSymbol method)
+	{
+		// An app's own Header(...) method can put anything into the Header property
+		if (!symbols.IsMarkupFluentMethod(method))
+		{
+			return [];
+		}
+
+		// A layout has no ItemsSource property of its own: those methods set BindableLayout's attached properties
+		return symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, method.Name)
+			? [method.Name]
+			: MarkupMethodProperties.FindSetProperties(method, method.ReceiverType as INamedTypeSymbol ?? symbols.BindableObject, symbols).Select(static property => property.Name);
 	}
 
 	bool TryGetTypedItemsSourceBinding(InvocationExpressionSyntax call, IMethodSymbol method, [NotNullWhen(true)] out ITypeSymbol? itemsSourceType, out Location getterLocation)
@@ -866,19 +975,20 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		return false;
 	}
 
-	bool ReferencesItemsProperty(InvocationExpressionSyntax call)
-		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(static identifier
-			=> identifier.Identifier.ValueText is "ItemsSourceProperty" or "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty");
+	static bool ReferencesItemsProperty(InvocationExpressionSyntax call, string contextPropertyName)
+		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier
+			=> identifier.Identifier.ValueText is "ItemsSourceProperty" or "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty"
+				|| string.Equals(identifier.Identifier.ValueText, $"{contextPropertyName}Property", StringComparison.Ordinal));
 
-	bool TryGetItemType(ITypeSymbol itemsSourceType, [NotNullWhen(true)] out ITypeSymbol? itemType)
+	bool TryGetElementType(ITypeSymbol collectionType, [NotNullWhen(true)] out ITypeSymbol? elementType)
 	{
-		itemType = null;
+		elementType = null;
 
-		var candidates = itemsSourceType switch
+		var candidates = collectionType switch
 		{
 			IArrayTypeSymbol array => [array.ElementType],
 			INamedTypeSymbol named when SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, symbols.GenericEnumerable) => [named.TypeArguments[0]],
-			_ => itemsSourceType.AllInterfaces
+			_ => collectionType.AllInterfaces
 				.Where(item => SymbolEqualityComparer.Default.Equals(item.OriginalDefinition, symbols.GenericEnumerable))
 				.Select(static item => item.TypeArguments[0])
 				.Distinct<ITypeSymbol>(SymbolEqualityComparer.Default)
@@ -890,16 +1000,13 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return false;
 		}
 
-		// A grouped ItemsView gives its item views the elements of each group, so a collection item type proves nothing.
-		if (candidate.SpecialType is not SpecialType.System_String
-			&& (SymbolEqualityComparer.Default.Equals(candidate, symbols.Enumerable) || candidate.AllInterfaces.Contains(symbols.Enumerable, SymbolEqualityComparer.Default)))
-		{
-			return false;
-		}
-
-		itemType = candidate;
+		elementType = candidate;
 		return true;
 	}
+
+	bool IsCollection(ITypeSymbol type)
+		=> type.SpecialType is not SpecialType.System_String
+			&& (SymbolEqualityComparer.Default.Equals(type, symbols.Enumerable) || type.AllInterfaces.Contains(symbols.Enumerable, SymbolEqualityComparer.Default));
 
 	// A view kept in a field, a local or a property of the app's own can get other items later, so only a MAUI content property may hold it.
 	bool IsPlacedWhereNothingElseCanReachIt(ExpressionSyntax placedExpression)

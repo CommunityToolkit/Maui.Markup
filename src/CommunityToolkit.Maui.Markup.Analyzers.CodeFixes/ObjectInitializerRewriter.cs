@@ -536,33 +536,4 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 
 	static bool IsComment(SyntaxTrivia trivia)
 		=> trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia;
-
-	/// <summary>How far the lines of a call move.</summary>
-	readonly record struct Alignment(string OldIndentation, string NewIndentation, bool StartsLine)
-	{
-		// Only the spaces in front of a line's first token change, never the text of a multi-line string.
-		public TNode MoveLinesOf<TNode>(TNode node) where TNode : SyntaxNode
-		{
-			var (oldIndentation, newIndentation) = (OldIndentation, NewIndentation);
-			if (string.Equals(oldIndentation, newIndentation, StringComparison.Ordinal))
-			{
-				return node;
-			}
-
-			return node.ReplaceTokens(
-				node.DescendantTokens().Where(static token => token.LeadingTrivia.Any(SyntaxKind.WhitespaceTrivia)),
-				(original, token) => token.WithLeadingTrivia(MoveLines(token.LeadingTrivia, original.GetPreviousToken().TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia), oldIndentation, newIndentation)));
-		}
-
-		static IEnumerable<SyntaxTrivia> MoveLines(SyntaxTriviaList trivia, bool isAtLineStart, string oldIndentation, string newIndentation)
-		{
-			foreach (var item in trivia)
-			{
-				yield return isAtLineStart && IsSpace(item) && item.ToString().StartsWith(oldIndentation, StringComparison.Ordinal)
-					? SyntaxFactory.Whitespace(newIndentation + item.ToString().Substring(oldIndentation.Length))
-					: item;
-				isAtLineStart = EndsLine(item);
-			}
-		}
-	}
 }

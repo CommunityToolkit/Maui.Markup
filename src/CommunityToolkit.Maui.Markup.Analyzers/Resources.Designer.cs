@@ -106,6 +106,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to a group of the {0}'s ItemsSource.
+        /// </summary>
+        internal static string BindingContextOriginGroup {
+            get {
+                return ResourceManager.GetString("BindingContextOriginGroup", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to inherited from the {0}.
         /// </summary>
         internal static string BindingContextOriginInherited {
@@ -120,6 +129,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string BindingContextOriginItem {
             get {
                 return ResourceManager.GetString("BindingContextOriginItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the {0}.
+        /// </summary>
+        internal static string BindingContextOriginItemsViewProperty {
+            get {
+                return ResourceManager.GetString("BindingContextOriginItemsViewProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to an item that {0} matches.
+        /// </summary>
+        internal static string BindingContextOriginSelectedItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginSelectedItem", resourceCulture);
             }
         }
         
@@ -156,6 +183,51 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string BindingContextTypeMessageFormat {
             get {
                 return ResourceManager.GetString("BindingContextTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take the view itself, and show the type name of a function. This rule reports only what is certain, so it says nothing about a template from a field or a method..
+        /// </summary>
+        internal static string TemplateContentDescription {
+            get {
+                return ResourceManager.GetString("TemplateContentDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' shows the name of this function's type, not what the function creates. Pass what it creates, or use '{0}Template'..
+        /// </summary>
+        internal static string TemplateContentFunctionMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentFunctionMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' needs a template that creates a '{1}'. This one creates '{2}', so .NET MAUI throws an exception or doesn't show it..
+        /// </summary>
+        internal static string TemplateContentMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A layout's 'ItemTemplate' throws NotSupportedException for a DataTemplateSelector. Use 'ItemTemplateSelector' instead..
+        /// </summary>
+        internal static string TemplateContentSelectorMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentSelectorMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template creates a type that its control can't show.
+        /// </summary>
+        internal static string TemplateContentTitle {
+            get {
+                return ResourceManager.GetString("TemplateContentTitle", resourceCulture);
             }
         }
         
