@@ -65,7 +65,8 @@ public static partial class WindowExtensions
 	/// <summary>Centers the window on the screen: as soon as the window is created, before the user sees it, or right away when it already is.</summary>
 	/// <remarks>
 	/// It works on Windows and Mac Catalyst; on Android and iOS the system decides the position.
-	/// It centers once, with the size the window has then, and sets <see cref="Window.X"/> and <see cref="Window.Y"/>: the user can move the window afterwards.
+	/// Set the size first: it centers once, with the size the window has then. To set both on Windows and Mac Catalyst: <c>window.OnCreated(static (window, _) => window.Size(1100, 720).CenterOnScreen())</c>.
+	/// It sets <see cref="Window.X"/> and <see cref="Window.Y"/>, and the user can move the window afterwards.
 	/// A window that is larger than the screen starts at its top left corner, so that its title bar stays in reach.
 	/// The center is that of the whole screen, taskbar, menu bar and Dock included.
 	/// With several screens of different sizes or scales, the window can end up off-center or on the main screen.
