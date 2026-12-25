@@ -230,6 +230,7 @@ border.Content(label); => CommunityToolkit.Maui.Markup.BorderExtensions.Content<
 border.Content(null); => CommunityToolkit.Maui.Markup.BorderExtensions.Content<TBorder>(this TBorder border, Microsoft.Maui.Controls.View content)
 new ContentPresenter().Content(label); => CommunityToolkit.Maui.Markup.ContentPresenterExtensions.Content<TContentPresenter>(this TContentPresenter contentPresenter, Microsoft.Maui.Controls.View content)
 new ContentPresenter().Content(null); => CommunityToolkit.Maui.Markup.ContentPresenterExtensions.Content<TContentPresenter>(this TContentPresenter contentPresenter, Microsoft.Maui.Controls.View content)
+window.CenterOnScreen(); => CommunityToolkit.Maui.Markup.WindowExtensions.CenterOnScreen<TWindow>(this TWindow window)
 window.FlowDirection(FlowDirection.RightToLeft); => CommunityToolkit.Maui.Markup.WindowExtensions.FlowDirection<TWindow>(this TWindow window, Microsoft.Maui.FlowDirection flowDirection)
 window.Height(720); => CommunityToolkit.Maui.Markup.WindowExtensions.Height<TWindow>(this TWindow window, double height)
 window.IsMaximizable(false); => CommunityToolkit.Maui.Markup.WindowExtensions.IsMaximizable<TWindow>(this TWindow window, bool isMaximizable)

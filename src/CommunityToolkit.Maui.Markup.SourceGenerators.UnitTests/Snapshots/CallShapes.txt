@@ -255,6 +255,7 @@ new ContentPresenter().Content(label);
 new ContentPresenter().Content(null);
 
 // WindowExtensions, TitleBarExtensions, ApplicationExtensions
+window.CenterOnScreen();
 window.FlowDirection(FlowDirection.RightToLeft);
 window.Height(720);
 window.IsMaximizable(false);

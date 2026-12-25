@@ -58,4 +58,54 @@ public static partial class WindowExtensions
 	public static TWindow MaxSize<TWindow>(this TWindow window, double maximumWidth, double maximumHeight)
 		where TWindow : Window
 		=> window.MaxWidth(maximumWidth).MaxHeight(maximumHeight);
+
+	/// <summary>Centers the window on the screen: as soon as the window is created, before the user sees it, or right away when it already is.</summary>
+	/// <remarks>
+	/// It works on Windows and Mac Catalyst; on Android and iOS the system decides the position.
+	/// It centers once, with the size the window has then, and sets <see cref="Window.X"/> and <see cref="Window.Y"/>: the user can move the window afterwards.
+	/// A window that is larger than the screen starts at its top left corner, so that its title bar stays in reach.
+	/// The center is that of the whole screen, taskbar, menu bar and Dock included.
+	/// With several screens of different sizes or scales, the window can end up off-center or on the main screen.
+	/// </remarks>
+	/// <typeparam name="TWindow">The type of the <paramref name="window"/>.</typeparam>
+	/// <param name="window">The <see cref="Window"/> to center.</param>
+	/// <returns>The same <paramref name="window"/>, so calls chain.</returns>
+	public static TWindow CenterOnScreen<TWindow>(this TWindow window)
+		where TWindow : Window
+	{
+		if (window.Handler is null)
+		{
+			window.Created += CenterCreatedWindow;
+		}
+		else
+		{
+			MoveToCenter(window);
+		}
+
+		return window;
+
+		static void CenterCreatedWindow(object? sender, EventArgs e)
+		{
+			if (sender is Window createdWindow)
+			{
+				createdWindow.Created -= CenterCreatedWindow;
+				MoveToCenter(createdWindow);
+			}
+		}
+
+		static void MoveToCenter(Window window)
+		{
+			var display = DeviceDisplay.Current.MainDisplayInfo;
+
+			// Plain .NET, for example a unit test, has no display: its density is 0
+			if (display.Density <= 0)
+			{
+				return;
+			}
+
+			// Windows doesn't correct a negative position: the title bar would be above the screen, out of reach
+			window.X = Math.Max(0, (display.Width / display.Density - window.Width) / 2);
+			window.Y = Math.Max(0, (display.Height / display.Density - window.Height) / 2);
+		}
+	}
 }
