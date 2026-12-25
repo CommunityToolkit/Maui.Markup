@@ -357,11 +357,11 @@ public class TypedBindingWriteBackRunTimeTests
 		});
 	}
 
-	// Every control value kind that .NET MAUI converts an edit from, with edits that can change the source; text is tried with each content that a type parses.
+	// Every control value kind that .NET MAUI converts an edit from, with edits that can change the source; text is tried with each content that a type parses. The year 1442 is also valid in the calendar that Arabic (Saudi Arabia) uses.
 	// A string source starts with InitialText, and shows ShownText when the control can read it.
 	static readonly (string Name, string Control, string Property, string Value, string[] Edits, string Setup, string InitialText, string ShownText)[] pairControls =
 	[
-		("Text", "Entry", "Entry.TextProperty", "Text", ["\"True\"", "\"x\"", "\"7\"", "\"2020-02-03\""], "", "", "7"),
+		("Text", "Entry", "Entry.TextProperty", "Text", ["\"True\"", "\"x\"", "\"7\"", "\"1442-02-03\""], "", "", "7"),
 		("Toggled", "Switch", "Switch.IsToggledProperty", "IsToggled", ["true"], "", "False", "True"),
 		("Slider", "Slider", "Slider.ValueProperty", "Value", ["7"], "control.Maximum = 100;", "1", "7"),
 		("Index", "Picker", "Picker.SelectedIndexProperty", "SelectedIndex", ["7"], "for (var index = 0; index < 10; index++) { control.Items.Add($\"{index}\"); }", "1", "7"),
