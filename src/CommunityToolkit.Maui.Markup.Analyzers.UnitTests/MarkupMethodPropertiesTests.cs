@@ -180,6 +180,8 @@ public class MarkupMethodPropertiesTests
 				.Distinct(StringComparer.Ordinal)
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
+				// A SearchBar sets IsEnabled again when its command or parameter changes
+				.Where(name => bindable is not SearchBar || name is not "IsEnabled" || method.Name == name)
 		];
 		return true;
 	}
@@ -216,6 +218,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
+		var valueType when valueType == typeof(Keyboard) => Keyboard.Email,
 		var valueType when valueType == typeof(RowDefinitionCollection) => new RowDefinitionCollection(),
 		var valueType when valueType == typeof(ColumnDefinitionCollection) => new ColumnDefinitionCollection(),
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),

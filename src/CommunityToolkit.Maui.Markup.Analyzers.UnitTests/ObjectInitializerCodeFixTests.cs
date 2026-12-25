@@ -61,6 +61,53 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_EntryInitializer_UsesTheInputMethods()
+	{
+		// Arrange
+		const string before = """
+			class V : ContentPage
+			{
+				public V(System.Windows.Input.ICommand command)
+				{
+					Content = [|new Entry|]
+					{
+						Placeholder = "Email",
+						Keyboard = Keyboard.Email,
+						IsSpellCheckEnabled = false,
+						IsPassword = true,
+						MaxLength = 64,
+						ReturnType = ReturnType.Go,
+						ReturnCommand = command,
+						ReturnCommandParameter = 1,
+						ClearButtonVisibility = ClearButtonVisibility.WhileEditing
+					};
+				}
+			}
+			""";
+		const string after = """
+			class V : ContentPage
+			{
+				public V(System.Windows.Input.ICommand command)
+				{
+					Content = new Entry()
+						.Placeholder("Email")
+						.Keyboard(Keyboard.Email)
+						.IsSpellCheckEnabled(false)
+						.IsPassword(true)
+						.MaxLength(64)
+						.ReturnType(ReturnType.Go)
+						.ReturnCommand(command)
+						.ReturnCommandParameter(1)
+						.ClearButtonVisibility(ClearButtonVisibility.WhileEditing);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_CallsFollowInitializer_LinesThemUpWithNewCalls()
 	{
 		// Arrange
