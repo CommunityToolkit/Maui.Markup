@@ -22,6 +22,26 @@ sealed class MarkupSetterAttribute(Type declaringType, string propertyName) : At
 	public string? Description { get; init; }
 }
 
+// An attached property, named by its owner's BindableProperty field. The method calls the owner's Set<Name> method.
+[Conditional("MARKUP_GENERATOR_INPUT")]
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+sealed class MarkupAttachedAttribute(Type ownerType, string fieldName, string methodName, Type receiverType) : Attribute
+{
+	public Type OwnerType { get; } = ownerType;
+
+	public string FieldName { get; } = fieldName;
+
+	public string MethodName { get; } = methodName;
+
+	public Type ReceiverType { get; } = receiverType;
+
+	public string? ReceiverName { get; init; }
+
+	public string? ParameterName { get; init; }
+
+	public string? Description { get; init; }
+}
+
 [Conditional("MARKUP_GENERATOR_INPUT")]
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 sealed class MarkupSkipAttribute(Type declaringType, string propertyName) : Attribute

@@ -96,7 +96,8 @@ static class MarkupEmitter
 		source.Append($"\t/// <param name=\"{setter.ReceiverName}\">The <see cref=\"{setter.CrefTypeName}\"/> to change.</param>\n");
 		foreach (var value in setter.Values)
 		{
-			source.Append($"\t/// <param name=\"{value.ParameterName}\">The value for <see cref=\"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}\"/>.</param>\n");
+			var propertyCref = setter.Attached?.FieldCref ?? $"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}";
+			source.Append($"\t/// <param name=\"{value.ParameterName}\">The value for <see cref=\"{propertyCref}\"/>.</param>\n");
 		}
 
 		source.Append($"\t/// <returns>The same <paramref name=\"{setter.ReceiverName}\"/>, so calls chain.</returns>\n");
@@ -120,7 +121,11 @@ static class MarkupEmitter
 		}
 
 		source.Append("\n\t{\n");
-		if (setter.HidingTypes.IsEmpty)
+		if (setter.Attached is AttachedPropertyModel attached)
+		{
+			AppendAttachedCall(source, attached, setter.Values.AsImmutableArray().Single(), receiver);
+		}
+		else if (setter.HidingTypes.IsEmpty)
 		{
 			AppendAssignments(source, setter, receiver, "\t\t");
 		}
@@ -163,6 +168,12 @@ static class MarkupEmitter
 		source.Append("\t\t\tdefault:\n");
 		AppendAssignments(source, setter, receiver, "\t\t\t\t");
 		source.Append("\t\t\t\tbreak;\n\t\t}\n\n");
+	}
+
+	static void AppendAttachedCall(StringBuilder source, AttachedPropertyModel attached, MarkupValueModel value, string receiver)
+	{
+		var cast = value.CastTypeName is null ? "" : $"({value.CastTypeName})";
+		source.Append($"\t\t{attached.OwnerTypeName}.{attached.SetMethodName}({receiver}, {cast}{EscapeKeyword(value.ParameterName)});\n");
 	}
 
 	static void AppendAssignments(StringBuilder source, MarkupSetterModel setter, string target, string indentation)
