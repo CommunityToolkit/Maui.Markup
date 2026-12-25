@@ -26,6 +26,7 @@ public class TypedBindingContextTypeTemplateTests
 	[TestCase("new CollectionView().ItemTemplate(new TemplateSelector<StoryModel>().{|#1:When|}(static story => story.Title is \"A\", () => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name)))", "PersonViewModel", "StoryModel", "an item that When matches")]
 	[TestCase("new CollectionView().{|#1:ItemTemplateSelector|}((StoryModel story) => new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name)))", "PersonViewModel", "StoryModel", "an item that ItemTemplateSelector matches")]
 	[TestCase("new CollectionView().{|#1:ItemTemplateSelector|}((StoryModel story) => { if (isGrouped) { return new(() => new Label()); } return story.Title is \"A\" ? new DataTemplate(() => new Label()) : new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name)); })", "PersonViewModel", "StoryModel", "an item that ItemTemplateSelector matches")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).{|#1:ItemTemplateSelector|}((StoryModel story) => story.Title switch { \"a\" => new DataTemplate(() => new Label()), _ => (new(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name))) })", "PersonViewModel", "StoryModel", "an item that ItemTemplateSelector matches")]
 	[TestCase("new VerticalStackLayout().ItemsSource({|#1:person.Stories|}).ItemTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name))", "PersonViewModel", "StoryModel", "an item of the VerticalStackLayout's ItemsSource")]
 	public async Task Bind_InTemplateWithOtherContext_ReportsError(string view, string getterType, string contextType, string origin)
 	{
@@ -83,6 +84,7 @@ public class TypedBindingContextTypeTemplateTests
 	[TestCase("new ContentView().BindingContextOf(person.Selected).ControlTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title))")]
 	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate<StoryRow>())")]
 	[TestCase("new CollectionView().Header(\"Stories\").HeaderTemplate(() => new Label().Bind(Label.TextProperty, static (HeaderInfo header) => header.Text))")]
+	[TestCase("new VerticalStackLayout().ItemTemplateSelector((StoryModel story) => new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)))")]
 	public async Task Bind_InTemplateWithUnknownContext_ReportsNothing(string view)
 	{
 		// Act & Assert
@@ -133,6 +135,8 @@ public class TypedBindingContextTypeTemplateTests
 				view.BindingContext = bindingContext;
 				return view;
 			}
+
+			public static VerticalStackLayout ItemTemplateSelector<TItem>(this VerticalStackLayout view, Func<TItem, DataTemplate> select) => view;
 
 			public static CollectionView Header(this CollectionView view, string title)
 			{
