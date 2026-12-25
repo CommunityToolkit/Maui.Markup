@@ -1,3 +1,4 @@
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.PlatformConfiguration;
 using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 using NUnit.Framework;
@@ -99,7 +100,7 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		});
 	}
 
-	class ManagerViewModel
+	class ManagerViewModel : KeptAliveViewModel
 	{
 		public CompanyViewModel Company { get; } = new();
 	}

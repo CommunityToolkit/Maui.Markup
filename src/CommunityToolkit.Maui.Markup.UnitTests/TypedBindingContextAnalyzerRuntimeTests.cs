@@ -1010,12 +1010,12 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		string Name { get; }
 	}
 
-	sealed class SealedPersonViewModel
+	sealed class SealedPersonViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = string.Empty;
 	}
 
-	sealed class PersonViewModel
+	sealed class PersonViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = string.Empty;
 
@@ -1024,7 +1024,7 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		public ICommand SaveCommand { get; } = new Command(static () => { });
 	}
 
-	class CompanyViewModel
+	class CompanyViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = "Contoso";
 
@@ -1033,9 +1033,9 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		public ICommand SaveCommand { get; } = new Command(static () => { });
 	}
 
-	sealed class StoryModel;
+	sealed class StoryModel : KeptAliveViewModel;
 
-	sealed class CommentModel
+	sealed class CommentModel : KeptAliveViewModel
 	{
 		public string Text { get; set; } = string.Empty;
 	}
