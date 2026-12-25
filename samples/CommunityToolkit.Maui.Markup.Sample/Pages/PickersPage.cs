@@ -14,8 +14,7 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 
 		var arrivalDatePicker = new DatePicker()
 			.Row(Row.Arrival).Column(Column.Input)
-			.MinimumDate(today)
-			.MaximumDate(today.AddYears(1))
+			.Range(today, today.AddYears(1))
 			.Format("yyyy-MM-dd")
 			.AppThemeBinding(DatePicker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 			.Bind(DatePicker.DateProperty, static (PickersViewModel vm) => vm.ArrivalDate, static (vm, arrivalDate) => vm.ArrivalDate = arrivalDate);
