@@ -112,7 +112,7 @@
     <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
   </data>
   <data name="NewTemplatePerItemDescription" xml:space="preserve">
-    <value>A list uses a row's view again only for an item whose template is the same DataTemplate object. With a new DataTemplate each time, it creates the view of every row again, and on Android and iOS the old templates stay in memory. To fix it, create each template once, in a field or with TemplateSelector. A template that shows a value of the item binds to it, instead of using the lambda's parameter.</value>
+    <value>A list uses a row's view again only for an item whose template is the same DataTemplate object. With a new DataTemplate each time, it creates the view of every row again, and on Android the old templates stay in memory. To fix it, create each template once, in a field or with TemplateSelector. A template that shows a value of the item binds to it, instead of using the lambda's parameter.</value>
   </data>
   <data name="NewTemplatePerItemMessageFormat" xml:space="preserve">
     <value>This lambda creates a new DataTemplate each time the list asks for one, so the list can't reuse its rows. Keep the templates in fields, or use TemplateSelector&lt;{0}&gt;.</value>

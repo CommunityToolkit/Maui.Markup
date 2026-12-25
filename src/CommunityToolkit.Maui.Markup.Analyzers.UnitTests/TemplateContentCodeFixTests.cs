@@ -20,6 +20,8 @@ public class TemplateContentCodeFixTests
 	[TestCase("stack.ItemTemplate(() => {|#0:CreateTemplate()|});", "stack.ItemTemplate(CreateTemplate());", "View", "DataTemplate")]
 	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(() => new {|#0:PersonRow|}().Padding(4)) };", "_ = new TabbedPage { ItemTemplate = new DataTemplate(() => new ContentPage { Content = new PersonRow().Padding(4) }) };", "Page", "PersonRow")]
 	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate(() => { var row = new PersonRow(); return {|#0:row|}; }) };", "_ = new ShellContent { ContentTemplate = new DataTemplate(() => { var row = new PersonRow(); return new ContentPage { Content = row }; }) };", "Page", "PersonRow")]
+	[TestCase("people.ItemTemplateSelector((Animal animal) => animal is Cat ? storedTemplate : new DataTemplate(() => new {|#0:ViewCell|} { View = new PersonRow() }));", "people.ItemTemplateSelector((Animal animal) => animal is Cat ? storedTemplate : new DataTemplate(() => new PersonRow()));", "View", "ViewCell")]
+	[TestCase("people.ItemTemplateSelector((Animal animal) => new DataTemplate(() => new {|#0:DataTemplate|}(() => new PersonRow())));", "people.ItemTemplateSelector((Animal animal) => new DataTemplate(() => new PersonRow()));", "View", "DataTemplate")]
 	public async Task Fix_TemplateSaysWhatWasMeant_CreatesTheRightType(string statement, string fixedStatement, string neededType, string createdType)
 	{
 		// Arrange

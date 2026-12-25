@@ -173,6 +173,41 @@ public class TypedBindingContextTypeTemplateSubclassTests
 			CreateExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel"));
 	}
 
+	// The selector gives each of these templates only stories, so this page is right and the one that lists comments is wrong
+	[TestCase("ItemTemplateSelector((StoryModel story) => new StoryDataTemplate())")]
+	[TestCase("ItemTemplateSelector((StoryModel story) => { return story.Title is \"A\" ? new StoryDataTemplate().Set(VisualElement.HeightRequestProperty, 40d) : otherTemplate; })")]
+	[TestCase("ItemTemplate(new FuncDataTemplateSelector<StoryModel>(story => new StoryDataTemplate()))")]
+	[TestCase("ItemTemplate(new TemplateSelector<object>().Case<StoryModel>(new StoryDataTemplate()))")]
+	[TestCase("ItemTemplate(new TemplateSelector<StoryModel>().When(static story => story.Title is \"A\", new StoryDataTemplate().Set(VisualElement.HeightRequestProperty, 40d)))")]
+	[TestCase("ItemTemplate(new TemplateSelector<StoryModel>().Default(new StoryDataTemplate()))")]
+	public async Task Bind_TemplateSubclassPlacedRightInASelectorAndWrongElsewhere_ReportsTheWrongPlacement(string rightPlacement)
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} story) => story.Title));";
+
+		var pages = $$"""
+			class StoriesPage : ContentPage
+			{
+				public StoriesPage(DataTemplate otherTemplate)
+				{
+					Content = new CollectionView().{{rightPlacement}};
+				}
+			}
+
+			class CommentsPage : ContentPage
+			{
+				public CommentsPage(List<CommentModel> comments)
+				{
+					Content = new CollectionView().ItemsSource({|#1:comments|}).ItemTemplate({|#0:new StoryDataTemplate()|});
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages),
+			CreateExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel"));
+	}
+
 	[TestCase(".Set(VisualElement.HeightRequestProperty, 40d)")]
 	[TestCase(".Bind(SemanticProperties.DescriptionProperty, BindingBase.Create(static (CommentModel comment) => comment.Title))")]
 	public async Task Bind_TemplateSubclassPlacedWrongWithSetOrBind_ReportsBindingThatCannotTakeTheItems(string template)

@@ -61,7 +61,9 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	public static bool IsItemTemplatePlacement(ObjectCreationExpressionSyntax creation)
 		=> FluentChain.GetContainingNode(FluentChain.FromRoot(creation).Outermost, out _) is
 			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "ItemTemplate" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } }
-			or ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } } };
+			or ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" or "Case" or "When" or "Default" } } }
+			// A selector's items aren't checked here, but its templates are placed too
+			|| FindFunctionReturning(FluentChain.FromRoot(creation).Outermost)?.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplateSelector" } } or BaseObjectCreationExpressionSyntax };
 
 	public bool TryGetBindingContext(InvocationExpressionSyntax bindingCall, out ProvenBindingContext context)
 	{
