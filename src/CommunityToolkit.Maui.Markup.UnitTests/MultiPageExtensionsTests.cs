@@ -24,17 +24,13 @@ class MultiPageExtensionsTests : BaseTestFixture
 	}
 
 	[Test]
-	public void Children_NullEntries_SkipsThem()
+	public void Children_NullPage_ThrowsArgumentNullException()
 	{
 		// Arrange
-		Page first = new ContentPage(), second = new ContentPage();
 		var tabbedPage = new TabbedPage();
 
-		// Act
-		tabbedPage.Children(null, first, null, second);
-
-		// Assert
-		Assert.That(tabbedPage.Children, Is.EqualTo(new[] { first, second }));
+		// Act & Assert
+		Assert.That(() => tabbedPage.Children(new ContentPage(), null!), Throws.ArgumentNullException);
 	}
 
 	[Test]

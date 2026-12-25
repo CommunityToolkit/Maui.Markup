@@ -236,6 +236,8 @@ public class ObjectInitializerNoDiagnosticTests
 	[TestCase("new TabbedPage { ItemTemplate = default }")]
 	[TestCase("new TabbedPage { ItemTemplate = (flag ? template : null)! }")]
 	[TestCase("new FlyoutPage { Flyout = null! }")]
+	[TestCase("new TabbedPage { Children = { null! } }")]
+	[TestCase("new TabbedPage { Children = { flag ? new ContentPage() : null! } }")]
 	[TestCase("new Label { FormattedText = new() { Spans = { null! } } }")]
 	public async Task Analyze_NullThatTheMethodDoesNotAllow_ReportsNothing(string creation)
 	{
