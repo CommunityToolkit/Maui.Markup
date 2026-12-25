@@ -16,7 +16,10 @@ public class NullArgumentCodeFixTests
 	[TestCase("page.Title(\"a\").ItemTemplate([|null|]);", "page.Title(\"a\");")]
 	[TestCase("page.Title(\"a\");\npage.ItemTemplate([|null|]);\npage.IsEnabled(true);", "page.Title(\"a\");\npage.IsEnabled(true);")]
 	public async Task Fix_Null_RemovesTheCall(string before, string after)
-		=> await VerifyFixAsync(before, after);
+	{
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
 
 	[TestCase("var tabs = page.Title(\"a\").ItemTemplate(flag ? template : [|null|]).IsEnabled(true);", "var tabs = page.Title(\"a\").Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } }).IsEnabled(true);")]
 	[TestCase("var tabs = new TabbedPage()\n\t.ItemTemplate(flag\n\t\t? template\n\t\t: [|null|])\n\t.Title(\"a\");", "var tabs = new TabbedPage()\n\t.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } })\n\t.Title(\"a\");")]
@@ -29,8 +32,14 @@ public class NullArgumentCodeFixTests
 	[TestCase("page.ItemTemplate(item is null ? [|null|] : template);", "page.Invoke(multiPage => { if (item is not null) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(item == null ? [|null|] : template);", "page.Invoke(multiPage => { if (item != null) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(flag || kind > 1 ? [|null|] : template);", "page.Invoke(multiPage => { if (!(flag || kind > 1)) { multiPage.ItemTemplate(template); } });")]
+	[TestCase("page.ItemTemplate(item != null ? [|null|] : template);", "page.Invoke(multiPage => { if (item == null) { multiPage.ItemTemplate(template); } });")]
+	[TestCase("page.ItemTemplate(item is not null ? [|null|] : template);", "page.Invoke(multiPage => { if (item is null) { multiPage.ItemTemplate(template); } });")]
+	[TestCase("page.ItemTemplate(item is Label ? [|null|] : template);", "page.Invoke(multiPage => { if (item is not Label) { multiPage.ItemTemplate(template); } });")]
 	public async Task Fix_OneSideIsNull_MakesTheCallOnlyWithAValue(string before, string after)
-		=> await VerifyFixAsync(before, after);
+	{
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
 
 	[TestCase("label.Behaviors(flag ? behavior : [|null|]);", "label.Behaviors(flag ? [behavior] : []);")]
 	[TestCase("label.Behaviors(flag ? [|null|] : behavior);", "label.Behaviors(flag ? [] : [behavior]);")]
@@ -43,8 +52,13 @@ public class NullArgumentCodeFixTests
 	[TestCase("label.RemoveDynamicResources(flag ? Label.TextProperty : [|null|]);", "label.RemoveDynamicResources(flag ? [Label.TextProperty] : []);")]
 	[TestCase("page?.Children(flag ? inbox : [|null|]);", "page?.Children(flag ? [inbox] : []);")]
 	[TestCase("label.Behaviors(flag ? behavior : [|null|]).Effects(flag ? [|null|] : effect).FormattedText(flag ? span : [|null|]);", "label.Behaviors(flag ? [behavior] : []).Effects(flag ? [] : [effect]).FormattedText(flag ? [span] : []);")]
+	[TestCase("label.FormattedText(flag\n\t? new Span\n\t{\n\t\tText = \"a\"\n\t}\n\t: [|null|]);", "label.FormattedText(flag\n\t? [new Span\n\t{\n\t\tText = \"a\"\n\t}]\n\t: []);")]
+	[TestCase("label.FormattedText([flag\n\t? [|null|]\n\t: span]);", "label.FormattedText(flag\n\t? []\n\t: [span]);")]
 	public async Task Fix_ConditionalItem_UsesAnEmptyList(string before, string after)
-		=> await VerifyFixAsync(before, after);
+	{
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
 
 	[TestCase("label.Behaviors(behavior, flag ? behavior : [|null|]);", TestName = "OneItemOfSeveral")]
 	[TestCase("label.Behaviors([behavior, flag ? behavior : [|null|]]);", TestName = "OneItemOfSeveralInBrackets")]
@@ -56,6 +70,7 @@ public class NullArgumentCodeFixTests
 	[TestCase("_ = new ToStringConverter([|null|]);", TestName = "Constructor")]
 	[TestCase("page.ItemTemplate(kind switch { 1 => template, _ => [|null|] });", TestName = "Switch")]
 	[TestCase("page.ItemTemplate(flag ? template : kind > 1 ? template : [|null|]);", TestName = "NestedCondition")]
+	[TestCase("page.ItemTemplate(flag ? [|null|] : kind > 1 ? template : [|null|]);", TestName = "NestedConditionAfterNull")]
 	[TestCase("page.Title(\"a\")\n\t// No template yet\n\t.ItemTemplate([|null|]);", TestName = "CommentAbove")]
 	[TestCase("page.Title(\"a\")\n\t.ItemTemplate([|null|]) // later\n\t.IsEnabled(true);", TestName = "CommentBehind")]
 	[TestCase("page.ItemTemplate(flag ? template /* rows */ : [|null|]);", TestName = "CommentInTheCondition")]
@@ -70,6 +85,25 @@ public class NullArgumentCodeFixTests
 
 		// Act & Assert
 		await VerifyNoCodeFixAsync(source);
+	}
+
+	// The error for the null is gone after a fix, so it must not make room for one that the fix adds
+	[TestCase("if (flag)\n\tpage.ItemTemplate([|null|]);", TestName = "IfWithoutBracesWithNullableErrors")]
+	[TestCase("page.ItemTemplate(int.TryParse(\"1\", out var number) ? template : [|null|]).Opacity(number);", TestName = "VariableUsedLaterWithNullableErrors")]
+	public async Task Fix_NullableWarningsAsErrors_OffersNothingThatWouldNotCompile(string statement)
+	{
+		// Arrange
+		var source = NullArgumentSources.CreateStatementSource(statement, "enable");
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = source,
+			// The null is a compiler error here too, which the test markup doesn't list
+			CompilerDiagnostics = CompilerDiagnostics.None
+		};
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
 	[Test]
@@ -179,7 +213,6 @@ public class NullArgumentCodeFixTests
 
 	static async Task VerifyFixAsync(string before, string after)
 	{
-		// Arrange
 		foreach (var lineEnding in new[] { "\n", "\r\n" })
 		{
 			var test = new Test
@@ -188,7 +221,6 @@ public class NullArgumentCodeFixTests
 				FixedCode = NullArgumentSources.CreateStatementSource(after).ReplaceLineEndings(lineEnding)
 			};
 
-			// Act & Assert
 			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 		}
 	}

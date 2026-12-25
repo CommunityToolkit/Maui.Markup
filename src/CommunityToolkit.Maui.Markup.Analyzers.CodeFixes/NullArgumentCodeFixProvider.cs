@@ -98,14 +98,15 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 	/// <summary>Changes <c>.Behaviors(isNumeric ? check : null)</c> to <c>.Behaviors(isNumeric ? [check] : [])</c>.</summary>
 	static TextChange? UseEmptyList(InvocationExpressionSyntax call, ArgumentSyntax argument, ConditionalExpressionSyntax choice, TextSpan nullSpan, SemanticModel semanticModel)
 	{
-		if (SplitOffNull(choice, nullSpan, semanticModel) is not var (value, isNullLast) || HasCommentOrDirective(call, call.ArgumentList.Span))
+		if (SplitOffNull(choice, nullSpan, semanticModel) is not var (value, _) || HasCommentOrDirective(call, call.ArgumentList.Span))
 		{
 			return null;
 		}
 
-		var sides = isNullLast ? $"[{value}] : []" : $"[] : [{value}]";
+		// Only the two sides change, so a condition that is written on several lines keeps them
+		var lists = choice.ReplaceNodes([choice.WhenTrue, choice.WhenFalse], (side, _) => SyntaxFactory.ParseExpression(side == value ? $"[{side}]" : "[]").WithTriviaFrom(side));
 
-		return new TextChange(argument.Expression.Span, $"{choice.Condition} ? {sides}");
+		return new TextChange(argument.Expression.Span, lists.ToString());
 	}
 
 	static (ExpressionSyntax Value, bool IsNullLast)? SplitOffNull(ConditionalExpressionSyntax choice, TextSpan nullSpan, SemanticModel semanticModel)
@@ -140,6 +141,9 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 		PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalNotExpression } not => FluentChain.StripParentheses(not.Operand).ToString(),
 		IsPatternExpressionSyntax { Pattern: ConstantPatternSyntax constant } comparison => $"{comparison.Expression} is not {constant}",
 		BinaryExpressionSyntax { RawKind: (int)SyntaxKind.EqualsExpression } comparison => $"{comparison.Left} != {comparison.Right}",
+		BinaryExpressionSyntax { RawKind: (int)SyntaxKind.NotEqualsExpression } comparison => $"{comparison.Left} == {comparison.Right}",
+		BinaryExpressionSyntax { RawKind: (int)SyntaxKind.IsExpression } comparison => $"{comparison.Left} is not {comparison.Right}",
+		IsPatternExpressionSyntax { Pattern: UnaryPatternSyntax { Pattern: ConstantPatternSyntax constant } } comparison => $"{comparison.Expression} is {constant}",
 		SimpleNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax => $"!{FluentChain.StripParentheses(condition)}",
 		var other => $"!({other})"
 	};
@@ -159,6 +163,7 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 			? changedDocument
 			: null;
 
-		int CountErrors(SemanticModel model) => model.GetDiagnostics(cancellationToken: cancellationToken).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error);
+		// Not the configured severity: where nullable warnings are errors, the removed null would make room for a new error
+		int CountErrors(SemanticModel model) => model.GetDiagnostics(cancellationToken: cancellationToken).Count(static diagnostic => diagnostic.DefaultSeverity is DiagnosticSeverity.Error);
 	}
 }

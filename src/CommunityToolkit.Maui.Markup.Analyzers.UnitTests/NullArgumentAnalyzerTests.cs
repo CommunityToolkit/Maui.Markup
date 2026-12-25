@@ -27,6 +27,8 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("MultiPageExtensions.ItemTemplate(template: [|null|], multiPage: page);")]
 	[TestCase("_ = new ToStringConverter([|null|]);")]
 	[TestCase("new Style<Label>().Add([|null|], \"text\");")]
+	[TestCase("const bool isShown = false; page.ItemTemplate(isShown ? template : [|null|]);")]
+	[TestCase("const bool isShown = true; page.ItemTemplate(isShown ? [|null|] : template);")]
 	public async Task Argument_NullThatIsNotAllowed_ReportsError(string statement)
 	{
 		// Arrange
@@ -60,6 +62,8 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("label.FormattedText(flag ? [span, {|#0:null|}] : []);", "FormattedText", "spans")]
 	[TestCase("label.FormattedText([span, {|#0:null|}]);", "FormattedText", "spans")]
 	[TestCase("label.FormattedText({|#0:(Span)null|});", "FormattedText", "spans")]
+	[TestCase("label.FormattedText(kind switch { 1 => [span, {|#0:null|}], _ => [] });", "FormattedText", "spans")]
+	[TestCase("const bool isShown = false; label.FormattedText(isShown ? [span] : [{|#0:null|}]);", "FormattedText", "spans")]
 	[TestCase("label.Bind(Label.TextProperty, bindings: [new Binding(\"Name\"), {|#0:null|}], converter: null, stringFormat: \"{0}\");", "Bind", "bindings")]
 	public async Task Argument_NullItemOfAList_ReportsTheItemMessage(string statement, string method, string parameter)
 	{
@@ -81,6 +85,11 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("page.ItemTemplate(template ?? null);")]
 	[TestCase("DataTemplate none = null; page.ItemTemplate(none);")]
 	[TestCase("label.AppThemeBinding(Label.TextProperty, null, \"text\");")]
+	[TestCase("label.AppThemeBinding<Label, string>(Label.TextProperty, null, \"text\");")]
+	// The compiler follows only the side that a constant condition picks, so no null is given to the method
+	[TestCase("const bool isShown = true; page.ItemTemplate(isShown ? template : null);")]
+	[TestCase("const bool isShown = false; page.ItemTemplate(isShown ? null : template);")]
+	[TestCase("const bool isShown = true; label.FormattedText(isShown ? [span] : [null]);")]
 	[TestCase("page.ItemTemplate(NoTemplate);")]
 	[TestCase("page.ItemTemplate(FindTemplate());")]
 	[TestCase("label.FormattedText(new Span[] { null });")]
@@ -137,7 +146,7 @@ public class NullArgumentAnalyzerTests(string nullable)
 
 			static class AppExtensions { public static Label Note(this Label label, string text) => label; }
 			""";
-		source = source.Replace("class App\n", "[assembly: GenerateMarkupExtensions(typeof(Chart))]\n\nclass App\n", StringComparison.Ordinal);
+		source = source.ReplaceLineEndings("\n").Replace("class App\n", "[assembly: GenerateMarkupExtensions(typeof(Chart))]\n\nclass App\n", StringComparison.Ordinal);
 
 		// Act & Assert
 		await VerifyAsync(source);

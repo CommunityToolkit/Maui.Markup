@@ -13,6 +13,8 @@ static class NullArgumentFinder
 		{ ConstantValue: { HasValue: true, Value: null } } => [value],
 		// A type's own conversion can turn null into an object, as ImageSource's does for a string
 		IConversionOperation { OperatorMethod: null } conversion => FindNulls(conversion.Operand),
+		// Like the compiler, which gives no warning for the side that a constant condition never picks
+		IConditionalOperation { Condition.ConstantValue: { HasValue: true, Value: bool isTrue }, WhenFalse: IOperation whenFalse } conditional => FindNulls(isTrue ? conditional.WhenTrue : whenFalse),
 		IConditionalOperation { WhenFalse: IOperation whenFalse } conditional => [.. FindNulls(conditional.WhenTrue), .. FindNulls(whenFalse)],
 		ISwitchExpressionOperation choice => choice.Arms.SelectMany(static arm => FindNulls(arm.Value)),
 		_ => []
@@ -23,6 +25,7 @@ static class NullArgumentFinder
 	{
 		ICollectionExpressionOperation list => list.Elements,
 		IConversionOperation { OperatorMethod: null } conversion => FindItems(conversion.Operand),
+		IConditionalOperation { Condition.ConstantValue: { HasValue: true, Value: bool isTrue }, WhenFalse: IOperation whenFalse } conditional => FindItems(isTrue ? conditional.WhenTrue : whenFalse),
 		IConditionalOperation { WhenFalse: IOperation whenFalse } conditional => [.. FindItems(conditional.WhenTrue), .. FindItems(whenFalse)],
 		ISwitchExpressionOperation choice => choice.Arms.SelectMany(static arm => FindItems(arm.Value)),
 		_ => []

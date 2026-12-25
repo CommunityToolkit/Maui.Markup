@@ -21,15 +21,32 @@ public class NullArgumentCultureTests(string cultureName)
 		var listBefore = NullArgumentSources.CreateSource("void Build(Label label, Behavior inputItem, bool isWide) => label.Behaviors(isWide ? inputItem : {|#0:null|});");
 		var listAfter = NullArgumentSources.CreateSource("void Build(Label label, Behavior inputItem, bool isWide) => label.Behaviors(isWide ? [inputItem] : []);");
 
+		var removeBefore = NullArgumentSources.CreateSource("TabbedPage Build() => new TabbedPage().ItemTemplate({|#0:null|}).Title(\"Items\");");
+		var removeAfter = NullArgumentSources.CreateSource("TabbedPage Build() => new TabbedPage().Title(\"Items\");");
+
 		try
 		{
 			// Act & Assert
-			await VerifyCodeFixAsync(before, Diagnostic().WithLocation(0).WithMessage("'ItemTemplate' doesn't allow null for 'template'. Pass a value, or remove the call."), after);
-			await VerifyCodeFixAsync(listBefore, Diagnostic().WithLocation(0).WithMessage("'Behaviors' doesn't allow a null item in 'behaviors'. To add an item only sometimes, choose between two lists: isNew ? [item] : []."), listAfter);
+			await VerifyTitledFixAsync(before, "'ItemTemplate' doesn't allow null for 'template'. Pass a value, or remove the call.", after, "Call 'ItemTemplate' only when there is a value");
+			await VerifyTitledFixAsync(listBefore, "'Behaviors' doesn't allow a null item in 'behaviors'. To add an item only sometimes, choose between two lists: isNew ? [item] : [].", listAfter, "Use an empty list when there is no value");
+			await VerifyTitledFixAsync(removeBefore, "'ItemTemplate' doesn't allow null for 'template'. Pass a value, or remove the call.", removeAfter, "Remove the 'ItemTemplate' call");
 		}
 		finally
 		{
 			(CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (previousCulture, previousUICulture);
 		}
+	}
+
+	static async Task VerifyTitledFixAsync(string before, string message, string after, string title)
+	{
+		var test = new Test
+		{
+			TestCode = before,
+			FixedCode = after,
+			CodeActionVerifier = (action, verifier) => verifier.Equal(title, action.Title)
+		};
+
+		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(message));
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 }
