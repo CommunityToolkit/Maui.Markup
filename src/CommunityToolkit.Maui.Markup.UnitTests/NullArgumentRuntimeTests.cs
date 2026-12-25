@@ -73,7 +73,7 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 
 	[TestCase(AppTheme.Light)]
 	[TestCase(AppTheme.Dark)]
-	public void AppThemeColorBinding_NullForOneTheme_KeepsThePlatformsColorInThatTheme(AppTheme appTheme)
+	public void AppThemeColorBinding_NullForOneTheme_SetsNoColorInThatTheme(AppTheme appTheme)
 	{
 		// Act & Assert
 		ApplicationTestHelpers.PerformAppThemeBasedTest(
@@ -84,7 +84,7 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 
 	[TestCase(AppTheme.Light)]
 	[TestCase(AppTheme.Dark)]
-	public void AddAppThemeBinding_NullForOneTheme_KeepsThePlatformsColorInThatTheme(AppTheme appTheme)
+	public void AddAppThemeBinding_NullForOneTheme_SetsNoColorInThatTheme(AppTheme appTheme)
 	{
 		// Act & Assert
 		ApplicationTestHelpers.PerformAppThemeBasedTest(
@@ -109,6 +109,19 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 			Assert.That(label.TextColor, Is.Null);
 			Assert.That(otherLabel.TextColor, Is.Null);
 		}
+	}
+
+	[Test]
+	public void StyleOfT_NullForAPropertyThatCannotBeNull_KeepsTheBaseStylesValue()
+	{
+		// Arrange
+		var bigText = new Style<Label>(Label.FontSizeProperty, 40.0);
+
+		// Act
+		var label = new Label().Style(new Style<Label>(Label.FontSizeProperty, null).BasedOn(bigText));
+
+		// Assert
+		Assert.That(label.FontSize, Is.EqualTo(40));
 	}
 
 	[Test]

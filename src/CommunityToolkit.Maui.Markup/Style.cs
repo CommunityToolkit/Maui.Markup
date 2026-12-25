@@ -12,7 +12,7 @@ public class Style<T> where T : BindableObject
 	/// Initialize Style
 	/// </summary>
 	/// <param name="property">"The <see cref="BindableProperty"/> to mauiStyle </param>
-	/// <param name="value">The value for the <see cref="BindableProperty"/>. <see langword="null"/> overrides the value of a base style.</param>
+	/// <param name="value">The value for the <see cref="BindableProperty"/>. <see langword="null"/> overrides the value of a base style, if the property can be null, such as a color.</param>
 	public Style(BindableProperty property, object? value)
 	{
 		MauiStyle = new Style(typeof(T));
@@ -88,7 +88,7 @@ public class Style<T> where T : BindableObject
 	/// Add Setters
 	/// </summary>
 	/// <param name="property">"The <see cref="BindableProperty"/> to mauiStyle </param>
-	/// <param name="value">The value for the <see cref="BindableProperty"/>. <see langword="null"/> overrides the value of a base style.</param>
+	/// <param name="value">The value for the <see cref="BindableProperty"/>. <see langword="null"/> overrides the value of a base style, if the property can be null, such as a color.</param>
 	/// <returns>Style with added setters</returns>
 	public Style<T> Add(BindableProperty property, object? value)
 	{
@@ -115,8 +115,8 @@ public class Style<T> where T : BindableObject
 	/// Adds the supplied <paramref name="light"/> and <paramref name="dark"/> values in an <see cref="AppThemeBinding"/>.
 	/// </summary>
 	/// <param name="property">"The <see cref="BindableProperty"/> to mauiStyle </param>
-	/// <param name="light">The light value for the <see cref="BindableProperty"/>. <see langword="null"/> keeps the platform's value in that theme.</param>
-	/// <param name="dark">The dark value for the <see cref="BindableProperty"/>. <see langword="null"/> keeps the platform's value in that theme.</param>
+	/// <param name="light">The light value for the <see cref="BindableProperty"/>. If it is <see langword="null"/>, the property is null in that theme: <paramref name="dark"/> isn't used instead.</param>
+	/// <param name="dark">The dark value for the <see cref="BindableProperty"/>. If it is <see langword="null"/>, the property is null in that theme: <paramref name="light"/> isn't used instead.</param>
 	/// <returns>Style with added setters</returns>
 	public Style<T> AddAppThemeBinding(BindableProperty property, object? light, object? dark)
 	{
