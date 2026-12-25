@@ -7,7 +7,7 @@ public static partial class MenuFlyoutItemExtensions
 	/// <remarks>
 	/// Letters work the same on Windows and Mac Catalyst. Special keys have a different name on each: F5 is <c>"F5"</c> on Windows and <c>"UIKeyInputF5"</c> on Mac Catalyst.
 	/// <see cref="KeyboardAcceleratorModifiers.Ctrl"/> is the Control key on a Mac, and <see cref="KeyboardAcceleratorModifiers.Cmd"/> is the Command key. Windows ignores <see cref="KeyboardAcceleratorModifiers.Cmd"/>: the shortcut then works without it.
-	/// Windows uses all shortcuts of an item, Mac Catalyst only the first one. Mac Catalyst ignores the shortcuts of submenus and of context menus.
+	/// Windows uses all shortcuts of an item, Mac Catalyst only the first one. Mac Catalyst ignores a shortcut on a <see cref="MenuFlyoutSubItem"/> itself and on the items of a context menu.
 	/// </remarks>
 	/// <typeparam name="TMenuFlyoutItem">The type of the <paramref name="menuFlyoutItem"/>.</typeparam>
 	/// <param name="menuFlyoutItem">The <see cref="MenuFlyoutItem"/> that the shortcut runs.</param>
@@ -24,7 +24,7 @@ public static partial class MenuFlyoutItemExtensions
 	/// <summary>Adds a keyboard shortcut without modifier keys to <see cref="MenuFlyoutItem.KeyboardAccelerators"/>.</summary>
 	/// <remarks>
 	/// Letters work the same on Windows and Mac Catalyst. Special keys have a different name on each: F5 is <c>"F5"</c> on Windows and <c>"UIKeyInputF5"</c> on Mac Catalyst.
-	/// Windows uses all shortcuts of an item, Mac Catalyst only the first one. Mac Catalyst ignores the shortcuts of submenus and of context menus.
+	/// Windows uses all shortcuts of an item, Mac Catalyst only the first one. Mac Catalyst ignores a shortcut on a <see cref="MenuFlyoutSubItem"/> itself and on the items of a context menu.
 	/// </remarks>
 	/// <typeparam name="TMenuFlyoutItem">The type of the <paramref name="menuFlyoutItem"/>.</typeparam>
 	/// <param name="menuFlyoutItem">The <see cref="MenuFlyoutItem"/> that the shortcut runs.</param>
@@ -37,7 +37,7 @@ public static partial class MenuFlyoutItemExtensions
 	/// <summary>Adds the keyboard shortcuts to the end of <see cref="MenuFlyoutItem.KeyboardAccelerators"/>, and skips every <see langword="null"/>.</summary>
 	/// <remarks>
 	/// Calling it again adds to the existing shortcuts; it never replaces them.
-	/// Windows uses all shortcuts of an item, Mac Catalyst only the first one. Mac Catalyst ignores the shortcuts of submenus and of context menus.
+	/// Windows uses all shortcuts of an item, Mac Catalyst only the first one. Mac Catalyst ignores a shortcut on a <see cref="MenuFlyoutSubItem"/> itself and on the items of a context menu.
 	/// </remarks>
 	/// <typeparam name="TMenuFlyoutItem">The type of the <paramref name="menuFlyoutItem"/>.</typeparam>
 	/// <param name="menuFlyoutItem">The <see cref="MenuFlyoutItem"/> that the shortcuts run.</param>

@@ -4,10 +4,10 @@ using NUnit.Framework;
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 [TestFixture]
-class PageExtensionsTests : BaseMarkupTestFixture<ContentPage>
+class PageMenusTests : BaseMarkupTestFixture<ContentPage>
 {
 	[Test]
-	public void MenuBarItems_CalledTwice_AppendsInOrderAndSkipsNull()
+	public void MenuBarItems_CalledTwice_AppendsInOrder()
 	{
 		// Arrange
 		var first = new MenuBarItem { Text = "File" };
@@ -15,7 +15,7 @@ class PageExtensionsTests : BaseMarkupTestFixture<ContentPage>
 		var third = new MenuBarItem { Text = "View" };
 
 		// Act
-		Bindable.MenuBarItems(first, null, second).MenuBarItems(third);
+		Bindable.MenuBarItems(first, second).MenuBarItems(third);
 
 		// Assert
 		// Titles, because NUnit compares menus as collections, so that two empty ones are equal
@@ -23,7 +23,7 @@ class PageExtensionsTests : BaseMarkupTestFixture<ContentPage>
 	}
 
 	[Test]
-	public void ToolbarItems_CalledTwice_AppendsInOrderAndSkipsNull()
+	public void ToolbarItems_CalledTwice_AppendsInOrder()
 	{
 		// Arrange
 		var first = new ToolbarItem();
@@ -31,10 +31,25 @@ class PageExtensionsTests : BaseMarkupTestFixture<ContentPage>
 		var third = new ToolbarItem();
 
 		// Act
-		Bindable.ToolbarItems(first, null, second).ToolbarItems(third);
+		Bindable.ToolbarItems(first, second).ToolbarItems(third);
 
 		// Assert
 		Assert.That(Bindable.ToolbarItems, Is.EqualTo(new[] { first, second, third }));
+	}
+
+	[TestCase(true, 2)]
+	[TestCase(false, 1)]
+	public void ToolbarItems_ConditionBetweenTwoLists_AddsTheChosenList(bool isAdmin, int expectedCount)
+	{
+		// Arrange
+		var saveItem = new ToolbarItem();
+		var deleteItem = new ToolbarItem();
+
+		// Act
+		Bindable.ToolbarItems(isAdmin ? [saveItem, deleteItem] : [saveItem]);
+
+		// Assert
+		Assert.That(Bindable.ToolbarItems, Has.Count.EqualTo(expectedCount));
 	}
 
 	[Test]

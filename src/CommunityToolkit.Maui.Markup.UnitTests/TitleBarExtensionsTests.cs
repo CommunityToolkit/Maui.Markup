@@ -81,7 +81,7 @@ class TitleBarExtensionsTests : BaseMarkupTestFixture<TitleBar>
 	}
 
 	[Test]
-	public void PassthroughElements_Elements_AppendsThemAfterTheDefaultElementsAndSkipsNull()
+	public void PassthroughElements_Elements_AppendsThemAfterTheDefaultElements()
 	{
 		// Arrange
 		var first = new Label();
@@ -91,7 +91,7 @@ class TitleBarExtensionsTests : BaseMarkupTestFixture<TitleBar>
 		Assume.That(defaultElements, Has.Count.EqualTo(3));
 
 		// Act
-		Bindable.PassthroughElements(first, null, second).PassthroughElements(third);
+		Bindable.PassthroughElements(first, second).PassthroughElements(third);
 
 		// Assert
 		Assert.That(Bindable.PassthroughElements, Is.EqualTo(defaultElements.Concat([first, second, third])));

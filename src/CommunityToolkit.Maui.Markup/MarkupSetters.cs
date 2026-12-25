@@ -106,6 +106,10 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
 
+// Only this property: a typeof(Application) line would also emit Resources and the obsolete MainPage
+[assembly: MarkupSetter(typeof(Application), nameof(Application.UserAppTheme),
+	Description = "Gets or sets the theme that the app uses instead of the device's. <see cref=\"global::Microsoft.Maui.ApplicationModel.AppTheme.Unspecified\"/>, the default, follows the device. In a subclass, call <c>this.UserAppTheme(...)</c>.")]
+
 // Only the context actions of the obsolete ListView read it
 [assembly: MarkupSkip(typeof(MenuItem), nameof(MenuItem.IsDestructive))]
 
@@ -115,7 +119,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(Window), nameof(Window.FlowDirection),
 	Description = "Gets or sets whether the window's pages read from left to right or from right to left. The default follows the device's language.")]
 [assembly: MarkupSetter(typeof(Window), nameof(Window.TitleBar),
-	Description = "Gets or sets the window's custom title bar, or <see langword=\"null\"/> for the system's own. It works on Windows and Mac Catalyst. MAUI accepts only its <see cref=\"global::Microsoft.Maui.Controls.TitleBar\"/> control and ignores any other <see cref=\"global::Microsoft.Maui.ITitleBar\"/>.")]
+	Description = "Gets or sets the window's custom title bar, or <see langword=\"null\"/> for the system's own. It works on Windows and Mac Catalyst. .NET MAUI accepts only its <see cref=\"global::Microsoft.Maui.Controls.TitleBar\"/> control and ignores any other <see cref=\"global::Microsoft.Maui.ITitleBar\"/>.")]
 [assembly: MarkupSetter(typeof(Window), nameof(Window.IsMinimizable),
 	Description = "Gets or sets whether the user can minimize the window. It works on Windows only. The default is <see langword=\"true\"/>.")]
 [assembly: MarkupSetter(typeof(Window), nameof(Window.IsMaximizable),
@@ -159,11 +163,11 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 
 // MAUI's summaries don't say what the values do on each platform
 [assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.Order),
-	Description = "Gets or sets whether the item is on the toolbar (<see cref=\"global::Microsoft.Maui.Controls.ToolbarItemOrder.Primary\"/>, the default) or in its overflow menu (<see cref=\"global::Microsoft.Maui.Controls.ToolbarItemOrder.Secondary\"/>). Set it before the page is shown.")]
+	Description = "Gets or sets whether the item is on the toolbar (<see cref=\"global::Microsoft.Maui.Controls.ToolbarItemOrder.Primary\"/>, the default) or in its overflow menu (<see cref=\"global::Microsoft.Maui.Controls.ToolbarItemOrder.Secondary\"/>). On iOS and Mac Catalyst, an item in the overflow menu needs a <see cref=\"global::Microsoft.Maui.Controls.MenuItem.Text\"/>: without one, the app throws an exception. Set it before the page is shown.")]
 [assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.Priority),
 	Description = "Gets or sets the item's place on the toolbar. A lower number comes first. Set it before the page is shown. The default is 0.")]
 [assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.BadgeText),
-	Description = "Gets or sets the text of the item's badge. With <see langword=\"null\"/> there is no badge, and an empty text shows a dot. Windows shows only numbers, and a dot for any other text. iOS and Mac Catalyst need version 26 or later.")]
+	Description = "Gets or sets the text of the item's badge. With <see langword=\"null\"/> there is no badge, and an empty text shows a dot. An item in the overflow menu shows no badge. Windows shows only numbers, and a dot for any other text. iOS and Mac Catalyst need version 26 or later.")]
 [assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.BadgeColor),
 	Description = "Gets or sets the background color of the item's badge, or <see langword=\"null\"/> for the platform's own color. iOS and Mac Catalyst need version 26 or later.")]
 [assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.BadgeTextColor),

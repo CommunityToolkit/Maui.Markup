@@ -22,6 +22,19 @@ class WindowExtensionsTests : BaseMarkupTestFixture<Window>
 	}
 
 	[Test]
+	public void Page_Null_ThrowsArgumentNullException()
+	{
+		// Arrange
+		var window = new Window(new ContentPage());
+		Page? page = null;
+
+		// Act & Assert
+#nullable disable
+		Assert.That(() => window.Page(page), Throws.ArgumentNullException);
+#nullable restore
+	}
+
+	[Test]
 	public void Size_SetsWidthAndHeight()
 	{
 		// Act & Assert

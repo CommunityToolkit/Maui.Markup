@@ -9,9 +9,12 @@ public static partial class MenuBarItemExtensions
 	/// <param name="menuBarItem">The <see cref="MenuBarItem"/> to change.</param>
 	/// <param name="text">The value for <see cref="MenuBarItem.Text"/>.</param>
 	/// <returns>The same <paramref name="menuBarItem"/>, so calls chain.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
 	public static TMenuBarItem Text<TMenuBarItem>(this TMenuBarItem menuBarItem, string text)
 		where TMenuBarItem : MenuBarItem
 	{
+		ArgumentNullException.ThrowIfNull(text);
+
 		menuBarItem.Text = text;
 		return menuBarItem;
 	}

@@ -3,7 +3,7 @@ namespace CommunityToolkit.Maui.Markup;
 /// <summary>Fluent extension methods for <see cref="TitleBar"/>.</summary>
 public static partial class TitleBarExtensions
 {
-	// .NET MAUI declares Icon, Title, Subtitle and ForegroundColor as never null, although null hides them, so the generator would not accept it
+	// .NET MAUI declares Icon, Title, Subtitle and ForegroundColor as never null, although null clears them, so the generator would not accept it
 
 	/// <summary>Sets <see cref="TitleBar.Icon"/>: the icon in the title bar, or <see langword="null"/> for none. It is shown at 16 by 16 units.</summary>
 	/// <typeparam name="TTitleBar">The type of the <paramref name="titleBar"/>.</typeparam>
@@ -53,24 +53,21 @@ public static partial class TitleBarExtensions
 		return titleBar;
 	}
 
-	/// <summary>Adds elements of the title bar that handle clicks themselves instead of dragging the window, to the end of <see cref="TitleBar.PassthroughElements"/>, and skips every <see langword="null"/>.</summary>
+	/// <summary>Adds elements of the title bar that handle clicks themselves instead of dragging the window, to the end of <see cref="TitleBar.PassthroughElements"/>.</summary>
 	/// <remarks>
 	/// Only Windows needs and reads it. <see cref="TitleBar.LeadingContent"/>, <see cref="TitleBar.Content"/> and <see cref="TitleBar.TrailingContent"/> are already included, so it is for views in your own <see cref="TemplatedView.ControlTemplate"/>.
 	/// Call it before the title bar is shown: an element that is added later isn't noticed until another property of the title bar changes.
 	/// </remarks>
 	/// <typeparam name="TTitleBar">The type of the <paramref name="titleBar"/>.</typeparam>
 	/// <param name="titleBar">The <see cref="TitleBar"/> that receives the elements.</param>
-	/// <param name="passthroughElements">The elements that handle clicks themselves. A <see langword="null"/> entry is ignored.</param>
+	/// <param name="passthroughElements">The elements that handle clicks themselves.</param>
 	/// <returns>The same <paramref name="titleBar"/>, so calls chain.</returns>
-	public static TTitleBar PassthroughElements<TTitleBar>(this TTitleBar titleBar, params ReadOnlySpan<IView?> passthroughElements)
+	public static TTitleBar PassthroughElements<TTitleBar>(this TTitleBar titleBar, params ReadOnlySpan<IView> passthroughElements)
 		where TTitleBar : TitleBar
 	{
 		foreach (var passthroughElement in passthroughElements)
 		{
-			if (passthroughElement is not null)
-			{
-				titleBar.PassthroughElements.Add(passthroughElement);
-			}
+			titleBar.PassthroughElements.Add(passthroughElement);
 		}
 
 		return titleBar;

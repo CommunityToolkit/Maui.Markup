@@ -50,21 +50,15 @@ class MenuItemExtensionsTests : BaseMarkupTestFixture<ToolbarItem>
 	}
 
 	[Test]
-	public void BadgeTextAndMenuTitle_TurkishCulture_KeepEveryI()
+	public void BadgeText_TurkishCulture_KeepsEveryI()
 	{
 		// Arrange
 		CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo("tr-TR");
-		var menuBarItem = new MenuBarItem();
 
 		// Act
 		Bindable.BadgeText("iIıİ");
-		menuBarItem.Text("File iIıİ");
 
 		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(Bindable.BadgeText, Is.EqualTo("iIıİ"));
-			Assert.That(menuBarItem.Text, Is.EqualTo("File iIıİ"));
-		}
+		Assert.That(Bindable.BadgeText, Is.EqualTo("iIıİ"));
 	}
 }

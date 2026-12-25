@@ -239,6 +239,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
+			nameof(Application) => new DerivedApplication(),
 			nameof(Window) => new DerivedWindow(),
 			nameof(TitleBar) => new DerivedTitleBar(),
 			nameof(MenuItem) => new DerivedMenuItem(),
@@ -305,6 +306,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedGrid : Grid;
 
 	sealed class DerivedScrollView : ScrollView;
+
+	sealed class DerivedApplication : Application;
 
 	sealed class DerivedWindow : Window;
 

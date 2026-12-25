@@ -9,9 +9,12 @@ public static partial class WindowExtensions
 	/// <param name="window">The <see cref="Window"/> to change.</param>
 	/// <param name="page">The value for <see cref="Window.Page"/>.</param>
 	/// <returns>The same <paramref name="window"/>, so calls chain.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="page"/> is null.</exception>
 	public static TWindow Page<TWindow>(this TWindow window, Page page)
 		where TWindow : Window
 	{
+		ArgumentNullException.ThrowIfNull(page);
+
 		window.Page = page;
 		return window;
 	}
