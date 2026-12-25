@@ -130,6 +130,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Fix all of these styles.
+        /// </summary>
+        internal static string FixAllStylesTitle {
+            get {
+                return ResourceManager.GetString("FixAllStylesTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0} without {1}.
         /// </summary>
         internal static string WithoutPropertiesTitle {

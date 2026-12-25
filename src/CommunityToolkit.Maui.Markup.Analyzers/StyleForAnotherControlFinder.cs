@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
-/// <summary>Finds a style that is for another control. The analyzer, its code fix and MCTM007 share it. A style whose target the code doesn't prove, such as one from a resource, a parameter or a member that can change, is never one.</summary>
+/// <summary>Finds a style that is for another control. The analyzer, its code fix and MCTM007 share it. A style whose target the code doesn't prove, such as one from a resource, or a parameter or changeable member declared as Style, is never one.</summary>
 sealed class StyleForAnotherControlFinder(SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 {
 	const string bindablePropertySuffix = "Property";
@@ -40,8 +40,11 @@ sealed class StyleForAnotherControlFinder(SemanticModel semanticModel, MarkupSym
 	public static IPropertySymbol? FindSetProperty(ExpressionSyntax bindableProperty, SemanticModel model, MarkupSymbols symbols, INamedTypeSymbol targetType, CancellationToken cancellationToken)
 		=> model.GetSymbolInfo(bindableProperty, cancellationToken).Symbol is IFieldSymbol { IsStatic: true } field
 			&& field.Name.EndsWith(bindablePropertySuffix, StringComparison.Ordinal)
+			&& field.Name.Substring(0, field.Name.Length - bindablePropertySuffix.Length) is var propertyName
 			&& symbols.DerivesFrom(targetType, field.ContainingType.OriginalDefinition)
-				? MarkupMethodProperties.FindProperty(targetType, field.Name.Substring(0, field.Name.Length - bindablePropertySuffix.Length))
+			// Shell has a FlyoutBehavior, and attaches one to pages too
+			&& field.ContainingType.GetMembers("Set" + propertyName).IsEmpty
+				? MarkupMethodProperties.FindProperty(targetType, propertyName)
 				: null;
 
 	/// <summary>Gets the value that a property, a field or a local is declared with.</summary>
@@ -56,7 +59,9 @@ sealed class StyleForAnotherControlFinder(SemanticModel semanticModel, MarkupSym
 	bool CanNeverFit(INamedTypeSymbol targetType, INamedTypeSymbol controlType)
 		// A type whose base type is missing doesn't lead to BindableObject
 		=> symbols.DerivesFrom(targetType, symbols.BindableObject)
-			&& symbols.DerivesFrom(controlType, symbols.BindableObject)
+			// The Style property of an app's own class, such as a behavior, can be for another control
+			&& MarkupMethodProperties.FindProperty(controlType, "Style") is IPropertySymbol styleProperty
+			&& symbols.IsControlsType(styleProperty.ContainingType)
 			&& !symbols.DerivesFrom(targetType, controlType.OriginalDefinition)
 			&& !symbols.DerivesFrom(controlType, targetType.OriginalDefinition);
 

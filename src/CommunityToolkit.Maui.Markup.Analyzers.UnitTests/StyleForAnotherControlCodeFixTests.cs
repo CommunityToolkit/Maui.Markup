@@ -89,6 +89,23 @@ public class StyleForAnotherControlCodeFixTests
 		await VerifyAsync(source.ReplaceLineEndings("\r\n"), fixedSource.ReplaceLineEndings("\r\n"), "Change the style to 'Style<Span>' without Padding");
 	}
 
+	[TestCase("()\n\t\t.Add(Label.FontSizeProperty, 8d) // small\n\t\t.Add(Label.PaddingProperty, new Thickness(8)) // room\n\t\t.CanCascade(true)", "()\n\t\t.Add(Span.FontSizeProperty, 8d) // small\n\t\t.CanCascade(true)")]
+	[TestCase("()\n\t\t.Add(Label.FontSizeProperty, 8d) // small\n\t\t.Add(Label.PaddingProperty, new Thickness(8))", "()\n\t\t.Add(Span.FontSizeProperty, 8d) // small\n\t\t")]
+	[TestCase("(\n\t\t(Label.FontSizeProperty, 8d), // small\n\t\t(Label.PaddingProperty, new Thickness(8)) // room\n\t)", "(\n\t\t(Span.FontSizeProperty, 8d) // small\n\t)")]
+	[TestCase("(\n\t\t(Label.FontSizeProperty, 8d),\n\t\t(Label.PaddingProperty, new Thickness(8))\n\t)", "(\n\t\t(Span.FontSizeProperty, 8d)\n\t)")]
+	[TestCase("(\n\t\t(Label.PaddingProperty, new Thickness(8)), // room\n\t\t(Label.FontSizeProperty, 8d) // small\n\t)", "(\n\t\t(Span.FontSizeProperty, 8d) // small\n\t)")]
+	[TestCase("(\n\t\t(Label.PaddingProperty, new Thickness(8))\n\t).Add(Label.FontSizeProperty, 8d)", "().Add(Span.FontSizeProperty, 8d)")]
+	public async Task Fix_LeftOutSetter_LeavesTheCommentsAndLinesOfTheOthers(string setters, string fixedSetters)
+	{
+		// Arrange
+		var source = "class HomePage : ContentPage\n{\n\tSpan title = new Span().Style([|new Style<Label>" + setters + "|]);\n}";
+		var fixedSource = "class HomePage : ContentPage\n{\n\tSpan title = new Span().Style(new Style<Span>" + fixedSetters + ");\n}";
+
+		// Act & Assert
+		await VerifyAsync(source, fixedSource, "Change the style to 'Style<Span>' without Padding");
+		await VerifyAsync(source.ReplaceLineEndings("\r\n"), fixedSource.ReplaceLineEndings("\r\n"), "Change the style to 'Style<Span>' without Padding");
+	}
+
 	[Test]
 	public async Task Fix_SharedStyle_GetsACopyAndStaysAsItIs()
 	{
@@ -227,6 +244,7 @@ public class StyleForAnotherControlCodeFixTests
 	[TestCase("static Style<Label> labelStyle = CreateStyle(); static Style<Label> CreateStyle() => new(Label.FontSizeProperty, 12d); Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("static Style<Label> labelStyle = new(Label.FontSizeProperty, 12d), otherStyle = new(); Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("static Span Create(Style<Label> labelStyle) => new Span().Style([|labelStyle|]);")]
+	[TestCase("\n#if WINDOWS\nstatic Style<Label> labelStyle = new(Label.FontSizeProperty, 14d);\n#else\nstatic Style<Label> labelStyle = new(Label.FontSizeProperty, 12d);\n#endif\nSpan span = new Span().Style([|labelStyle|]);")]
 	public async Task Fix_StyleWithoutADeclarationToCopy_IsNotOffered(string members)
 	{
 		// Act & Assert
@@ -255,7 +273,41 @@ public class StyleForAnotherControlCodeFixTests
 			));
 	}
 
-	// The batch fixer would drop one of two different copies that go to the same place, and still change both calls
+	[Test]
+	public async Task FixAll_ManyCallsRightBelowTheirStyle_CreatesOneCopyForAllOfThem()
+	{
+		// Arrange
+		static string CreateSource(string copy, Func<string, string> createStyle) => $$"""
+			class HomePage : ContentPage
+			{
+				static readonly Style titleStyle = new Style<Label>(Label.FontSizeProperty, 24d);{{copy.Replace("hint", "title")}}
+				readonly Span first = new Span().Style({{createStyle("title")}});
+				readonly Span second = new Span().Style({{createStyle("title")}});
+				readonly Span third = new Span().Style({{createStyle("title")}});
+
+				static void Build()
+				{
+					var hintStyle = new Style<Label>(Label.FontSizeProperty, 24d);{{copy.Replace("static readonly Style", "\tvar")}}
+					var first = new Span().Style({{createStyle("hint")}});
+					var second = new Span().Style({{createStyle("hint")}});
+					var third = new Span().Style({{createStyle("hint")}});
+				}
+			}
+			""";
+		var test = new Test
+		{
+			TestCode = Usings + CreateSource("", static name => $"[|{name}Style|]"),
+			FixedCode = Usings + CreateSource("\n\tstatic readonly Style hintSpanStyle = new Style<Span>(Span.FontSizeProperty, 24d);", static name => $"{name}SpanStyle"),
+			// One for each style
+			NumberOfFixAllIterations = 2,
+			MarkupOptions = MarkupOptions.UseFirstDescriptor
+		};
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	// The title names the copy for one control
 	[Test]
 	public async Task FixAll_OneStyleOnASpanAndAButton_ChangesOnlyTheCallsOfOneControl()
 	{
@@ -265,7 +317,7 @@ public class StyleForAnotherControlCodeFixTests
 		{
 			TestCode = Usings + "class HomePage : ContentPage { Span span = new Span().Style([|AppStyles.LabelStyle|]); }",
 			FixedCode = Usings + "class HomePage : ContentPage { Span span = new Span().Style(AppStyles.SpanStyle); }",
-			CodeActionEquivalenceKey = StyleForAnotherControlCodeFixProvider.EquivalenceKeyPrefix + "global::Microsoft.Maui.Controls.Span",
+			CodeActionEquivalenceKey = StyleForAnotherControlCodeFixProvider.EquivalenceKeyPrefix + "global::Microsoft.Maui.Controls.Span_AppStyles.LabelStyle",
 			MarkupOptions = MarkupOptions.UseFirstDescriptor
 		};
 		test.TestState.Sources.Add(buttonPage);

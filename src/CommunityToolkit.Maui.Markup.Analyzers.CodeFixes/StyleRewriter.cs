@@ -51,7 +51,7 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 			}
 
 			rewrittenStyle = newArguments.Arguments.Count is 0
-				? rewrittenStyle.WithTrailingTrivia(call.GetTrailingTrivia())
+				? rewrittenStyle.WithTrailingTrivia(JoinTrivia(rewrittenStyle.GetTrailingTrivia(), call.GetTrailingTrivia(), method.OperatorToken.LeadingTrivia))
 				: call.WithExpression(method.WithExpression(rewrittenStyle)).WithArgumentList(newArguments);
 		}
 
@@ -85,12 +85,35 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 				return null;
 			}
 
-			newArguments = newProperty is null
-				? newArguments.RemoveAt(index)
-				: newArguments.Replace(newArguments[index++], argument.WithExpression(setter.ReplaceNode(setterProperty.Expression, newProperty)));
+			if (newProperty is not null)
+			{
+				newArguments = newArguments.Replace(newArguments[index++], argument.WithExpression(setter.ReplaceNode(setterProperty.Expression, newProperty)));
+				continue;
+			}
+
+			if (index > 0 && index == newArguments.Count - 1)
+			{
+				var lastSetter = newArguments[index - 1];
+				var leftOutSetter = newArguments[index];
+				newArguments = newArguments.Replace(lastSetter, lastSetter.WithTrailingTrivia(JoinTrivia(newArguments.GetSeparator(index - 1).TrailingTrivia, leftOutSetter.GetTrailingTrivia(), leftOutSetter.GetLeadingTrivia())));
+			}
+
+			newArguments = newArguments.RemoveAt(index);
 		}
 
-		return argumentList.WithArguments(newArguments);
+		return newArguments.Count is 0
+			? SyntaxFactory.ArgumentList().WithTrailingTrivia(argumentList.GetTrailingTrivia())
+			: argumentList.WithArguments(newArguments);
+	}
+
+	// A comment belongs to the setter that it stands behind, so it stays with that setter or leaves with it
+	static SyntaxTriviaList JoinTrivia(SyntaxTriviaList behindKeptSetter, SyntaxTriviaList behindLeftOutSetter, SyntaxTriviaList indentation)
+	{
+		var isLastOnItsLine = behindLeftOutSetter.Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
+
+		return behindKeptSetter.Any(static trivia => trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))
+			? isLastOnItsLine ? behindKeptSetter : behindKeptSetter.AddRange(indentation)
+			: SyntaxFactory.TriviaList(behindLeftOutSetter.Where(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia)));
 	}
 
 	/// <param name="newProperty">The property for the control, or <see langword="null"/> when the control doesn't have it.</param>

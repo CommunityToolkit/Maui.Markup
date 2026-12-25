@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Editing;
+using Microsoft.CodeAnalysis.Text;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
@@ -21,51 +21,48 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 
 	const string styleSuffix = "Style";
 
-	static readonly SyntaxAnnotation changedCodeAnnotation = new(nameof(changedCodeAnnotation));
-
 	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [StyleForAnotherControlAnalyzer.DiagnosticId];
 
-	public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+	public override FixAllProvider GetFixAllProvider() => new StyleForAnotherControlFixAllProvider();
 
 	public override async Task RegisterCodeFixesAsync(CodeFixContext context)
 	{
-		var cancellationToken = context.CancellationToken;
-		var root = await context.Document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-		var semanticModel = await context.Document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-		if (root is null || semanticModel is null || !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols))
-		{
-			return;
-		}
-
 		foreach (var diagnostic in context.Diagnostics)
 		{
-			if (root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<ArgumentSyntax>() is { Parent.Parent: InvocationExpressionSyntax call }
-				&& new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).FindInCall(call) is StyleForAnotherControl style
-				&& await CreateFixAsync(context.Document, style, semanticModel, symbols, cancellationToken).ConfigureAwait(false) is var (title, changedSolution)
-				&& await IsFixedAsync(changedSolution, context.Document.Project.Solution, cancellationToken).ConfigureAwait(false))
+			if (await FindFixAsync(context.Document, diagnostic, context.CancellationToken).ConfigureAwait(false) is StyleFix fix)
 			{
-				// Fix All changes only the calls with the same key at once. Copies of one style for two controls would go to the same place, and it would drop one of them.
-				var equivalenceKey = EquivalenceKeyPrefix + style.ControlType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-				context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(changedSolution), equivalenceKey), diagnostic);
+				context.RegisterCodeFix(CodeAction.Create(fix.Title, cancellationToken => StyleFix.ApplyAsync(context.Document.Project.Solution, fix.Changes, cancellationToken), fix.EquivalenceKey), diagnostic);
 			}
 		}
 	}
 
-	static async Task<(string Title, Solution ChangedSolution)?> CreateFixAsync(Document document, StyleForAnotherControl style, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
+	internal static async Task<StyleFix?> FindFixAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
 	{
-		var editor = new SolutionEditor(document.Project.Solution);
-		var callEditor = await editor.GetDocumentEditorAsync(document.Id, cancellationToken).ConfigureAwait(false);
+		var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+		var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+
+		return root is not null
+			&& semanticModel is not null
+			&& MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols)
+			&& root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<ArgumentSyntax>() is { Parent.Parent: InvocationExpressionSyntax call }
+			&& new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).FindInCall(call) is StyleForAnotherControl style
+			&& await CreateFixAsync(document, style, semanticModel, symbols, cancellationToken).ConfigureAwait(false) is StyleFix fix
+			&& await IsFixedAsync(document.Project.Solution, fix.Changes, cancellationToken).ConfigureAwait(false)
+				? fix
+				: null;
+	}
+
+	static async Task<StyleFix?> CreateFixAsync(Document document, StyleForAnotherControl style, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
+	{
+		var equivalenceKey = EquivalenceKeyPrefix + style.ControlType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
 		if (GetMemberName(style.Style) is not SimpleNameSyntax styleName)
 		{
 			var inlineRewriter = new StyleRewriter(semanticModel, symbols, style.TargetType, style.ControlType, style.Style.SpanStart, cancellationToken);
-			if (!inlineRewriter.TryRewrite(style.Style, out var newStyle))
-			{
-				return null;
-			}
 
-			callEditor.ReplaceNode(style.Style, newStyle.WithAdditionalAnnotations(changedCodeAnnotation));
-			return (CreateTitle(inlineRewriter.LeftOutPropertyNames, CodeFixResources.ChangeStyleTitle, MarkupSymbols.GetDisplayName(style.ControlType)), editor.GetChangedSolution());
+			return inlineRewriter.TryRewrite(style.Style, out var newStyle)
+				? new(CreateTitle(inlineRewriter.LeftOutPropertyNames, CodeFixResources.ChangeStyleTitle, MarkupSymbols.GetDisplayName(style.ControlType)), equivalenceKey, [(document.Id, new TextChange(style.Style.FullSpan, newStyle.ToFullString()))])
+				: null;
 		}
 
 		if (semanticModel.GetSymbolInfo(styleName, cancellationToken).Symbol is not { DeclaringSyntaxReferences: [SyntaxReference reference] } sharedStyle
@@ -75,25 +72,21 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 			return null;
 		}
 
+		equivalenceKey += "_" + sharedStyle.ToDisplayString();
 		var newName = CreateName(sharedStyle.Name, style.TargetType.Name, style.ControlType.Name);
-		callEditor.ReplaceNode(styleName, SyntaxFactory.IdentifierName(newName).WithTriviaFrom(styleName).WithAdditionalAnnotations(changedCodeAnnotation));
+		var callChange = (document.Id, new TextChange(styleName.Span, newName));
 
 		// An earlier fix can have created it
 		if (!declaringModel.LookupSymbols(reference.Span.Start, sharedStyle is ILocalSymbol ? null : sharedStyle.ContainingType, newName).IsEmpty)
 		{
-			return (CreateTitle([], CodeFixResources.UseStyleTitle, newName), editor.GetChangedSolution());
+			return new(CreateTitle([], CodeFixResources.UseStyleTitle, newName), equivalenceKey, [callChange]);
 		}
 
 		var rewriter = new StyleRewriter(declaringModel, symbols, style.TargetType, style.ControlType, reference.Span.Start, cancellationToken);
-		if (await reference.GetSyntaxAsync(cancellationToken).ConfigureAwait(false) is not SyntaxNode declaration || CreateCopy(declaration, newName, rewriter) is not var (sharedDeclaration, copy))
-		{
-			return null;
-		}
 
-		var declaringEditor = await editor.GetDocumentEditorAsync(declaringDocument.Id, cancellationToken).ConfigureAwait(false);
-		declaringEditor.InsertAfter(sharedDeclaration, copy.WithAdditionalAnnotations(changedCodeAnnotation));
-
-		return (CreateTitle(rewriter.LeftOutPropertyNames, CodeFixResources.CreateStyleTitle, newName, sharedStyle.Name), editor.GetChangedSolution());
+		return await reference.GetSyntaxAsync(cancellationToken).ConfigureAwait(false) is SyntaxNode declaration && CreateCopy(declaration, newName, rewriter) is var (sharedDeclaration, copy)
+			? new(CreateTitle(rewriter.LeftOutPropertyNames, CodeFixResources.CreateStyleTitle, newName, sharedStyle.Name), equivalenceKey, [callChange, (declaringDocument.Id, new TextChange(new TextSpan(sharedDeclaration.FullSpan.End, 0), copy.ToFullString()))])
+			: null;
 	}
 
 	static SimpleNameSyntax? GetMemberName(ExpressionSyntax style) => style switch
@@ -112,7 +105,7 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 			_ => ((SyntaxNode?)null, (TypeSyntax?)null, default(SyntaxToken))
 		};
 
-		if (sharedDeclaration is null || type is null || StyleForAnotherControlFinder.GetInitialValue(declaration) is not ExpressionSyntax value || !rewriter.TryRewrite(value, out var newValue))
+		if (sharedDeclaration is null || type is null || IsInsideIfDirective(sharedDeclaration) || StyleForAnotherControlFinder.GetInitialValue(declaration) is not ExpressionSyntax value || !rewriter.TryRewrite(value, out var newValue))
 		{
 			return null;
 		}
@@ -129,6 +122,12 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 
 		return (sharedDeclaration, copy.WithLeadingTrivia(blankLine.Concat(indentation)));
 	}
+
+	// The call names the copy on every platform, and a copy inside #if would be missing on the others
+	static bool IsInsideIfDirective(SyntaxNode declaration)
+		=> declaration.SyntaxTree.GetRoot().DescendantTrivia()
+			.TakeWhile(trivia => trivia.SpanStart < declaration.SpanStart)
+			.Sum(static trivia => trivia.Kind() switch { SyntaxKind.IfDirectiveTrivia => 1, SyntaxKind.EndIfDirectiveTrivia => -1, _ => 0 }) > 0;
 
 	/// <summary>Names the copy after its control: SpanStyle for LabelStyle, spanStyle for labelStyle, TitleSpanStyle for TitleStyle, and TitleSpan for Title.</summary>
 	static string CreateName(string styleName, string targetName, string controlName)
@@ -156,29 +155,38 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 	}
 
 	/// <summary>Whether the changed code compiles and the call is no longer reported. A public <c>Style&lt;LinkSpan&gt;</c>, for example, can't name an app's internal LinkSpan.</summary>
-	static async Task<bool> IsFixedAsync(Solution changedSolution, Solution originalSolution, CancellationToken cancellationToken)
+	static async Task<bool> IsFixedAsync(Solution solution, IReadOnlyList<(DocumentId DocumentId, TextChange Change)> changes, CancellationToken cancellationToken)
 	{
-		foreach (var documentId in changedSolution.GetChanges(originalSolution).GetProjectChanges().SelectMany(static project => project.GetChangedDocuments()))
+		var changedSolution = await StyleFix.ApplyAsync(solution, changes, cancellationToken).ConfigureAwait(false);
+
+		foreach (var documentChanges in changes.GroupBy(static change => change.DocumentId, static change => change.Change))
 		{
-			var document = changedSolution.GetDocument(documentId);
+			var document = changedSolution.GetDocument(documentChanges.Key);
 			if (document is null
 				|| await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not SyntaxNode root
 				|| await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not SemanticModel semanticModel
-				|| !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols)
-				|| root.GetAnnotatedNodes(changedCodeAnnotation).Any(node => HasError(node, semanticModel, symbols, cancellationToken)))
+				|| !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols))
 			{
 				return false;
+			}
+
+			var addedLength = 0;
+			foreach (var change in documentChanges.OrderBy(static change => change.Span.Start))
+			{
+				var newLength = change.NewText?.Length ?? 0;
+				var changedSpan = new TextSpan(change.Span.Start + addedLength, newLength);
+				addedLength += newLength - change.Span.Length;
+
+				// Only the copy of a shared style replaces nothing
+				var call = change.Span.IsEmpty ? null : root.FindToken(changedSpan.Start).Parent?.FirstAncestorOrSelf<ArgumentSyntax>()?.Parent?.Parent as InvocationExpressionSyntax;
+				if (semanticModel.GetDiagnostics(call?.Span ?? changedSpan, cancellationToken).Any(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)
+					|| (call is not null && new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).FindInCall(call) is not null))
+				{
+					return false;
+				}
 			}
 		}
 
 		return true;
-	}
-
-	static bool HasError(SyntaxNode changedNode, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
-	{
-		var call = changedNode is ExpressionSyntax ? changedNode.FirstAncestorOrSelf<ArgumentSyntax>()?.Parent?.Parent as InvocationExpressionSyntax : null;
-
-		return semanticModel.GetDiagnostics((call ?? changedNode).Span, cancellationToken).Any(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)
-			|| (call is not null && new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).FindInCall(call) is not null);
 	}
 }

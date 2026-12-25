@@ -1,3 +1,4 @@
+using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.StyleForAnotherControlAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.StyleForAnotherControlCodeFixProvider>;
@@ -8,13 +9,14 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class StyleForAnotherControlAnalyzerTests
 {
-	static DiagnosticResult Expect(string targetName, string controlName, string? missingPropertyName = null, int location = 0)
+	static DiagnosticResult Expect(string targetName, string controlName, string? missingPropertyName = null)
 		=> new DiagnosticResult(new StyleForAnotherControlAnalyzer().SupportedDiagnostics[missingPropertyName is null ? 0 : 1])
-			.WithLocation(location)
+			.WithLocation(0)
 			.WithArguments(missingPropertyName is null ? [targetName, controlName] : [targetName, controlName, missingPropertyName]);
 
 	[TestCase("new Span().Style({|#0:AppStyles.TextStyle|});")]
 	[TestCase("new Span().Style({|#0:AppStyles.Title|});")]
+	[TestCase("new Span().Style({|#0:AppStyles.ResourceTitle|});")]
 	[TestCase("new Span().Style({|#0:labelStyle|});")]
 	[TestCase("new Span().Style({|#0:CreateStyle(Label.MaxLinesProperty)|});")]
 	[TestCase("new Span().Style({|#0:isBig ? labelStyle : AppStyles.Title|});")]
@@ -51,14 +53,22 @@ public class StyleForAnotherControlAnalyzerTests
 
 	// Each of these works in apps with the Style methods of VisualElement that shipped before the rule
 	[TestCase("button.Style(AppStyles.TextStyle);")]
-	[TestCase("button.Style(labelStyle);")]
-	[TestCase("button.Style(AppStyles.Title);")]
 	[TestCase("button.Style(new Style<Label>(Label.PaddingProperty, new Thickness(8)));")]
 	[TestCase("new Editor().Style(AppStyles.EntryStyle);")]
 	[TestCase("new VerticalStackLayout().Style(AppStyles.StackStyle);")]
 	[TestCase("new ImageButton().Style(AppStyles.HelpStyle);")]
-	[TestCase("button.Style(CreateStyle(Label.MaxLinesProperty));")]
+	[TestCase("new ContentPage().Style(AppStyles.LoginPageStyle);")]
 	public async Task Style_WhosePropertiesTheControlHasToo_IsNotReported(string call)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreatePage(call), Styles);
+	}
+
+	// The type alone doesn't say that a style sets a property which a Button doesn't have
+	[TestCase("button.Style(labelStyle);")]
+	[TestCase("button.Style(AppStyles.Title);")]
+	[TestCase("button.Style(CreateStyle(Label.MaxLinesProperty));")]
+	public async Task Style_WhosePropertiesTheCodeDoesNotShow_IsNotReportedOnAControl(string call)
 	{
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreatePage(call), Styles);
@@ -72,7 +82,7 @@ public class StyleForAnotherControlAnalyzerTests
 	[TestCase("new Span().Style(new Style<LinkSpan>(Span.TextColorProperty, Colors.Red));")]
 	[TestCase("view.Style(AppStyles.LabelStyle);")]
 	[TestCase("((View)button).Style(AppStyles.LabelStyle);")]
-	[TestCase("new RatingView<int>().Style(new Style<RatingView<int>>());")]
+	[TestCase("new RatingView<int>().Style(AppStyles.StarStyle);")]
 	public async Task Style_ThatCanFit_IsNotReported(string call)
 	{
 		// Act & Assert
@@ -88,6 +98,7 @@ public class StyleForAnotherControlAnalyzerTests
 	[TestCase("new Span().Style(AppStyles.ItselfStyle);")]
 	[TestCase("new Span().Style(VirtualStyle);")]
 	[TestCase("new Span().Style(AbstractStyle);")]
+	[TestCase("new Span().Style(OverriddenStyle);")]
 	[TestCase("Style hintStyle = new Style<Label>(); new Span().Style(hintStyle);")]
 	public async Task Style_WhoseTargetTheCodeDoesNotProve_IsNotReported(string call)
 	{
@@ -100,6 +111,45 @@ public class StyleForAnotherControlAnalyzerTests
 	{
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreatePage("_ = new Span { Style = AppStyles.LabelStyle }; optionalSpan!.Style = AppStyles.LabelStyle;"), Styles);
+	}
+
+	[Test]
+	public async Task Style_WithTheAppsOwnMethod_IsNotReported()
+	{
+		// Arrange
+		const string source = Usings + """
+			static class SpanHelpers
+			{
+				public static Span Style(this Span span, Style<Label> style) => span.Text("a");
+				static Span title = new Span().Style(AppStyles.Title);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(source, Styles);
+	}
+
+	[Test]
+	public async Task Style_PropertyOfTheAppsOwnClass_IsNotReported()
+	{
+		// Arrange
+		const string source = Usings + """
+			[assembly: GenerateMarkupExtensions(typeof(ButtonStyleBehavior))]
+
+			public class ButtonStyleBehavior : Behavior<Button>
+			{
+				public Style? Style { get; set; }
+			}
+
+			class HomePage : ContentPage
+			{
+				static readonly Style<Button> primaryStyle = new(Button.TextColorProperty, Colors.Red);
+				Behavior behavior = new ButtonStyleBehavior().Style(primaryStyle);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator));
 	}
 
 	[Test]
