@@ -146,7 +146,7 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 	TitleBar CreateTitleBar()
 	{
-		var customTitleBar = new TitleBar { HeightRequest = 52 }
+		var customTitleBar = new TitleBar { HeightRequest = 56 }
 			.Icon("dotnet_bot.png")
 			.Title("Notes")
 			.Content(new SearchBar { MaximumWidthRequest = 360 }
