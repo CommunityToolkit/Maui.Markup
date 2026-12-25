@@ -30,7 +30,7 @@ public static partial class PickerExtensions
 
 	/// <summary>Sets <see cref="Picker.ItemDisplayBinding"/> to show the text that <paramref name="getter"/> returns for each item.</summary>
 	/// <remarks>
-	/// The <paramref name="getter"/> may hold logic, such as <c>static (Person person) => $"{person.Name} ({person.Home?.City})"</c>. It is for the items of <see cref="Picker.ItemsSource"/>; it doesn't change texts added with <c>Items</c>. The picker reads the text of each item once and doesn't follow later changes of the item. A <see langword="null"/> item, an item that isn't a <typeparamref name="TItem"/> and a <paramref name="getter"/> that throws show an empty text. .NET MAUI formats a number or a date that <paramref name="getter"/> returns, so return a <see cref="string"/> to choose the format.
+	/// Name the type of the item in the lambda, as in <c>static (Person person) => person.Name</c>: without it, the code doesn't compile. The <paramref name="getter"/> may hold logic, such as <c>static (Person person) => $"{person.Name} ({person.Home?.City})"</c>. It is for the items of <see cref="Picker.ItemsSource"/>; it doesn't change texts added with <c>Items</c>. The picker reads the texts when it loads its list, and again when the page shows it. It doesn't follow changes of an item in between. A <see langword="null"/> item, an item that isn't a <typeparamref name="TItem"/> and a <paramref name="getter"/> that throws show an empty text. .NET MAUI formats a number or a date that <paramref name="getter"/> returns, so return a <see cref="string"/> to choose the format.
 	/// </remarks>
 	/// <typeparam name="TPicker">The type of the <paramref name="picker"/>.</typeparam>
 	/// <typeparam name="TItem">The type of the items.</typeparam>
@@ -44,7 +44,7 @@ public static partial class PickerExtensions
 	{
 		ArgumentNullException.ThrowIfNull(getter);
 
-		// A picker reads each item once and never watches it, so the binding has no property to watch
+		// A picker removes the binding as soon as it has read a text, so there is no property to watch
 		return picker.ItemDisplayBinding(new TypedBinding<TItem, TProperty>(item => (getter(item), true), null, null));
 	}
 }
