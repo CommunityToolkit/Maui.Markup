@@ -249,9 +249,16 @@ public class StyleForAnotherControlCodeFixTests
 	[TestCase("static Style<Label> labelStyle = new(Label.FontSizeProperty, 12d), otherStyle = new(); Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("static Span Create(Style<Label> labelStyle) => new Span().Style([|labelStyle|]);")]
 	[TestCase("\n#if WINDOWS\nstatic Style<Label> labelStyle = new(Label.FontSizeProperty, 14d);\n#else\nstatic Style<Label> labelStyle = new(Label.FontSizeProperty, 12d);\n#endif\nSpan span = new Span().Style([|labelStyle|]);")]
+	public async Task Fix_StyleWithoutADeclarationToCopy_IsNotOffered(string members)
+	{
+		// Act & Assert
+		await VerifyNoFixAsync(members);
+	}
+
+	// A setter behind #if can throw on the other platform
 	[TestCase("static readonly Style labelStyle = new Style<Label>(Label.FontSizeProperty, 12d)\n#if WINDOWS\n.Add(Label.PaddingProperty, new Thickness(8))\n#endif\n; Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("Span span = new Span().Style([|new Style<Label>(Label.FontSizeProperty, 12d)|]\n#if WINDOWS\n.Add(Label.PaddingProperty, new Thickness(8))\n#endif\n);")]
-	public async Task Fix_StyleWithoutADeclarationToCopy_IsNotOffered(string members)
+	public async Task Fix_StyleThatEndsWithIfDirective_IsNotOffered(string members)
 	{
 		// Act & Assert
 		await VerifyNoFixAsync(members);
@@ -280,7 +287,7 @@ public class StyleForAnotherControlCodeFixTests
 	}
 
 	[Test]
-	public async Task FixAllInDocument_StyleUsedInTwoFiles_ChangesOnlyThatDocument()
+	public async Task FixAllInDocument_StyleUsedInTwoFiles_ChangesOnlyTheCallsOfThatDocument()
 	{
 		// Arrange
 		const string style = "static class AppStyles\n{\n\tpublic static Style LabelStyle { get; } = new Style<Label>(Label.FontSizeProperty, 12d);";
