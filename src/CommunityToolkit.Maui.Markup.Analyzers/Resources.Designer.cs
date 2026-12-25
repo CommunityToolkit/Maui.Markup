@@ -205,6 +205,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use .AppThemeBinding({0}.{1}, light, dark)
+        /// </summary>
+        internal static string HiddenPropertyAdviceAppThemeBinding {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceAppThemeBinding", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Set the property directly
         /// </summary>
         internal static string HiddenPropertyAdviceAssign {
@@ -282,6 +291,51 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string ObjectInitializerDescription {
             get {
                 return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to StaticResource with a resource of the wrong type.
+        /// </summary>
+        internal static string StaticResourceTypeTitle {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The resource '{0}' is '{1}', not '{2}': {3}.
+        /// </summary>
+        internal static string StaticResourceTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Every definition of this key in the project has a type that the property, or T, can't take. .NET MAUI logs a warning and keeps the property's old value, and StaticResource&lt;T&gt; throws an InvalidCastException..
+        /// </summary>
+        internal static string StaticResourceTypeDescription {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to .NET MAUI ignores it and doesn't set '{0}'.
+        /// </summary>
+        internal static string StaticResourceTypeAdviceIgnored {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeAdviceIgnored", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to StaticResource&lt;{0}&gt; throws an InvalidCastException.
+        /// </summary>
+        internal static string StaticResourceTypeAdviceThrows {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeAdviceThrows", resourceCulture);
             }
         }
     }

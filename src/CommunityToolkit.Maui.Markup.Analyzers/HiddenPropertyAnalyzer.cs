@@ -123,11 +123,13 @@ public sealed class HiddenPropertyAnalyzer : DiagnosticAnalyzer
 		var advice = invocation.SemanticModel is SemanticModel semanticModel
 			&& hidingProperty.ContainingType.GetMembers(fieldName).FirstOrDefault() is IFieldSymbol field
 			&& semanticModel.IsAccessible(invocation.Syntax.SpanStart, field)
-				? string.Format(CultureInfo.InvariantCulture, Resources.HiddenPropertyAdviceSet, hidingTypeName, fieldName)
+				? string.Format(CultureInfo.InvariantCulture, HasLightAndDarkValues(invocation.TargetMethod) ? Resources.HiddenPropertyAdviceAppThemeBinding : Resources.HiddenPropertyAdviceSet, hidingTypeName, fieldName)
 				: Resources.HiddenPropertyAdviceAssign;
 
 		return Diagnostic.Create(rule, GetMethodNameLocation(invocation.Syntax), invocation.TargetMethod.Name, setTypeName, setProperty.Name, hidingTypeName, advice);
 	}
+
+	static bool HasLightAndDarkValues(IMethodSymbol method) => method.Parameters is [.., { Name: "light" }, { Name: "dark" }];
 
 	static Location GetMethodNameLocation(SyntaxNode invocation) => (invocation as InvocationExpressionSyntax)?.Expression switch
 	{

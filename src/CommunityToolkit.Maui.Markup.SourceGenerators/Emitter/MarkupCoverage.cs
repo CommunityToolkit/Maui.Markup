@@ -15,8 +15,14 @@ sealed class MarkupCoverage(INamespaceSymbol markupNamespace, Compilation compil
 		extensionMethods[methodName].Any(method => method.ReduceExtensionMethod(receiverType) is not null);
 
 	// A narrower parameter type counts too, because the compiler would prefer it over the generated method
-	public bool IsCovered(string methodName, ITypeSymbol parameterType, ITypeSymbol receiverType) =>
-		extensionMethods[methodName].Any(method => method.Parameters.Length is 2
-			&& method.ReduceExtensionMethod(receiverType) is IMethodSymbol reducedMethod
-			&& compilation.HasImplicitConversion(reducedMethod.Parameters[0].Type, parameterType));
+	public bool IsCovered(string methodName, ITypeSymbol parameterType, ITypeSymbol receiverType) => GetSetterParameters(methodName, parameterType, receiverType).Any();
+
+	public bool AcceptsNull(string methodName, ITypeSymbol parameterType, ITypeSymbol receiverType) =>
+		GetSetterParameters(methodName, parameterType, receiverType).Any(static parameter => parameter.NullableAnnotation is not NullableAnnotation.NotAnnotated);
+
+	IEnumerable<IParameterSymbol> GetSetterParameters(string methodName, ITypeSymbol parameterType, ITypeSymbol receiverType) =>
+		extensionMethods[methodName].Where(static method => method.Parameters.Length is 2)
+			.Select(method => method.ReduceExtensionMethod(receiverType)?.Parameters[0])
+			.OfType<IParameterSymbol>()
+			.Where(parameter => compilation.HasImplicitConversion(parameter.Type, parameterType));
 }

@@ -29,9 +29,13 @@ class CultureTests
 
 			public static readonly BindableProperty IsOpaqueProperty = null!;
 
+			public static readonly BindableProperty IndicatorColorProperty = null!;
+
 			public string Text { get; set; } = "";
 
 			public bool IsOpaque { get; set; }
+
+			public Color? IndicatorColor { get; set; }
 		}
 
 		[GenerateMarkupExtensions]
@@ -77,6 +81,7 @@ class CultureTests
 			Assert.That(actual, Is.EqualTo(expected));
 			Assert.That(expected, Does.Contain("IndicatorWidth = (float)indicatorWidth;"));
 			Assert.That(expected, Does.Contain("\"IsOpaque\""));
+			Assert.That(expected, Does.Contain(".IndicatorColorProperty, light, dark);"));
 		}
 	}
 

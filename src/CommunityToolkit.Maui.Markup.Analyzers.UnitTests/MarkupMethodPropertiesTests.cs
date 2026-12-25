@@ -107,11 +107,11 @@ public class MarkupMethodPropertiesTests
 
 	static INamedTypeSymbol GetSymbol(Type type) => compilation.GetTypeByMetadataName(type.FullName!)!;
 
-	// Left out: Bind, which sets the type's default property that an app can change, and the methods whose caller passes the BindableProperty
+	// Left out: Bind, which sets the type's default property that an app can change, the methods whose caller passes the BindableProperty, and TryGetValue, which is for a ResourceDictionary
 	static IEnumerable<MethodInfo> GetMarkupMethods() => typeof(ViewExtensions).Assembly.GetExportedTypes()
 		.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 		.Where(static method => method.IsDefined(typeof(ExtensionAttribute))
-			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign))
+			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign) or nameof(ResourceDictionaryExtensions.TryGetValue))
 			&& !method.Name.StartsWith("Bind", StringComparison.Ordinal)
 			&& !method.ToString()!.Contains(nameof(BindableProperty), StringComparison.Ordinal));
 

@@ -43,6 +43,27 @@ class ObjectExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void Assign_OutVar_InfersTheTypeOfTheObject()
+	{
+		// Arrange
+		var customLabel = new CustomLabel();
+
+		// Act
+		var returnedLabel = customLabel.Assign(out var label).Assign(out Label baseLabel);
+		CustomLabel sameTypeLabel = label;
+		var text = "Hello World".Assign(out var assignedText);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(returnedLabel, Is.SameAs(customLabel));
+			Assert.That(sameTypeLabel, Is.SameAs(customLabel));
+			Assert.That(baseLabel, Is.SameAs(customLabel));
+			Assert.That(assignedText, Is.SameAs(text));
+		}
+	}
+
+	[Test]
 	public void Invoke()
 	{
 		const string text = nameof(Invoke);

@@ -10,5 +10,6 @@ public class Program
 		BenchmarkRunner.Run<TypedBindingContextTypeAnalyzerBenchmarks>(DefaultConfig.Instance, args);
 		BenchmarkRunner.Run<HiddenPropertyAnalyzerBenchmarks>(DefaultConfig.Instance, args);
 		BenchmarkRunner.Run<ObjectInitializerAnalyzerBenchmarks>(DefaultConfig.Instance, args);
+		BenchmarkRunner.Run<StaticResourceTypeAnalyzerBenchmarks>(DefaultConfig.Instance, args);
 	}
 }
