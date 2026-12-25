@@ -60,7 +60,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		{
 			if (value.IsSelectorForItemTemplateOfLayout(semanticModel, symbols, cancellationToken))
 			{
-				if (TryRename(place, static name => name.Replace(itemTemplate, itemTemplateSelector), out var oldName, out var newName))
+				if (TryRename(place, value, static name => name.Replace(itemTemplate, itemTemplateSelector), out var oldName, out var newName))
 				{
 					Register(CodeFixResources.UseItemTemplateSelectorTitle, UseItemTemplateSelectorEquivalenceKey, oldName, newName);
 				}
@@ -82,7 +82,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 			{
 				// .NET MAUI's template properties don't all choose from a selector, so only a template moves
 				if (!symbols.DerivesFrom(semanticModel.GetTypeInfo(value.Expression, cancellationToken).Type, symbols.DataTemplateSelector)
-					&& TryRename(place, static name => name + templateSuffix, out var oldName, out var newName)
+					&& TryRename(place, value, static name => name + templateSuffix, out var oldName, out var newName)
 					&& !IsAlreadySet(place, newName.Identifier.ValueText))
 				{
 					Register(string.Format(CultureInfo.InvariantCulture, CodeFixResources.UseTemplatePropertyTitle, value.Property.Name + templateSuffix), UseTemplatePropertyEquivalenceKey, oldName, newName);
@@ -115,7 +115,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 			{
 				var replacement = newNode.WithTriviaFrom(oldNode);
 				// This project sees only its own platform's branch of an #if, so the fix would drop or break the others
-				if (!HasConditionalCode(oldNode) && !FluentChain.IsContinuedByCallOfAnotherPlatform(oldNode) && CountComments(replacement) >= CountComments(oldNode))
+				if (!HasConditionalCode(oldNode.DescendantTrivia(oldNode.Span)) && !FluentChain.IsContinuedByCallOfAnotherPlatform(oldNode) && CountComments(replacement) >= CountComments(oldNode))
 				{
 					context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(oldNode, replacement))), equivalenceKey), diagnostic);
 				}
@@ -123,14 +123,14 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		}
 	}
 
-	static bool HasConditionalCode(SyntaxNode node) => node.DescendantTrivia().Any(static trivia => trivia.Kind()
+	static bool HasConditionalCode(IEnumerable<SyntaxTrivia> trivia) => trivia.Any(static trivia => trivia.Kind()
 		is SyntaxKind.IfDirectiveTrivia or SyntaxKind.ElifDirectiveTrivia or SyntaxKind.ElseDirectiveTrivia or SyntaxKind.EndIfDirectiveTrivia or SyntaxKind.DisabledTextTrivia);
 
 	static int CountComments(SyntaxNode node) => node.DescendantTrivia().Count(static trivia => trivia.Kind()
 		is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia
 		or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia);
 
-	static bool TryRename(SyntaxNode place, Func<string, string> getNewName, [NotNullWhen(true)] out SimpleNameSyntax? oldName, [NotNullWhen(true)] out SimpleNameSyntax? newName)
+	static bool TryRename(SyntaxNode place, TemplateValue value, Func<string, string> getNewName, [NotNullWhen(true)] out SimpleNameSyntax? oldName, [NotNullWhen(true)] out SimpleNameSyntax? newName)
 	{
 		var member = place switch
 		{
@@ -148,7 +148,8 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		};
 		newName = oldName?.WithIdentifier(SyntaxFactory.Identifier(getNewName(oldName.Identifier.ValueText)));
 
-		return newName is not null;
+		// An #if around the value can give another platform a value that needs the old name
+		return newName is not null && !HasConditionalCode(value.Expression.GetLeadingTrivia());
 	}
 
 	/// <summary>Whether the same object initializer or chain of calls sets this member too, so that a second one would replace it.</summary>

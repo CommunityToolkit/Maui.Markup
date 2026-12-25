@@ -324,6 +324,7 @@ public class ObjectInitializerCodeFixTests
 				};
 				View B() => [|new ContentView|] { ControlTemplate = new ControlTemplate(() => new ContentPresenter()) };
 				View C() => [|new CarouselView|] { IndicatorView = dots, ItemsLayout = new(ItemsLayoutOrientation.Horizontal), Loop = false };
+				View D() => [|new ContentView|] { ControlTemplate = new ControlTemplate(createTemplate: () => new ContentPresenter()) };
 				static object CreateHeader() => new Label();
 			}
 			""";
@@ -346,6 +347,7 @@ public class ObjectInitializerCodeFixTests
 					.EmptyView("Nobody");
 				View B() => new ContentView().ControlTemplate(() => new ContentPresenter());
 				View C() => new CarouselView().IndicatorView(dots).ItemsLayout(new(ItemsLayoutOrientation.Horizontal)).Loop(false);
+				View D() => new ContentView().ControlTemplate(new ControlTemplate(createTemplate: () => new ContentPresenter()));
 				static object CreateHeader() => new Label();
 			}
 			""";

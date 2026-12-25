@@ -65,6 +65,7 @@ public class TemplateContentCodeFixTests
 	[TestCase("people.Header<CollectionView>({|#0:storedTemplate|});", "people.HeaderTemplate<CollectionView>(storedTemplate);", "Header")]
 	[TestCase("_ = new CollectionView { Header = {|#0:storedTemplate|} };", "_ = new CollectionView { HeaderTemplate = storedTemplate };", "Header")]
 	[TestCase("people.EmptyView = {|#0:storedTemplate|};", "people.EmptyViewTemplate = storedTemplate;", "EmptyView")]
+	[TestCase("_ = new CollectionView\n\t\t{\n#if ANDROID\n\t\t\tItemSizingStrategy = ItemSizingStrategy.MeasureAllItems,\n#endif\n\t\t\tHeader = {|#0:storedTemplate|}\n\t\t};", "_ = new CollectionView\n\t\t{\n#if ANDROID\n\t\t\tItemSizingStrategy = ItemSizingStrategy.MeasureAllItems,\n#endif\n\t\t\tHeaderTemplate = storedTemplate\n\t\t};", "Header")]
 	public async Task Fix_TemplateForValueProperty_UsesTheTemplateProperty(string statement, string fixedStatement, string propertyName)
 	{
 		// Arrange
@@ -79,6 +80,7 @@ public class TemplateContentCodeFixTests
 	[TestCase("_ = new CollectionView { HeaderTemplate = storedTemplate, Header = {|#0:storedTemplate|} };")]
 	[TestCase("_ = new CollectionView { HeaderTemplate = storedTemplate }.Header({|#0:storedTemplate|});")]
 	[TestCase("people.Header({|#0:personTemplateSelector|});")]
+	[TestCase("people.Header(\n#if ANDROID\n\t\t\t\"Android\"\n#else\n\t\t\t{|#0:storedTemplate|}\n#endif\n\t\t);")]
 	public async Task Fix_TemplateForValuePropertyWouldReplaceOrGuess_IsNotOffered(string statement)
 	{
 		// Arrange
@@ -169,6 +171,17 @@ public class TemplateContentCodeFixTests
 
 		// Act & Assert
 		await VerifyCodeFixAsync(source, Diagnostic().WithLocation(0).WithArguments("ContentTemplate", "Page", "Grid"), source);
+	}
+
+	[Test]
+	public async Task Fix_ViewInTheBranchOfOnePlatform_ChangesOnlyThatBranch()
+	{
+		// Arrange
+		const string statement = "_ = new ShellContent { ContentTemplate = new DataTemplate(() =>\n#if ANDROID\n\t\t\tnew ContentPage()\n#else\n\t\t\tnew {|#0:Grid|}()\n#endif\n\t\t) };";
+		const string fixedStatement = "_ = new ShellContent { ContentTemplate = new DataTemplate(() =>\n#if ANDROID\n\t\t\tnew ContentPage()\n#else\n\t\t\tnew ContentPage { Content = new Grid() }\n#endif\n\t\t) };";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(statement), Diagnostic().WithLocation(0).WithArguments("ContentTemplate", "Page", "Grid"), CreatePage(fixedStatement));
 	}
 
 	[Test]

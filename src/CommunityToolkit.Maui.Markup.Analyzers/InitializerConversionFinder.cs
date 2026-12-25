@@ -11,7 +11,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	const string childrenPropertyName = "Children";
 
 	// Only the overload matters, and binding the whole template again is slow
-	static readonly ArgumentSyntax standInCreateContent = SyntaxFactory.Argument(SyntaxFactory.ParseExpression("() => default(object)"));
+	static readonly ExpressionSyntax standInCreateContent = SyntaxFactory.ParseExpression("() => default(object)");
 
 	readonly GridDefinitionsReader gridDefinitionsReader = new(semanticModel, symbols, cancellationToken);
 
@@ -111,10 +111,10 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		}
 
 		// The method makes a template of the lambda.
-		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax }] }
+		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax } createContent] }
 			&& symbols.IsDataTemplateOrControlTemplate(semanticModel.GetTypeInfo(value, cancellationToken).Type)
 			&& FindMarkupMethods(createdType, property.Name, value.SpanStart).Count > 0
-			&& BindCall(createdType, property.Name, value.SpanStart, [standInCreateContent]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
+			&& BindCall(createdType, property.Name, value.SpanStart, [createContent.WithExpression(standInCreateContent)]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
 			&& IsSameType(templateMethod.ReturnType, createdType)
 			&& SetsOnly(templateMethod, createdType, property))
 		{
