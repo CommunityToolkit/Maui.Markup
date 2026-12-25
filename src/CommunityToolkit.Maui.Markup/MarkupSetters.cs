@@ -118,6 +118,9 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: MarkupSetter(typeof(Shape), nameof(Shape.Fill),
 	// MAUI's summary doesn't warn about a Color that is null, and Markup has a Fill() that sets the layout options
 	Description = "Gets or sets the brush that paints the shape's interior. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints it white: for no fill, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>. To make the shape fill its space in a layout, call <see cref=\"global::CommunityToolkit.Maui.Markup.ViewExtensions.Fill{TView}(TView)\"/>.")]
+[assembly: MarkupSetter(typeof(Shape), nameof(Shape.Stroke),
+	// MAUI's summary doesn't warn about a Color that is null
+	Description = "Gets or sets the brush that paints the shape's outline. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints it black: for no outline, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>.")]
 [assembly: MarkupSetter(typeof(Shape), nameof(Shape.StrokeDashArray),
 	// MAUI's summary doesn't say that the thickness multiplies the values, or what an odd number of them does on Android
 	Description = "Gets or sets the lengths of the dashes and gaps in the shape's outline, as multiples of <see cref=\"global::Microsoft.Maui.Controls.Shapes.Shape.StrokeThickness\"/>: 4, 2 draws dashes four times as long as the outline is thick, with gaps half as long as the dashes. Use an even number of lengths: Android crashes when it draws a shape with only one. An empty collection, the default, draws a solid line.")]
