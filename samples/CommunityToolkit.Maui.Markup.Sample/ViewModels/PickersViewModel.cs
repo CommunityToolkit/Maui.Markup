@@ -24,7 +24,7 @@ sealed partial class PickersViewModel : BaseViewModel
 
 	public string BookingSummary => string.Format(
 		CultureInfo.CurrentCulture,
-		"{0} room in {1}. Arrival: {2:d}. Wake-up call: {3:t}.",
+		"{0} room in {1}. Arrival: {2:yyyy-MM-dd}. Wake-up call: {3:HH:mm}.",
 		RoomSize,
 		SelectedDestination?.City ?? "a city you haven't chosen",
 		ArrivalDate,

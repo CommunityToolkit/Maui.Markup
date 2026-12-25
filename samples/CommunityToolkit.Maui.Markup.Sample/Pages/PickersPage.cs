@@ -12,13 +12,6 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 	{
 		var today = DateTime.Today;
 
-		var arrivalDatePicker = new DatePicker()
-			.Row(Row.Arrival).Column(Column.Input)
-			.Range(today, today.AddYears(1))
-			.Format("yyyy-MM-dd")
-			.AppThemeBinding(DatePicker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
-			.Bind(DatePicker.DateProperty, static (PickersViewModel vm) => vm.ArrivalDate, static (vm, arrivalDate) => vm.ArrivalDate = arrivalDate);
-
 		Content = new ScrollView()
 			.Content(new Grid()
 				.RowDefinitions(
@@ -39,10 +32,11 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.Row(Row.Destination).Column(Column.Label)
 						.CenterVertical(),
 
-					ScreenReaderName(new Picker(), "Destination")
+					new Picker()
 						.Row(Row.Destination).Column(Column.Input)
+						.ScreenReaderName("Destination")
 						.Title("Choose a destination")
-						.TitleColor(Colors.Gray)
+						.AppThemeBinding(Picker.TitleColorProperty, Colors.DimGray, Colors.LightGray)
 						.ItemsSource(pickersViewModel.Destinations)
 						.ItemDisplayBinding(static (Destination destination) => $"{destination.City} ({destination.Country})")
 						.AppThemeBinding(Picker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
@@ -52,10 +46,11 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.Row(Row.RoomSize).Column(Column.Label)
 						.CenterVertical(),
 
-					ScreenReaderName(new Picker(), "Room size")
+					new Picker()
 						.Row(Row.RoomSize).Column(Column.Input)
+						.ScreenReaderName("Room size")
 						.Title("Choose a room size")
-						.TitleColor(Colors.Gray)
+						.AppThemeBinding(Picker.TitleColorProperty, Colors.DimGray, Colors.LightGray)
 						.Items("Small", "Medium", "Large")
 						.SelectedIndex(1)
 						.AppThemeBinding(Picker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
@@ -66,14 +61,22 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.Row(Row.Arrival).Column(Column.Label)
 						.CenterVertical(),
 
-					ScreenReaderName(arrivalDatePicker, "Arrival date"),
+					new DatePicker()
+						.Row(Row.Arrival).Column(Column.Input)
+						.ScreenReaderName("Arrival date")
+						.Range(today, today.AddYears(1))
+						.Format("yyyy-MM-dd")
+						.AppThemeBinding(DatePicker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+						.Bind(DatePicker.DateProperty, static (PickersViewModel vm) => vm.ArrivalDate, static (vm, arrivalDate) => vm.ArrivalDate = arrivalDate)
+						.Assign(out DatePicker arrivalDatePicker),
 
 					CreateLabel("Wake-up call")
 						.Row(Row.WakeUpCall).Column(Column.Label)
 						.CenterVertical(),
 
-					ScreenReaderName(new TimePicker(), "Wake-up call time")
+					new TimePicker()
 						.Row(Row.WakeUpCall).Column(Column.Input)
+						.ScreenReaderName("Wake-up call time")
 						.Time(7, 30)
 						.Format("HH:mm")
 						.AppThemeBinding(TimePicker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
@@ -93,8 +96,4 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 	static Label CreateLabel(string text = "") => new Label()
 		.Text(text)
 		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
-
-	// On Android, a description replaces the chosen value that TalkBack reads. On iOS, Mac Catalyst and Windows, only a description names the field.
-	static TView ScreenReaderName<TView>(TView view, string name) where TView : View =>
-		OperatingSystem.IsAndroid() ? view.SemanticHint(name) : view.SemanticDescription(name);
 }
