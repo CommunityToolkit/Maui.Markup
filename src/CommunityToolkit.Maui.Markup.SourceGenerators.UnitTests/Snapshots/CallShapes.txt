@@ -291,9 +291,10 @@ boxView.Fill(brush).Fill();
 // GraphicsViewExtensions
 graphicsView.Drawable(drawable);
 graphicsView.Drawable(null);
-graphicsView.Draw((canvas, dirtyRect) => canvas.DrawEllipse(dirtyRect));
-graphicsView.Draw(drawable.Draw);
-graphicsView.Draw(draw: static (canvas, dirtyRect) => { });
+graphicsView.Drawable(default);
+graphicsView.Drawable((canvas, dirtyRect) => canvas.DrawEllipse(dirtyRect));
+graphicsView.Drawable(drawable.Draw);
+graphicsView.Drawable(draw: static (canvas, dirtyRect) => { });
 
 // ShapeExtensions
 line.Aspect(Stretch.Uniform);
@@ -321,7 +322,9 @@ line.Y2(1);
 path.Data(geometry);
 path.Data(null);
 path.Data((Geometry?)null);
-path.DataFromMarkup("M0,0 L10,5 L0,10 Z");
+path.Data(default);
+path.Data("M0,0 L10,5 L0,10 Z");
+path.Data(pathMarkup: "M0,0 L10,5 L0,10 Z");
 path.RenderTransform(new RotateTransform(45));
 path.RenderTransform(null);
 polygon.FillRule(FillRule.Nonzero);

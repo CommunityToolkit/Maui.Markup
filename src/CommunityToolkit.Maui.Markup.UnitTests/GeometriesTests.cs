@@ -78,7 +78,7 @@ class GeometriesTests : BaseTestFixture
 
 		// Act
 		var geometry = Geometries.Path(pathMarkup);
-		var path = new Path().DataFromMarkup(pathMarkup);
+		var path = new Path().Data(pathMarkup);
 		var clipped = new Image().Clip(Geometries.Path(pathMarkup));
 
 		// Assert

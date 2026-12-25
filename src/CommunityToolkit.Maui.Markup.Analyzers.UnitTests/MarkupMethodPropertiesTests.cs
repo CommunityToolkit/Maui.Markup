@@ -200,7 +200,7 @@ public class MarkupMethodPropertiesTests
 			return;
 		}
 
-		method.Invoke(null, [bindable, .. method.Name is nameof(PathExtensions.DataFromMarkup) ? ["M0,0 L1,1"] : valueTypes.Select(CreateValue)]);
+		method.Invoke(null, [bindable, .. method.DeclaringType == typeof(PathExtensions) && valueTypes is [Type textType] && textType == typeof(string) ? ["M0,0 L1,1"] : valueTypes.Select(CreateValue)]);
 	}
 
 	// Reflection can't pass a span

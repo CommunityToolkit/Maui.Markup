@@ -51,8 +51,6 @@ static class MarkupMethodProperties
 		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
 		("Bold" or "Italic", 0) => ["FontAttributes"],
 		("RoundRectangle", 1 or 4) => ["StrokeShape"],
-		("Draw", 1) => ["Drawable"],
-		("DataFromMarkup", 1) => ["Data"],
 		("ClipToEllipse", 0) or ("ClipToRoundRectangle", 1 or 4) => ["Clip"],
 		("ScrollBarVisibility", 1) => ["HorizontalScrollBarVisibility", "VerticalScrollBarVisibility"],
 		("Center" or "Fill", 0) => ["HorizontalOptions", "VerticalOptions"],

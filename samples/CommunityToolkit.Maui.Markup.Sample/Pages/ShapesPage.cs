@@ -64,7 +64,7 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 					CreateHeading("Icon from path markup"),
 
 					new Path()
-						.DataFromMarkup("M12,2 L15,9 L22,9.3 L16.5,14 L18.5,21 L12,17 L5.5,21 L7.5,14 L2,9.3 L9,9 Z")
+						.Data("M12,2 L15,9 L22,9.3 L16.5,14 L18.5,21 L12,17 L5.5,21 L7.5,14 L2,9.3 L9,9 Z")
 						.Fill(accentColor)
 						.Aspect(Stretch.Uniform)
 						.Size(56)
@@ -84,7 +84,7 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 					CreateHeading("Drawing that follows a slider"),
 
 					new GraphicsView()
-						.Draw(DrawProgress)
+						.Drawable(DrawProgress)
 						.Height(16)
 						.AutomationIsInAccessibleTree(false)
 						.Assign(out GraphicsView progressView),
