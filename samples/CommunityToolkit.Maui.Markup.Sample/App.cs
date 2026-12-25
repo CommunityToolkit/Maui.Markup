@@ -13,5 +13,5 @@ partial class App : Application
 	protected override Window CreateWindow(IActivationState? activationState) => new Window(appShell)
 		.Title("C# Markup Sample")
 		.MinSize(600, 500)
-		.OnCreated(static (window, _) => window.Size(1100, 720));
+		.OnCreated(static (window, _) => window.Size(1100, 720).CenterOnScreen());
 }
