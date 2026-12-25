@@ -7,19 +7,20 @@
 public static partial class VisualElementExtensions
 {
 	/// <summary>
-	/// Sets the <see cref="VisualElement"/>s AutomationId property for the supplied <paramref name="element"/>.
+	/// Sets the <see cref="Element"/>s AutomationId property for the supplied <paramref name="element"/>.
 	/// </summary>
-	/// <typeparam name="TVisualElement">The type of visual element being updated.</typeparam>
+	/// <typeparam name="TVisualElement">The type of element being updated.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="automationId"/> to.</param>
 	/// <param name="automationId">The value that the automation framework can use to find and interact with.</param>
 	/// <returns>
 	/// The supplied <paramref name="element"/> with the AutomationId property set
 	/// to the supplied <paramref name="automationId"/>.
 	/// </returns>
+	/// <exception cref="InvalidOperationException">The <paramref name="element"/> already has an AutomationId: .NET MAUI lets it be set only once.</exception>
 	public static TVisualElement AutomationId<TVisualElement>(
 		this TVisualElement element,
 		string automationId)
-		where TVisualElement : VisualElement
+		where TVisualElement : Element
 	{
 		element.AutomationId = automationId;
 		return element;
@@ -89,6 +90,62 @@ public static partial class VisualElementExtensions
 	public static TVisualElement MinSize<TVisualElement>(this TVisualElement element, double minimumSizeRequest) where TVisualElement : VisualElement
 		=> element.MinWidth(minimumSizeRequest).MinHeight(minimumSizeRequest);
 
+	/// <summary>Sets <see cref="VisualElement.MaximumWidthRequest"/> and <see cref="VisualElement.MaximumHeightRequest"/>.</summary>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
+	/// <param name="visualElement">The <see cref="VisualElement"/> to change.</param>
+	/// <param name="maximumWidthRequest">The value for <see cref="VisualElement.MaximumWidthRequest"/>.</param>
+	/// <param name="maximumHeightRequest">The value for <see cref="VisualElement.MaximumHeightRequest"/>.</param>
+	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
+	public static TVisualElement MaxSize<TVisualElement>(this TVisualElement visualElement, double maximumWidthRequest, double maximumHeightRequest) where TVisualElement : VisualElement
+		=> visualElement.MaxWidth(maximumWidthRequest).MaxHeight(maximumHeightRequest);
+
+	/// <summary>Sets <see cref="VisualElement.MaximumWidthRequest"/> and <see cref="VisualElement.MaximumHeightRequest"/> to the same value.</summary>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
+	/// <param name="visualElement">The <see cref="VisualElement"/> to change.</param>
+	/// <param name="maximumSizeRequest">The value for both properties.</param>
+	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
+	public static TVisualElement MaxSize<TVisualElement>(this TVisualElement visualElement, double maximumSizeRequest) where TVisualElement : VisualElement
+		=> visualElement.MaxWidth(maximumSizeRequest).MaxHeight(maximumSizeRequest);
+
+	/// <summary>Sets <see cref="VisualElement.TranslationX"/> and <see cref="VisualElement.TranslationY"/>.</summary>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
+	/// <param name="visualElement">The <see cref="VisualElement"/> to change.</param>
+	/// <param name="translationX">The value for <see cref="VisualElement.TranslationX"/>.</param>
+	/// <param name="translationY">The value for <see cref="VisualElement.TranslationY"/>.</param>
+	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
+	public static TVisualElement Translation<TVisualElement>(this TVisualElement visualElement, double translationX, double translationY) where TVisualElement : VisualElement
+		=> visualElement.TranslationX(translationX).TranslationY(translationY);
+
+	/// <summary>Sets <see cref="VisualElement.Shadow"/>. <see langword="null"/> removes the shadow.</summary>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
+	/// <param name="visualElement">The <see cref="VisualElement"/> to change.</param>
+	/// <param name="shadow">The value for <see cref="VisualElement.Shadow"/>.</param>
+	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
+	public static TVisualElement Shadow<TVisualElement>(this TVisualElement visualElement, Shadow? shadow) where TVisualElement : VisualElement
+	{
+		// .NET MAUI annotates the property as non-null, although null is its default value
+		visualElement.SetValue(VisualElement.ShadowProperty, shadow);
+		return visualElement;
+	}
+
+	/// <summary>Sets <see cref="VisualElement.Shadow"/> to a new <see cref="Microsoft.Maui.Controls.Shadow"/> built from the arguments.</summary>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
+	/// <param name="visualElement">The <see cref="VisualElement"/> to change.</param>
+	/// <param name="brush">The brush, or the color, of the shadow.</param>
+	/// <param name="offsetX">How far the shadow is moved to the right.</param>
+	/// <param name="offsetY">How far the shadow is moved down.</param>
+	/// <param name="radius">How blurred the shadow is.</param>
+	/// <param name="opacity">The opacity of the shadow, from 0 to 1.</param>
+	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
+	public static TVisualElement Shadow<TVisualElement>(this TVisualElement visualElement, Brush brush, double offsetX = 0, double offsetY = 0, double radius = 10, double opacity = 1) where TVisualElement : VisualElement
+		=> visualElement.Shadow(new global::Microsoft.Maui.Controls.Shadow
+		{
+			Brush = brush,
+			Offset = new Point(offsetX, offsetY),
+			Radius = (float)radius,
+			Opacity = (float)opacity
+		});
+
 	/// <summary>
 	/// Sets the supplied <paramref name="style"/> on this <paramref name="element"/>.
 	/// </summary>
@@ -126,6 +183,37 @@ public static partial class VisualElementExtensions
 			element.Behaviors.Add(behavior);
 		}
 		return element;
+	}
+
+	/// <summary>
+	/// Adds <paramref name="behaviors"/> to the Behaviors collection of <paramref name="visualElement"/> and, when
+	/// <paramref name="inheritBindingContext"/> is <see langword="true"/>, binds each behavior's <see cref="BindableObject.BindingContext"/>
+	/// to the element's, so that the bindings on a behavior read from the same object as the element's, also after it changes.
+	/// </summary>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
+	/// <param name="visualElement">The <see cref="VisualElement"/> to add the behaviors to.</param>
+	/// <param name="inheritBindingContext">Whether each behavior gets the element's binding context. Without it, .NET MAUI gives a behavior none.</param>
+	/// <param name="behaviors">The <see cref="Behavior"/>s to add. A <see langword="null"/> one is left out.</param>
+	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
+	public static TVisualElement Behaviors<TVisualElement>(this TVisualElement visualElement, bool inheritBindingContext, params ReadOnlySpan<Behavior?> behaviors) where TVisualElement : VisualElement
+	{
+		foreach (var behavior in behaviors)
+		{
+			if (behavior is null)
+			{
+				continue;
+			}
+
+			// Bound before it's added, so that OnAttachedTo already sees the context
+			if (inheritBindingContext)
+			{
+				behavior.Bind(BindableObject.BindingContextProperty, static (BindableObject host) => host.BindingContext, source: visualElement);
+			}
+
+			visualElement.Behaviors.Add(behavior);
+		}
+
+		return visualElement;
 	}
 
 	/// <summary>
