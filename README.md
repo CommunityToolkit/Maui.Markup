@@ -73,6 +73,20 @@ new Button()
 
 For further details refer to the [event extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/events).
 
+### Theme, platform and resource values
+
+A color takes a light and a dark value. `OnPlatform`, `OnIdiom` and `StaticResource` work in every Markup method, like the XAML extensions with these names:
+
+```csharp
+using static CommunityToolkit.Maui.Markup.MarkupValues;
+
+new Label()
+    .TextColor(light: Colors.Black, dark: Colors.White)
+    .FontSize(OnPlatform(15.0, iOS: 14))
+    .Padding(OnIdiom(8, tablet: 24))
+    .Background(StaticResource<Color>("Primary"));
+```
+
 ### In-depth example
 
 This example creates a `Grid` object, with child `Label` and `Entry` objects. The `Label` displays text, and the `Entry` data binds to the `RegistrationCode` property of the viewmodel. Each child view is set to appear in a specific row and column of the `Grid`. In addition, the height of the `Entry` is set, along with its keyboard, colors, the font size of its text, and its `Margin`. 
