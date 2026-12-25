@@ -13,6 +13,7 @@ public class TemplateContentCodeFixTests
 	[TestCase("people.ItemTemplate(() => { var row = new PersonRow(); return new {|#0:ViewCell|} { View = row }; });", "people.ItemTemplate(() => { var row = new PersonRow(); return row; });", "View", "ViewCell")]
 	[TestCase("people.ItemTemplate(() => new {|#0:ContentPage|}() { Content = new PersonRow() });", "people.ItemTemplate(() => new PersonRow());", "View", "ContentPage")]
 	[TestCase("people.ItemTemplate(() => new {|#0:DataTemplate|}(() => new PersonRow()));", "people.ItemTemplate(new DataTemplate(() => new PersonRow()));", "View", "DataTemplate")]
+	[TestCase("people.ItemTemplate(() => new {|#0:DataTemplate|}(() => new PersonRow()).Set(VisualElement.HeightRequestProperty, 40d));", "people.ItemTemplate(new DataTemplate(() => new PersonRow()).Set(VisualElement.HeightRequestProperty, 40d));", "View", "DataTemplate")]
 	[TestCase("people.ItemTemplate({|#0:CreateTemplate|});", "people.ItemTemplate(CreateTemplate());", "View", "DataTemplate")]
 	[TestCase("people.ItemTemplate(new DataTemplate({|#0:CreateTemplate|}));", "people.ItemTemplate(CreateTemplate());", "View", "DataTemplate")]
 	[TestCase("people.ItemTemplate(new DataTemplate(() => {|#0:CreateTemplate()|}));", "people.ItemTemplate(CreateTemplate());", "View", "DataTemplate")]
@@ -182,6 +183,10 @@ public class TemplateContentCodeFixTests
 		await VerifyCodeFixAsync(CreatePage(statement), expected, CreatePage(fixedStatement));
 	}
 
+	// Set and Bind on the template would go to another object, or be dropped
+	[TestCase("people.ItemTemplate(new DataTemplate(() => new {|#0:ViewCell|} { View = new PersonRow() }).Set(VisualElement.HeightRequestProperty, 40d));", "View", "ViewCell")]
+	[TestCase("people.ItemTemplate(new DataTemplate(() => new {|#0:DataTemplate|}(() => new PersonRow())).Set(VisualElement.HeightRequestProperty, 40d));", "View", "DataTemplate")]
+	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(() => new {|#0:PersonRow|}()).Bind(SemanticProperties.DescriptionProperty, new Binding(\".\")) };", "Page", "PersonRow")]
 	[TestCase("people.ItemTemplate(() => new {|#0:PersonPage|}());", "View", "PersonPage")]
 	[TestCase("people.ItemTemplate(new DataTemplate(typeof({|#0:PersonPage|})));", "View", "PersonPage")]
 	[TestCase("people.ItemTemplate({|#0:CreatePersonPage|});", "View", "PersonPage")]
