@@ -1325,8 +1325,13 @@ class RelativeSourceTests : BaseMarkupTestFixture
 
 	sealed class DerivedViewModel : NewsViewModel;
 
+	// An element holds its parent weakly, so without this a garbage collection could take the page away in the middle of a test
 	sealed class NewsPage : ContentPage
 	{
+		static NewsPage? shownPage;
+
+		public NewsPage() => shownPage = this;
+
 		public double MaximumStars { get; } = 100;
 	}
 
