@@ -17,9 +17,13 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage), Order = ToolbarItemOrder.Secondary }.Text("Any Control"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToLayoutsPage), Order = ToolbarItemOrder.Secondary }.Text("Layouts"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSubmitStoryPage), Order = ToolbarItemOrder.Secondary }.Text("Submit"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<StoryFeedPage, StoryFeedViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Story Feed"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<ChatPage, ChatViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Chat"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<OnboardingPage, OnboardingViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Onboarding"));
 
 		Content = new RefreshView()
-			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
+			.Content(new CollectionView()
+				.SelectionMode(SelectionMode.Single)
 				.BackgroundColor(Colors.Transparent)
 				.ItemTemplate(new StoryDataTemplate())
 				.OnSelectionChanged(HandleSelectionChanged)
@@ -100,6 +104,9 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		var route = AppShell.GetRoute<SubmitStoryPage, SubmitStoryViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
+
+	Task NavigateToPage<TPage, TViewModel>() where TPage : BaseContentPage<TViewModel> where TViewModel : BaseViewModel
+		=> dispatcher.DispatchAsync(() => Shell.Current.GoToAsync(AppShell.GetRoute<TPage, TViewModel>()));
 
 	Task NavigateToNewsDetailPage(StoryModel storyModel) => dispatcher.DispatchAsync(() =>
 	{
