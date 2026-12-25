@@ -54,7 +54,7 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 					CreateHeading("Dashed border"),
 
 					new Border()
-						.RoundRectangle(8)
+						.RoundRectangle(12, 0, 0, 12)
 						.Stroke(accentColor)
 						.StrokeThickness(2)
 						.StrokeDashArray(4, 2)
