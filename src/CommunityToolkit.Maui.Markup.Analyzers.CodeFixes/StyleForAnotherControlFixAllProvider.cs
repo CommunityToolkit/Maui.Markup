@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
-/// <summary>Makes the changes of all fixes of MCTM017 at once. Calls that share a style need the same copy of it: the batch fixer can add that copy twice, or leave a call as it is.</summary>
+/// <summary>Makes the changes of all MCTM017 fixes with the same equivalence key at once. Calls that share a style need the same copy of it: the batch fixer can add that copy twice, or leave a call as it is.</summary>
 sealed class StyleForAnotherControlFixAllProvider : FixAllProvider
 {
 	public override Task<CodeAction?> GetFixAsync(FixAllContext fixAllContext)
@@ -33,6 +33,12 @@ sealed class StyleForAnotherControlFixAllProvider : FixAllProvider
 			}
 		}
 
-		return await StyleFix.ApplyAsync(context.Solution, changes.Distinct(), cancellationToken).ConfigureAwait(false);
+		// In an app for several platforms, each file is in one project per platform. Roslyn writes conflict markers when their texts differ, so all get the longest one: it has the namespace that one of them needs.
+		var changesOnEveryPlatform = changes
+			.SelectMany(change => context.Solution.GetDocument(change.DocumentId)!.GetLinkedDocumentIds().Add(change.DocumentId), static (change, documentId) => (DocumentId: documentId, change.Change))
+			.GroupBy(static change => (change.DocumentId, change.Change.Span))
+			.Select(static samePlace => samePlace.OrderByDescending(static change => change.Change.NewText?.Length).First());
+
+		return await StyleFix.ApplyAsync(context.Solution, changesOnEveryPlatform, cancellationToken).ConfigureAwait(false);
 	}
 }

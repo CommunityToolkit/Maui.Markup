@@ -43,7 +43,7 @@ sealed class StyleForAnotherControlFinder(SemanticModel semanticModel, MarkupSym
 			&& field.Name.Substring(0, field.Name.Length - bindablePropertySuffix.Length) is var propertyName
 			&& symbols.DerivesFrom(targetType, field.ContainingType.OriginalDefinition)
 			// Shell has a FlyoutBehavior, and attaches one to pages too
-			&& field.ContainingType.GetMembers("Set" + propertyName).IsEmpty
+			&& !field.ContainingType.GetMembers("Set" + propertyName).Any(static member => member.IsStatic)
 				? MarkupMethodProperties.FindProperty(targetType, propertyName)
 				: null;
 

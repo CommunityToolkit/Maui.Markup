@@ -95,6 +95,10 @@ public class StyleForAnotherControlCodeFixTests
 	[TestCase("(\n\t\t(Label.FontSizeProperty, 8d),\n\t\t(Label.PaddingProperty, new Thickness(8))\n\t)", "(\n\t\t(Span.FontSizeProperty, 8d)\n\t)")]
 	[TestCase("(\n\t\t(Label.PaddingProperty, new Thickness(8)), // room\n\t\t(Label.FontSizeProperty, 8d) // small\n\t)", "(\n\t\t(Span.FontSizeProperty, 8d) // small\n\t)")]
 	[TestCase("(\n\t\t(Label.PaddingProperty, new Thickness(8))\n\t).Add(Label.FontSizeProperty, 8d)", "().Add(Span.FontSizeProperty, 8d)")]
+	[TestCase("()\n\t\t.Add(Label.FontSizeProperty, 8d)\n\t\t.Add(Label.PaddingProperty, new Thickness(8)) // room\n\t\t.CanCascade(true)", "()\n\t\t.Add(Span.FontSizeProperty, 8d)\n\t\t.CanCascade(true)")]
+	[TestCase("(\n\t\t(Label.FontSizeProperty, 8d),\n\t\t(Label.PaddingProperty, new Thickness(8)) // room\n\t)", "(\n\t\t(Span.FontSizeProperty, 8d)\n\t)")]
+	[TestCase("()\n\t\t.Add(Label.FontSizeProperty, 8d) /* small */\n\t\t.Add(Label.PaddingProperty, new Thickness(8)) /* room */\n\t\t.CanCascade(true)", "()\n\t\t.Add(Span.FontSizeProperty, 8d) /* small */\n\t\t.CanCascade(true)")]
+	[TestCase("(\n\t\tLabel.PaddingProperty,\n\t\tnew Thickness(8)\n\t).Add(Label.FontSizeProperty, 8d)", "().Add(Span.FontSizeProperty, 8d)")]
 	public async Task Fix_LeftOutSetter_LeavesTheCommentsAndLinesOfTheOthers(string setters, string fixedSetters)
 	{
 		// Arrange
@@ -245,6 +249,8 @@ public class StyleForAnotherControlCodeFixTests
 	[TestCase("static Style<Label> labelStyle = new(Label.FontSizeProperty, 12d), otherStyle = new(); Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("static Span Create(Style<Label> labelStyle) => new Span().Style([|labelStyle|]);")]
 	[TestCase("\n#if WINDOWS\nstatic Style<Label> labelStyle = new(Label.FontSizeProperty, 14d);\n#else\nstatic Style<Label> labelStyle = new(Label.FontSizeProperty, 12d);\n#endif\nSpan span = new Span().Style([|labelStyle|]);")]
+	[TestCase("static readonly Style labelStyle = new Style<Label>(Label.FontSizeProperty, 12d)\n#if WINDOWS\n.Add(Label.PaddingProperty, new Thickness(8))\n#endif\n; Span span = new Span().Style([|labelStyle|]);")]
+	[TestCase("Span span = new Span().Style([|new Style<Label>(Label.FontSizeProperty, 12d)|]\n#if WINDOWS\n.Add(Label.PaddingProperty, new Thickness(8))\n#endif\n);")]
 	public async Task Fix_StyleWithoutADeclarationToCopy_IsNotOffered(string members)
 	{
 		// Act & Assert
@@ -274,23 +280,45 @@ public class StyleForAnotherControlCodeFixTests
 	}
 
 	[Test]
+	public async Task FixAllInDocument_StyleUsedInTwoFiles_ChangesOnlyThatDocument()
+	{
+		// Arrange
+		const string style = "static class AppStyles\n{\n\tpublic static Style LabelStyle { get; } = new Style<Label>(Label.FontSizeProperty, 12d);";
+		var test = new Test
+		{
+			TestCode = Usings + "class HomePage : ContentPage { Span first = new Span().Style([|AppStyles.LabelStyle|]); }",
+			FixedCode = Usings + "class HomePage : ContentPage { Span first = new Span().Style(AppStyles.SpanStyle); }",
+			MarkupOptions = MarkupOptions.UseFirstDescriptor,
+			// One for each document
+			NumberOfFixAllInDocumentIterations = 2
+		};
+		test.TestState.Sources.Add(Usings + "class DetailPage : ContentPage { Span first = new Span().Style([|AppStyles.LabelStyle|]); }");
+		test.TestState.Sources.Add(Usings + style + "\n}");
+		test.FixedState.Sources.Add(Usings + "class DetailPage : ContentPage { Span first = new Span().Style(AppStyles.SpanStyle); }");
+		test.FixedState.Sources.Add(Usings + style + "\n\tpublic static Style SpanStyle { get; } = new Style<Span>(Span.FontSizeProperty, 12d);\n}");
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	[Test]
 	public async Task FixAll_ManyCallsRightBelowTheirStyle_CreatesOneCopyForAllOfThem()
 	{
 		// Arrange
-		static string CreateSource(string copy, Func<string, string> createStyle) => $$"""
+		static string CreateSource(string copy, Func<string, string> getStyleName) => $$"""
 			class HomePage : ContentPage
 			{
 				static readonly Style titleStyle = new Style<Label>(Label.FontSizeProperty, 24d);{{copy.Replace("hint", "title")}}
-				readonly Span first = new Span().Style({{createStyle("title")}});
-				readonly Span second = new Span().Style({{createStyle("title")}});
-				readonly Span third = new Span().Style({{createStyle("title")}});
+				readonly Span first = new Span().Style({{getStyleName("title")}});
+				readonly Span second = new Span().Style({{getStyleName("title")}});
+				readonly Span third = new Span().Style({{getStyleName("title")}});
 
 				static void Build()
 				{
 					var hintStyle = new Style<Label>(Label.FontSizeProperty, 24d);{{copy.Replace("static readonly Style", "\tvar")}}
-					var first = new Span().Style({{createStyle("hint")}});
-					var second = new Span().Style({{createStyle("hint")}});
-					var third = new Span().Style({{createStyle("hint")}});
+					var first = new Span().Style({{getStyleName("hint")}});
+					var second = new Span().Style({{getStyleName("hint")}});
+					var third = new Span().Style({{getStyleName("hint")}});
 				}
 			}
 			""";

@@ -26,6 +26,7 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 			|| !symbols.IsMarkupStyle(createdType)
 			// The setters for another platform aren't in this syntax tree
 			|| style.ContainsDirectives
+			|| style.GetLastToken().GetNextToken().ContainsDirectives
 			|| RewriteSetters(setters) is not ArgumentListSyntax newSetters)
 		{
 			return false;
@@ -72,7 +73,7 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 		if (arguments is [{ Expression: not TupleExpressionSyntax } property, ..])
 		{
 			return TryRewriteProperty(property.Expression, out var newProperty)
-				? argumentList.WithArguments(newProperty is null ? default : arguments.Replace(property, property.WithExpression(newProperty)))
+				? newProperty is null ? CreateEmptyArgumentList() : argumentList.WithArguments(arguments.Replace(property, property.WithExpression(newProperty)))
 				: null;
 		}
 
@@ -102,8 +103,10 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 		}
 
 		return newArguments.Count is 0
-			? SyntaxFactory.ArgumentList().WithTrailingTrivia(argumentList.GetTrailingTrivia())
+			? CreateEmptyArgumentList()
 			: argumentList.WithArguments(newArguments);
+
+		ArgumentListSyntax CreateEmptyArgumentList() => SyntaxFactory.ArgumentList().WithTrailingTrivia(argumentList.GetTrailingTrivia());
 	}
 
 	// A comment belongs to the setter that it stands behind, so it stays with that setter or leaves with it

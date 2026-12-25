@@ -45,6 +45,7 @@ static class StyleForAnotherControlSources
 		{
 			public static readonly BindableProperty StarsProperty = BindableProperty.Create(nameof(Stars), typeof(int), typeof(StarView), 0);
 			public int Stars { get => (int)GetValue(StarsProperty); set => SetValue(StarsProperty, value); }
+			void SetStars(int stars) { }
 		}
 		abstract class ThemedPage : ContentPage
 		{

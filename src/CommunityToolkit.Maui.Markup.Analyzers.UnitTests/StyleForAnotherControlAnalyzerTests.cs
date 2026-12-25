@@ -44,6 +44,7 @@ public class StyleForAnotherControlAnalyzerTests
 	[TestCase("button.Style({|#0:new Style<Label>(Label.MaxLinesProperty, 2)|});", "Label", "Button", "MaxLines")]
 	[TestCase("new Editor().Style({|#0:AppStyles.PasswordStyle|});", "Entry", "Editor", "IsPassword")]
 	[TestCase("new VerticalStackLayout().Style({|#0:AppStyles.GridStyle|});", "Grid", "VerticalStackLayout", "RowSpacing")]
+	[TestCase("button.Style({|#0:AppStyles.StarStyle|});", "StarView", "Button", "Stars")]
 	[TestCase("new RatingView<int>().Style({|#0:AppStyles.LabelStyle|});", "Label", "RatingView<int>", "TextColor")]
 	public async Task Style_ThatSetsAPropertyTheControlLacks_IsReportedWithItsName(string call, string targetName, string controlName, string missingPropertyName)
 	{
