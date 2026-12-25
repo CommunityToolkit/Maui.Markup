@@ -5,7 +5,7 @@ public static partial class ImageButtonExtensions
 {
 	/// <summary>Sets <see cref="ImageButton.Source"/> to an image that is read from a stream.</summary>
 	/// <typeparam name="TImageButton">The type of the <paramref name="imageButton"/>.</typeparam>
-	/// <param name="imageButton">The image button that shows the image.</param>
+	/// <param name="imageButton">The <see cref="ImageButton"/> to change.</param>
 	/// <param name="openStream">Opens a stream with the image data.</param>
 	/// <returns>The same <paramref name="imageButton"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStream"/> is <see langword="null"/>.</exception>
@@ -23,7 +23,7 @@ public static partial class ImageButtonExtensions
 
 	/// <summary>Sets <see cref="ImageButton.Source"/> to an image that is read from a stream that is opened asynchronously.</summary>
 	/// <typeparam name="TImageButton">The type of the <paramref name="imageButton"/>.</typeparam>
-	/// <param name="imageButton">The image button that shows the image.</param>
+	/// <param name="imageButton">The <see cref="ImageButton"/> to change.</param>
 	/// <param name="openStreamAsync">Opens a stream with the image data.</param>
 	/// <returns>The same <paramref name="imageButton"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStreamAsync"/> is <see langword="null"/>.</exception>

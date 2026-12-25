@@ -43,7 +43,7 @@ public static partial class ImageExtensions
 
 	/// <summary>Sets <see cref="Image.Source"/> to an image that is read from a stream.</summary>
 	/// <typeparam name="TImage">The type of the <paramref name="image"/>.</typeparam>
-	/// <param name="image">The image that shows the image.</param>
+	/// <param name="image">The <see cref="Image"/> to change.</param>
 	/// <param name="openStream">Opens a stream with the image data.</param>
 	/// <returns>The same <paramref name="image"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStream"/> is <see langword="null"/>.</exception>
@@ -61,7 +61,7 @@ public static partial class ImageExtensions
 
 	/// <summary>Sets <see cref="Image.Source"/> to an image that is read from a stream that is opened asynchronously.</summary>
 	/// <typeparam name="TImage">The type of the <paramref name="image"/>.</typeparam>
-	/// <param name="image">The image that shows the image.</param>
+	/// <param name="image">The <see cref="Image"/> to change.</param>
 	/// <param name="openStreamAsync">Opens a stream with the image data.</param>
 	/// <returns>The same <paramref name="image"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStreamAsync"/> is <see langword="null"/>.</exception>
