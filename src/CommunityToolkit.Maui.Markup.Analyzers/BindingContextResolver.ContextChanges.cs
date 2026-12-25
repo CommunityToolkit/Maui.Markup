@@ -183,7 +183,7 @@ sealed partial class BindingContextResolver
 
 	// `.Assign(out saveButton)` and `.BindCommand(..., source: this)` don't give the new view another one.
 	static bool OnlyNamesView(InvocationExpressionSyntax call)
-		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" || TypedBindingCall.IsCandidateName(name));
+		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" or bindingContextMethodName || TypedBindingCall.IsCandidateName(name));
 
 	/// <summary>Whether an existing view is in this initializer, or in one inside it, such as <c>Panels = { companyPanel }</c>.</summary>
 	bool PlacesExistingView(InitializerExpressionSyntax initializer)

@@ -75,6 +75,31 @@ public class TypedBindingContextTypeBindingContextCallTests
 	}
 
 	[Test]
+	public async Task Bind_AnotherViewsContextIsASlider_StillReportsErrorOnThePage()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				Views(PersonViewModel person)
+				{
+					BindingContext = {|#1:person|};
+					Content = new VerticalStackLayout
+					{
+						new Slider().Assign(out Slider slider),
+						new Label().BindingContext(slider).Bind(Label.RotationProperty, static (Slider slider) => slider.Value),
+						new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name)
+					};
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the Views constructor"));
+	}
+
+	[Test]
 	public async Task Bind_ThisBindingContextInTheConstructor_ReportsError()
 	{
 		// Arrange
