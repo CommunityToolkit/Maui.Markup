@@ -541,6 +541,7 @@ public class ObjectInitializerCollectionTests
 				View C(Span a, Span? b) => new Label { FormattedText = [|new FormattedString|] { Spans = { a, b } } };
 				View D(Span a) => new Card { FormattedText = [|new FormattedString|] { Spans = { a } } };
 				View E(Span a) => new Label { FormattedText = [|new Note|] { Spans = { a } } };
+				View F(Span a, View b) => [|new Card|] { FormattedText = [|new FormattedString|] { Spans = { a } }, Content = b };
 			}
 			""";
 		const string after = """
@@ -553,6 +554,7 @@ public class ObjectInitializerCollectionTests
 				View C(Span a, Span? b) => new Label { FormattedText = new FormattedString().Spans(a, b) };
 				View D(Span a) => new Card { FormattedText = new FormattedString().Spans(a) };
 				View E(Span a) => new Label { FormattedText = new Note().Spans(a) };
+				View F(Span a, View b) => new Card { FormattedText = new FormattedString().Spans(a) }.Content(b);
 			}
 			""";
 

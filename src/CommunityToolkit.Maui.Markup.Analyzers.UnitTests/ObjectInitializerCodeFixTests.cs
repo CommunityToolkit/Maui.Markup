@@ -1246,8 +1246,33 @@ public class ObjectInitializerCodeFixTests
 		const string after = """
 			class V
 			{
-				View A() => new Label().Text("a").MaxLines(2).LineBreakMode(LineBreakMode.TailTruncation).TextDecorations(TextDecorations.Underline).TextTransform(TextTransform.Uppercase);
+				View A() => new Label().Text("a").MaxLines(2).LineBreakMode(LineBreakMode.TailTruncation).TextDecorations(TextDecorations.Underline).Uppercase();
 				Span B(Style style) => new Span().Text("a").TextColor(Colors.Red).TextDecorations(TextDecorations.Underline).Style(style);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TextTransformConstants_CallsUppercaseAndLowercase()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Button|] { Text = "a", TextTransform = TextTransform.Uppercase };
+				View B() => [|new Entry|] { Text = "a", TextTransform = TextTransform.Lowercase };
+				View C(TextTransform transform) => [|new Label|] { Text = "a", TextTransform = transform };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Button().Text("a").Uppercase();
+				View B() => new Entry().Text("a").Lowercase();
+				View C(TextTransform transform) => new Label().Text("a").TextTransform(transform);
 			}
 			""";
 

@@ -157,7 +157,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	// Markup has methods for these values, and most of these properties have no method of their own.
 	string? GetConstantMethodName(IPropertySymbol property, ExpressionSyntax value)
 	{
-		if (property.Name is not ("HorizontalOptions" or "VerticalOptions" or "HorizontalTextAlignment" or "VerticalTextAlignment" or "FontAttributes")
+		if (property.Name is not ("HorizontalOptions" or "VerticalOptions" or "HorizontalTextAlignment" or "VerticalTextAlignment" or "FontAttributes" or "TextTransform")
 			|| semanticModel.GetSymbolInfo(value, cancellationToken).Symbol is not IFieldSymbol { IsStatic: true } constant
 			|| !IsSameType(constant.ContainingType, property.Type))
 		{
@@ -183,6 +183,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			("VerticalTextAlignment", "End") => "TextBottom",
 			("FontAttributes", "Bold") => "Bold",
 			("FontAttributes", "Italic") => "Italic",
+			("TextTransform", "Uppercase") => "Uppercase",
+			("TextTransform", "Lowercase") => "Lowercase",
 			_ => null
 		};
 	}
