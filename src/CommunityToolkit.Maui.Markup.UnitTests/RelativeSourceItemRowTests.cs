@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
+using Microsoft.Maui.Handlers;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -186,6 +187,120 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 			{
 				picker.SelectedItem = choices[0];
 			}
+		}
+	}
+
+	// A BindableLayout, and a CollectionView on Windows, put the row on the page before it gets its handler. A CollectionView on Android and iOS does it the other way round.
+	[Test]
+	public void EmptyPageListLoadsLater_PickerGetsItsHandler_KeepsTheItemsChoiceAndShowsIt([Values] bool isBoundWithASetter, [Values] bool isFilledInPlace, [Values] bool isOnThePageFirst)
+	{
+		// Arrange
+		var page = new SurveyViewModel();
+		var answer = new Answer { Choice = "b" };
+		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		AddRowAndHandler(rows, picker, isOnThePageFirst);
+		var choiceBeforeLoading = (answer.Choice, picker.SelectedItem);
+		LoadChoices(page, isFilledInPlace);
+
+		// Assert
+		Assert.That((choiceBeforeLoading, answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo((("b", "b"), "b", "b", 1)));
+	}
+
+	// The page's list has y, but not b
+	[Test]
+	public void PickerGetsItsHandler_KeepsTheItemsChoiceAndWritesTheNextOne([Values] bool isBoundWithASetter, [Values] bool isOnThePageFirst, [Values] LaterHandler laterHandler, [Values("b", "y")] string choice, [Values("x", null)] string? nextChoice)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Choices = ["x", "y"] };
+		var answer = new Answer { Choice = choice };
+		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		AddRowAndHandler(rows, picker, isOnThePageFirst);
+		if (laterHandler is not LaterHandler.Same)
+		{
+			picker.Handler = null;
+		}
+
+		if (laterHandler is LaterHandler.New)
+		{
+			picker.Handler = CreateViewHandler<PickerHandlerStub>(picker);
+		}
+
+		var choiceOnThePage = (answer.Choice, picker.SelectedItem);
+		picker.SelectedItem = nextChoice;
+
+		// Assert
+		Assert.That((choiceOnThePage, answer.Choice, picker.SelectedItem), Is.EqualTo(((choice, choice), nextChoice, nextChoice)));
+	}
+
+	// The page's list lacks the choice that the app sets in code, so the Picker clears it when it gets its handler
+	[Test]
+	public void PickerClearsAChoiceSetInCode_NextEditOfABoundProperty_IsWritten([Values] bool isIndexBound)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Choices = ["x", "y"] };
+		var answer = new Answer { Choice = "x", Index = -1 };
+		var picker = CreatePicker(page, isRelative: true);
+		picker.BindingContext = answer;
+		if (isIndexBound)
+		{
+			picker.BindTwoWay(Picker.SelectedIndexProperty, static (Answer answer) => answer.Index);
+		}
+
+		_ = new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { picker } };
+		picker.SelectedItem = "b";
+		picker.Handler = CreateViewHandler<PickerHandlerStub>(picker);
+
+		// Act
+		if (isIndexBound)
+		{
+			picker.SelectedIndex = 1;
+		}
+		else
+		{
+			BindChoice(picker, isBoundWithASetter: false);
+			picker.SelectedItem = null;
+		}
+
+		// Assert
+		Assert.That((answer.Choice, answer.Index), Is.EqualTo(isIndexBound ? ("x", 1) : (null, -1)));
+	}
+
+	// Without a list the Picker shows the choice again for each change, and this converter makes each of them a change
+	[Test]
+	public void ListAndChoiceOfThePage_ConverterMakesANewObjectForEachRead_StopsReading()
+	{
+		// Arrange
+		const int endlessReads = 100;
+		var reads = 0;
+		var lastChoice = new object();
+		var source = Relative.AncestorBindingContext<SurveyViewModel>();
+		var picker = new Picker()
+			.Bind(Picker.ItemsSourceProperty, static (SurveyViewModel survey) => survey.Choices, source: source)
+			.Bind(Picker.SelectedItemProperty,
+				static (SurveyViewModel survey) => survey.Question,
+				static (SurveyViewModel survey, string? question) => survey.Question = question,
+				convert: (string? _) => ++reads < endlessReads ? lastChoice = new object() : lastChoice,
+				convertBack: static (object? choice) => choice?.ToString(),
+				source: source);
+
+		// Act
+		_ = new SurveyPage { BindingContext = new SurveyViewModel { Choices = null!, Question = "b" }, Content = new VerticalStackLayout { picker } };
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(reads, Is.LessThan(10));
+			Assert.That(picker.SelectedItem, Is.SameAs(lastChoice));
 		}
 	}
 
@@ -446,6 +561,13 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 	}
 
+	internal enum LaterHandler
+	{
+		Same,
+		None,
+		New
+	}
+
 	internal enum FirstPageValue
 	{
 		Minimum,
@@ -490,6 +612,20 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		? slider.Bind(Slider.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
 		: slider.BindTwoWay(Slider.ValueProperty, static (Answer answer) => answer.Stars);
 
+	static void AddRowAndHandler(VerticalStackLayout rows, Picker picker, bool isOnThePageFirst)
+	{
+		if (isOnThePageFirst)
+		{
+			rows.Add(picker);
+		}
+
+		picker.Handler = CreateViewHandler<PickerHandlerStub>(picker);
+		if (!isOnThePageFirst)
+		{
+			rows.Add(picker);
+		}
+	}
+
 	static void LoadChoices(SurveyViewModel page, bool isFilledInPlace)
 	{
 		if (!isFilledInPlace)
@@ -513,6 +649,11 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		static SurveyPage? shownPage;
 
 		public SurveyPage() => shownPage = this;
+	}
+
+	sealed class PickerHandlerStub() : ViewHandler<IPicker, object>(new PropertyMapper<IPicker, PickerHandlerStub>(ElementMapper))
+	{
+		protected override object CreatePlatformView() => new();
 	}
 
 	sealed class LetterConverter : IValueConverter

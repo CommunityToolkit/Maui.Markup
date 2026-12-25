@@ -638,9 +638,13 @@ public static partial class TypedBindingExtensions
 	{
 		CancelShowingSourceAgain(bindable, targetProperty);
 
+		var pickerWithList = targetProperty == Picker.ItemsSourceProperty ? bindable as Picker : null;
+		pickerWithList?.HandlerChanged -= OnPickerHandlerChanged;
+
 		if (source is RelativeBindingSource { AncestorType: not null } ancestorSource)
 		{
 			ancestorSources.GetOrCreateValue(bindable)[targetProperty] = ancestorSource;
+			pickerWithList?.HandlerChanged += OnPickerHandlerChanged;
 		}
 		else if (ancestorSources.TryGetValue(bindable, out var sources))
 		{
@@ -663,7 +667,7 @@ public static partial class TypedBindingExtensions
 			return true;
 		}
 
-		if (pickersAboutToClearTheirChoice.Remove(bindable) && bindable is Picker { SelectedItem: null })
+		if (targetProperty == Picker.SelectedItemProperty && pickersAboutToClearTheirChoice.Remove(bindable) && bindable is Picker { SelectedItem: null })
 		{
 			ShowSourceAgain(bindable, targetProperty, getBinding);
 			return true;
@@ -684,10 +688,11 @@ public static partial class TypedBindingExtensions
 		handlers.Add(targetProperty, OnBindablePropertyChanged);
 		bindable.PropertyChanged += OnBindablePropertyChanged;
 
+		// Showing the source again changes the target property itself. A converter that makes a new object for each read would keep that going without end.
 		void OnBindablePropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
 			if (!ancestorSources.TryGetValue(bindable, out var sources)
-				|| !sources.Keys.Any(property => property.PropertyName == e.PropertyName)
+				|| !sources.Keys.Any(property => property != targetProperty && property.PropertyName == e.PropertyName)
 				|| IsWaitingForAnAncestorSource(bindable))
 			{
 				return;
@@ -722,9 +727,23 @@ public static partial class TypedBindingExtensions
 	static bool WillClearItsChoice(BindableObject bindable)
 		=> bindable is Picker { SelectedItem: object choice, ItemsSource: IList choices } && !choices.Contains(choice);
 
-	// A binding that was removed or replaced in the meantime must not come back.
+	// A BindableLayout, and a CollectionView on Windows, put a row on the page before it gets its handler. A Picker then sets a choice that its list lacks to null once more.
+	static void OnPickerHandlerChanged(object? sender, EventArgs e)
+	{
+		if (sender is Picker { Handler: not null } picker && WillClearItsChoice(picker))
+		{
+			pickersAboutToClearTheirChoice.TryAdd(picker, picker);
+		}
+	}
+
+	// A binding that was removed or replaced in the meantime must not come back, and the next one must not skip its first null.
 	static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
 	{
+		if (targetProperty == Picker.SelectedItemProperty)
+		{
+			pickersAboutToClearTheirChoice.Remove(bindable);
+		}
+
 		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
 			&& handlers.Remove(targetProperty, out var handler))
 		{
