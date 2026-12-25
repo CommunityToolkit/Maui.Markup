@@ -33,9 +33,8 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 							.Children(
 								new Image()
 									.Row(0).Column(0)
-									.Source("dotnet_bot.png")
+									.Source("dotnet_bot_avatar.png")
 									.SemanticDescription("The .NET bot")
-									.BackgroundColor(Colors.White)
 									.Size(72)
 									.ClipToEllipse(),
 
@@ -75,7 +74,7 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 					CreateHeading("Line chart"),
 
 					new Polyline()
-						.Points([.. visitorsPerDay.Select(static (visitors, day) => new Point(day * 40, 40 - visitors))])
+						.Points([.. visitorsPerDay.Select(static (visitors, day) => new Point(day * 40, 80 - (visitors * 2)))])
 						.Stroke(accentColor)
 						.StrokeThickness(3)
 						.StrokeLineJoin(PenLineJoin.Round)
@@ -90,7 +89,7 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 						.AutomationIsInAccessibleTree(false)
 						.Assign(out GraphicsView progressView),
 
-					new Slider { Value = progress }
+					new Slider { Value = progress, MinimumTrackColor = accentColor, ThumbColor = accentColor }
 						.SemanticDescription("Progress")
 						.OnValueChanged((_, e) =>
 						{
