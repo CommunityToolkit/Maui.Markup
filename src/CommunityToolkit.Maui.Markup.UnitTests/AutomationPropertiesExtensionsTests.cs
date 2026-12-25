@@ -25,7 +25,7 @@ class AutomationPropertiesExtensionsTests : BaseMarkupTestFixture<Label>
 
 	[TestCase(true)]
 	[TestCase(false)]
-	public void HideFromScreenReader(bool includeChildren)
+	public void HideFromScreenReader_HidesTheElementAndItsChildrenAsAsked(bool includeChildren)
 	{
 		// Act
 		var result = Bindable.HideFromScreenReader(includeChildren);

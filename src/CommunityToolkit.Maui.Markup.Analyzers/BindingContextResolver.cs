@@ -357,6 +357,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		var pageType = semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType;
 		if (facts.BindingContextValue is not ExpressionSyntax bindingContextValue
+			|| CouldChainedCallChangeContext(bindingContextStatement)
 			|| writerCache.CanChangeBindingContextDuringConstructor(pageType, constructor, cancellationToken) || CouldCallbackChangeContext(pageType))
 		{
 			return false;
@@ -497,6 +498,11 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		if (constructor.ExpressionBody?.Expression != contextWrite.Expression)
 		{
 			if (contextWrite.Statement is not ExpressionStatementSyntax contextStatement || contextStatement.Parent != constructor.Body)
+			{
+				return null;
+			}
+
+			if (CouldChainedCallChangeContext(contextStatement))
 			{
 				return null;
 			}

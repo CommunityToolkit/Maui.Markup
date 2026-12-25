@@ -29,6 +29,11 @@ sealed partial class BindingContextResolver
 		=> IsBindingContextCall(call)
 			&& !(FluentChain.FromCall(call).Root is BaseObjectCreationExpressionSyntax creation && !GetsExistingView(creation));
 
+	// `this.BindingContext(person).UseCompany(company)`
+	bool CouldChainedCallChangeContext(ExpressionStatementSyntax contextStatement)
+		=> contextStatement.Expression is InvocationExpressionSyntax lastCall
+			&& !AreCallsSafe(FluentChain.FromCall(lastCall).Calls.Where(call => !IsBindingContextCall(call)));
+
 	IEnumerable<BindingContextWrite> FindBindingContextWrites(SyntaxNode code)
 	{
 		foreach (var node in code.DescendantNodes())

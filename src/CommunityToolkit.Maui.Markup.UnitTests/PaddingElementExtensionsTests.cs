@@ -6,7 +6,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 class PaddingElementExtensionsTests : BaseMarkupTestFixture
 {
 	[Test]
-	public void PaddingOfFourEdges_PaddingElement()
+	public void Padding_FourEdgesOfAPaddingElement_SetsEachEdge()
 	{
 		// Arrange
 		var border = new Border();
@@ -16,7 +16,7 @@ class PaddingElementExtensionsTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void PaddingOfFourEdges_Page()
+	public void Padding_FourEdgesOfAPage_SetsEachEdge()
 	{
 		// Arrange
 		var page = new Page();

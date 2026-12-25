@@ -61,7 +61,7 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 		{
 			AssignmentExpressionSyntax assignment => IsBindingContextWriteSyntax(assignment),
 			IdentifierNameSyntax { Identifier.ValueText: "BindingContextProperty" or "SetInheritedBindingContext" } => true,
-			InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "BindingContext" } or MemberBindingExpressionSyntax { Name.Identifier.ValueText: "BindingContext" } } => true,
+			InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "BindingContext" } or MemberBindingExpressionSyntax { Name.Identifier.ValueText: "BindingContext" } } call => FluentChain.FromCall(call).Root is not BaseObjectCreationExpressionSyntax,
 			_ => false
 		});
 

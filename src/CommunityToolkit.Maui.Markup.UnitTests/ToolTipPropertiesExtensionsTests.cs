@@ -7,7 +7,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 class ToolTipPropertiesExtensionsTests : BaseMarkupTestFixture<Label>
 {
 	[Test]
-	public void ToolTipText()
+	public void ToolTipText_SetsTheAttachedText()
 	{
 		// Act & Assert
 		TestPropertiesSet(label => label.ToolTipText("Open product"), (ToolTipProperties.TextProperty, "Open product"));

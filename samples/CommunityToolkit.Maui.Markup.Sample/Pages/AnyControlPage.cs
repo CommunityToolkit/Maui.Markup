@@ -36,6 +36,8 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 					.Content(new Label().Text("Thank you for your order").TextCenter())
 					.Padding(16, 12, 16, 12)
 					.MaxWidth(480)
+					// A shadow follows what the view draws, so without a background only the text casts one
+					.AppThemeColorBinding(VisualElement.BackgroundColorProperty, Colors.White, Colors.DarkSlateGray)
 					.Shadow(Colors.Black, offsetY: 4, radius: 8, opacity: 0.3),
 
 				new AvatarView()

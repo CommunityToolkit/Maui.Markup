@@ -333,29 +333,40 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 
 	}
 
+	class ContextRecordingBehavior : Behavior<BoxView>
+	{
+		public object? ContextWhenAttached { get; private set; }
+
+		protected override void OnAttachedTo(BoxView bindable)
+		{
+			base.OnAttachedTo(bindable);
+			ContextWhenAttached = BindingContext;
+		}
+	}
+
 	[Test]
-	public void MaxSizeNotUniform()
+	public void MaxSize_WidthAndHeight_SetsEachMaximum()
 	{
 		// Act & Assert
 		TestPropertiesSet(element => element.MaxSize(2, 3), (VisualElement.MaximumWidthRequestProperty, 2.0), (VisualElement.MaximumHeightRequestProperty, 3.0));
 	}
 
 	[Test]
-	public void MaxSizeUniform()
+	public void MaxSize_OneSize_SetsBothMaximums()
 	{
 		// Act & Assert
 		TestPropertiesSet(element => element.MaxSize(2), (VisualElement.MaximumWidthRequestProperty, 2.0), (VisualElement.MaximumHeightRequestProperty, 2.0));
 	}
 
 	[Test]
-	public void Translation()
+	public void Translation_SetsXAndY()
 	{
 		// Act & Assert
 		TestPropertiesSet(element => element.Translation(2, 3), (VisualElement.TranslationXProperty, 2.0), (VisualElement.TranslationYProperty, 3.0));
 	}
 
 	[Test]
-	public void ShadowObject()
+	public void Shadow_FromAShadow_SetsIt()
 	{
 		// Arrange
 		var shadow = new Shadow();
@@ -382,7 +393,7 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 	}
 
 	[Test]
-	public void ShadowFromArguments()
+	public void Shadow_FromArguments_SetsEachProperty()
 	{
 		// Arrange
 		var brush = new SolidColorBrush(Colors.Red);
@@ -421,7 +432,7 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 	}
 
 	[Test]
-	public void AutomationId_ElementThatIsNotAVisualElement()
+	public void AutomationId_ElementThatIsNotAVisualElement_SetsIt()
 	{
 		// Arrange
 		var menuItem = new MenuItem();
@@ -477,6 +488,25 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 			Assert.That(contextAfterItIsSet, Is.SameAs(first));
 			Assert.That(contextAfterTheFirstChange, Is.SameAs(second));
 			Assert.That(behavior.BindingContext, Is.Null);
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_ContextSetBeforeTheCall_IsThereWhenTheBehaviorIsAttached()
+	{
+		// Arrange
+		var viewModel = new object();
+		Bindable.BindingContext = viewModel;
+		var behavior = new ContextRecordingBehavior();
+
+		// Act
+		Bindable.Behaviors(true, behavior);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(behavior.ContextWhenAttached, Is.SameAs(viewModel));
+			Assert.That(behavior.BindingContext, Is.SameAs(viewModel));
 		}
 	}
 
