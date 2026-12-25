@@ -34,7 +34,7 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 
 				new Border()
 					.Content(new Label().Text("Thank you for your order").TextCenter())
-					.Padding(16, 12, 16, 12)
+					.Padding(16, 12)
 					.MaxWidth(480)
 					// A shadow follows what the view draws, so without a background only the text casts one
 					.AppThemeColorBinding(VisualElement.BackgroundColorProperty, Colors.White, Colors.DarkSlateGray)
@@ -44,6 +44,6 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 					.Text("AB")
 					.TextColor(Colors.White)
 					.BackgroundColor(Colors.DarkSlateBlue))
-			.Padding(16);
+			.Padding(16, 16, 16, 32);
 	}
 }
