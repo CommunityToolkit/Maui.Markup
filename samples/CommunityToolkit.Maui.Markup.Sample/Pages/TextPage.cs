@@ -105,7 +105,7 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 
 	static Label CreateProduct(string name, bool isNew) => new Label()
 		.FormattedText(new Span().Text(name))
-		.AddSpans(isNew ? new Span().Text(" NEW").FontAttributes(FontAttributes.Bold) : null);
+		.AddSpans(isNew ? [new Span().Text(" NEW").FontAttributes(FontAttributes.Bold)] : []);
 
 	static Span CreateLink(string text, string url) => new Span()
 		.Text(text)

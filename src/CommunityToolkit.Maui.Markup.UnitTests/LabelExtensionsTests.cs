@@ -80,17 +80,26 @@ class LabelExtensionsTests : BaseMarkupTestFixture<Label>
 		}
 	}
 
-	[Test]
-	public void AddSpans_NullSpan_IsSkipped()
+	[TestCase(true)]
+	[TestCase(false)]
+	public void AddSpans_ConditionalList_AddsTheSpanOnlyWhenTheConditionIsTrue(bool isNew)
 	{
 		// Arrange
-		var span = new Span();
+		Span name = new(), badge = new();
+		Bindable.FormattedText(name);
 
 		// Act
-		Bindable.AddSpans(null, span, null);
+		Bindable.AddSpans(isNew ? [badge] : []);
 
 		// Assert
-		Assert.That(Bindable.FormattedText?.Spans, Is.EqualTo(new[] { span }));
+		Assert.That(Bindable.FormattedText?.Spans, Is.EqualTo(isNew ? new[] { name, badge } : new[] { name }));
+	}
+
+	[Test]
+	public void AddSpans_NullSpan_ThrowsLikeMaui()
+	{
+		// Act & Assert
+		Assert.Throws<ArgumentNullException>(() => Bindable.AddSpans(new Span(), null!));
 	}
 
 	[Test]
@@ -100,7 +109,7 @@ class LabelExtensionsTests : BaseMarkupTestFixture<Label>
 		Bindable.Text = "No items";
 
 		// Act
-		Bindable.AddSpans().AddSpans(null, null);
+		Bindable.AddSpans().AddSpans([]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())

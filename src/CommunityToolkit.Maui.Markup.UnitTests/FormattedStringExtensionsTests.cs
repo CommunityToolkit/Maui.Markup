@@ -19,17 +19,25 @@ class FormattedStringExtensionsTests : BaseMarkupTestFixture<FormattedString>
 		Assert.That(Bindable.Spans, Is.EqualTo(new[] { first, second }));
 	}
 
-	[Test]
-	public void Spans_NullSpan_IsSkipped()
+	[TestCase(true)]
+	[TestCase(false)]
+	public void Spans_ConditionalList_AddsTheSpanOnlyWhenTheConditionIsTrue(bool isAdmin)
 	{
 		// Arrange
-		var span = new Span();
+		Span name = new(), badge = new();
 
 		// Act
-		Bindable.Spans(null, span, null);
+		Bindable.Spans(isAdmin ? [name, badge] : [name]);
 
 		// Assert
-		Assert.That(Bindable.Spans, Is.EqualTo(new[] { span }));
+		Assert.That(Bindable.Spans, Is.EqualTo(isAdmin ? new[] { name, badge } : new[] { name }));
+	}
+
+	[Test]
+	public void Spans_NullSpan_ThrowsLikeMaui()
+	{
+		// Act & Assert
+		Assert.Throws<ArgumentNullException>(() => Bindable.Spans(new Span(), null!));
 	}
 
 	[Test]

@@ -417,6 +417,23 @@ public class ObjectInitializerNoDiagnosticTests
 	}
 
 	[Test]
+	public async Task Analyze_SpanThatCanBeNull_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			class V
+			{
+				object A(Span a, Span? b) => new Label { FormattedText = new FormattedString { Spans = { a, b } } };
+				object B(Span a, Span? b) => new FormattedString { Spans = { a, b } };
+				object C(bool isNew) => new FormattedString { Spans = { isNew ? new Span() : null } };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
+
+	[Test]
 	public async Task Analyze_CSharpVersionHasNoParamsSpans_ReportsNothing()
 	{
 		// Arrange

@@ -23,20 +23,17 @@ public static partial class LabelExtensions
 		return label;
 	}
 
-	/// <summary>Adds <paramref name="spans"/> after the spans that <see cref="Label.FormattedText"/> already has. <see langword="null"/> spans are skipped, and a call with no span to add changes nothing.</summary>
+	/// <summary>Adds <paramref name="spans"/> after the spans that <see cref="Label.FormattedText"/> already has. A call without spans changes nothing.</summary>
 	/// <remarks>When <see cref="Label.FormattedText"/> is <see langword="null"/>, the first span creates it, which clears <see cref="Label.Text"/>.</remarks>
 	/// <typeparam name="TLabel">The type of the <paramref name="label"/>.</typeparam>
 	/// <param name="label">The <see cref="Label"/> to change.</param>
-	/// <param name="spans">The spans to add.</param>
+	/// <param name="spans">The spans to add. To add one only sometimes, pass a list: <c>isNew ? [badge] : []</c>.</param>
 	/// <returns>The same <paramref name="label"/>, so calls chain.</returns>
-	public static TLabel AddSpans<TLabel>(this TLabel label, params ReadOnlySpan<Span?> spans) where TLabel : Label
+	public static TLabel AddSpans<TLabel>(this TLabel label, params ReadOnlySpan<Span> spans) where TLabel : Label
 	{
 		foreach (var span in spans)
 		{
-			if (span is not null)
-			{
-				(label.FormattedText ??= new FormattedString()).Spans.Add(span);
-			}
+			(label.FormattedText ??= new FormattedString()).Spans.Add(span);
 		}
 
 		return label;
