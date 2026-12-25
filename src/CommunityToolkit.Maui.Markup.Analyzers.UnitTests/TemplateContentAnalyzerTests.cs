@@ -128,7 +128,15 @@ public class TemplateContentAnalyzerTests
 	[TestCase("people.Header({|#0:PeoplePage.CreateView|});", "Header")]
 	[TestCase("stack.EmptyView({|#0:() => new Label()|});", "EmptyView")]
 	[TestCase("BindableLayout.SetEmptyView(stack, {|#0:() => new Label()|});", "EmptyView")]
-	public async Task ValueProperty_GetsFunction_ReportsError(string statement, string propertyName)
+	[TestCase("people.Header({|#0:new DataTemplate(() => new Label())|});", "Header")]
+	[TestCase("people.Footer({|#0:storedTemplate|});", "Footer")]
+	[TestCase("people.EmptyView({|#0:new DataTemplate<Label>()|});", "EmptyView")]
+	[TestCase("people.Header({|#0:CreateTemplate()|});", "Header")]
+	[TestCase("people.Header({|#0:personTemplateSelector|});", "Header")]
+	[TestCase("_ = new CollectionView { Footer = {|#0:storedTemplate|} };", "Footer")]
+	[TestCase("stack.EmptyView({|#0:storedTemplate|});", "EmptyView")]
+	[TestCase("BindableLayout.SetEmptyView(stack, {|#0:storedTemplate|});", "EmptyView")]
+	public async Task ValueProperty_GetsFunctionOrTemplate_ReportsError(string statement, string propertyName)
 	{
 		// Arrange
 		var expected = new DiagnosticResult(new TemplateContentAnalyzer().SupportedDiagnostics[2]).WithLocation(0).WithArguments(propertyName);
@@ -141,6 +149,7 @@ public class TemplateContentAnalyzerTests
 	[TestCase("people.Header(createRow()).Footer(isCompact).EmptyView(null);")]
 	[TestCase("stack.EmptyView(new BoxView()); people.Header(new Label { Text = \"A\" });")]
 	[TestCase("people.Header(createRow).Footer(CreateView().Margin(4)).EmptyView(storedTemplate.ToString());")]
+	[TestCase("people.HeaderTemplate(storedTemplate).Header(new DataTemplate<Label>().CreateContent()); _ = new ListView { Header = storedTemplate };")]
 	[TestCase("people.ItemTemplate(() => new PersonRow()).HeaderTemplate(() => new Label()).FooterTemplate(CreateRow).EmptyViewTemplate(CreateView);")]
 	[TestCase("people.ItemTemplate(new DataTemplate(typeof(PersonRow))).GroupHeaderTemplate(new DataTemplate<PersonRow>()).GroupFooterTemplate(new(CreateRow));")]
 	[TestCase("people.ItemTemplate(CreateAnything).HeaderTemplate(createRow).FooterTemplate(() => createRow()).EmptyViewTemplate(() => isCompact ? new PersonRow() : new Label());")]

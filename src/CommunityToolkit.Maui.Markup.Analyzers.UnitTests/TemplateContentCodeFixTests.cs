@@ -58,6 +58,37 @@ public class TemplateContentCodeFixTests
 		await VerifyCodeFixAsync(CreatePage(statement), expected, CreatePage(fixedStatement));
 	}
 
+	[TestCase("people.Header({|#0:storedTemplate|});", "people.HeaderTemplate(storedTemplate);", "Header")]
+	[TestCase("people.Footer({|#0:new DataTemplate(() => new Label())|});", "people.FooterTemplate(new DataTemplate(() => new Label()));", "Footer")]
+	[TestCase("stack.EmptyView({|#0:storedTemplate|});", "stack.EmptyViewTemplate(storedTemplate);", "EmptyView")]
+	[TestCase("BindableLayout.SetEmptyView(stack, {|#0:storedTemplate|});", "BindableLayout.SetEmptyViewTemplate(stack, storedTemplate);", "EmptyView")]
+	[TestCase("people.Header<CollectionView>({|#0:storedTemplate|});", "people.HeaderTemplate<CollectionView>(storedTemplate);", "Header")]
+	[TestCase("_ = new CollectionView { Header = {|#0:storedTemplate|} };", "_ = new CollectionView { HeaderTemplate = storedTemplate };", "Header")]
+	[TestCase("people.EmptyView = {|#0:storedTemplate|};", "people.EmptyViewTemplate = storedTemplate;", "EmptyView")]
+	public async Task Fix_TemplateForValueProperty_UsesTheTemplateProperty(string statement, string fixedStatement, string propertyName)
+	{
+		// Arrange
+		var expected = new DiagnosticResult(new TemplateContentAnalyzer().SupportedDiagnostics[2]).WithLocation(0).WithArguments(propertyName);
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(statement), expected, CreatePage(fixedStatement));
+	}
+
+	[TestCase("people.HeaderTemplate(storedTemplate).Header({|#0:storedTemplate|});")]
+	[TestCase("people.Header({|#0:storedTemplate|}).HeaderTemplate(storedTemplate);")]
+	[TestCase("_ = new CollectionView { HeaderTemplate = storedTemplate, Header = {|#0:storedTemplate|} };")]
+	[TestCase("_ = new CollectionView { HeaderTemplate = storedTemplate }.Header({|#0:storedTemplate|});")]
+	[TestCase("people.Header({|#0:personTemplateSelector|});")]
+	public async Task Fix_TemplateForValuePropertyWouldReplaceOrGuess_IsNotOffered(string statement)
+	{
+		// Arrange
+		var expected = new DiagnosticResult(new TemplateContentAnalyzer().SupportedDiagnostics[2]).WithLocation(0).WithArguments("Header");
+		var source = CreatePage(statement);
+
+		// Act & Assert
+		await VerifyCodeFixAsync(source, expected, source);
+	}
+
 	[TestCase("people.Header({|#0:CreateTitle|});")]
 	[TestCase("people.Header({|#0:() => /* why */ new Label()|});")]
 	[TestCase("people.Header({|#0:static (Animal animal) => animal.ToString()|});")]
@@ -257,5 +288,6 @@ public class TemplateContentCodeFixTests
 		// Act & Assert
 		await VerifyCodeFixAsync(CreatePage("people.ItemTemplate(() => new {|#0:ViewCell|} { View = new PersonRow() });"), expected, CreatePage("people.ItemTemplate(() => new PersonRow());"));
 		await VerifyCodeFixAsync(CreatePage("BindableLayout.SetItemTemplate(stack, {|#0:personTemplateSelector|});"), expectedForSelector, CreatePage("BindableLayout.SetItemTemplateSelector(stack, personTemplateSelector);"));
+		await VerifyCodeFixAsync(CreatePage("people.Header({|#0:storedTemplate|});"), new DiagnosticResult(new TemplateContentAnalyzer().SupportedDiagnostics[2]).WithLocation(0).WithArguments("Header"), CreatePage("people.HeaderTemplate(storedTemplate);"));
 	}
 }

@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
-/// <summary>Reports a template that creates something that its control can never show, such as a page in a CollectionView. Template methods and DataTemplate take a <c>Func&lt;object&gt;</c>, so the compiler accepts anything.</summary>
+/// <summary>Reports a template that creates something that its control can never show, such as a page in a CollectionView, and a function or a template given to Header, Footer or EmptyView. Template methods and DataTemplate take a <c>Func&lt;object&gt;</c>, so the compiler accepts anything.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TemplateContentAnalyzer : DiagnosticAnalyzer
 {
@@ -18,14 +18,14 @@ public sealed class TemplateContentAnalyzer : DiagnosticAnalyzer
 	static readonly LocalizableString title = new LocalizableResourceString(nameof(Resources.TemplateContentTitle), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString messageFormat = new LocalizableResourceString(nameof(Resources.TemplateContentMessageFormat), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString selectorMessageFormat = new LocalizableResourceString(nameof(Resources.TemplateContentSelectorMessageFormat), Resources.ResourceManager, typeof(Resources));
-	static readonly LocalizableString functionMessageFormat = new LocalizableResourceString(nameof(Resources.TemplateContentFunctionMessageFormat), Resources.ResourceManager, typeof(Resources));
+	static readonly LocalizableString valueMessageFormat = new LocalizableResourceString(nameof(Resources.TemplateContentFunctionOrTemplateMessageFormat), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString description = new LocalizableResourceString(nameof(Resources.TemplateContentDescription), Resources.ResourceManager, typeof(Resources));
 
 	static readonly DiagnosticDescriptor rule = new(DiagnosticId, title, messageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri);
 	static readonly DiagnosticDescriptor selectorRule = new(DiagnosticId, title, selectorMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri);
-	static readonly DiagnosticDescriptor functionRule = new(DiagnosticId, title, functionMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri);
+	static readonly DiagnosticDescriptor valueRule = new(DiagnosticId, title, valueMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: helpLinkUri);
 
-	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule, selectorRule, functionRule];
+	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule, selectorRule, valueRule];
 
 	public override void Initialize(AnalysisContext context)
 	{
@@ -53,9 +53,10 @@ public sealed class TemplateContentAnalyzer : DiagnosticAnalyzer
 			return;
 		}
 
-		if (value.IsFunctionForValueProperty(context.SemanticModel, context.CancellationToken))
+		if (value.IsFunctionForValueProperty(context.SemanticModel, context.CancellationToken)
+			|| value.IsTemplateForValueProperty(context.SemanticModel, symbols, context.CancellationToken))
 		{
-			context.ReportDiagnostic(Diagnostic.Create(functionRule, value.Expression.GetLocation(), value.Property.Name));
+			context.ReportDiagnostic(Diagnostic.Create(valueRule, value.Expression.GetLocation(), value.Property.Name));
 			return;
 		}
 

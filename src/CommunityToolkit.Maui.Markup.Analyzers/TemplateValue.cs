@@ -14,6 +14,11 @@ readonly record struct TemplateValue(TemplateProperty Property, ExpressionSyntax
 				.Where(content => BindingContextResolver.IsProvableType(content.Type) && !semanticModel.Compilation.ClassifyConversion(content.Type, neededType).Exists)
 			: [];
 
+	/// <summary>Whether this is a template for a property that takes what it shows itself, as in <c>.Header(new DataTemplate(...))</c>. .NET MAUI never creates its content.</summary>
+	public bool IsTemplateForValueProperty(SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
+		=> Property.ContentTypeName is null
+			&& symbols.DerivesFrom(semanticModel.GetTypeInfo(Expression, cancellationToken).Type, symbols.DataTemplate);
+
 	/// <summary>Whether this is a function for a property that takes what it shows itself, as in <c>.Header(() => new Label())</c>. It converts to object, so the compiler accepts it.</summary>
 	public bool IsFunctionForValueProperty(SemanticModel semanticModel, CancellationToken cancellationToken)
 		=> Property.ContentTypeName is null

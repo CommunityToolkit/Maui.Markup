@@ -340,7 +340,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take the view itself, and show the type name of a function. This rule reports only what is certain, so it says nothing about a template from a field or a method.
+        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take what they show, so .NET MAUI shows the type name of a function or a template, or nothing. HeaderTemplate, FooterTemplate and EmptyViewTemplate take a template. This rule reports only what is certain, so it says nothing about what a template from a field or a method creates.
         /// </summary>
         internal static string TemplateContentDescription {
             get {
@@ -349,11 +349,11 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' shows the name of this function's type, not what the function creates. Pass what it creates, or use '{0}Template'.
+        ///   Looks up a localized string similar to '{0}' takes what it shows, so with a function or a template .NET MAUI shows its type name or nothing. Pass what to show, or use '{0}Template'.
         /// </summary>
-        internal static string TemplateContentFunctionMessageFormat {
+        internal static string TemplateContentFunctionOrTemplateMessageFormat {
             get {
-                return ResourceManager.GetString("TemplateContentFunctionMessageFormat", resourceCulture);
+                return ResourceManager.GetString("TemplateContentFunctionOrTemplateMessageFormat", resourceCulture);
             }
         }
         

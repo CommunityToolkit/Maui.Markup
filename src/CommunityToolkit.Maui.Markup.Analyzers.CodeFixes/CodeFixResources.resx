@@ -42,6 +42,9 @@
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
   </data>
+  <data name="UseTemplatePropertyTitle" xml:space="preserve">
+    <value>Use {0}</value>
+  </data>
   <data name="UseTemplateSelectorTitle" xml:space="preserve">
     <value>Use TemplateSelector&lt;{0}&gt;</value>
   </data>

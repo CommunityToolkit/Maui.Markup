@@ -151,6 +151,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use {0}.
+        /// </summary>
+        internal static string UseTemplatePropertyTitle {
+            get {
+                return ResourceManager.GetString("UseTemplatePropertyTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Use TemplateSelector&lt;{0}&gt;.
         /// </summary>
         internal static string UseTemplateSelectorTitle {

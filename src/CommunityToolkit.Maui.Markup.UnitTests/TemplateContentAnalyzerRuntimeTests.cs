@@ -57,6 +57,19 @@ class TemplateContentAnalyzerRuntimeTests : BaseMarkupTestFixture
 		Assert.That(((Label)layout.Children[0]).Text, Does.StartWith("System.Func`1"));
 	}
 
+	[Test]
+	public void LayoutEmptyView_IsTemplate_ShowsNameOfItsType()
+	{
+		// Arrange
+		var layout = new VerticalStackLayout().EmptyView(new DataTemplate(static () => new Label()));
+
+		// Act
+		layout.ItemsSource(Array.Empty<string>());
+
+		// Assert
+		Assert.That(((Label)layout.Children[0]).Text, Is.EqualTo(typeof(DataTemplate).FullName));
+	}
+
 #pragma warning disable CS0618 // ListView is obsolete in .NET MAUI 11, but apps still use it
 	[Test]
 	public void ListViewItemTemplate_CreatesView_ShowsTextOfTheItem()
