@@ -15,8 +15,17 @@
   <data name="AddHandlerInInvokeTitle" xml:space="preserve">
     <value>Add the async handler with Invoke and +=</value>
   </data>
+  <data name="AddPageTitle" xml:space="preserve">
+    <value>Put the view in a ContentPage</value>
+  </data>
   <data name="ChangeBindingContextTypeTitle" xml:space="preserve">
     <value>Change the binding's type to '{0}'</value>
+  </data>
+  <data name="LeaveOutParentTitle" xml:space="preserve">
+    <value>Leave out the {0}</value>
+  </data>
+  <data name="PassCreatedContentTitle" xml:space="preserve">
+    <value>Pass what the function creates</value>
   </data>
   <data name="PassSourceTitle" xml:space="preserve">
     <value>Pass '{0}' as {1}</value>
@@ -24,7 +33,19 @@
   <data name="RemoveAsyncTitle" xml:space="preserve">
     <value>Remove 'async'</value>
   </data>
+  <data name="UseInnerTemplateTitle" xml:space="preserve">
+    <value>Use the template itself</value>
+  </data>
+  <data name="UseItemTemplateSelectorTitle" xml:space="preserve">
+    <value>Use ItemTemplateSelector</value>
+  </data>
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
+  </data>
+  <data name="UseTemplatePropertyTitle" xml:space="preserve">
+    <value>Use {0}</value>
+  </data>
+  <data name="UseTemplateSelectorTitle" xml:space="preserve">
+    <value>Use TemplateSelector&lt;{0}&gt;</value>
   </data>
 </root>

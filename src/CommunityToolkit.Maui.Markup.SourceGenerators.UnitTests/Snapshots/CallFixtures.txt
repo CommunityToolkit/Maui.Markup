@@ -49,6 +49,8 @@ static partial class Calls
 	static readonly VerticalStackLayout stackLayout = new();
 	static readonly CollectionView collectionView = new();
 	static readonly MyCollectionView myCollectionView = new();
+	static readonly CarouselView carouselView = new();
+	static readonly IndicatorView indicatorView = new();
 	static readonly ContentPage page = new();
 	static readonly Page basePage = page;
 	static readonly Span span = new();
@@ -63,6 +65,7 @@ static partial class Calls
 	static readonly IValueConverter converter = new ToStringConverter();
 	static readonly IMultiValueConverter multiConverter = new FuncMultiConverter<string, object>(convert: static values => "");
 	static readonly DataTemplate dataTemplate = new();
+	static readonly ControlTemplate controlTemplate = new();
 	static readonly DataTemplateSelector templateSelector = null!;
 	static readonly Brush brush = Brush.Red;
 	static readonly Geometry geometry = new EllipseGeometry();
@@ -71,6 +74,7 @@ static partial class Calls
 	static readonly MauiAppBuilder builder = MauiApp.CreateBuilder();
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
 
+	static Label CreateRow() => new();
 	static Task LoadAsync() => Task.CompletedTask;
 	static void HandleClicked(object? sender, EventArgs e) { }
 	static void HandleTextChanged(object? sender, TextChangedEventArgs e) { }

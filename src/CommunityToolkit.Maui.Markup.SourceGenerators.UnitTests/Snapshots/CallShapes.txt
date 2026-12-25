@@ -88,10 +88,18 @@ collectionView.EmptyView("empty");
 collectionView.EmptyView(view: null!);
 collectionView.EmptyViewTemplate(dataTemplate);
 collectionView.EmptyViewTemplate(view: dataTemplate);
+collectionView.EmptyViewTemplate(default);
 collectionView.HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
 collectionView.HorizontalScrollBarVisibility(visibility: ScrollBarVisibility.Never);
 collectionView.ItemTemplate(dataTemplate);
 collectionView.ItemTemplate(template: dataTemplate);
+collectionView.ItemTemplate(default);
+collectionView.ItemTemplate(() => new Label());
+collectionView.ItemTemplate(CreateRow);
+collectionView.ItemTemplate(templateSelector);
+collectionView.ItemTemplateSelector((ViewModel item) => dataTemplate);
+collectionView.ItemTemplate(new DataTemplate<Label>());
+collectionView.EmptyViewTemplate(() => new Label());
 collectionView.ItemsSource(list);
 collectionView.ItemsSource(itemsSource: list);
 collectionView.ItemsSource(null!);
@@ -118,6 +126,10 @@ grid.EmptyViewTemplate(dataTemplate);
 grid.EmptyViewTemplate(() => new Label());
 grid.ItemTemplate(dataTemplate);
 grid.ItemTemplate(() => new Label());
+grid.ItemTemplate(null);
+grid.ItemTemplate(default);
+grid.EmptyViewTemplate(null);
+grid.EmptyViewTemplate(default);
 stackLayout.ItemTemplateSelector(templateSelector);
 grid.ItemsSource(list);
 grid.ItemsSource(null!);
@@ -227,6 +239,115 @@ Columns.Define(Auto, Star);
 Columns.Define((ColumnName.First, Auto));
 Columns.Define(Repeat(Star, 4));
 Columns.Define([.. Repeat(Auto, 3), Star]);
+
+// StructuredItemsViewExtensions, SelectableItemsViewExtensions, GroupableItemsViewExtensions, ReorderableItemsViewExtensions
+collectionView.ItemsLayout(new GridItemsLayout(2, ItemsLayoutOrientation.Vertical));
+collectionView.ItemsLayout(LinearItemsLayout.Horizontal);
+collectionView.VerticalList();
+collectionView.VerticalList(8);
+collectionView.HorizontalList(itemSpacing: 8);
+collectionView.VerticalGrid(2);
+collectionView.VerticalGrid(2, 8);
+collectionView.VerticalGrid(span: 2, verticalItemSpacing: 8, horizontalItemSpacing: 4);
+collectionView.HorizontalGrid(2);
+collectionView.HorizontalGrid(2, itemSpacing: 8);
+collectionView.HorizontalGrid(2, 8, 4);
+collectionView.ItemSizingStrategy(ItemSizingStrategy.MeasureFirstItem);
+collectionView.Header("Stories");
+collectionView.Header(new Label());
+collectionView.Header(null);
+collectionView.HeaderTemplate(dataTemplate);
+collectionView.HeaderTemplate(null);
+collectionView.HeaderTemplate(default);
+collectionView.HeaderTemplate(() => new Label());
+collectionView.Footer("End");
+collectionView.Footer(null);
+collectionView.FooterTemplate(dataTemplate);
+collectionView.FooterTemplate(null);
+collectionView.FooterTemplate(default);
+collectionView.FooterTemplate(() => new Label());
+collectionView.SelectionMode(SelectionMode.Single);
+myCollectionView.SelectionMode(SelectionMode.Multiple);
+collectionView.SelectedItem("item");
+collectionView.SelectedItem(null);
+collectionView.SelectedItems(new List<object> { "item" });
+collectionView.SelectedItems(null);
+collectionView.SelectionChangedCommand(command);
+collectionView.SelectionChangedCommand(null);
+collectionView.SelectionChangedCommand(command, "parameter");
+collectionView.SelectionChangedCommandParameter("parameter");
+collectionView.IsGrouped(true);
+collectionView.GroupHeaderTemplate(dataTemplate);
+collectionView.GroupHeaderTemplate(null);
+collectionView.GroupHeaderTemplate(default);
+collectionView.GroupHeaderTemplate(() => new Label());
+collectionView.GroupFooterTemplate(dataTemplate);
+collectionView.GroupFooterTemplate(null);
+collectionView.GroupFooterTemplate(default);
+collectionView.GroupFooterTemplate(() => new Label());
+collectionView.CanReorderItems(true);
+collectionView.CanMixGroups(true);
+
+// ItemsLayoutExtensions, LinearItemsLayoutExtensions, GridItemsLayoutExtensions
+new LinearItemsLayout(ItemsLayoutOrientation.Vertical).ItemSpacing(8);
+new LinearItemsLayout(ItemsLayoutOrientation.Vertical).SnapPointsType(SnapPointsType.Mandatory);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).SnapPointsAlignment(SnapPointsAlignment.Center);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).Span(2);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).VerticalItemSpacing(8);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).HorizontalItemSpacing(8);
+
+// CarouselViewExtensions
+carouselView.ItemsSource(list);
+carouselView.ItemTemplate(dataTemplate);
+carouselView.ItemsLayout(new LinearItemsLayout(ItemsLayoutOrientation.Vertical));
+carouselView.VerticalList();
+carouselView.HorizontalList(8);
+carouselView.IndicatorView(indicatorView);
+carouselView.Loop(false);
+carouselView.PeekAreaInsets(new Thickness(24, 0));
+carouselView.PeekAreaInsets(24);
+carouselView.IsBounceEnabled(false);
+carouselView.IsSwipeEnabled(false);
+carouselView.IsScrollAnimated(false);
+carouselView.CurrentItem("item");
+carouselView.CurrentItem(null);
+carouselView.Position(1);
+carouselView.CurrentItemChangedCommand(command);
+carouselView.CurrentItemChangedCommand(command, "parameter");
+carouselView.CurrentItemChangedCommandParameter("parameter");
+carouselView.PositionChangedCommand(command);
+carouselView.PositionChangedCommand(command, "parameter");
+carouselView.PositionChangedCommandParameter("parameter");
+
+// IndicatorViewExtensions
+indicatorView.IndicatorsShape(IndicatorShape.Square);
+indicatorView.IndicatorColor(Colors.Gray);
+indicatorView.IndicatorColor(null);
+indicatorView.SelectedIndicatorColor(Colors.Black);
+indicatorView.IndicatorSize(8);
+indicatorView.MaximumVisible(5);
+indicatorView.HideSingle(false);
+indicatorView.IndicatorTemplate(dataTemplate);
+indicatorView.IndicatorTemplate(null);
+indicatorView.IndicatorTemplate(default);
+indicatorView.IndicatorTemplate(() => new Label());
+indicatorView.Position(1);
+indicatorView.Count(3);
+indicatorView.ItemsSource(list);
+indicatorView.ItemsSource(null);
+indicatorView.LinkTo(carouselView);
+
+// TemplatedViewExtensions, TemplatedPageExtensions, ContentPresenterExtensions
+new ContentView().ControlTemplate(controlTemplate);
+new ContentView().ControlTemplate(null);
+new ContentView().ControlTemplate(default);
+new ContentView().ControlTemplate(() => new ContentPresenter());
+new ContentView().CascadeInputTransparent(false);
+page.ControlTemplate(controlTemplate);
+page.ControlTemplate(null);
+page.ControlTemplate(default);
+page.ControlTemplate(() => new ContentPresenter());
+new ContentPresenter().CascadeInputTransparent(false);
 
 // LayoutExtensions
 grid.Children(new Grid());
@@ -376,6 +497,31 @@ label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: conv
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, targetNullValue: "");
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, converterParameter: 1, targetNullValue: "");
 button.BindCommand(static (ViewModel vm) => vm.Command);
+collectionView.BindCommand(static (ViewModel vm) => vm.Command);
+
+// DataTemplateExtensions
+dataTemplate.Set(VisualElement.HeightRequestProperty, 40d);
+dataTemplate.Set(property: Label.TextProperty, value: null);
+new DataTemplate<Label>().Set(Label.TextProperty, "a");
+templateSelector.Set(Label.TextProperty, "a");
+dataTemplate.Bind(Label.TextProperty, new Binding("Name"));
+dataTemplate.Bind(targetProperty: Label.TextProperty, binding: null!);
+new DataTemplate<Label>().Bind(Label.TextProperty, new Binding("Name"));
+templateSelector.Bind(Label.TextProperty, new Binding("Name"));
+
+// TemplateSelector
+new TemplateSelector<ViewModel>().Case<ViewModel>(() => new Label());
+new TemplateSelector<ViewModel>().Case<ViewModel>(dataTemplate);
+new TemplateSelector<ViewModel>().Case<ViewModel>(null!);
+new TemplateSelector<ViewModel>().Case<ViewModel>(default!);
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", () => new Label());
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", dataTemplate);
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", null!);
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", default!);
+new TemplateSelector<ViewModel>().Default(CreateRow);
+new TemplateSelector<ViewModel>().Default(dataTemplate);
+new TemplateSelector<ViewModel>().Default(null!);
+new TemplateSelector<ViewModel>().Default(default!);
 button.BindCommand(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
 button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
 button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);

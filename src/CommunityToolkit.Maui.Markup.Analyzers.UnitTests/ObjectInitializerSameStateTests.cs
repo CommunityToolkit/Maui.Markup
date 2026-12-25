@@ -28,13 +28,27 @@ public class ObjectInitializerSameStateTests
 	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
+		"CommunityToolkit.Maui.Markup.CarouselViewExtensions.HorizontalList<TCarouselView>(TCarouselView, double)",
+		"CommunityToolkit.Maui.Markup.CarouselViewExtensions.VerticalList<TCarouselView>(TCarouselView, double)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid, TColumn>(TGrid, params System.ReadOnlySpan<(TColumn Name, Microsoft.Maui.GridLength Width)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.GroupableItemsViewExtensions.GroupFooterTemplate<TGroupableItemsView>(TGroupableItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.GroupableItemsViewExtensions.GroupHeaderTemplate<TGroupableItemsView>(TGroupableItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.IndicatorViewExtensions.IndicatorTemplate<TIndicatorView>(TIndicatorView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.EmptyViewTemplate<TItemsView>(TItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(TItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplateSelector<TItemsView, TItem>(TItemsView, System.Func<TItem, Microsoft.Maui.Controls.DataTemplate>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.FooterTemplate<TStructuredItemsView>(TStructuredItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.HeaderTemplate<TStructuredItemsView>(TStructuredItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.HorizontalList<TStructuredItemsView>(TStructuredItemsView, double)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.VerticalList<TStructuredItemsView>(TStructuredItemsView, double)",
+		"CommunityToolkit.Maui.Markup.TemplatedPageExtensions.ControlTemplate<TTemplatedPage>(TTemplatedPage, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.TemplatedViewExtensions.ControlTemplate<TTemplatedView>(TTemplatedView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
 	];
 
@@ -116,7 +130,7 @@ public class ObjectInitializerSameStateTests
 		var bindableObject = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") ?? throw new InvalidOperationException("MAUI isn't referenced");
 		var controls = GetTypes(bindableObject.ContainingAssembly.GlobalNamespace).Where(type => type is { DeclaredAccessibility: Accessibility.Public, IsAbstract: false, Arity: 0 }
 			&& GetSelfAndBaseTypes(type).Contains(bindableObject, SymbolEqualityComparer.Default)
-			&& type.InstanceConstructors.Any(static constructor => constructor is { Parameters.IsEmpty: true, DeclaredAccessibility: Accessibility.Public }));
+			&& (HasPublicConstructor(type) || HasPublicConstructor(type, nameof(ItemsLayoutOrientation))));
 
 		string[] layoutOptions = ["Start", "Center", "End", "Fill"];
 		string[] textAlignments = ["Start", "Center", "End", "Justify"];
@@ -147,7 +161,9 @@ public class ObjectInitializerSameStateTests
 			var settableProperties = properties.Where(static property => property.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }
 				&& !property.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute")).ToList();
 
-			void AddRow(string member, string assignment) => rows.Add(new($"{control.ToDisplayString()}.{member}", $"new {typeName} {{ {assignment} }}"));
+			var arguments = HasPublicConstructor(control) ? string.Empty : "(ItemsLayoutOrientation.Vertical)";
+
+			void AddRow(string member, string assignment) => rows.Add(new($"{control.ToDisplayString()}.{member}", $"new {typeName}{arguments} {{ {assignment} }}"));
 
 			foreach (var property in settableProperties)
 			{
@@ -179,6 +195,9 @@ public class ObjectInitializerSameStateTests
 
 		return rows;
 	}
+
+	static bool HasPublicConstructor(INamedTypeSymbol type, params string[] parameterTypeNames)
+		=> type.InstanceConstructors.Any(constructor => constructor.DeclaredAccessibility is Accessibility.Public && constructor.Parameters.Select(static parameter => parameter.Type.Name).SequenceEqual(parameterTypeNames, StringComparer.Ordinal));
 
 	static bool IsList(IPropertySymbol property, string name, string elementTypeName)
 		=> string.Equals(property.Name, name, StringComparison.Ordinal)
@@ -354,6 +373,7 @@ public class ObjectInitializerSameStateTests
 			_ when type == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 			_ when type == typeof(View) => new Label(),
 			_ when type == typeof(Page) => new ContentPage(),
+			_ when type == typeof(IItemsLayout) || type == typeof(LinearItemsLayout) => new LinearItemsLayout(ItemsLayoutOrientation.Horizontal),
 			_ when type == typeof(System.Windows.Input.ICommand) => new Command(static () => { }),
 			_ when type == typeof(IEnumerable) || type == typeof(IList) => new List<string> { "a", "b", "c", "d" },
 			{ IsEnum: true } => Enum.GetValues(type).GetValue(Enum.GetValues(type).Length - 1),

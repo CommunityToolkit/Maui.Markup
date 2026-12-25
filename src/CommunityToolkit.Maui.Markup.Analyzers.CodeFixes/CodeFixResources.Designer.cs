@@ -70,11 +70,38 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Put the view in a ContentPage.
+        /// </summary>
+        internal static string AddPageTitle {
+            get {
+                return ResourceManager.GetString("AddPageTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Change the binding's type to '{0}'.
         /// </summary>
         internal static string ChangeBindingContextTypeTitle {
             get {
                 return ResourceManager.GetString("ChangeBindingContextTypeTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Leave out the {0}.
+        /// </summary>
+        internal static string LeaveOutParentTitle {
+            get {
+                return ResourceManager.GetString("LeaveOutParentTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass what the function creates.
+        /// </summary>
+        internal static string PassCreatedContentTitle {
+            get {
+                return ResourceManager.GetString("PassCreatedContentTitle", resourceCulture);
             }
         }
         
@@ -96,9 +123,48 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Use the template itself.
+        /// </summary>
+        internal static string UseInnerTemplateTitle {
+            get {
+                return ResourceManager.GetString("UseInnerTemplateTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use ItemTemplateSelector.
+        /// </summary>
+        internal static string UseItemTemplateSelectorTitle {
+            get {
+                return ResourceManager.GetString("UseItemTemplateSelectorTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Markup methods.
+        /// </summary>
         internal static string UseMarkupMethodsTitle {
             get {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use {0}.
+        /// </summary>
+        internal static string UseTemplatePropertyTitle {
+            get {
+                return ResourceManager.GetString("UseTemplatePropertyTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use TemplateSelector&lt;{0}&gt;.
+        /// </summary>
+        internal static string UseTemplateSelectorTitle {
+            get {
+                return ResourceManager.GetString("UseTemplateSelectorTitle", resourceCulture);
             }
         }
     }

@@ -284,5 +284,104 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to a group of the {0}'s ItemsSource.
+        /// </summary>
+        internal static string BindingContextOriginGroup {
+            get {
+                return ResourceManager.GetString("BindingContextOriginGroup", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the {0}.
+        /// </summary>
+        internal static string BindingContextOriginItemsViewProperty {
+            get {
+                return ResourceManager.GetString("BindingContextOriginItemsViewProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to an item that {0} matches.
+        /// </summary>
+        internal static string BindingContextOriginSelectedItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginSelectedItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A list uses a row's view again only for an item whose template is the same DataTemplate object. With a new DataTemplate each time, it creates the view of every row again, and on Android the old templates stay in memory. To fix it, create each template once, in a field or with TemplateSelector. A template that shows a value of the item binds to it, instead of using the lambda's parameter.
+        /// </summary>
+        internal static string NewTemplatePerItemDescription {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This lambda creates a new DataTemplate each time the list asks for one, so the list can't reuse its rows. Keep the templates in fields, or use TemplateSelector&lt;{0}&gt;.
+        /// </summary>
+        internal static string NewTemplatePerItemMessageFormat {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selector lambda creates a new template each time.
+        /// </summary>
+        internal static string NewTemplatePerItemTitle {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. ListView.ItemTemplate needs a Cell. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take what they show, so .NET MAUI shows the type name of a function or a template, or nothing. HeaderTemplate, FooterTemplate and EmptyViewTemplate take a template. This rule reports only what is certain, so it says nothing about what a template from a field or a method creates.
+        /// </summary>
+        internal static string TemplateContentDescription {
+            get {
+                return ResourceManager.GetString("TemplateContentDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' takes what it shows, so with a function or a template .NET MAUI shows its type name or nothing. Pass what to show, or use '{0}Template'.
+        /// </summary>
+        internal static string TemplateContentFunctionOrTemplateMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentFunctionOrTemplateMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' needs a template that creates a '{1}'. This one creates '{2}', so .NET MAUI throws an exception or doesn't show it.
+        /// </summary>
+        internal static string TemplateContentMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A layout's 'ItemTemplate' throws NotSupportedException for a DataTemplateSelector. Use 'ItemTemplateSelector' instead.
+        /// </summary>
+        internal static string TemplateContentSelectorMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentSelectorMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template creates a type that its control can't show.
+        /// </summary>
+        internal static string TemplateContentTitle {
+            get {
+                return ResourceManager.GetString("TemplateContentTitle", resourceCulture);
+            }
+        }
     }
 }

@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(126));
+			Assert.That(methods, Has.Count.EqualTo(175));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
-			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(54));
+			// 58 rows, 41 properties of the opted-in types that have no row, and 4 methods that set a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(103));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -73,7 +73,18 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(2));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StructuredItemsViewExtensions)), Is.EqualTo(5));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(SelectableItemsViewExtensions)), Is.EqualTo(6));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(GroupableItemsViewExtensions)), Is.EqualTo(3));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ReorderableItemsViewExtensions)), Is.EqualTo(2));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(CarouselViewExtensions)), Is.EqualTo(13));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(IndicatorViewExtensions)), Is.EqualTo(10));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsLayoutExtensions)), Is.EqualTo(2));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(LinearItemsLayoutExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(GridItemsLayoutExtensions)), Is.EqualTo(3));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(TemplatedViewExtensions)), Is.EqualTo(2));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(TemplatedPageExtensions)), Is.EqualTo(1));
 		}
 	}
 
@@ -245,7 +256,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		.. typeof(VisualElementExtensions).Assembly.GetExportedTypes()
 			.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 			.Where(static method => method.GetCustomAttribute<GeneratedCodeAttribute>()?.Tool is "CommunityToolkit.Maui.Markup.SourceGenerators"
-				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate)))) // EventMethodTests covers these
+				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate)))) // EventMethodTests and TemplateMethodTests cover these
 	];
 
 	// A subclass of the constraint, to show that each method keeps the caller's type
@@ -255,7 +266,11 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 		return constraint.Name switch
 		{
-			nameof(ItemsView) => new DerivedCollectionView(),
+			nameof(ItemsView) or nameof(StructuredItemsView) or nameof(SelectableItemsView) or nameof(GroupableItemsView) or nameof(ReorderableItemsView) => new DerivedCollectionView(),
+			nameof(CarouselView) => new DerivedCarouselView(),
+			nameof(IndicatorView) => new DerivedIndicatorView(),
+			nameof(ItemsLayout) or nameof(LinearItemsLayout) => new DerivedLinearItemsLayout(),
+			nameof(GridItemsLayout) => new DerivedGridItemsLayout(),
 			nameof(Editor) => new DerivedEditor(),
 			nameof(Entry) => new DerivedEntry(),
 			"EntryCell" => new DerivedEntryCell(),
@@ -266,8 +281,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(FlexLayout) => new DerivedFlexLayout(),
 			nameof(Grid) => new DerivedGrid(),
 			nameof(ScrollView) => new DerivedScrollView(),
-			nameof(ContentView) => new DerivedContentView(),
-			nameof(ContentPage) => new DerivedContentPage(),
+			nameof(ContentView) or nameof(TemplatedView) => new DerivedContentView(),
+			nameof(ContentPage) or nameof(TemplatedPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
@@ -296,6 +311,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
+		_ when type == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
+		_ when type == typeof(IList<object>) => new List<object> { 1 },
 		_ when type == typeof(View) => new Label(),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
@@ -306,6 +323,14 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedLabel : Label;
 
 	sealed class DerivedCollectionView : CollectionView;
+
+	sealed class DerivedCarouselView : CarouselView;
+
+	sealed class DerivedIndicatorView : IndicatorView;
+
+	sealed class DerivedLinearItemsLayout() : LinearItemsLayout(ItemsLayoutOrientation.Vertical);
+
+	sealed class DerivedGridItemsLayout() : GridItemsLayout(ItemsLayoutOrientation.Vertical);
 
 	sealed class DerivedEditor : Editor;
 

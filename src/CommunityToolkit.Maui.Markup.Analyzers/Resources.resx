@@ -27,11 +27,20 @@
   <data name="BindingContextOriginConstructor" xml:space="preserve">
     <value>set in the {0} constructor</value>
   </data>
+  <data name="BindingContextOriginGroup" xml:space="preserve">
+    <value>a group of the {0}'s ItemsSource</value>
+  </data>
   <data name="BindingContextOriginInherited" xml:space="preserve">
     <value>inherited from the {0}</value>
   </data>
   <data name="BindingContextOriginItem" xml:space="preserve">
     <value>an item of the {0}'s ItemsSource</value>
+  </data>
+  <data name="BindingContextOriginItemsViewProperty" xml:space="preserve">
+    <value>the {0}</value>
+  </data>
+  <data name="BindingContextOriginSelectedItem" xml:space="preserve">
+    <value>an item that {0} matches</value>
   </data>
   <data name="BindingContextOriginTemplateSubclassItem" xml:space="preserve">
     <value>an item of the ItemsSource of the {0} that uses {1} in {2}</value>
@@ -47,6 +56,21 @@
   </data>
   <data name="BindingContextTypeMessageFormat" xml:space="preserve">
     <value>The {0} takes '{1}', but the BindingContext here is '{2}' ({3}), which can never be '{1}', so the binding throws InvalidOperationException; take '{2}' instead, or pass the '{1}' to bind to as {4}</value>
+  </data>
+  <data name="TemplateContentDescription" xml:space="preserve">
+    <value>Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. ListView.ItemTemplate needs a Cell. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take what they show, so .NET MAUI shows the type name of a function or a template, or nothing. HeaderTemplate, FooterTemplate and EmptyViewTemplate take a template. This rule reports only what is certain, so it says nothing about what a template from a field or a method creates.</value>
+  </data>
+  <data name="TemplateContentFunctionOrTemplateMessageFormat" xml:space="preserve">
+    <value>'{0}' takes what it shows, so with a function or a template .NET MAUI shows its type name or nothing. Pass what to show, or use '{0}Template'.</value>
+  </data>
+  <data name="TemplateContentMessageFormat" xml:space="preserve">
+    <value>'{0}' needs a template that creates a '{1}'. This one creates '{2}', so .NET MAUI throws an exception or doesn't show it.</value>
+  </data>
+  <data name="TemplateContentSelectorMessageFormat" xml:space="preserve">
+    <value>A layout's 'ItemTemplate' throws NotSupportedException for a DataTemplateSelector. Use 'ItemTemplateSelector' instead.</value>
+  </data>
+  <data name="TemplateContentTitle" xml:space="preserve">
+    <value>Template creates a type that its control can't show</value>
   </data>
   <data name="TemplateSubclassDescription" xml:space="preserve">
     <value>A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match.</value>
@@ -86,5 +110,14 @@
   </data>
   <data name="ObjectInitializerDescription" xml:space="preserve">
     <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
+  </data>
+  <data name="NewTemplatePerItemDescription" xml:space="preserve">
+    <value>A list uses a row's view again only for an item whose template is the same DataTemplate object. With a new DataTemplate each time, it creates the view of every row again, and on Android the old templates stay in memory. To fix it, create each template once, in a field or with TemplateSelector. A template that shows a value of the item binds to it, instead of using the lambda's parameter.</value>
+  </data>
+  <data name="NewTemplatePerItemMessageFormat" xml:space="preserve">
+    <value>This lambda creates a new DataTemplate each time the list asks for one, so the list can't reuse its rows. Keep the templates in fields, or use TemplateSelector&lt;{0}&gt;.</value>
+  </data>
+  <data name="NewTemplatePerItemTitle" xml:space="preserve">
+    <value>Selector lambda creates a new template each time</value>
   </data>
 </root>

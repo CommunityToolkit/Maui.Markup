@@ -79,6 +79,7 @@ class CallBindingTests
 
 	// All events have the same overloads, so CallShapes.txt has one event of each kind and EventMethodTests runs every method
 	static bool IsGeneratedEventMethod(IMethodSymbol method) => method is { Parameters: [_, { Type.TypeKind: TypeKind.Delegate }] }
+		&& method.Name.StartsWith("On", StringComparison.Ordinal)
 		&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute");
 
 	static string GetReceiverTypeName(IMethodSymbol method) => method.Parameters[0].Type switch

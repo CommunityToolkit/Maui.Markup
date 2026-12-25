@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
@@ -139,6 +140,84 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	{
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(newsPage), CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin));
+	}
+
+	// Set and Bind keep the items, so this page is right and the one that lists comments is wrong
+	[TestCase("new StoryDataTemplate()")]
+	[TestCase("new StoryDataTemplate().Set(VisualElement.HeightRequestProperty, 40d)")]
+	[TestCase("new StoryDataTemplate().Set(VisualElement.HeightRequestProperty, 40d).Bind(SemanticProperties.DescriptionProperty, BindingBase.Create(static (StoryModel story) => story.Title))")]
+	public async Task Bind_TemplateSubclassPlacedRightWithSetAndBindAndWrongElsewhere_ReportsTheWrongPlacement(string rightTemplate)
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} story) => story.Title));";
+
+		var pages = $$"""
+			class StoriesPage : ContentPage
+			{
+				public StoriesPage(List<StoryModel> stories)
+				{
+					Content = new CollectionView().ItemsSource(stories).ItemTemplate({{rightTemplate}});
+				}
+			}
+
+			class CommentsPage : ContentPage
+			{
+				public CommentsPage(List<CommentModel> comments)
+				{
+					Content = new CollectionView().ItemsSource({|#1:comments|}).ItemTemplate({|#0:new StoryDataTemplate()|});
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages),
+			CreateExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel"));
+	}
+
+	// The selector gives each of these templates only stories, so this page is right and the one that lists comments is wrong
+	[TestCase("ItemTemplateSelector((StoryModel story) => new StoryDataTemplate())")]
+	[TestCase("ItemTemplateSelector((StoryModel story) => { return story.Title is \"A\" ? new StoryDataTemplate().Set(VisualElement.HeightRequestProperty, 40d) : otherTemplate; })")]
+	[TestCase("ItemTemplate(new FuncDataTemplateSelector<StoryModel>(story => new StoryDataTemplate()))")]
+	[TestCase("ItemTemplate(new TemplateSelector<object>().Case<StoryModel>(new StoryDataTemplate()))")]
+	[TestCase("ItemTemplate(new TemplateSelector<StoryModel>().When(static story => story.Title is \"A\", new StoryDataTemplate().Set(VisualElement.HeightRequestProperty, 40d)))")]
+	[TestCase("ItemTemplate(new TemplateSelector<StoryModel>().Default(new StoryDataTemplate()))")]
+	public async Task Bind_TemplateSubclassPlacedRightInASelectorAndWrongElsewhere_ReportsTheWrongPlacement(string rightPlacement)
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#2:StoryModel|} story) => story.Title));";
+
+		var pages = $$"""
+			class StoriesPage : ContentPage
+			{
+				public StoriesPage(DataTemplate otherTemplate)
+				{
+					Content = new CollectionView().{{rightPlacement}};
+				}
+			}
+
+			class CommentsPage : ContentPage
+			{
+				public CommentsPage(List<CommentModel> comments)
+				{
+					Content = new CollectionView().ItemsSource({|#1:comments|}).ItemTemplate({|#0:new StoryDataTemplate()|});
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(pages),
+			CreateExpectedTemplateUseDiagnostic("StoryDataTemplate", "StoryModel", "CommentModel"));
+	}
+
+	[TestCase(".Set(VisualElement.HeightRequestProperty, 40d)")]
+	[TestCase(".Bind(SemanticProperties.DescriptionProperty, BindingBase.Create(static (CommentModel comment) => comment.Title))")]
+	public async Task Bind_TemplateSubclassPlacedWrongWithSetOrBind_ReportsBindingThatCannotTakeTheItems(string template)
+	{
+		// Arrange
+		var page = newsPage.Replace("{|#2:new StoryDataTemplate()|}", "{|#2:new StoryDataTemplate()|}" + template, StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(commentTemplate), CreateOtherSource(page), CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin));
 	}
 
 	[TestCase("CollectionView", "new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }")]
@@ -384,6 +463,41 @@ public class TypedBindingContextTypeTemplateSubclassTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page));
+	}
+
+	[TestCase(".ItemTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))", TestName = "Bind_GeneratedItemsSourceOfAWrappingLayoutAndALambda_ReportsNothing")]
+	[TestCase(".ItemTemplate(new CommentTemplate())", TestName = "Bind_GeneratedItemsSourceOfAWrappingLayoutAndATemplateSubclass_ReportsNothing")]
+	public async Task Bind_GeneratedItemsSourceOfAWrappingLayout_ReportsNothing(string itemTemplateCall)
+	{
+		// Arrange
+		var page =
+			$$"""
+			class NewsPage : ContentPage
+			{
+				public NewsPage(List<StoryModel> stories)
+				{
+					Content = new CommentCards().ItemsSource(stories){{itemTemplateCall}};
+				}
+			}
+
+			class CommentCards : FlexLayout
+			{
+				public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(List<StoryModel>), typeof(CommentCards),
+					propertyChanged: static (cards, _, stories) => BindableLayout.SetItemsSource(cards, ((List<StoryModel>?)stories)?.Select(static story => new CommentModel { Text = story.Title }).ToList()));
+
+				public List<StoryModel>? ItemsSource
+				{
+					get => (List<StoryModel>?)GetValue(ItemsSourceProperty);
+					set => SetValue(ItemsSourceProperty, value);
+				}
+			}
+
+			class CommentTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text));
+			""";
+		var source = CreateSource(page).Replace("namespace Sample;", "[assembly: GenerateMarkupExtensions(typeof(Sample.CommentCards))]\n\nnamespace Sample;", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator));
 	}
 
 	[Test]

@@ -39,7 +39,9 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 #pragma warning restore CS0618
 
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.EmptyView), ParameterName = "view")]
-[assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.EmptyViewTemplate), ParameterName = "view")]
+[assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.EmptyViewTemplate), ParameterName = "view",
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.ItemsView.EmptyView\"/>, which is also the binding context of what the template creates.")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.HorizontalScrollBarVisibility), ParameterName = "visibility")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.ItemsSource))]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.ItemsUpdatingScrollMode), ParameterName = "mode")]
@@ -91,9 +93,63 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.VerticalScrollBarVisibility),
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
+[assembly: MarkupSetter(typeof(StructuredItemsView), nameof(StructuredItemsView.HeaderTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.StructuredItemsView.Header\"/>, which is also the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(StructuredItemsView), nameof(StructuredItemsView.FooterTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.StructuredItemsView.Footer\"/>, which is also the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(GroupableItemsView), nameof(GroupableItemsView.GroupHeaderTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows the header of each group. The group is the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(GroupableItemsView), nameof(GroupableItemsView.GroupFooterTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows the footer of each group. The group is the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(SelectableItemsView), nameof(SelectableItemsView.SelectionMode),
+	// MAUI's summary doesn't say why a tap does nothing
+	Description = "Gets or sets whether the user can select no items, one item or several. With <see cref=\"global::Microsoft.Maui.Controls.SelectionMode.None\"/>, the default, a tap selects nothing, so <see cref=\"global::Microsoft.Maui.Controls.SelectableItemsView.SelectionChanged\"/> isn't raised.")]
+[assembly: MarkupSetter(typeof(SelectableItemsView), nameof(SelectableItemsView.SelectionChangedCommand),
+	// MAUI's summary doesn't say what the command receives
+	Description = "Gets or sets the command to execute when the selection changes. It receives <see cref=\"global::Microsoft.Maui.Controls.SelectableItemsView.SelectionChangedCommandParameter\"/>, not the selected item, and it also runs when the selection is cleared.")]
+[assembly: MarkupSetter(typeof(SelectableItemsView), nameof(SelectableItemsView.SelectedItems),
+	// MAUI's summary doesn't say what happens to the list
+	Description = "Gets or sets the list of currently selected items when <see cref=\"global::Microsoft.Maui.Controls.SelectableItemsView.SelectionMode\"/> is <see cref=\"global::Microsoft.Maui.Controls.SelectionMode.Multiple\"/>. The view adds the items that the user selects to this list, so an array throws an exception. It follows the changes that you make to an <see cref=\"global::System.Collections.ObjectModel.ObservableCollection{T}\"/> of <see langword=\"object\"/>.")]
+[assembly: MarkupSetter(typeof(IndicatorView), nameof(IndicatorView.Count),
+	// MAUI's summary doesn't say that another property replaces the value
+	Description = "Gets or sets the total number of indicators to display. Setting <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.ItemsSource\"/> replaces it with the number of items.")]
+[assembly: MarkupSetter(typeof(IndicatorView), nameof(IndicatorView.IndicatorTemplate),
+	// MAUI's summary doesn't say that the template can't choose its own background color
+	Description = "Gets or sets the template that shows each indicator. .NET MAUI sets the background color of what the template creates to <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.SelectedIndicatorColor\"/> or <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.IndicatorColor\"/>. The template needs <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.ItemsSource\"/>, which a linked carousel sets; with only <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.Count\"/>, no indicator is shown.")]
+[assembly: MarkupSetter(typeof(TemplatedView), nameof(TemplatedView.CascadeInputTransparent),
+	// For both reasons of the ScrollView.CascadeInputTransparent row
+	Description = "Gets or sets whether the content is also input transparent when this view is. In .NET MAUI 11, an input-transparent <see cref=\"global::Microsoft.Maui.Controls.TemplatedView\"/>, such as a <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/>, also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(TemplatedView), nameof(TemplatedView.ControlTemplate),
+	// MAUI's summary doesn't say which templates get a binding context
+	Description = "Gets or sets the template that draws the view. Only a <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/> gives its binding context to what the template creates. For other views, bind it with <c>BindingBase.Create(static (MyView view) =&gt; view.Title, source: RelativeBindingSource.TemplatedParent)</c>. In a subclass, call <c>this.ControlTemplate(...)</c>.")]
+[assembly: MarkupSetter(typeof(TemplatedPage), nameof(TemplatedPage.ControlTemplate),
+	// MAUI's summary doesn't say that the template gets no binding context
+	Description = "Gets or sets the template that draws the page. What the template creates gets no binding context. Bind it with <c>BindingBase.Create(static (MyPage page) =&gt; page.Title, source: RelativeBindingSource.TemplatedParent)</c>. In a subclass, call <c>this.ControlTemplate(...)</c>.")]
+[assembly: MarkupSetter(typeof(ContentPresenter), nameof(ContentPresenter.CascadeInputTransparent),
+	// For both reasons of the ScrollView.CascadeInputTransparent row
+	Description = "Gets or sets whether the content is also input transparent when the content presenter is. In .NET MAUI 11, an input-transparent content presenter also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(LinearItemsLayout), nameof(LinearItemsLayout.ItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two items. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.VerticalItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two rows. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.HorizontalItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two columns. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.Span),
+	// MAUI's summary doesn't say what a value below 1 does
+	Description = "Gets or sets the number of columns of a vertical grid, or of rows of a horizontal one. .NET MAUI ignores a value below 1.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
+
+// .NET MAUI creates the layout itself when IndicatorTemplate is set
+[assembly: MarkupSkip(typeof(IndicatorView), nameof(IndicatorView.IndicatorLayout))]
 
 // Obsolete in .NET MAUI. Strings, because nameof() of an obsolete property fails the build
 [assembly: MarkupSkip(typeof(Layout), "IgnoreSafeArea")]
@@ -105,3 +161,14 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(StructuredItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(SelectableItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(GroupableItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(ReorderableItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(CarouselView))]
+[assembly: GenerateMarkupExtensions(typeof(IndicatorView))]
+[assembly: GenerateMarkupExtensions(typeof(ItemsLayout))]
+[assembly: GenerateMarkupExtensions(typeof(LinearItemsLayout))]
+[assembly: GenerateMarkupExtensions(typeof(GridItemsLayout))]
+[assembly: GenerateMarkupExtensions(typeof(TemplatedView))]
+[assembly: GenerateMarkupExtensions(typeof(TemplatedPage))]

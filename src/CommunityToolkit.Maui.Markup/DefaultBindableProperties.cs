@@ -275,6 +275,7 @@ public static class DefaultBindableProperties
 			{ typeof(RefreshView), static () => (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
 			{ typeof(SearchBar), static () => (SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty) },
 			{ typeof(SearchHandler), static () => (SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty) },
+			{ typeof(SelectableItemsView), static () => (SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty) },
 			{ typeof(SwipeGestureRecognizer), static () => (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
 			{ typeof(SwipeItemView), static () => (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
 			{ typeof(TapGestureRecognizer), static () => (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }
