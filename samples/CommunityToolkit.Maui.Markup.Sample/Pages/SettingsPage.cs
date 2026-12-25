@@ -12,7 +12,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.ClearLayoutFlags()
 					.LayoutFlags(AbsoluteLayoutFlags.SizeProportional | AbsoluteLayoutFlags.PositionProportional)
 					.LayoutBounds(0.5, 0.5, 0.5, 0.5)
-					.AutomationIsInAccessibleTree(false),
+					.HideFromScreenReader(),
 
 				new Label()
 					.Text("Top Stories To Fetch")
