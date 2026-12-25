@@ -70,6 +70,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Call '{0}' only when there is a value.
+        /// </summary>
+        internal static string CallOnlyWithValueTitle {
+            get {
+                return ResourceManager.GetString("CallOnlyWithValueTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Change the binding's type to '{0}'.
         /// </summary>
         internal static string ChangeBindingContextTypeTitle {
@@ -84,6 +93,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string PassSourceTitle {
             get {
                 return ResourceManager.GetString("PassSourceTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the '{0}' call.
+        /// </summary>
+        internal static string RemoveCallTitle {
+            get {
+                return ResourceManager.GetString("RemoveCallTitle", resourceCulture);
             }
         }
         

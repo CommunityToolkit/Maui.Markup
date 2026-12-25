@@ -230,6 +230,22 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// The fix would write a call that MCTM018 reports
+	[TestCase("new TabbedPage { ItemTemplate = null }")]
+	[TestCase("new TabbedPage { ItemTemplate = null! }")]
+	[TestCase("new TabbedPage { ItemTemplate = default }")]
+	[TestCase("new TabbedPage { ItemTemplate = (flag ? template : null)! }")]
+	[TestCase("new FlyoutPage { Flyout = null! }")]
+	[TestCase("new Label { FormattedText = new() { Spans = { null! } } }")]
+	public async Task Analyze_NullThatTheMethodDoesNotAllow_ReportsNothing(string creation)
+	{
+		// Arrange
+		var code = $"class V {{ object A(bool flag, DataTemplate template) => {creation}; }}";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code, static source => source.Replace("#nullable enable", "#nullable disable", StringComparison.Ordinal));
+	}
+
 	[Test]
 	public async Task Analyze_StyleOfBaseType_ReportsNothing()
 	{

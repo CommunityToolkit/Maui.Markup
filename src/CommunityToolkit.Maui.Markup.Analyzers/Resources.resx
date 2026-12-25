@@ -75,6 +75,15 @@
   <data name="HiddenPropertyTitle" xml:space="preserve">
     <value>Markup method sets a property that the control hides</value>
   </data>
+  <data name="NullArgumentDescription" xml:space="preserve">
+    <value>Markup declares a parameter as nullable when null does something useful: Text(null), for example, clears the text. For every other parameter, null throws an exception, crashes the app later or does nothing. The C# compiler only warns about it, and only in a project that uses nullable reference types. This rule reports only a null that is written in the call, also as one result of a condition. To fix it, remove the call. When the app decides at run time whether there is a value, use Invoke: .Invoke(page =&gt; { if (isWide) { page.ItemTemplate(template); } }).</value>
+  </data>
+  <data name="NullArgumentMessageFormat" xml:space="preserve">
+    <value>'{0}' doesn't allow null for '{1}'. Pass a value, or remove the call.</value>
+  </data>
+  <data name="NullArgumentTitle" xml:space="preserve">
+    <value>Null for a Markup method that doesn't allow it</value>
+  </data>
   <data name="ObjectInitializerTitle" xml:space="preserve">
     <value>Use Markup methods instead of an object initializer</value>
   </data>

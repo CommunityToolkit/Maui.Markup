@@ -15,6 +15,9 @@
   <data name="AddHandlerInInvokeTitle" xml:space="preserve">
     <value>Add the async handler with Invoke and +=</value>
   </data>
+  <data name="CallOnlyWithValueTitle" xml:space="preserve">
+    <value>Call '{0}' only when there is a value</value>
+  </data>
   <data name="ChangeBindingContextTypeTitle" xml:space="preserve">
     <value>Change the binding's type to '{0}'</value>
   </data>
@@ -23,6 +26,9 @@
   </data>
   <data name="RemoveAsyncTitle" xml:space="preserve">
     <value>Remove 'async'</value>
+  </data>
+  <data name="RemoveCallTitle" xml:space="preserve">
+    <value>Remove the '{0}' call</value>
   </data>
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>

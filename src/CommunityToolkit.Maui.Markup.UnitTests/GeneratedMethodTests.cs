@@ -41,6 +41,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
 
+	// MCTM018 makes null an error for these. .NET MAUI's own annotations are sometimes wrong, and Markup's build copies them, so each needs a reason.
+	static readonly Dictionary<string, string> settersThatDoNotAllowNull = new(StringComparer.Ordinal)
+	{
+		["MultiPageExtensions.CurrentPage"] = "CurrentPage is null then, but its tab stays on the screen",
+		["MultiPageExtensions.ItemTemplate"] = ".NET MAUI creates plain pages then, and the app crashes when it shows one"
+	};
+
 	static IEnumerable<TestCaseData> GeneratedMethods => GetGeneratedMethods().Select(CreateTestCase);
 
 	static IEnumerable<TestCaseData> GeneratedSetters => GetGeneratedSetters().Select(CreateTestCase);
@@ -67,6 +74,21 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(textAlignmentMethods, Is.Not.Empty);
 			Assert.That(attachedSetters, Is.Not.Empty);
 		}
+	}
+
+	[Test]
+	public void GeneratedSetters_ThatDoNotAllowNull_HaveAReason()
+	{
+		// Arrange
+		var nullability = new NullabilityInfoContext();
+
+		// Act
+		var setters = GetGeneratedSetters()
+			.Where(setter => setter.GetParameters().Skip(1).Any(parameter => !parameter.ParameterType.IsValueType && nullability.Create(parameter).WriteState is NullabilityState.NotNull))
+			.Select(static setter => $"{setter.DeclaringType?.Name}.{setter.Name}");
+
+		// Assert
+		Assert.That(setters, Is.EquivalentTo(settersThatDoNotAllowNull.Keys));
 	}
 
 	[Test]

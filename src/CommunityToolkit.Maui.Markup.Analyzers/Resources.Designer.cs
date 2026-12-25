@@ -250,6 +250,33 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Markup declares a parameter as nullable when null does something useful: Text(null), for example, clears the text. For every other parameter, null throws an exception, crashes the app later or does nothing. The C# compiler only warns about it, and only in a project that uses nullable reference types. This rule reports only a null that is written in the call, also as one result of a condition. To fix it, remove the call. When the app decides at run time whether there is a value, use Invoke: .Invoke(page =&gt; { if (isWide) { page.ItemTemplate(template); } }).
+        /// </summary>
+        internal static string NullArgumentDescription {
+            get {
+                return ResourceManager.GetString("NullArgumentDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' doesn't allow null for '{1}'. Pass a value, or remove the call.
+        /// </summary>
+        internal static string NullArgumentMessageFormat {
+            get {
+                return ResourceManager.GetString("NullArgumentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Null for a Markup method that doesn't allow it.
+        /// </summary>
+        internal static string NullArgumentTitle {
+            get {
+                return ResourceManager.GetString("NullArgumentTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
         /// </summary>
         internal static string ObjectInitializerTitle {

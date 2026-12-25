@@ -1,4 +1,3 @@
-using System.Reflection;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
@@ -165,20 +164,6 @@ class MultiPageExtensionsTests : BaseTestFixture
 
 		// Assert
 		Assert.That(tabbedPage.CurrentPage.BindingContext, Is.EqualTo(items[2]));
-	}
-
-	[Test]
-	public void ItemTemplate_TemplateParameter_DoesNotAllowNull()
-	{
-		// Arrange
-		var templateParameter = typeof(MultiPageExtensions).GetMethod(nameof(MultiPageExtensions.ItemTemplate))?.GetParameters()[1]
-			?? throw new InvalidOperationException("ItemTemplate not found");
-
-		// Act
-		var nullability = new NullabilityInfoContext().Create(templateParameter);
-
-		// Assert
-		Assert.That(nullability.WriteState, Is.EqualTo(NullabilityState.NotNull));
 	}
 
 	sealed class MainTabs : TabbedPage;

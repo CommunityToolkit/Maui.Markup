@@ -263,7 +263,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	{
 		var valueInfo = semanticModel.GetTypeInfo(value, cancellationToken);
 		return valueInfo.Type is not (IDynamicTypeSymbol or IErrorTypeSymbol)
-			&& (parameterType.NullableAnnotation is not NullableAnnotation.NotAnnotated || valueInfo.Nullability.FlowState is not NullableFlowState.MaybeNull);
+			&& (parameterType.NullableAnnotation is not NullableAnnotation.NotAnnotated
+				|| (valueInfo.Nullability.FlowState is not NullableFlowState.MaybeNull && !NullArgumentFinder.HasNull(value, semanticModel, cancellationToken)));
 	}
 
 	bool TryGetChildrenAddedTo(INamedTypeSymbol createdType, InitializerExpressionSyntax elements, [NotNullWhen(true)] out IPropertySymbol? children)

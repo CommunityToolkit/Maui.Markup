@@ -183,7 +183,7 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 	static ImmutableHashSet<string> GetNames(SyntaxNode code)
 		=> code.DescendantTokens().Where(static token => token.IsKind(SyntaxKind.IdentifierToken)).Select(static token => token.ValueText).ToImmutableHashSet(StringComparer.Ordinal);
 
-	static string GetUnusedName(string name, SyntaxNode code)
+	internal static string GetUnusedName(string name, SyntaxNode code)
 	{
 		var usedNames = GetNames(code);
 		var unusedName = name;

@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
-// What null does where a parameter is nullable
+// Why MCTM018 reports null for some parameters and not for others
 class NullArgumentRuntimeTests : BaseMarkupTestFixture
 {
 	[Test]
@@ -161,6 +161,31 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 			Assert.That(name, Is.EqualTo("Ada Lovelace"));
 			Assert.That(parts, Is.EqualTo(new[] { "Ada", "Lovelace" }));
 		}
+	}
+
+	// On a device the app crashes with these pages: https://github.com/dotnet/maui/issues/42438
+	[Test]
+	public void ItemTemplate_NullOnATabbedPage_CreatesPlainPages()
+	{
+		// Act
+		var tabbedPage = new TabbedPage().ItemTemplate(null!).ItemsSource(new[] { "Inbox" });
+
+		// Assert
+		Assert.That(tabbedPage.Children.Single(), Is.TypeOf<Page>());
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void Invoke_CallOnlyWithAValue_SetsItOnlyThen(bool isWide)
+	{
+		// Arrange
+		var template = new DataTemplate(static () => new ContentPage());
+
+		// Act
+		var tabbedPage = new TabbedPage().Invoke(multiPage => { if (isWide) { multiPage.ItemTemplate(template); } });
+
+		// Assert
+		Assert.That(tabbedPage.ItemTemplate, isWide ? Is.SameAs(template) : Is.Null);
 	}
 
 	sealed class RowTemplateSelector : DataTemplateSelector
