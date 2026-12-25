@@ -56,6 +56,40 @@ public class TypedBindingContextTypeAnalyzerTests
 	}
 
 	[Test]
+	public async Task Bind_DefaultPropertyWithUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
+	public async Task Bind_DefaultPropertyWithConvertAndUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(static ({|#0:CompanyViewModel|} vm) => vm.Name, convert: static (string? name) => name + "!");
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
 	public async Task Bind_HandlersOverloadWithUnrelatedBindingContext_ReportsError()
 	{
 		// Arrange
