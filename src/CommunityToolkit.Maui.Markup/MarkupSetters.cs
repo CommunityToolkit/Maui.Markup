@@ -97,7 +97,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the text that tells the user what to choose. Depending on the platform, it shows as a placeholder, a dialog title or a header.")]
 [assembly: MarkupSetter(typeof(Picker), nameof(Picker.ItemsSource),
 	// MAUI's summary speaks of a template, which a picker doesn't have
-	Description = "Gets or sets the list of items to choose from. It takes an <see cref=\"global::System.Collections.IList\"/>, such as a list or an array, so call <c>ToList()</c> on any other sequence. A picker has no item template: <see cref=\"global::Microsoft.Maui.Controls.Picker.ItemDisplayBinding\"/> chooses the text of each item. While it's set, <see cref=\"global::Microsoft.Maui.Controls.Picker.Items\"/> can't be changed.")]
+	Description = "Gets or sets the list of items to choose from. It takes an <see cref=\"global::System.Collections.IList\"/>, such as a list or an array, so call <c>ToList()</c> on any other sequence. A picker has no item template: <see cref=\"global::Microsoft.Maui.Controls.Picker.ItemDisplayBinding\"/> chooses the text of each item. While a list is set, <see cref=\"global::Microsoft.Maui.Controls.Picker.Items\"/> can't be changed.")]
 [assembly: MarkupSetter(typeof(Picker), nameof(Picker.SelectedItem),
 	// MAUI's summary doesn't say what null means, or that an item set before its text is lost
 	Description = "Gets or sets the selected item, or <see langword=\"null\"/> when nothing is selected. Set it after the texts that <c>Items</c> adds.")]
