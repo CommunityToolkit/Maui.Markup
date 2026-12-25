@@ -119,11 +119,13 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 	// MAUI has no summary for it
 	Description = "Gets or sets the object that draws the view's content, or <see langword=\"null\"/> to draw nothing. When what it draws changes, call <see cref=\"global::Microsoft.Maui.Controls.GraphicsView.Invalidate\"/>.")]
 [assembly: MarkupSetter(typeof(Shape), nameof(Shape.Fill),
+	AllowsNull = true,
 	// MAUI's summary doesn't warn about a Color that is null, and Markup has a Fill() that sets the layout options
-	Description = "Gets or sets the brush that paints the shape's interior. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints it white: for no fill, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>. To make the shape fill its space in a layout, call <see cref=\"global::CommunityToolkit.Maui.Markup.ViewExtensions.Fill{TView}(TView)\"/>.")]
+	Description = "Gets or sets the brush that paints the shape's interior. While it is <see langword=\"null\"/>, the default, the view's background paints it, if it has one. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints it white: for no fill, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>. To make the shape fill its space in a layout, call <see cref=\"global::CommunityToolkit.Maui.Markup.ViewExtensions.Fill{TView}(TView)\"/>.")]
 [assembly: MarkupSetter(typeof(Shape), nameof(Shape.Stroke),
+	AllowsNull = true,
 	// MAUI's summary doesn't warn about a Color that is null
-	Description = "Gets or sets the brush that paints the shape's outline. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints it black: for no outline, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>.")]
+	Description = "Gets or sets the brush that paints the shape's outline, or <see langword=\"null\"/>, the default, for no outline. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints it black: pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/> instead.")]
 [assembly: MarkupSetter(typeof(Shape), nameof(Shape.StrokeDashArray),
 	// MAUI's summary doesn't say that the thickness multiplies the values, or what an odd number of them does on Android
 	Description = "Gets or sets the lengths of the dashes and gaps in the shape's outline, such as 4, 2, as multiples of <see cref=\"global::Microsoft.Maui.Controls.Shapes.Shape.StrokeThickness\"/>. Use an even number of lengths: with only one, the app crashes on Android. An empty collection, the default, draws a solid line.")]

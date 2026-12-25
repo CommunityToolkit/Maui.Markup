@@ -53,6 +53,32 @@ class ShapeExtensionsTests<TControl> : BaseMarkupTestFixture<TControl> where TCo
 	}
 
 	[Test]
+	public void Fill_Null_ClearsTheBrush()
+	{
+		// Arrange
+		Bindable.Fill = Colors.Red;
+
+		// Act
+		Bindable.Fill(null);
+
+		// Assert
+		Assert.That(Bindable.Fill, Is.Null);
+	}
+
+	[Test]
+	public void Stroke_Null_ClearsTheBrush()
+	{
+		// Arrange
+		Bindable.Stroke = Colors.Red;
+
+		// Act
+		Bindable.Stroke(null);
+
+		// Assert
+		Assert.That(Bindable.Stroke, Is.Null);
+	}
+
+	[Test]
 	public void Fill_BrushAndLayoutFill_SetDifferentProperties()
 	{
 		// Arrange
