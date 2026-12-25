@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
@@ -462,6 +463,41 @@ public class TypedBindingContextTypeTemplateSubclassTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page));
+	}
+
+	[TestCase(".ItemTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))", TestName = "Bind_GeneratedItemsSourceOfAWrappingLayoutAndALambda_ReportsNothing")]
+	[TestCase(".ItemTemplate(new CommentTemplate())", TestName = "Bind_GeneratedItemsSourceOfAWrappingLayoutAndATemplateSubclass_ReportsNothing")]
+	public async Task Bind_GeneratedItemsSourceOfAWrappingLayout_ReportsNothing(string itemTemplateCall)
+	{
+		// Arrange
+		var page =
+			$$"""
+			class NewsPage : ContentPage
+			{
+				public NewsPage(List<StoryModel> stories)
+				{
+					Content = new CommentCards().ItemsSource(stories){{itemTemplateCall}};
+				}
+			}
+
+			class CommentCards : FlexLayout
+			{
+				public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(List<StoryModel>), typeof(CommentCards),
+					propertyChanged: static (cards, _, stories) => BindableLayout.SetItemsSource(cards, ((List<StoryModel>?)stories)?.Select(static story => new CommentModel { Text = story.Title }).ToList()));
+
+				public List<StoryModel>? ItemsSource
+				{
+					get => (List<StoryModel>?)GetValue(ItemsSourceProperty);
+					set => SetValue(ItemsSourceProperty, value);
+				}
+			}
+
+			class CommentTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text));
+			""";
+		var source = CreateSource(page).Replace("namespace Sample;", "[assembly: GenerateMarkupExtensions(typeof(Sample.CommentCards))]\n\nnamespace Sample;", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyAnalyzerWithGeneratorAsync(source, typeof(GenerateMarkupExtensionsGenerator));
 	}
 
 	[Test]

@@ -7,8 +7,6 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Editing;
-using Microsoft.CodeAnalysis.Simplification;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
@@ -93,7 +91,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 			{
 				Register(string.Format(CultureInfo.InvariantCulture, CodeFixResources.LeaveOutParentTitle, MarkupSymbols.GetDisplayName(content.Type)), LeaveOutParentEquivalenceKey, content.Creator, child);
 			}
-			else if (TryPutInPage(content, value, SyntaxGenerator.GetGenerator(context.Document), symbols, out var page))
+			else if (TryPutInPage(content, value, semanticModel, symbols, out var page))
 			{
 				Register(CodeFixResources.AddPageTitle, AddPageEquivalenceKey, content.Creator, page);
 			}
@@ -101,13 +99,17 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 			void Register(string title, string equivalenceKey, SyntaxNode oldNode, SyntaxNode newNode)
 			{
 				var replacement = newNode.WithTriviaFrom(oldNode);
-				if (CountComments(replacement) >= CountComments(oldNode))
+				// This project sees only its own platform's branch of an #if, so the fix would drop or break the others
+				if (!HasConditionalCode(oldNode) && !FluentChain.IsContinuedByCallOfAnotherPlatform(oldNode) && CountComments(replacement) >= CountComments(oldNode))
 				{
 					context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(oldNode, replacement))), equivalenceKey), diagnostic);
 				}
 			}
 		}
 	}
+
+	static bool HasConditionalCode(SyntaxNode node) => node.DescendantTrivia().Any(static trivia => trivia.Kind()
+		is SyntaxKind.IfDirectiveTrivia or SyntaxKind.ElifDirectiveTrivia or SyntaxKind.ElseDirectiveTrivia or SyntaxKind.EndIfDirectiveTrivia or SyntaxKind.DisabledTextTrivia);
 
 	static int CountComments(SyntaxNode node) => node.DescendantTrivia().Count(static trivia => trivia.Kind()
 		is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia
@@ -134,7 +136,8 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 	{
 		createdContent = FluentChain.StripParentheses(function) switch
 		{
-			LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax body } => Alignment.MoveTo(body, function),
+			ParenthesizedLambdaExpressionSyntax { ParameterList.Parameters.Count: 0, ExpressionBody: ExpressionSyntax body } lambda when lambda.AsyncKeyword.IsKind(SyntaxKind.None)
+				=> Alignment.MoveTo(body, function),
 			AnonymousFunctionExpressionSyntax => null,
 			ExpressionSyntax methodName => semanticModel.GetMemberGroup(methodName, cancellationToken).OfType<IMethodSymbol>()
 				.Any(static method => method.Parameters.All(static parameter => parameter.IsOptional || parameter.IsParams))
@@ -161,7 +164,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		innerTemplate = content switch
 		{
 			{ Creator: SimpleNameSyntax or MemberAccessExpressionSyntax } when semanticModel.GetSymbolInfo(content.Creator).Symbol is IMethodSymbol => SyntaxFactory.InvocationExpression(content.Creator.WithoutTrivia()),
-			_ when FluentChain.GetContainingNode(content.Creator, out _) is LambdaExpressionSyntax => content.Creator,
+			_ when FluentChain.GetContainingNode(content.Creator, out _) is LambdaExpressionSyntax => Alignment.MoveTo(content.Creator, content.Template),
 			_ => null
 		};
 
@@ -187,7 +190,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		return true;
 	}
 
-	static bool TryPutInPage(CreatedContent content, TemplateValue value, SyntaxGenerator generator, MarkupSymbols symbols, [NotNullWhen(true)] out ExpressionSyntax? page)
+	static bool TryPutInPage(CreatedContent content, TemplateValue value, SemanticModel semanticModel, MarkupSymbols symbols, [NotNullWhen(true)] out ExpressionSyntax? page)
 	{
 		page = null;
 
@@ -199,19 +202,17 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 			return false;
 		}
 
-		var pageType = (TypeSyntax)generator.TypeExpression(symbols.ContentPage).WithAdditionalAnnotations(Simplifier.Annotation, Simplifier.AddImportsAnnotation);
-		var newPage = (ObjectCreationExpressionSyntax)SyntaxFactory.ParseExpression(WritePage(content.Creator));
-		page = newPage.WithType(pageType.WithTriviaFrom(newPage.Type));
+		page = SyntaxFactory.ParseExpression(WritePage(content.Creator, symbols.ContentPage.ToMinimalDisplayString(semanticModel, content.Creator.SpanStart)), options: content.Creator.SyntaxTree.Options);
 		return true;
 	}
 
-	static string WritePage(ExpressionSyntax view)
+	static string WritePage(ExpressionSyntax view, string pageType)
 	{
 		var text = view.WithoutTrivia().ToFullString();
 		var lineBreak = text.IndexOf('\n');
 		if (lineBreak < 0)
 		{
-			return $"new ContentPage {{ Content = {text} }}";
+			return $"new {pageType} {{ Content = {text} }}";
 		}
 
 		var newLine = lineBreak > 0 && text[lineBreak - 1] is '\r' ? "\r\n" : "\n";
@@ -219,7 +220,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		var contentIndentation = indentation + Alignment.GetIndentationStep(indentation);
 		var movedView = new Alignment(indentation, contentIndentation, StartsLine: false).MoveLinesOf(view).WithoutTrivia().ToFullString();
 
-		return $"new ContentPage{newLine}{indentation}{{{newLine}{contentIndentation}Content = {movedView}{newLine}{indentation}}}";
+		return $"new {pageType}{newLine}{indentation}{{{newLine}{contentIndentation}Content = {movedView}{newLine}{indentation}}}";
 	}
 
 	static bool CanCreate(ITypeSymbol? type, TemplateValue value, SemanticModel semanticModel, MarkupSymbols symbols)

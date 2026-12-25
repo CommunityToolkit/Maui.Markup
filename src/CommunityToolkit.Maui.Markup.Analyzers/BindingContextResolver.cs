@@ -894,7 +894,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			var setPropertyNames = GetSetPropertyNames(method).ToList();
 			var setsTemplateOrContext = setPropertyNames.Exists(name => string.Equals(name, template.Name, StringComparison.Ordinal) || string.Equals(name, contextPropertyName, StringComparison.Ordinal));
 			if ((!setsTemplateOrContext && (ReferencesItemsProperty(call, template.Name, contextPropertyName) || IsAssignCall(call) || !AreCallsSafe([call])))
-				|| (call.ArgumentList.Arguments is [var argument] && !setPropertyNames.TrueForAll(name => TryReadProperty(name, argument.Expression, isControlsProperty: true))))
+				|| (call.ArgumentList.Arguments is [var argument] && !setPropertyNames.TrueForAll(name => TryReadProperty(name, argument.Expression, isControlsProperty: !symbols.IsGeneratedForApp(method)))))
 			{
 				return false;
 			}
@@ -930,7 +930,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				return true;
 
 			default:
-				// A Header that is a view is shown itself, and the template isn't used.
+				// iOS shows a Header that is a view itself; Android and Windows use the template
 				if (symbols.FindControlsType("View") is not INamedTypeSymbol view || semanticModel.Compilation.ClassifyConversion(contextValue.Type, view).Exists)
 				{
 					return false;

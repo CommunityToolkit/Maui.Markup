@@ -60,6 +60,9 @@ public class TemplateContentCodeFixTests
 
 	[TestCase("people.Header({|#0:CreateTitle|});")]
 	[TestCase("people.Header({|#0:() => /* why */ new Label()|});")]
+	[TestCase("people.Header({|#0:static (Animal animal) => animal.ToString()|});")]
+	[TestCase("people.Header({|#0:async () => await System.Threading.Tasks.Task.FromResult(\"A\")|});")]
+	[TestCase("people.Header({|#0:() =>\n#if ANDROID\n\t\t\tnew Label().Text(\"A\")\n#else\n\t\t\tnew Label().Text(\"B\")|}\n#endif\n\t\t);")]
 	public async Task Fix_FunctionWouldLoseSomethingOrGuess_IsNotOffered(string statement)
 	{
 		// Arrange
@@ -122,13 +125,46 @@ public class TemplateContentCodeFixTests
 			FixedCode = CreatePage(fixedStatement)
 		};
 		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithArguments("ContentTemplate", "Page", "Grid"));
-		// The formatter writes the line of the page's brace again, so it has to know that this code uses tabs
-		const string editorConfig = "root = true\n[*.cs]\nindent_style = tab\n";
-		test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", editorConfig));
-		test.FixedState.AnalyzerConfigFiles.Add(("/.editorconfig", editorConfig));
 
 		// Act & Assert
 		await test.RunAsync();
+	}
+
+	[Test]
+	public async Task Fix_CallOfAnotherPlatformContinuesTheView_IsNotOffered()
+	{
+		// Arrange
+		var source = CreatePage("_ = new ShellContent { ContentTemplate = new DataTemplate(() => new {|#0:Grid|}()\n#if IOS\n\t\t\t.Margin(2)\n#endif\n\t\t) };");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(source, Diagnostic().WithLocation(0).WithArguments("ContentTemplate", "Page", "Grid"), source);
+	}
+
+	[Test]
+	public async Task Fix_InnerTemplateOnMoreLines_MovesItsLines()
+	{
+		// Arrange
+		const string statement =
+			"""
+			people.ItemTemplate(() =>
+						new {|#0:DataTemplate|}(() =>
+							new PersonRow
+							{
+								Padding = 4
+							}));
+			""";
+		const string fixedStatement =
+			"""
+			people.ItemTemplate(new DataTemplate(() =>
+						new PersonRow
+						{
+							Padding = 4
+						}));
+			""";
+		var expected = Diagnostic().WithLocation(0).WithArguments("ItemTemplate", "View", "DataTemplate");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(statement), expected, CreatePage(fixedStatement));
 	}
 
 	[Test]
@@ -198,6 +234,7 @@ public class TemplateContentCodeFixTests
 	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(typeof({|#0:PersonRow|})) };", "Page", "PersonRow")]
 	[TestCase("people.ItemTemplate(() => new {|#0:PersonCell|} { View = new PersonRow() });", "View", "PersonCell")]
 	[TestCase("people.ItemTemplate(() => new {|#0:ViewCell|} { /* keep */ View = new PersonRow() });", "View", "ViewCell")]
+	[TestCase("people.ItemTemplate(() => new {|#0:ViewCell|}\n\t\t{\n#if ANDROID\n\t\t\tView = new Grid()\n#else\n\t\t\tView = new PersonRow()\n#endif\n\t\t});", "View", "ViewCell")]
 	public async Task Fix_WouldLoseSomethingOrGuess_IsNotOffered(string statement, string neededType, string createdType)
 	{
 		// Arrange

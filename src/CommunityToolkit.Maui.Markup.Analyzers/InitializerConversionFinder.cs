@@ -10,6 +10,9 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 {
 	const string childrenPropertyName = "Children";
 
+	// Only the overload matters, and binding the whole template again is slow
+	static readonly ArgumentSyntax standInCreateContent = SyntaxFactory.Argument(SyntaxFactory.ParseExpression("() => default(object)"));
+
 	readonly GridDefinitionsReader gridDefinitionsReader = new(semanticModel, symbols, cancellationToken);
 
 	public bool TryFind(BaseObjectCreationExpressionSyntax creation, [NotNullWhen(true)] out InitializerConversion? conversion)
@@ -108,10 +111,10 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		}
 
 		// The method makes a template of the lambda.
-		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax } createContent] }
+		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax }] }
 			&& symbols.IsDataTemplateOrControlTemplate(semanticModel.GetTypeInfo(value, cancellationToken).Type)
 			&& FindMarkupMethods(createdType, property.Name, value.SpanStart).Count > 0
-			&& BindCall(createdType, property.Name, value.SpanStart, [createContent]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
+			&& BindCall(createdType, property.Name, value.SpanStart, [standInCreateContent]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
 			&& IsSameType(templateMethod.ReturnType, createdType)
 			&& SetsOnly(templateMethod, createdType, property))
 		{
@@ -350,13 +353,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 		return initializer.ContainsDirectives
 			|| chain.Calls.Any(static call => call.ArgumentList.ContainsDirectives || ((MemberAccessExpressionSyntax)call.Expression).OperatorToken.ContainsDirectives)
-			|| IsContinuedByCallOfAnotherPlatform(chain.Outermost);
+			|| FluentChain.IsContinuedByCallOfAnotherPlatform(chain.Outermost);
 	}
-
-	// `#if IOS .Padding(20) #endif` as the last call is disabled text in front of the next token on the other platforms. A comment can stand in front of its dot.
-	static bool IsContinuedByCallOfAnotherPlatform(ExpressionSyntax chain)
-		=> chain.GetLastToken().GetNextToken().LeadingTrivia.Any(static trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)
-			&& SyntaxFactory.ParseTokens(trivia.ToString()).FirstOrDefault().IsKind(SyntaxKind.DotToken));
 
 	static bool IsSameType(ITypeSymbol first, ITypeSymbol? second) => SymbolEqualityComparer.Default.Equals(first, second);
 }

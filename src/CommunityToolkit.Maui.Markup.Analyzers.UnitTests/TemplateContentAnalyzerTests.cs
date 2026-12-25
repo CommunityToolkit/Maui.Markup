@@ -89,6 +89,17 @@ public class TemplateContentAnalyzerTests
 	}
 
 	[Test]
+	public async Task Template_CreatesNoPageThroughAnAliasOfTheTemplate_ReportsError()
+	{
+		// Arrange
+		const string statement = "_ = new ShellContent { ContentTemplate = new {|#0:RowTemplate|}() };";
+		var source = CreatePage(statement).Replace("using Microsoft.Maui.Controls;", "using Microsoft.Maui.Controls;\nusing RowTemplate = CommunityToolkit.Maui.Markup.DataTemplate<Sample.PersonRow>;", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(source, Diagnostic().WithLocation(0).WithArguments("ContentTemplate", "Page", "PersonRow"));
+	}
+
+	[Test]
 	public async Task ItemTemplateOfListView_CreatesNoCell_ReportsError()
 	{
 		// Arrange

@@ -114,5 +114,5 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 	};
 
 	static TypeSyntax GetTypeArgument(TypeSyntax genericType)
-		=> genericType.DescendantNodesAndSelf().OfType<GenericNameSyntax>().First().TypeArgumentList.Arguments[0];
+		=> genericType.DescendantNodesAndSelf().OfType<GenericNameSyntax>().FirstOrDefault()?.TypeArgumentList.Arguments[0] ?? genericType;
 }
