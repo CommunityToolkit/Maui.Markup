@@ -10,6 +10,8 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 
 	public SubmitStoryPage(SubmitStoryViewModel submitStoryViewModel) : base(submitStoryViewModel, "Submit")
 	{
+		UseThemedBackground();
+
 		// A form this tall doesn't fit a phone in landscape or above the keyboard, so it has to scroll
 		Content = new ScrollView()
 			.Content(new Grid()
@@ -46,6 +48,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Entry()
 						.Row(Row.Title).Column(Column.Input)
 						.Placeholder("Such as Show HN: My App")
+						.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 						.ScreenReaderName("Title")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Title, static (vm, title) => vm.Title = title),
 
@@ -62,6 +65,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Entry { Keyboard = Keyboard.Url }
 						.Row(Row.Link).Column(Column.Input)
 						.Placeholder("Paste a link")
+						.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 						.ScreenReaderName("Link")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Url, static (vm, url) => vm.Url = url),
 
@@ -71,6 +75,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Editor()
 						.Row(Row.Text).Column(Column.Input)
 						.Placeholder("Optional details")
+						.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 						.ScreenReaderName("Text")
 						.MinHeight(100)
 						.Bind(Editor.TextProperty, static (SubmitStoryViewModel vm) => vm.Text, static (vm, text) => vm.Text = text),

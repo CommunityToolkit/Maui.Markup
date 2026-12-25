@@ -7,6 +7,8 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 {
 	public SettingsPage(SettingsViewModel settingsViewModel) : base(settingsViewModel, "Settings")
 	{
+		UseThemedBackground();
+
 		Content = new AbsoluteLayout()
 			.Children(
 				new Image().Source("dotnet_bot.png").Opacity(0.25).IsOpaque(false).Aspect(Aspect.AspectFit)

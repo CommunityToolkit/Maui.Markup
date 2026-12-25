@@ -10,6 +10,8 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	{
 		this.dispatcher = dispatcher;
 
+		UseThemedBackground();
+
 		BindingContext.PullToRefreshFailed += HandlePullToRefreshFailed;
 		SettingsService.NumberOfTopStoriesToFetchChanged += HandleNumberOfTopStoriesToFetchChanged;
 
