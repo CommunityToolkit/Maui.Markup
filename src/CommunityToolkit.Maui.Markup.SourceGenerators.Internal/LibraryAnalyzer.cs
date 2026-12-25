@@ -20,6 +20,7 @@ sealed class LibraryAnalyzer
 	readonly HashSet<string> documentedClasses = new(StringComparer.Ordinal);
 	readonly List<DiagnosticInfo> diagnostics = [];
 
+	INamespaceSymbol? markupNamespace;
 	AttributeData? textAlignmentRow;
 	bool hasEventsRow;
 
@@ -50,7 +51,8 @@ sealed class LibraryAnalyzer
 		var textAlignmentTypes = analyzer.CreateTextAlignmentTypes();
 		var eventTypes = analyzer.CreateEventTypes();
 
-		return new(classes, textAlignmentTypes, eventTypes, analyzer.diagnostics.ToImmutableArray());
+		// The one-value and the (light, dark) method of a property report the same problem
+		return new(classes, textAlignmentTypes, eventTypes, analyzer.diagnostics.Distinct().ToImmutableArray());
 	}
 
 	void ReadAttributes()
@@ -61,6 +63,8 @@ sealed class LibraryAnalyzer
 			{
 				continue;
 			}
+
+			markupNamespace = attribute.AttributeClass.ContainingNamespace;
 
 			if (attribute.AttributeClass.Name is "MarkupTextAlignmentAttribute")
 			{
@@ -145,6 +149,15 @@ sealed class LibraryAnalyzer
 			}
 		}
 
+		// By property, so that one named by a row, its whole type and a hand-written setter gets one method. The row comes first, because it has the shipped names.
+		foreach (var member in members.Concat(GetMembersOfHandWrittenSetters())
+			.Where(static member => MarkupPropertyRules.CanHaveLightDarkSetter(member.Property))
+			.GroupBy(static member => member.Property, SymbolEqualityComparer.Default)
+			.Select(static group => group.First()))
+		{
+			AddLightDarkSetter(setters, member);
+		}
+
 		return
 		[
 			.. setters.GroupBy(static setter => setter.ClassName, StringComparer.Ordinal)
@@ -163,12 +176,34 @@ sealed class LibraryAnalyzer
 		];
 	}
 
+	// Markup's own TextColor(color) and PlaceholderColor(color) set the property of every type that implements their interface
+	IEnumerable<LibraryMember> GetMembersOfHandWrittenSetters()
+	{
+		if (markupNamespace is null || FindMauiControls() is not IAssemblySymbol mauiControls)
+		{
+			return [];
+		}
+
+		var coverage = new MarkupCoverage(markupNamespace, compilation);
+
+		return from type in GetPublicClasses(mauiControls.GlobalNamespace)
+			   where !type.IsGenericType
+			   from property in type.GetMembers().OfType<IPropertySymbol>()
+			   where MarkupPropertyRules.CanHaveLightDarkSetter(property)
+				   && CanHaveSetter(type, property)
+				   && FindHiddenMember(type, property.Name) is null
+				   && coverage.IsCovered(property.Name, property.Type, type)
+			   select new LibraryMember(type, property, property.Name, null, null, null, coverage.AcceptsNull(property.Name, property.Type, type));
+	}
+
+	IAssemblySymbol? FindMauiControls() => compilation.SourceModule.ReferencedAssemblySymbols.FirstOrDefault(static assembly => assembly.Name is "Microsoft.Maui.Controls");
+
 	// Every MAUI control that implements ITextAlignment and whose base type doesn't, so that a new one is found
 	ImmutableArray<TextAlignmentTypeModel> CreateTextAlignmentTypes()
 	{
 		if (textAlignmentRow is null
 			|| compilation.GetTypeByMetadataName("Microsoft.Maui.ITextAlignment") is not INamedTypeSymbol textAlignment
-			|| compilation.SourceModule.ReferencedAssemblySymbols.FirstOrDefault(static assembly => assembly.Name is "Microsoft.Maui.Controls") is not IAssemblySymbol mauiControls)
+			|| FindMauiControls() is not IAssemblySymbol mauiControls)
 		{
 			return ImmutableArray<TextAlignmentTypeModel>.Empty;
 		}
@@ -315,10 +350,36 @@ sealed class LibraryAnalyzer
 	// The names come from the member that the method is named after; each value has the names of its own member
 	void AddSetter(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters, LibraryMember member, string summary, params LibraryMember[] values)
 	{
+		if (TryCreateAttributes(member, values, out var attributes, out var usesObsoleteMember))
+		{
+			var setter = MarkupPropertyRules.CreateSetter(
+				member.Type,
+				member.MethodName,
+				[.. values.Select(CreateValue)],
+				summary,
+				attributes,
+				member.ReceiverName);
+
+			setters.Add((member.Type.Name + "Extensions", member.Type, setter with { UsesObsoleteMember = usesObsoleteMember }));
+		}
+	}
+
+	void AddLightDarkSetter(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters, LibraryMember member)
+	{
+		if (TryCreateAttributes(member, [member], out var attributes, out var usesObsoleteMember))
+		{
+			var setter = MarkupPropertyRules.CreateLightDarkSetter(member.Type, member.MethodName, member.Property, CreateValue(member), attributes, member.ReceiverName);
+			setters.Add((member.Type.Name + "Extensions", member.Type, setter with { UsesObsoleteMember = usesObsoleteMember }));
+		}
+	}
+
+	// False when MAUI has made a member obsolete and no row says what to do with its method
+	bool TryCreateAttributes(LibraryMember member, LibraryMember[] values, out ImmutableArray<string> attributes, out bool usesObsoleteMember)
+	{
 		var type = member.Type;
-		var className = type.Name + "Extensions";
-		var attributes = MarkupPropertyRules.GetPlatformAttributes([.. values.Select(static value => value.Property), type]);
+		attributes = MarkupPropertyRules.GetPlatformAttributes([.. values.Select(static value => value.Property), type]);
 		var obsoleteMember = values.FirstOrDefault(value => MarkupPropertyRules.IsObsolete(value.Property) || MarkupPropertyRules.IsObsolete(type));
+		usesObsoleteMember = obsoleteMember is not null;
 
 		if (obsoleteMember is not null)
 		{
@@ -330,44 +391,35 @@ sealed class LibraryAnalyzer
 			if (obsoletion is null)
 			{
 				AddError(member.Attribute, Describe(type, propertyName), "MAUI has made it obsolete. If the method has shipped, add a MarkupObsoletion row to keep it. If not, remove its MarkupSetter row or add a MarkupSkip row.");
-				return;
+				return false;
 			}
 
 			var message = GetObsoleteMessage(obsoleteMember.Property) ?? GetObsoleteMessage(obsoleteMember.Property.SetMethod) ?? GetObsoleteMessage(type);
 			attributes = attributes.Add(MarkupObsoletionText.CreateAttribute(message, obsoletion));
 		}
 
-		var setter = MarkupPropertyRules.CreateSetter(
-			type,
-			member.MethodName,
-			[.. values.Select(CreateValue)],
-			summary,
-			attributes,
-			member.ReceiverName);
-
-		setters.Add((className, type, setter with { UsesObsoleteMember = obsoleteMember is not null }));
+		return true;
 	}
 
 	MarkupValueModel CreateValue(LibraryMember member)
 	{
 		var value = MarkupPropertyRules.CreateValue(member.Property, compilation);
 
-		return value with { ParameterName = member.ParameterName ?? value.ParameterName };
+		return value with
+		{
+			ParameterName = member.ParameterName ?? value.ParameterName,
+			ParameterTypeName = member.AcceptsNull ? value.ParameterTypeName : MarkupPropertyRules.GetTypeName(member.Property.Type)
+		};
 	}
 
 	// Every property that the type declares and that Markup has nothing for yet. A row for a member takes its place.
 	// An open generic type, typeof(Chart<>), has no members, so it gets no method: calls to one would not compile.
-	// An obsolete property is included even when MAUI hides it from IntelliSense, because its method may have shipped.
 	IEnumerable<LibraryMember> GetWholeTypeMembers(INamedTypeSymbol type, INamespaceSymbol markupNamespace, AttributeData attribute)
 	{
 		var coverage = new MarkupCoverage(markupNamespace, compilation);
 
 		var properties = type.GetMembers().OfType<IPropertySymbol>()
-			.Where(property => MarkupPropertyRules.IsPublicDeclaration(property)
-				&& MarkupPropertyRules.HasUsableSetter(property)
-				&& (MarkupPropertyRules.IsObsolete(property) || MarkupPropertyRules.CanBeSet(property))
-				&& !HasRow(type, property.Name)
-				&& !skips.Any(skip => IsSameType(skip.Type, type) && skip.PropertyName == property.Name))
+			.Where(property => CanHaveSetter(type, property) && !HasRow(type, property.Name))
 			.ToList();
 
 		return properties.Where(property => FindHiddenMember(type, property.Name) is null)
@@ -375,6 +427,13 @@ sealed class LibraryAnalyzer
 			.Where(member => !MarkupPropertyRules.HasMethodOrEvent(type, member.MethodName)
 				&& !coverage.IsCovered(member.MethodName, MarkupPropertyRules.GetParameterType(member.Property, compilation), type));
 	}
+
+	// An obsolete property is included even when MAUI hides it from IntelliSense, because its method may have shipped
+	bool CanHaveSetter(INamedTypeSymbol type, IPropertySymbol property) =>
+		MarkupPropertyRules.IsPublicDeclaration(property)
+		&& MarkupPropertyRules.HasUsableSetter(property)
+		&& (MarkupPropertyRules.IsObsolete(property) || MarkupPropertyRules.CanBeSet(property))
+		&& !skips.Any(skip => IsSameType(skip.Type, type) && skip.PropertyName == property.Name);
 
 	bool HasRow(INamedTypeSymbol type, string propertyName) => rows.Any(row => IsSameType(row.Type, type) && row.PropertyName == propertyName);
 
@@ -433,13 +492,13 @@ sealed class LibraryAnalyzer
 		.SelectMany(baseType => baseType.GetMembers(name))
 		.FirstOrDefault(static member => member.DeclaredAccessibility is Accessibility.Public);
 
-	static string? GetNamedArgument(AttributeData attribute, string name) =>
-		attribute.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
+	static string? GetNamedArgument(AttributeData? attribute, string name) =>
+		attribute?.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
 
 	static string? GetObsoleteMessage(ISymbol? symbol) => symbol?.GetAttributes()
 		.Where(static attribute => attribute.AttributeClass?.ToDisplayString() is "System.ObsoleteAttribute")
 		.Select(static attribute => attribute.ConstructorArguments is [{ Value: string message }, ..] ? message : null)
 		.FirstOrDefault();
 
-	sealed record LibraryMember(INamedTypeSymbol Type, IPropertySymbol Property, string MethodName, string? ReceiverName, string? ParameterName, AttributeData Attribute);
+	sealed record LibraryMember(INamedTypeSymbol Type, IPropertySymbol Property, string MethodName, string? ReceiverName, string? ParameterName, AttributeData? Attribute, bool AcceptsNull = true);
 }

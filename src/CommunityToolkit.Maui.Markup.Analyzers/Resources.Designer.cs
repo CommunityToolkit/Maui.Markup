@@ -205,6 +205,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use .AppThemeBinding({0}.{1}, light, dark)
+        /// </summary>
+        internal static string HiddenPropertyAdviceAppThemeBinding {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceAppThemeBinding", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Set the property directly
         /// </summary>
         internal static string HiddenPropertyAdviceAssign {

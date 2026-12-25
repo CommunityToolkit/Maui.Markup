@@ -2,6 +2,7 @@ using CommunityToolkit.Maui.Markup;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 
 // Each row is one MAUI property that the build turns into a public Markup method.
+// A Color or Brush property also gets a (light, dark) method, and so does each one that the hand-written TextColor(color) and PlaceholderColor(color) set.
 // The VisualElement, View and ItemsView rows keep the names released in 9.0.0.
 
 [assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.HeightRequest), MethodName = "Height", ReceiverName = "element")]

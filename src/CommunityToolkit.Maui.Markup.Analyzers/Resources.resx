@@ -60,6 +60,9 @@
   <data name="BindingContextTypeTitle" xml:space="preserve">
     <value>Typed binding's BindingContext can never be the getter's type</value>
   </data>
+  <data name="HiddenPropertyAdviceAppThemeBinding" xml:space="preserve">
+    <value>Use .AppThemeBinding({0}.{1}, light, dark)</value>
+  </data>
   <data name="HiddenPropertyAdviceAssign" xml:space="preserve">
     <value>Set the property directly</value>
   </data>

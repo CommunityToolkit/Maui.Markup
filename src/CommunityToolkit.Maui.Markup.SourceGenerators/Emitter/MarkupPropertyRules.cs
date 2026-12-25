@@ -85,6 +85,27 @@ static class MarkupPropertyRules
 	public static ITypeSymbol GetParameterType(IPropertySymbol property, Compilation compilation) =>
 		property.Type.SpecialType is SpecialType.System_Single ? compilation.GetSpecialType(SpecialType.System_Double) : property.Type;
 
+	// For a property that has a one-value method. MAUI's AppThemeBinding sets a BindableProperty, and only an Element can hear of a new theme: SearchHandler, which isn't one, would keep the old color.
+	public static bool CanHaveLightDarkSetter(IPropertySymbol property) =>
+		IsColorOrBrush(property.Type)
+		&& HasPublicBindableField(property)
+		&& IsElement(property.ContainingType);
+
+	public static bool IsColorOrBrush(ITypeSymbol type) => GetTypeName(type) is "global::Microsoft.Maui.Graphics.Color" or "global::Microsoft.Maui.Controls.Brush";
+
+	public static bool IsElement(INamedTypeSymbol type)
+	{
+		for (var baseType = type; baseType is not null; baseType = baseType.BaseType)
+		{
+			if (baseType.ToDisplayString() is "Microsoft.Maui.Controls.Element")
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	// The summary of a property says what the property is, so the method's summary says that it sets it
 	public static string CreateSummary(string crefTypeName, string propertyName, string? propertyDescription)
 	{
@@ -142,6 +163,29 @@ static class MarkupPropertyRules
 			copiedAttributes,
 			values,
 			ImmutableArray<HidingTypeModel>.Empty);
+	}
+
+	public static MarkupSetterModel CreateLightDarkSetter(INamedTypeSymbol declaringType, string methodName, IPropertySymbol property, MarkupValueModel value, ImmutableArray<string> copiedAttributes, string? shippedReceiverName = null) =>
+		CreateLightDarkSetter(
+			declaringType,
+			methodName,
+			$"{GetTypeName(declaringType)}.{property.Name}Property",
+			$"{GetCref(declaringType)}.{MarkupEmitter.EscapeKeyword(property.Name)}",
+			value,
+			copiedAttributes,
+			shippedReceiverName);
+
+	public static MarkupSetterModel CreateLightDarkSetter(INamedTypeSymbol receiverType, string methodName, string bindableProperty, string propertyCref, MarkupValueModel value, ImmutableArray<string> copiedAttributes, string? shippedReceiverName = null)
+	{
+		var setter = CreateSetter(
+			receiverType,
+			methodName,
+			[value with { ParameterName = "light" }, value with { ParameterName = "dark" }],
+			$"Sets <see cref=\"{propertyCref}\"/> to <paramref name=\"light\"/> in the light theme and to <paramref name=\"dark\"/> in the dark theme. The value changes when the app's theme changes.",
+			copiedAttributes,
+			shippedReceiverName);
+
+		return setter with { ThemedBindableProperty = bindableProperty };
 	}
 
 	public static ImmutableArray<string> GetPlatformAttributes(params ISymbol[] symbols) =>

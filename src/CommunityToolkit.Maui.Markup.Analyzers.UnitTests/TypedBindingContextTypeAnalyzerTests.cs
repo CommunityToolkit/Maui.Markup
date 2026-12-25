@@ -39,6 +39,24 @@ public class TypedBindingContextTypeAnalyzerTests
 	}
 
 	[Test]
+	public async Task Bind_AfterLightAndDarkColorsWithUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.TextColor(light: Microsoft.Maui.Graphics.Colors.Black, dark: Microsoft.Maui.Graphics.Colors.White)
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
 	public async Task Bind_ExplicitTypeArgumentsWithUnrelatedBindingContext_ReportsErrorOnTypeArgument()
 	{
 		// Arrange
