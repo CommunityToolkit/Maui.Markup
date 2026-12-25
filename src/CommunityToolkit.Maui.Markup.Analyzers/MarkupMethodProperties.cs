@@ -46,6 +46,7 @@ static class MarkupMethodProperties
 		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],
 		("Margins", 4) => ["Margin"],
 		("Paddings", 4) => ["Padding"],
+		("SourceFromStream", 1) => ["Source"],
 		("Text", 2) => ["Text", "TextColor"],
 		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
 		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
