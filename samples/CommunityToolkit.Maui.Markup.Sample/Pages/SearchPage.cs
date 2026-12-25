@@ -11,7 +11,7 @@ sealed partial class SearchPage : PagesSampleContentPage
 		this.BindingContext(searchViewModel)
 			.NavigationPageTitleView(new SearchBar()
 				.Placeholder("Search messages")
-				.AppThemeColorBinding(SearchBar.PlaceholderColorProperty, Color.FromArgb("4A2000"), Color.FromArgb("DDDDDD"))
+				.AppThemeColorBinding(SearchBar.PlaceholderColorProperty, Color.FromArgb("4A2000"), Colors.White)
 				.AppThemeColorBinding(SearchBar.TextColorProperty, Colors.Black, Colors.White)
 				.AppThemeColorBinding(SearchBar.BackgroundColorProperty, Colors.White, Color.FromArgb("1B1B1B"))
 				.ScreenReaderName("Search messages")
