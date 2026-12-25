@@ -70,7 +70,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 
 			if (value.IsFunctionForValueProperty(semanticModel, cancellationToken))
 			{
-				if (TryGetCreatedContent(value.Expression, out var createdContent))
+				if (TryGetCreatedContent(value.Expression, semanticModel, cancellationToken, out var createdContent))
 				{
 					Register(CodeFixResources.PassCreatedContentTitle, PassCreatedContentEquivalenceKey, value.Expression, createdContent);
 				}
@@ -98,9 +98,19 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 			}
 
 			void Register(string title, string equivalenceKey, SyntaxNode oldNode, SyntaxNode newNode)
-				=> context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(oldNode, newNode.WithTriviaFrom(oldNode)))), equivalenceKey), diagnostic);
+			{
+				var replacement = newNode.WithTriviaFrom(oldNode);
+				if (CountComments(replacement) >= CountComments(oldNode))
+				{
+					context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(context.Document.WithSyntaxRoot(root.ReplaceNode(oldNode, replacement))), equivalenceKey), diagnostic);
+				}
+			}
 		}
 	}
+
+	static int CountComments(SyntaxNode node) => node.DescendantTrivia().Count(static trivia => trivia.Kind()
+		is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia
+		or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia);
 
 	static bool TryRenameToItemTemplateSelector(SyntaxNode place, [NotNullWhen(true)] out SimpleNameSyntax? oldName, [NotNullWhen(true)] out SimpleNameSyntax? newName)
 	{
@@ -119,13 +129,16 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		return newName is not null;
 	}
 
-	static bool TryGetCreatedContent(ExpressionSyntax function, [NotNullWhen(true)] out ExpressionSyntax? createdContent)
+	static bool TryGetCreatedContent(ExpressionSyntax function, SemanticModel semanticModel, CancellationToken cancellationToken, [NotNullWhen(true)] out ExpressionSyntax? createdContent)
 	{
 		createdContent = FluentChain.StripParentheses(function) switch
 		{
 			LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax body } => Alignment.MoveTo(body, function),
 			AnonymousFunctionExpressionSyntax => null,
-			ExpressionSyntax methodName => SyntaxFactory.InvocationExpression(methodName.WithoutTrivia())
+			ExpressionSyntax methodName => semanticModel.GetMemberGroup(methodName, cancellationToken).OfType<IMethodSymbol>()
+				.Any(static method => method.Parameters.All(static parameter => parameter.IsOptional || parameter.IsParams))
+					? SyntaxFactory.InvocationExpression(methodName.WithoutTrivia())
+					: null
 		};
 
 		return createdContent is not null;
@@ -162,6 +175,8 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		if (content.Creator is not BaseObjectCreationExpressionSyntax { ArgumentList: null or { Arguments.Count: 0 }, Initializer.Expressions: [AssignmentExpressionSyntax assignment] }
 			|| semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is not IPropertySymbol property
 			|| !symbols.IsChildContentProperty(property)
+			// A subclass, such as an app's own cell, can add more in its constructor
+			|| !SymbolEqualityComparer.Default.Equals(content.Type, property.ContainingType)
 			|| !CanCreate(semanticModel.GetTypeInfo(assignment.Right, cancellationToken).Type, value, semanticModel, symbols))
 		{
 			return false;
@@ -184,9 +199,26 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 		}
 
 		var pageType = (TypeSyntax)generator.TypeExpression(symbols.ContentPage).WithAdditionalAnnotations(Simplifier.Annotation, Simplifier.AddImportsAnnotation);
-		var newPage = (ObjectCreationExpressionSyntax)SyntaxFactory.ParseExpression($"new ContentPage {{ Content = {content.Creator.WithoutTrivia().ToFullString()} }}");
+		var newPage = (ObjectCreationExpressionSyntax)SyntaxFactory.ParseExpression(WritePage(content.Creator));
 		page = newPage.WithType(pageType.WithTriviaFrom(newPage.Type));
 		return true;
+	}
+
+	static string WritePage(ExpressionSyntax view)
+	{
+		var text = view.WithoutTrivia().ToFullString();
+		var lineBreak = text.IndexOf('\n');
+		if (lineBreak < 0)
+		{
+			return $"new ContentPage {{ Content = {text} }}";
+		}
+
+		var newLine = lineBreak > 0 && text[lineBreak - 1] is '\r' ? "\r\n" : "\n";
+		var indentation = Alignment.GetLineIndentation(view);
+		var contentIndentation = indentation + (indentation.EndsWith(" ", StringComparison.Ordinal) ? "    " : "\t");
+		var movedView = new Alignment(indentation, contentIndentation, StartsLine: false).MoveLinesOf(view).WithoutTrivia().ToFullString();
+
+		return $"new ContentPage{newLine}{indentation}{{{newLine}{contentIndentation}Content = {movedView}{newLine}{indentation}}}";
 	}
 
 	static bool CanCreate(ITypeSymbol? type, TemplateValue value, SemanticModel semanticModel, MarkupSymbols symbols)

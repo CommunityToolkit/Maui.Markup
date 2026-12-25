@@ -56,12 +56,33 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 	{
 		var strippedCreateContent = FluentChain.StripParentheses(createContent);
 
-		return strippedCreateContent is AnonymousFunctionExpressionSyntax
-			? GetReturnedValues(strippedCreateContent)
+		return strippedCreateContent switch
+		{
+			AnonymousFunctionExpressionSyntax => GetReturnedValues(strippedCreateContent)
+				.SelectMany(returned => GetChoices(returned, semanticModel, cancellationToken))
 				.Select(returned => (Value: returned, semanticModel.GetTypeInfo(returned, cancellationToken).Type))
 				.Where(static returned => returned.Type is not null)
-				.Select(returned => new CreatedContent(returned.Type!, returned.Value, template))
-			: semanticModel.GetSymbolInfo(strippedCreateContent, cancellationToken).Symbol is IMethodSymbol method ? [new(method.ReturnType, strippedCreateContent, template)] : [];
+				.Select(returned => new CreatedContent(returned.Type!, returned.Value, template)),
+			// Only a method name: for a call, the symbol is the called method, whose return type is the function itself
+			SimpleNameSyntax or MemberAccessExpressionSyntax when semanticModel.GetSymbolInfo(strippedCreateContent, cancellationToken).Symbol is IMethodSymbol method
+				=> [new(method.ReturnType, strippedCreateContent, template)],
+			_ => []
+		};
+	}
+
+	// A conditional or switch expression whose values share no type has none of its own, so each value counts
+	static IEnumerable<ExpressionSyntax> GetChoices(ExpressionSyntax returned, SemanticModel semanticModel, CancellationToken cancellationToken)
+	{
+		IEnumerable<ExpressionSyntax> choices = returned switch
+		{
+			ConditionalExpressionSyntax conditional => [conditional.WhenTrue, conditional.WhenFalse],
+			SwitchExpressionSyntax switchExpression => switchExpression.Arms.Select(static arm => arm.Expression),
+			_ => []
+		};
+
+		return choices.Any() && semanticModel.GetTypeInfo(returned, cancellationToken).Type is null
+			? choices.SelectMany(choice => GetChoices(FluentChain.StripParentheses(choice), semanticModel, cancellationToken))
+			: [returned];
 	}
 
 	static IEnumerable<ExpressionSyntax> GetReturnedValues(ExpressionSyntax function) => function switch

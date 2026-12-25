@@ -846,7 +846,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 			var setPropertyNames = GetSetPropertyNames(method).ToList();
 			var setsTemplateOrContext = setPropertyNames.Exists(name => string.Equals(name, template.Name, StringComparison.Ordinal) || string.Equals(name, contextPropertyName, StringComparison.Ordinal));
-			if ((!setsTemplateOrContext && (ReferencesItemsProperty(call, contextPropertyName) || IsAssignCall(call) || !AreCallsSafe([call])))
+			if ((!setsTemplateOrContext && (ReferencesItemsProperty(call, template.Name, contextPropertyName) || IsAssignCall(call) || !AreCallsSafe([call])))
 				|| (call.ArgumentList.Arguments is [var argument] && !setPropertyNames.TrueForAll(name => TryReadProperty(name, argument.Expression, isControlsProperty: true))))
 			{
 				return false;
@@ -975,9 +975,10 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		return false;
 	}
 
-	static bool ReferencesItemsProperty(InvocationExpressionSyntax call, string contextPropertyName)
+	static bool ReferencesItemsProperty(InvocationExpressionSyntax call, string templateName, string contextPropertyName)
 		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier
-			=> identifier.Identifier.ValueText is "ItemsSourceProperty" or "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty"
+			=> (contextPropertyName is "ItemsSource" && identifier.Identifier.ValueText is "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty")
+				|| string.Equals(identifier.Identifier.ValueText, $"{templateName}Property", StringComparison.Ordinal)
 				|| string.Equals(identifier.Identifier.ValueText, $"{contextPropertyName}Property", StringComparison.Ordinal));
 
 	bool TryGetElementType(ITypeSymbol collectionType, [NotNullWhen(true)] out ITypeSymbol? elementType)

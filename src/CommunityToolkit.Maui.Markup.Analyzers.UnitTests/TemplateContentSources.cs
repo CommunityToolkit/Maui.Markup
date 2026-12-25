@@ -28,6 +28,10 @@ static class TemplateContentSources
 			static PersonRow CreateRow() => new();
 			static View CreateView() => new PersonRow();
 			static object CreateAnything() => new PersonRow();
+			static Func<object> CreateObjectFactory() => () => new PersonRow();
+			static Func<View> CreateViewFactory() => () => new PersonRow();
+			static View CreateTitle(string title) => new Label { Text = title };
+			static View CreateSubtitle(string title = "A") => new Label { Text = title };
 			static PersonPage CreatePersonPage() => new();
 			static DataTemplate CreateTemplate() => new(() => new PersonRow());
 			static ControlTemplate CreateControlTemplate() => new(() => new PersonRow());

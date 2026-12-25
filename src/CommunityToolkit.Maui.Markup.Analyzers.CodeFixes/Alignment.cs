@@ -35,7 +35,7 @@ readonly record struct Alignment(string OldIndentation, string NewIndentation, b
 		}
 	}
 
-	static string GetLineIndentation(SyntaxNode node)
+	public static string GetLineIndentation(SyntaxNode node)
 	{
 		var text = node.SyntaxTree.GetText();
 		var line = text.ToString(text.Lines.GetLineFromPosition(node.SpanStart).Span);

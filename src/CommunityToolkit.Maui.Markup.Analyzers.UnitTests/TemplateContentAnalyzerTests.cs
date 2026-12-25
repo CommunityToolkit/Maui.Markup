@@ -24,6 +24,8 @@ public class TemplateContentAnalyzerTests
 	[TestCase("people.ItemTemplate(() => { var row = new PersonCell(); return {|#0:row|}; });", "ItemTemplate", "PersonCell")]
 	[TestCase("people.ItemTemplate(() => { if (isCompact) { return new PersonRow(); } return new {|#0:PersonPage|}(); });", "ItemTemplate", "PersonPage")]
 	[TestCase("people.ItemTemplate({|#0:CreatePersonPage|});", "ItemTemplate", "PersonPage")]
+	[TestCase("people.ItemTemplate(() => isCompact ? new PersonRow() : new {|#0:PersonCell|}());", "ItemTemplate", "PersonCell")]
+	[TestCase("people.ItemTemplate(() => isCompact switch { true => new PersonRow(), _ => (new {|#0:PersonPage|}()) });", "ItemTemplate", "PersonPage")]
 	[TestCase("people.ItemTemplate(() => {|#0:CreatePersonPage()|});", "ItemTemplate", "PersonPage")]
 	[TestCase("people.ItemTemplate({|#0:CreateTemplate|});", "ItemTemplate", "DataTemplate")]
 	[TestCase("people.ItemTemplate(() => new {|#0:DataTemplate|}(() => new PersonRow()));", "ItemTemplate", "DataTemplate")]
@@ -139,6 +141,11 @@ public class TemplateContentAnalyzerTests
 	[TestCase("Shell.SetItemTemplate(this, new DataTemplate(() => new PersonRow())); Shell.SetMenuItemTemplate(this, new DataTemplate(() => new PersonRow())); _ = new SearchHandler { ItemTemplate = new DataTemplate(typeof(PersonRow)) };")]
 	[TestCase("_ = new DataTemplate(() => new PersonPage());")]
 	[TestCase("people.ItemTemplate(() => throw new NotSupportedException());")]
+	[TestCase("people.ItemTemplate(CreateObjectFactory()).HeaderTemplate(new DataTemplate(CreateObjectFactory())).FooterTemplate(new DataTemplate(CreateObjectFactory())); this.ControlTemplate(new ControlTemplate(CreateObjectFactory()));")]
+	[TestCase("people.ItemTemplate(CreateViewFactory()).HeaderTemplate(new DataTemplate(CreateViewFactory()));")]
+	[TestCase("people.ItemTemplate(new TemplateSelector<Animal>().When(animal => animal is Cat, CreateObjectFactory()).Default(CreateViewFactory()));")]
+	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate(CreateObjectFactory()) }; _ = new ShellContent { ContentTemplate = new DataTemplate(CreateViewFactory()) };")]
+	[TestCase("stack.ItemTemplate(CreateViewFactory()).EmptyViewTemplate(CreateObjectFactory()); this.ControlTemplate(CreateViewFactory());")]
 	public async Task Template_CreatesRightTypeOrUnknownType_ReportsNothing(string statement)
 	{
 		// Act & Assert

@@ -44,6 +44,8 @@ public class TemplateContentCodeFixTests
 	[TestCase("stack.EmptyView({|#0:() => \"Nobody\"|});", "stack.EmptyView(\"Nobody\");", "EmptyView")]
 	[TestCase("_ = new CollectionView { Footer = {|#0:() => CreateView()|} };", "_ = new CollectionView { Footer = CreateView() };", "Footer")]
 	[TestCase("people.Header({|#0:CreateView|});", "people.Header(CreateView());", "Header")]
+	[TestCase("people.Header({|#0:CreateSubtitle|});", "people.Header(CreateSubtitle());", "Header")]
+	[TestCase("people.Header(/* kept */ {|#0:CreateView|});", "people.Header(/* kept */ CreateView());", "Header")]
 	public async Task Fix_FunctionForValueProperty_PassesWhatItCreates(string statement, string fixedStatement, string propertyName)
 	{
 		// Arrange
@@ -51,6 +53,79 @@ public class TemplateContentCodeFixTests
 
 		// Act & Assert
 		await VerifyCodeFixAsync(CreatePage(statement), expected, CreatePage(fixedStatement));
+	}
+
+	[TestCase("people.Header({|#0:CreateTitle|});")]
+	[TestCase("people.Header({|#0:() => /* why */ new Label()|});")]
+	public async Task Fix_FunctionWouldLoseSomethingOrGuess_IsNotOffered(string statement)
+	{
+		// Arrange
+		var expected = new DiagnosticResult(new TemplateContentAnalyzer().SupportedDiagnostics[2]).WithLocation(0).WithArguments("Header");
+		var source = CreatePage(statement);
+
+		// Act & Assert
+		await VerifyCodeFixAsync(source, expected, source);
+	}
+
+	[Test]
+	public async Task FixAll_SeveralErrorsInOneFile_FixesEachOfThem()
+	{
+		// Arrange
+		const string statement = "people.ItemTemplate(() => new {|#0:ViewCell|} { View = new PersonRow() }); people.HeaderTemplate(() => new {|#1:ViewCell|} { View = new Label() }); BindableLayout.SetItemTemplate(stack, {|#2:personTemplateSelector|});";
+		const string fixedStatement = "people.ItemTemplate(() => new PersonRow()); people.HeaderTemplate(() => new Label()); BindableLayout.SetItemTemplateSelector(stack, personTemplateSelector);";
+		var test = new CSharpCodeFixVerifier<TemplateContentAnalyzer, TemplateContentCodeFixProvider>.Test
+		{
+			TestCode = CreatePage(statement),
+			FixedCode = CreatePage(fixedStatement),
+			// Fix All takes one kind of fix at a time
+			NumberOfIncrementalIterations = 3,
+			NumberOfFixAllIterations = 2
+		};
+		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithArguments("ItemTemplate", "View", "ViewCell"));
+		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(1).WithArguments("HeaderTemplate", "View", "ViewCell"));
+		test.ExpectedDiagnostics.Add(new DiagnosticResult(new TemplateContentAnalyzer().SupportedDiagnostics[1]).WithLocation(2));
+
+		// Act & Assert
+		await test.RunAsync();
+	}
+
+	[Test]
+	public async Task Fix_PageAroundViewOnMoreLines_PutsThePageOnItsOwnLines()
+	{
+		// Arrange
+		const string statement =
+			"""
+			_ = new ShellContent
+					{
+						ContentTemplate = new DataTemplate(() => new {|#0:Grid|}()
+							.Padding(4))
+					};
+			""";
+		const string fixedStatement =
+			"""
+			_ = new ShellContent
+					{
+						ContentTemplate = new DataTemplate(() => new ContentPage
+						{
+							Content = new Grid()
+								.Padding(4)
+						})
+					};
+			""";
+
+		var test = new CSharpCodeFixVerifier<TemplateContentAnalyzer, TemplateContentCodeFixProvider>.Test
+		{
+			TestCode = CreatePage(statement),
+			FixedCode = CreatePage(fixedStatement)
+		};
+		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithArguments("ContentTemplate", "Page", "Grid"));
+		// The formatter writes the line of the page's brace again, so it has to know that this code uses tabs
+		const string editorConfig = "root = true\n[*.cs]\nindent_style = tab\n";
+		test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", editorConfig));
+		test.FixedState.AnalyzerConfigFiles.Add(("/.editorconfig", editorConfig));
+
+		// Act & Assert
+		await test.RunAsync();
 	}
 
 	[Test]
@@ -63,9 +138,9 @@ public class TemplateContentCodeFixTests
 					{
 						ItemTemplate = new DataTemplate(() => new {|#0:ViewCell|}
 						{
-							// A name
 							View = new Grid
 							{
+								// A name
 								Children =
 								{
 									new Label()
@@ -81,6 +156,7 @@ public class TemplateContentCodeFixTests
 					{
 						ItemTemplate = new DataTemplate(() => new Grid
 						{
+							// A name
 							Children =
 							{
 								new Label()
@@ -113,6 +189,8 @@ public class TemplateContentCodeFixTests
 	[TestCase("people.ItemTemplate(() => new {|#0:ContentPage|} { Content = new PersonRow() }.Padding(4));", "View", "ContentPage")]
 	[TestCase("people.ItemTemplate(() => { var template = CreateTemplate(); return {|#0:template|}; });", "View", "DataTemplate")]
 	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(typeof({|#0:PersonRow|})) };", "Page", "PersonRow")]
+	[TestCase("people.ItemTemplate(() => new {|#0:PersonCell|} { View = new PersonRow() });", "View", "PersonCell")]
+	[TestCase("people.ItemTemplate(() => new {|#0:ViewCell|} { /* keep */ View = new PersonRow() });", "View", "ViewCell")]
 	public async Task Fix_WouldLoseSomethingOrGuess_IsNotOffered(string statement, string neededType, string createdType)
 	{
 		// Arrange
