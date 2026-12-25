@@ -141,6 +141,29 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(newsPage), CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin));
 	}
 
+	// The template here takes its list's items, and Set and Bind on it must not turn that into an error
+	[Test]
+	public async Task Bind_TemplateSubclassPlacedWithSetAndBind_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title));
+
+			class StoriesView
+			{
+				View Create(List<StoryModel> stories) => new CollectionView()
+					.ItemsSource(stories)
+					.ItemTemplate(new StoryDataTemplate()
+						.Set(VisualElement.HeightRequestProperty, 40d)
+						.Bind(SemanticProperties.DescriptionProperty, BindingBase.Create(static (StoryModel story) => story.Title)));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	[TestCase("CollectionView", "new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }")]
 	[TestCase("CarouselView", "new CarouselView { ItemsSource = {|#1:stories|} }.ItemTemplate({|#2:new StoryDataTemplate()|})")]
 	[TestCase("ListView", "new ListView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }")]

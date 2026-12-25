@@ -100,6 +100,30 @@ public class TypedBindingContextTypeTemplateTests
 		await VerifyAnalyzerAsync(CreatePage(view));
 	}
 
+	// Set and Bind on a template act on the rows, whose BindingContext is the item, not the page's view model
+	[TestCase("new CollectionView().ItemTemplate(new DataTemplate<PersonRow>().Set(VisualElement.HeightRequestProperty, 40d).Bind(PersonRow.NameProperty, BindingBase.Create(static (StoryModel story) => story.Title)))")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate<PersonRow>().Bind(PersonRow.NameProperty, BindingBase.Create(static (StoryModel story) => story.Title)))")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(sharedTemplate.Set(VisualElement.HeightRequestProperty, 40d).Bind(PersonRow.NameProperty, BindingBase.Create(static (StoryModel story) => story.Title)))")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(typeof(PersonRow)).Set(VisualElement.HeightRequestProperty, 40d).Bind(PersonRow.NameProperty, BindingBase.Create(static (StoryModel story) => story.Title)))")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (StoryModel story) => story.Title)).Set(VisualElement.HeightRequestProperty, 40d))")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new TemplateSelector<StoryModel>().Default(new DataTemplate<PersonRow>().Bind(PersonRow.NameProperty, BindingBase.Create(static (StoryModel story) => story.Title))))")]
+	[TestCase("new VerticalStackLayout().ItemsSource(person.Stories).ItemTemplate(new DataTemplate<PersonRow>().Set(VisualElement.HeightRequestProperty, 40d).Bind(PersonRow.NameProperty, BindingBase.Create(static (StoryModel story) => story.Title)))")]
+	[TestCase("new VerticalStackLayout().ItemsSource(person.Stories).EmptyViewTemplate(new DataTemplate<PersonRow>().Bind(PersonRow.NameProperty, BindingBase.Create(static (PersonViewModel vm) => vm.Name)))")]
+	public async Task Bind_OnADataTemplate_ReportsNothing(string view)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreatePage(view));
+	}
+
+	// The template can give what it creates another BindingContext, so the item type proves nothing about a binding inside it
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)).Set(BindableObject.BindingContextProperty, person))")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)).Bind(BindableObject.BindingContextProperty, BindingBase.Create(static (StoryModel story) => story, source: new StoryModel())))")]
+	public async Task Bind_InTemplateThatSetsTheBindingContext_ReportsNothing(string view)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreatePage(view));
+	}
+
 	// Of .NET MAUI's templated controls, only ContentView gives its BindingContext to what its ControlTemplate creates
 	[TestCase("new RadioButton { BindingContext = person }")]
 	[TestCase("new ContentPage { BindingContext = person }")]
@@ -116,11 +140,18 @@ public class TypedBindingContextTypeTemplateTests
 		$$"""
 		class PeoplePage : ContentPage
 		{
+			readonly DataTemplate sharedTemplate = new DataTemplate<PersonRow>();
+
 			public PeoplePage(PersonViewModel person, bool isGrouped)
 			{
 				BindingContext = person;
 				Content = {{view}};
 			}
+		}
+
+		class PersonRow : ContentView
+		{
+			public static readonly BindableProperty NameProperty = BindableProperty.Create("Name", typeof(string), typeof(PersonRow));
 		}
 
 		class StoryRow : ContentView

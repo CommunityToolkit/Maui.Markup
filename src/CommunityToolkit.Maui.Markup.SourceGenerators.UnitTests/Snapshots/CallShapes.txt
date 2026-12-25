@@ -485,6 +485,16 @@ label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), 
 button.BindCommand(static (ViewModel vm) => vm.Command);
 collectionView.BindCommand(static (ViewModel vm) => vm.Command);
 
+// DataTemplateExtensions
+dataTemplate.Set(VisualElement.HeightRequestProperty, 40d);
+dataTemplate.Set(property: Label.TextProperty, value: null);
+new DataTemplate<Label>().Set(Label.TextProperty, "a");
+templateSelector.Set(Label.TextProperty, "a");
+dataTemplate.Bind(Label.TextProperty, new Binding("Name"));
+dataTemplate.Bind(targetProperty: Label.TextProperty, binding: null!);
+new DataTemplate<Label>().Bind(Label.TextProperty, new Binding("Name"));
+templateSelector.Bind(Label.TextProperty, new Binding("Name"));
+
 // TemplateSelector
 new TemplateSelector<ViewModel>().Case<ViewModel>(() => new Label());
 new TemplateSelector<ViewModel>().Case<ViewModel>(dataTemplate);

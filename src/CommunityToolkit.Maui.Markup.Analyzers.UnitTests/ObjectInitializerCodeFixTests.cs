@@ -379,6 +379,33 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_TemplateWithSetAndBind_PassesTheWholeTemplate()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new CollectionView|]
+				{
+					ItemTemplate = new DataTemplate(() => new Label()).Set(VisualElement.HeightRequestProperty, 40d).Bind(Label.TextProperty, new Binding(".")),
+					HeaderTemplate = new DataTemplate(typeof(Label)).Set(Label.TextProperty, "Header")
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new CollectionView()
+					.ItemTemplate(new DataTemplate(() => new Label()).Set(VisualElement.HeightRequestProperty, 40d).Bind(Label.TextProperty, new Binding(".")))
+					.HeaderTemplate(new DataTemplate(typeof(Label)).Set(Label.TextProperty, "Header"));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_ObjectInAnyPosition_ConvertsIt()
 	{
 		// Arrange
