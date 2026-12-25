@@ -233,18 +233,18 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage("BindTwoWay needs a lambda that names one property or field, such as vm => vm.Name, but this one converts 'Count' to double, so the call throws at run time. Name the property without the conversion, and give convert and convertBack its own type, int."));
 	}
 
-	[TestCase("new SearchBar().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchBar's default property is SearchCommand, which BindTwoWay can't bind to 'Name', so the call throws at run time. Name the property, such as SearchBar.TextProperty.")]
-	[TestCase("new SearchHandler().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchHandler's default property is Command, which BindTwoWay can't bind to 'Name', so the call throws at run time. Name the property, such as SearchHandler.QueryProperty.")]
-	[TestCase("new RefreshView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "RefreshView's default property is Command, which BindTwoWay can't bind to 'Name', so the call throws at run time. Name the property, such as RefreshView.IsRefreshingProperty.")]
-	[TestCase("new Button().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "Button's default property is Command, which BindTwoWay can't bind to 'Name', so the call throws at run time. Name the property to bind.")]
-	[TestCase("new Grid().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "Grid has no default property, so this BindTwoWay call throws at run time. Name the property to bind.")]
-	public async Task BindTwoWay_DefaultPropertyThatCantBeBound_ReportsMCTM008(string call, string message)
+	[TestCase("new SearchBar().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchBar's default property is SearchCommand, which BindTwoWay can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property, such as SearchBar.TextProperty.")]
+	[TestCase("new SearchHandler().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchHandler's default property is Command, which BindTwoWay can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property, such as SearchHandler.QueryProperty.")]
+	[TestCase("new RefreshView().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "RefreshView's default property is Command, which BindTwoWay can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property, such as RefreshView.IsRefreshingProperty.")]
+	[TestCase("new Button().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "Button's default property is Command, which BindTwoWay can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property to bind.")]
+	[TestCase("new Grid().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "Grid has no default property, so this BindTwoWay call throws at run time unless the app registers one. Name the property to bind.")]
+	public async Task BindTwoWay_DefaultPropertyThatCantBeBound_InALibrary_WarnsWithMCTM008(string call, string message)
 	{
 		// Arrange
 		var code = Create(call);
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage(message));
+		await VerifyAnalyzerAsync(code, NothingToWriteBackInALibrary().WithMessage(message));
 	}
 
 	[TestCase("new Entry().BindTwoWay(Entry.TextProperty, static (WritableViewModel vm) => vm.Name);")]
@@ -448,15 +448,15 @@ public class TypedBindingWriteBackAnalyzerTests
 		""";
 
 	// Markup may still write the internal setter, which the build can't see.
-	[TestCase("GetOnly", "the build sees no setter that this code can use")]
-	[TestCase("PrivateSet", "the build sees no setter that this code can use")]
-	[TestCase("InternalSet", "the build sees no setter that this code can use")]
-	[TestCase("Init", "its setter is init-only")]
-	public async Task BindTwoWay_PropertyOfAReferencedProjectWithoutAUsableSetter_ReportsTheSameInTheBuildAndTheEditor(string property, string reason)
+	[TestCase("GetOnly", "may not write to 'GetOnly': the build sees no setter that this code can use")]
+	[TestCase("PrivateSet", "may not write to 'PrivateSet': the build sees no setter that this code can use")]
+	[TestCase("InternalSet", "may not write to 'InternalSet': the build sees no setter that this code can use")]
+	[TestCase("Init", "can't write to 'Init': its setter is init-only")]
+	public async Task BindTwoWay_PropertyOfAReferencedProjectWithoutAUsableSetter_ReportsTheSameInTheBuildAndTheEditor(string property, string problem)
 	{
 		// Arrange
 		var code = Create($"new Entry().BindTwoWay({{|#0:static (Library.LibraryViewModel vm) => vm.{property}|}});");
-		var expected = UnwritableSource().WithMessage($"BindTwoWay can't write to '{property}': {reason}. Give it a setter that this code can use, or use Bind to only read it.");
+		var expected = UnwritableSource().WithMessage($"BindTwoWay {problem}. Give it a setter that this code can use, or use Bind to only read it.");
 
 		// Act & Assert
 		await VerifyAnalyzerWithReferencedAssemblyAsync(code, library, expected: expected);
@@ -828,6 +828,7 @@ public class TypedBindingWriteBackAnalyzerTests
 	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Due|});", "'Due': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
 	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.MaybeDue|});", "'MaybeDue': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
 	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Stamp|});", "'Stamp': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
+	[TestCase("new TimePicker().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});", "'Name': TimePicker.Time is a time", "Pass the control's property, convert and convertBack.")]
 	public async Task BindTwoWay_SourceThatADateOrTimeCannotBecome_ReportsMCTM012(string call, string sourceAndKind, string advice)
 	{
 		// Arrange
@@ -843,7 +844,6 @@ public class TypedBindingWriteBackAnalyzerTests
 	[TestCase("new DatePicker().BindTwoWay(static (WritableViewModel vm) => vm.Selection);")]
 	[TestCase("new TimePicker().BindTwoWay(static (WritableViewModel vm) => vm.Duration);")]
 	[TestCase("new TimePicker().BindTwoWay(static (WritableViewModel vm) => vm.MaybeDuration);")]
-	[TestCase("new TimePicker().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
 	[TestCase("new DatePicker().BindTwoWay(DatePicker.DateProperty, static (WritableViewModel vm) => vm.Birthday, convert: static day => day.ToDateTime(default), convertBack: static date => DateOnly.FromDateTime(date));")]
 	public async Task BindTwoWay_SourceThatADateOrTimeCanBecome_ReportsNothing(string call)
 	{
@@ -865,20 +865,20 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage($"{property} is two-way by default, but this Bind has no setter, so a change in the control never reaches '{member}'. Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay."));
 	}
 
-	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Button's default property is Command, which Bind can't bind to 'Name', so the call throws at run time. Name the property to bind.")]
-	[TestCase("new SearchBar().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchBar's default property is SearchCommand, which Bind can't bind to 'Name', so the call throws at run time. Name the property, such as SearchBar.TextProperty.")]
-	[TestCase("new RefreshView().Bind({|#0:static (ReadOnlyViewModel vm) => vm.IsOn|});", "RefreshView's default property is Command, which Bind can't bind to 'IsOn', so the call throws at run time. Name the property, such as RefreshView.IsRefreshingProperty.")]
-	[TestCase("new Button().Bind({|#0:static (string text) => text|});", "Button's default property is Command, which Bind can't bind to the item, so the call throws at run time. Name the property to bind.")]
-	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|}, setter: static (vm, value) => vm.Name = value!);", "Button's default property is Command, which Bind can't bind to 'Name', so the call throws at run time. Name the property to bind.")]
-	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Command|}, convert: static command => $\"{command}\");", "Button's default property is Command, which Bind can't bind to 'Command', so the call throws at run time. Name the property to bind.")]
-	[TestCase("new Grid().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Grid has no default property, so this Bind call throws at run time. Name the property to bind.")]
-	public async Task Bind_DefaultPropertyThatCantBeBound_ReportsMCTM008(string call, string message)
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Button's default property is Command, which Bind can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property to bind.")]
+	[TestCase("new SearchBar().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "SearchBar's default property is SearchCommand, which Bind can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property, such as SearchBar.TextProperty.")]
+	[TestCase("new RefreshView().Bind({|#0:static (ReadOnlyViewModel vm) => vm.IsOn|});", "RefreshView's default property is Command, which Bind can't bind to 'IsOn', so the call throws at run time unless the app registers one. Name the property, such as RefreshView.IsRefreshingProperty.")]
+	[TestCase("new Button().Bind({|#0:static (string text) => text|});", "Button's default property is Command, which Bind can't bind to the item, so the call throws at run time unless the app registers one. Name the property to bind.")]
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|}, setter: static (vm, value) => vm.Name = value!);", "Button's default property is Command, which Bind can't bind to 'Name', so the call throws at run time unless the app registers one. Name the property to bind.")]
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Command|}, convert: static command => $\"{command}\");", "Button's default property is Command, which Bind can't bind to 'Command', so the call throws at run time unless the app registers one. Name the property to bind.")]
+	[TestCase("new Grid().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", "Grid has no default property, so this Bind call throws at run time unless the app registers one. Name the property to bind.")]
+	public async Task Bind_DefaultPropertyThatCantBeBound_InALibrary_WarnsWithMCTM008(string call, string message)
 	{
 		// Arrange
 		var code = Create(call);
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage(message));
+		await VerifyAnalyzerAsync(code, NothingToWriteBackInALibrary().WithMessage(message));
 	}
 
 	[TestCase("new Button().Bind(static (WritableViewModel vm) => vm.Command);")]
@@ -1021,13 +1021,13 @@ public class TypedBindingWriteBackAnalyzerTests
 	}
 
 	[Test]
-	public async Task BindTwoWay_OwnControlWithoutADefaultProperty_ReportsMCTM008()
+	public async Task BindTwoWay_OwnControlWithoutADefaultPropertyInALibrary_WarnsWithMCTM008()
 	{
 		// Arrange
 		var code = Create("new AppControl().BindTwoWay({|#0:static (WritableViewModel vm) => vm.Name|});");
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(code, NothingToWriteBack().WithMessage("AppControl has no default property, so this BindTwoWay call throws at run time. Name the property to bind."));
+		await VerifyAnalyzerAsync(code, NothingToWriteBackInALibrary().WithMessage("AppControl has no default property, so this BindTwoWay call throws at run time unless the app registers one. Name the property to bind."));
 	}
 
 	[Test]
@@ -1092,6 +1092,8 @@ public class TypedBindingWriteBackAnalyzerTests
 	}
 
 	static DiagnosticResult NothingToWriteBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Error).WithLocation(0);
+
+	static DiagnosticResult NothingToWriteBackInALibrary() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Warning).WithLocation(0);
 
 	static DiagnosticResult NeverWritesBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NeverWritesBackDiagnosticId, DiagnosticSeverity.Warning).WithLocation(0);
 

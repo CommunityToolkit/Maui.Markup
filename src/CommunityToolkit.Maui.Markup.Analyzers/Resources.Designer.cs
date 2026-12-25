@@ -250,6 +250,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time unless the app registers one. {3}.
+        /// </summary>
+        internal static string CommandDefaultPropertyInLibraryMessageFormat {
+            get {
+                return ResourceManager.GetString("CommandDefaultPropertyInLibraryMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time. {3}.
         /// </summary>
         internal static string CommandDefaultPropertyMessageFormat {
@@ -273,6 +282,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string ControlCannotBindTwoWayTitle {
             get {
                 return ResourceManager.GetString("ControlCannotBindTwoWayTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': convertBack takes {1}, but {2} gives back {3}. Give convert and convertBack the type {3}..
+        /// </summary>
+        internal static string ConvertBackTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("ConvertBackTypeMessageFormat", resourceCulture);
             }
         }
         
@@ -430,6 +448,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} has no default property, so this {1} call throws at run time unless the app registers one. Name the property to bind..
+        /// </summary>
+        internal static string NoDefaultPropertyInLibraryMessageFormat {
+            get {
+                return ResourceManager.GetString("NoDefaultPropertyInLibraryMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0} has no default property, so this {1} call throws at run time. Name the property to bind..
         /// </summary>
         internal static string NoDefaultPropertyMessageFormat {
@@ -534,6 +561,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string PassSetterAndConvertBackOrOneWayAdvice {
             get {
                 return ResourceManager.GetString("PassSetterAndConvertBackOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, and give convert and convertBack the type {0}..
+        /// </summary>
+        internal static string PassSetterAndConvertersOfTypeAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertersOfTypeAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSetterAndConvertersOfTypeOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertersOfTypeOrOneWayAdvice", resourceCulture);
             }
         }
         
@@ -718,15 +763,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to the build sees no setter that this code can use.
-        /// </summary>
-        internal static string ReasonUnseenSetter {
-            get {
-                return ResourceManager.GetString("ReasonUnseenSetter", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to BindTwoWay can't write to '{0}': {1} {2}. {3}.
         /// </summary>
         internal static string SourceTypeMessageFormat {
@@ -799,6 +835,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to This {0} has a setter, but convertBack takes {1}, while {2} gives back {3}, so a change in the control never reaches {4}. Give convert and convertBack the type {3}, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string UnreachableConvertBackMessageFormat {
+            get {
+                return ResourceManager.GetString("UnreachableConvertBackMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay may not write to '{0}': the build sees no setter that this code can use. {1}.
+        /// </summary>
+        internal static string UnseenSetterMessageFormat {
+            get {
+                return ResourceManager.GetString("UnseenSetterMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Give it a setter that this code can use, or use Bind to only read it..
         /// </summary>
         internal static string UnwritableSourceAdvice {
@@ -853,6 +907,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use BindTwoWay, pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string UseBindTwoWayOrConvertersOfTypeAdvice {
+            get {
+                return ResourceManager.GetString("UseBindTwoWayOrConvertersOfTypeAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Use Bind with a setter, or make the setter public or internal..
         /// </summary>
         internal static string UseBindWithSetterAdvice {
@@ -871,6 +934,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to is a bool.
+        /// </summary>
+        internal static string ValueIsBool {
+            get {
+                return ResourceManager.GetString("ValueIsBool", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to is a date.
         /// </summary>
         internal static string ValueIsDate {
@@ -885,6 +957,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string ValueIsNumber {
             get {
                 return ResourceManager.GetString("ValueIsNumber", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a text.
+        /// </summary>
+        internal static string ValueIsText {
+            get {
+                return ResourceManager.GetString("ValueIsText", resourceCulture);
             }
         }
         

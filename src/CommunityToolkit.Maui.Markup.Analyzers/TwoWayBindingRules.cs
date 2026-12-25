@@ -82,7 +82,8 @@ static class TwoWayBindingRules
 
 		return CheckControlProperty(call, getterName, getter, sourceName, path)
 			?? CheckSourceProperty(call, getterName, getter, path)
-			?? CheckSourceType(call, getterName, getter, sourceName);
+			?? CheckSourceType(call, getterName, getter, sourceName)
+			?? CheckConvertBackType(call, getterName, getter, sourceName);
 	}
 
 	static ParameterSyntax? GetParameter(LambdaExpressionSyntax lambda) => lambda switch
@@ -268,14 +269,8 @@ static class TwoWayBindingRules
 	static string DescribeGetter(in TypedBindingArguments call, string getterName)
 	{
 		var getter = call.FindArgument(getterName)?.Expression as LambdaExpressionSyntax;
-		var path = getter is null ? null : GetterPath.Create(getter, call.SemanticModel, call.CancellationToken);
 
-		return path switch
-		{
-			{ IsItemItself: true } => Resources.ReachedItem,
-			_ when path?.GetMemberDisplayName() is string memberName => TypedBindingWriteBack.Format(Resources.ReachedMember, memberName),
-			_ => Resources.ReachedUnnamed
-		};
+		return TypedBindingWriteBack.DescribeReached(getter is null ? null : GetterPath.Create(getter, call.SemanticModel, call.CancellationToken));
 	}
 
 	static ITypeSymbol? FindCommandType(ControlProperty property)
@@ -392,45 +387,96 @@ static class TwoWayBindingRules
 			return false;
 		}
 
-		var valueType = UnwrapNullable(propertyType);
-		var isDateOrTime = IsDate(valueType) || IsTime(valueType);
-		if (!isDateOrTime && !IsNumber(propertyType))
+		var controlType = UnwrapNullable(propertyType);
+		sourceType = UnwrapNullable(sourceType);
+		if (GetValueKind(controlType) is null
+			|| sourceType.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic)
 		{
 			return false;
 		}
 
-		sourceType = UnwrapNullable(sourceType);
-		if (sourceType.TypeKind is TypeKind.Enum)
+		// A string can hold a number, but never the position of an item that the developer had in mind.
+		if (MauiDefaultBindingModes.IndexFields.Contains(property.Key) && sourceType.SpecialType is SpecialType.System_String or SpecialType.System_Object)
 		{
 			return true;
 		}
 
-		if (sourceType.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface))
-		{
-			return false;
-		}
-
-		var compilation = call.SemanticModel.Compilation;
-		if (isDateOrTime)
-		{
-			// C# converts a DateTime to a DateTimeOffset with an operator that .NET MAUI never calls.
-			var conversion = compilation.ClassifyCommonConversion(valueType, sourceType);
-
-			return sourceType.SpecialType is not SpecialType.System_String
-				&& !(conversion is { IsImplicit: true, IsUserDefined: false });
-		}
-
-		// A string can hold a number, but never the position of an item that the developer had in mind.
-		return sourceType.SpecialType is SpecialType.System_String or SpecialType.System_Object
-			? MauiDefaultBindingModes.IndexFields.Contains(property.Key)
-			: sourceType.SpecialType is SpecialType.None && !compilation.HasImplicitConversion(sourceType, propertyType);
-
-		static bool IsNumber(ITypeSymbol type) => type.SpecialType is SpecialType.System_Int32 or SpecialType.System_Double or SpecialType.System_Single;
+		return !IsAlready(call.SemanticModel.Compilation, controlType, sourceType) && !CanChangeType(controlType.SpecialType, sourceType.SpecialType);
 	}
 
-	static bool IsDate(ITypeSymbol type) => type.SpecialType is SpecialType.System_DateTime;
+	/// <summary>Finds the type that convertBack takes, when the control's value never is one, and so Markup never calls it.</summary>
+	/// <param name="takesAnyNumber">BindTwoWay converts any number to the number that convertBack takes. Bind doesn't.</param>
+	public static (ITypeSymbol Taken, ITypeSymbol Given, ControlProperty Property)? FindUnreachableConvertBack(in TypedBindingArguments call, bool takesAnyNumber)
+	{
+		var converterName = call.HasArgument("convertBack") ? "convertBack" : "convert";
+		if (!call.HasArgument(converterName)
+			|| call.HasArgument("converter")
+			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
+			|| call.Method.Parameters.FirstOrDefault(parameter => string.Equals(parameter.Name, converterName, StringComparison.Ordinal))?.Type is not INamedTypeSymbol { TypeArguments.Length: > 1 } function)
+		{
+			return null;
+		}
 
-	static bool IsTime(ITypeSymbol type) => type is { Name: "TimeSpan", ContainingNamespace.Name: "System" };
+		var given = UnwrapNullable(propertyType);
+		var taken = UnwrapNullable(converterName is "convert" ? function.TypeArguments[function.TypeArguments.Length - 1] : function.TypeArguments[0]);
+		var compilation = call.SemanticModel.Compilation;
+
+		// An object, or a type more derived than the property's, may well be what the control holds at run time.
+		if (given.SpecialType is SpecialType.System_Object
+			|| given.TypeKind is TypeKind.TypeParameter or TypeKind.Error
+			|| taken.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic
+			|| IsAlready(compilation, given, taken)
+			|| IsAlready(compilation, taken, given)
+			|| (takesAnyNumber && IsNumber(given.SpecialType) && IsNumber(taken.SpecialType)))
+		{
+			return null;
+		}
+
+		return (taken, given, property);
+	}
+
+	// What "value is T" accepts: the type itself, a base type or interface, and a boxed value. C#'s numeric and user-defined conversions don't count.
+	static bool IsAlready(Compilation compilation, ITypeSymbol from, ITypeSymbol to)
+		=> compilation.ClassifyCommonConversion(from, to) is { Exists: true, IsImplicit: true, IsNumeric: false, IsUserDefined: false };
+
+	// Mirrors Convert.ChangeType, which .NET MAUI calls for every other value.
+	static bool CanChangeType(SpecialType from, SpecialType to)
+		=> IsConvertible(from) && IsConvertible(to) && (from, to) switch
+		{
+			(_, SpecialType.System_String) or (SpecialType.System_String, _) => true,
+			(SpecialType.System_DateTime, _) => to is SpecialType.System_DateTime,
+			(_, SpecialType.System_DateTime) => false,
+			(SpecialType.System_Boolean or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal, SpecialType.System_Char) => false,
+			(SpecialType.System_Char, SpecialType.System_Boolean or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal) => false,
+			_ => true
+		};
+
+	static bool IsConvertible(SpecialType type)
+		=> IsNumber(type) || type is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String or SpecialType.System_DateTime;
+
+	static bool IsNumber(SpecialType type) => type is >= SpecialType.System_SByte and <= SpecialType.System_Double;
+
+	enum ValueKind
+	{
+		Text,
+		Bool,
+		Number,
+		Date,
+		Time
+	}
+
+	// A control's value of any other type, such as an object or a Color, is not judged.
+	static ValueKind? GetValueKind(ITypeSymbol controlType) => controlType.SpecialType switch
+	{
+		SpecialType.System_String => ValueKind.Text,
+		SpecialType.System_Boolean => ValueKind.Bool,
+		SpecialType.System_DateTime => ValueKind.Date,
+		_ when IsNumber(controlType.SpecialType) => ValueKind.Number,
+		_ => IsSystemType(controlType, "TimeSpan") ? ValueKind.Time : null
+	};
+
+	static bool IsSystemType(ITypeSymbol type, string name)
+		=> string.Equals(type.Name, name, StringComparison.Ordinal) && type.ContainingNamespace?.Name is "System";
 
 	static ITypeSymbol UnwrapNullable(ITypeSymbol type)
 		=> type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol underlyingType] }
@@ -445,13 +491,21 @@ static class TwoWayBindingRules
 
 	static BindingProblem? CheckSourceType(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
 	{
-		if (!IsSourceTypeMismatch(call, getterName) || call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property)
+		if (!IsSourceTypeMismatch(call, getterName)
+			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
+			|| GetValueKind(UnwrapNullable(propertyType)) is not ValueKind kind)
 		{
 			return null;
 		}
 
-		var valueType = UnwrapNullable(propertyType);
-		var valueKind = IsDate(valueType) ? Resources.ValueIsDate : IsTime(valueType) ? Resources.ValueIsTime : Resources.ValueIsNumber;
+		var valueDescription = kind switch
+		{
+			ValueKind.Text => Resources.ValueIsText,
+			ValueKind.Bool => Resources.ValueIsBool,
+			ValueKind.Date => Resources.ValueIsDate,
+			ValueKind.Time => Resources.ValueIsTime,
+			_ => Resources.ValueIsNumber
+		};
 		var isEnum = IsEnumSource(call, getterName);
 		// The items of a picker are rarely the view model's enum, so its number is what to convert.
 		var meansSelectedItem = IsPickerIndex(property) && !isEnum;
@@ -463,20 +517,31 @@ static class TwoWayBindingRules
 			(false, false) => Resources.DefaultPropertyConvertersAdvice
 		};
 
-		// An enum still shows as its number, a DateOnly as its date and a TimeOnly as its time.
+		// Text shows every type. An enum also shows as its number or as true, a DateOnly as its date and a TimeOnly as its time.
 		var canShowValue = call.GetSourceType(getterName) is ITypeSymbol sourceType
 			&& UnwrapNullable(sourceType) is var shownType
-			&& ((isEnum && !IsDate(valueType) && !IsTime(valueType))
-				|| (IsDate(valueType) && IsSystemType(shownType, "DateOnly"))
-				|| (IsTime(valueType) && IsSystemType(shownType, "TimeOnly")));
+			&& (kind is ValueKind.Text
+				|| (isEnum && kind is ValueKind.Number or ValueKind.Bool)
+				|| (kind is ValueKind.Date && IsSystemType(shownType, "DateOnly"))
+				|| (kind is ValueKind.Time && IsSystemType(shownType, "TimeOnly")));
 
-		return new(BindingRule.ControlValueType, getterName, getter, sourceName, property.DisplayName, valueKind, advice)
+		return new(BindingRule.ControlValueType, getterName, getter, sourceName, property.DisplayName, valueDescription, advice)
 		{
 			Fixes = (meansSelectedItem ? BindingFixes.UseSelectedItem : BindingFixes.None) | (canShowValue ? BindingFixes.UseBindToOnlyRead : BindingFixes.None)
 		};
+	}
 
-		static bool IsSystemType(ITypeSymbol type, string name)
-			=> string.Equals(type.Name, name, StringComparison.Ordinal) && type.ContainingNamespace?.Name is "System";
+	static BindingProblem? CheckConvertBackType(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
+	{
+		if (FindUnreachableConvertBack(call, takesAnyNumber: true) is not (ITypeSymbol taken, ITypeSymbol given, ControlProperty property))
+		{
+			return null;
+		}
+
+		return new(BindingRule.ConvertBackType, getterName, getter, sourceName, MarkupSymbols.GetDisplayName(taken), property.DisplayName, MarkupSymbols.GetDisplayName(given))
+		{
+			Fixes = BindingFixes.UseBindToOnlyRead
+		};
 	}
 
 	static BindingProblem? CheckSourceProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, GetterPath path)
@@ -486,7 +551,7 @@ static class TwoWayBindingRules
 		for (var index = 0; index < path.Members.Count; index++)
 		{
 			var member = path.Members[index];
-			if (FindWriteProblem(member.Symbol, compilation) is (string reason, var isRestrictedSetter))
+			if (FindWriteProblem(member.Symbol, compilation) is (var reason, var isRestrictedSetter))
 			{
 				var setterLambda = call.GetSourceType(getterName) is ITypeSymbol sourceType ? path.CreateSetterLambda(call.Invocation, sourceType) : null;
 				var fixes = BindingFixes.UseBindToOnlyRead
@@ -495,7 +560,11 @@ static class TwoWayBindingRules
 
 				var advice = isRestrictedSetter && setterLambda is not null ? Resources.UseBindWithSetterAdvice : Resources.UnwritableSourceAdvice;
 
-				return new(BindingRule.UnwritableSource, getterName, getter, GetName(path, index), reason, advice)
+				var (rule, arguments) = reason is null
+					? (BindingRule.UnseenSetter, new[] { GetName(path, index), advice })
+					: (BindingRule.UnwritableSource, [GetName(path, index), reason, advice]);
+
+				return new(rule, getterName, getter, arguments)
 				{
 					Fixes = fixes,
 					PassSetterLambda = setterLambda,
@@ -531,7 +600,8 @@ static class TwoWayBindingRules
 	}
 
 	// Mirrors ExpressionPathHelpers.CreateSetterOrNull.
-	static (string Reason, bool IsRestrictedSetter)? FindWriteProblem(ISymbol member, Compilation compilation)
+	// A null reason stands for a setter that the build can't see, which the run time may still use.
+	static (string? Reason, bool IsRestrictedSetter)? FindWriteProblem(ISymbol member, Compilation compilation)
 	{
 		if (member is IFieldSymbol field)
 		{
@@ -558,7 +628,7 @@ static class TwoWayBindingRules
 
 		return property.SetMethod switch
 		{
-			_ when !isEverySetterVisible => (Resources.ReasonUnseenSetter, property.SetMethod is { DeclaredAccessibility: Accessibility.Private or Accessibility.Protected } && !property.DeclaringSyntaxReferences.IsEmpty),
+			_ when !isEverySetterVisible => (null, property.SetMethod is { DeclaredAccessibility: Accessibility.Private or Accessibility.Protected } && !property.DeclaringSyntaxReferences.IsEmpty),
 			null => (Resources.ReasonNoSetter, false),
 			IMethodSymbol restricted => (TypedBindingWriteBack.Format(Resources.ReasonRestrictedSetter, SyntaxFacts.GetText(restricted.DeclaredAccessibility)), true)
 		};

@@ -210,9 +210,6 @@
   <data name="ReasonRestrictedSetter" xml:space="preserve">
     <value>its setter is {0}</value>
   </data>
-  <data name="ReasonUnseenSetter" xml:space="preserve">
-    <value>the build sees no setter that this code can use</value>
-  </data>
   <data name="ControlCannotBindTwoWayTitle" xml:space="preserve">
     <value>The control's property can't be bound two-way</value>
   </data>
@@ -290,5 +287,35 @@
   </data>
   <data name="ValueIsTime" xml:space="preserve">
     <value>is a time</value>
+  </data>
+  <data name="CommandDefaultPropertyInLibraryMessageFormat" xml:space="preserve">
+    <value>{0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time unless the app registers one. {3}</value>
+  </data>
+  <data name="ConvertBackTypeMessageFormat" xml:space="preserve">
+    <value>BindTwoWay can't write to '{0}': convertBack takes {1}, but {2} gives back {3}. Give convert and convertBack the type {3}.</value>
+  </data>
+  <data name="NoDefaultPropertyInLibraryMessageFormat" xml:space="preserve">
+    <value>{0} has no default property, so this {1} call throws at run time unless the app registers one. Name the property to bind.</value>
+  </data>
+  <data name="PassSetterAndConvertersOfTypeAdvice" xml:space="preserve">
+    <value>Pass a setter, and give convert and convertBack the type {0}.</value>
+  </data>
+  <data name="PassSetterAndConvertersOfTypeOrOneWayAdvice" xml:space="preserve">
+    <value>Pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="UnreachableConvertBackMessageFormat" xml:space="preserve">
+    <value>This {0} has a setter, but convertBack takes {1}, while {2} gives back {3}, so a change in the control never reaches {4}. Give convert and convertBack the type {3}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="UnseenSetterMessageFormat" xml:space="preserve">
+    <value>BindTwoWay may not write to '{0}': the build sees no setter that this code can use. {1}</value>
+  </data>
+  <data name="UseBindTwoWayOrConvertersOfTypeAdvice" xml:space="preserve">
+    <value>Use BindTwoWay, pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="ValueIsBool" xml:space="preserve">
+    <value>is a bool</value>
+  </data>
+  <data name="ValueIsText" xml:space="preserve">
+    <value>is a text</value>
   </data>
 </root>

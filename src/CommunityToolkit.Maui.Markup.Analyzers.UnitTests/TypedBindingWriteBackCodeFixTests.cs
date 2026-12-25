@@ -1,5 +1,7 @@
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
+using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingWriteBackAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingWriteBackCodeFixProvider>;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.WriteBackTestSources;
@@ -833,6 +835,119 @@ public class TypedBindingWriteBackCodeFixTests
 			Source("set", "static (ViewModel vm) => vm.Name"));
 	}
 
+	[TestCase("virtual", "protected")]
+	[TestCase("abstract", "protected")]
+	public async Task CodeFix_SetterThatAnOverrideRepeats_IsNotOfferedToBeMadeAccessible(string modifier, string accessibility)
+	{
+		// Arrange
+		var code = CreateClass(
+			$$"""
+			public abstract class ViewModel
+			{
+				public {{modifier}} string? Name { get; {{accessibility}} set; }
+			}
+
+			public class DerivedViewModel : ViewModel
+			{
+				public override string? Name { get; {{accessibility}} set; }
+			}
+
+			public class Views
+			{
+				void Create() => new Entry().BindTwoWay(Entry.TextProperty, {|#0:static (ViewModel vm) => vm.Name|});
+			}
+			""");
+
+		// Act & Assert
+		await CSharpCodeFixVerifier<TypedBindingWriteBackAnalyzer, MakeSetterAccessibleCodeFixProvider>.VerifyCodeFixAsync(
+			code,
+			new DiagnosticResult("MCTM012", DiagnosticSeverity.Warning).WithLocation(0),
+			code);
+	}
+
+	[Test]
+	public async Task CodeFix_SetterOfAHandWrittenPartialProperty_IsNotOfferedToBeMadeAccessible()
+	{
+		// Arrange
+		var code = CreateClass(
+			"""
+			public partial class ViewModel
+			{
+				public partial string? Name { get; private set; }
+			}
+
+			public partial class ViewModel
+			{
+				string? name;
+				public partial string? Name { get => name; private set => name = value; }
+			}
+
+			public class Views
+			{
+				void Create() => new Entry().BindTwoWay(Entry.TextProperty, {|#0:static (ViewModel vm) => vm.Name|});
+			}
+			""");
+
+		// Act & Assert
+		await CSharpCodeFixVerifier<TypedBindingWriteBackAnalyzer, MakeSetterAccessibleCodeFixProvider>.VerifyCodeFixAsync(
+			code,
+			new DiagnosticResult("MCTM012", DiagnosticSeverity.Warning).WithLocation(0),
+			code);
+	}
+
+	[Test]
+	public async Task CodeFix_SetterOfAPartialPropertyThatAGeneratorImplements_CanBeMadeAccessible()
+	{
+		// Arrange
+		string Source(string accessor, string lambda) => CreateClass(
+			$$"""
+			public partial class ViewModel
+			{
+				public partial string? Name { get; {{accessor}}; }
+			}
+
+			public class Views
+			{
+				void Create() => new Entry().BindTwoWay(Entry.TextProperty, {{lambda}});
+			}
+			""");
+		var test = new CSharpCodeFixVerifier<TypedBindingWriteBackAnalyzer, MakeSetterAccessibleCodeFixProvider>.Test
+		{
+			TestCode = Source("private set", "{|#0:static (ViewModel vm) => vm.Name|}"),
+			FixedCode = Source("set", "static (ViewModel vm) => vm.Name"),
+			SourceGenerators = [typeof(PartialNameGenerator)]
+		};
+		test.TestState.GeneratedSources.Add((typeof(PartialNameGenerator), PartialNameGenerator.FileName, PartialNameGenerator.CreateText("private ")));
+		test.FixedState.GeneratedSources.Add((typeof(PartialNameGenerator), PartialNameGenerator.FileName, PartialNameGenerator.CreateText(string.Empty)));
+		test.ExpectedDiagnostics.Add(new DiagnosticResult("MCTM012", DiagnosticSeverity.Warning).WithLocation(0));
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	// Stands for the MVVM Toolkit, whose [ObservableProperty] implements a partial property with the accessibility that its declaration has.
+	// Only the test runs this generator, so the rules for one that ships to a compiler don't apply.
+#pragma warning disable RS1036, RS1038, RS1041
+	[Generator]
+	public sealed class PartialNameGenerator : IIncrementalGenerator
+	{
+		public const string FileName = "ViewModel.g.cs";
+
+		public static SourceText CreateText(string accessibility) => SourceText.From(CreateSource(accessibility), Encoding.UTF8, SourceHashAlgorithm.Sha256);
+
+		static string CreateSource(string accessibility)
+			=> $"namespace Sample;\n#nullable enable\npublic partial class ViewModel {{ string? name; public partial string? Name {{ get => name; {accessibility}set => name = value; }} }}\n";
+
+		public void Initialize(IncrementalGeneratorInitializationContext context)
+		{
+			var accessibility = context.CompilationProvider.Select(static (compilation, _) =>
+				compilation.GetTypeByMetadataName("Sample.ViewModel")?.GetMembers("Name").OfType<IPropertySymbol>().FirstOrDefault()?.SetMethod?.DeclaredAccessibility is Accessibility.Private ? "private " : string.Empty);
+
+			context.RegisterSourceOutput(accessibility, static (output, value) => output.AddSource(FileName, CreateText(value)));
+		}
+	}
+#pragma warning restore RS1036, RS1038, RS1041
+
 	[TestCase("tr-TR")]
 	[TestCase("az-Latn-AZ")]
 	public async Task CodeFix_InTurkicCultures_EmitsTheSameCode(string culture)
@@ -1189,17 +1304,17 @@ public class TypedBindingWriteBackCodeFixTests
 		await VerifyNoCodeFixAsync(code, equivalenceKey, WriteBack());
 	}
 
-	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|});")]
-	[TestCase("new Grid().Bind({|#0:static (WritableViewModel vm) => vm.Name|});")]
-	[TestCase("new Button().Bind({|#0:static (string text) => text|}, setter: static (string text, string? value) => { });")]
-	[TestCase("new SearchBar().BindTwoWay({|#0:static (string text) => text|});")]
-	public async Task CodeFix_DefaultPropertyThatStillThrows_OffersNothing(string call)
+	[TestCase("new Button().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", DiagnosticSeverity.Warning)]
+	[TestCase("new Grid().Bind({|#0:static (WritableViewModel vm) => vm.Name|});", DiagnosticSeverity.Warning)]
+	[TestCase("new Button().Bind({|#0:static (string text) => text|}, setter: static (string text, string? value) => { });", DiagnosticSeverity.Warning)]
+	[TestCase("new SearchBar().BindTwoWay({|#0:static (string text) => text|});", DiagnosticSeverity.Error)]
+	public async Task CodeFix_DefaultPropertyThatStillThrows_OffersNothing(string call, DiagnosticSeverity severity)
 	{
 		// Arrange
 		var code = Create(call);
 
 		// Act & Assert
-		await VerifyNoCodeFixAsync(code, NothingToWriteBack());
+		await VerifyNoCodeFixAsync(code, new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, severity).WithLocation(0));
 	}
 
 	const string pageWithABinding =

@@ -1,4 +1,4 @@
-#pragma warning disable MCTM008, MCTM012 // These tests run the bindings that the analyzer reports, to prove what they do at run time
+#pragma warning disable MCTM008, MCTM010, MCTM012 // These tests run the bindings that the analyzer reports, to prove what they do at run time
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq.Expressions;

@@ -20,7 +20,10 @@ enum BindingRule
 	ReadOnlyControlProperty,
 	OneWayToSourceByDefaultWithoutSetter,
 	UnchangeableDefaultProperty,
-	ControlValueType
+	ControlValueType,
+	ConvertBackType,
+	UnreachableConvertBack,
+	UnseenSetter
 }
 
 [Flags]
@@ -166,8 +169,18 @@ static class TypedBindingWriteBack
 		var canUseOneWay = target?.IsReadOnly is not true;
 		var oneWay = canUseOneWay ? BindingFixes.UseOneWay : BindingFixes.None;
 
+		var unreachableConvertBack = TwoWayBindingRules.FindUnreachableConvertBack(call, takesAnyNumber: false);
+
 		if (call.HasArgument("setter"))
 		{
+			if (call.HasArgument("convertBack") && unreachableConvertBack is (ITypeSymbol taken, ITypeSymbol given, ControlProperty property))
+			{
+				return new(BindingRule.UnreachableConvertBack, "getter", getter, call.Method.Name, MarkupSymbols.GetDisplayName(taken), property.DisplayName, MarkupSymbols.GetDisplayName(given), DescribeReached(path))
+				{
+					Fixes = oneWay
+				};
+			}
+
 			// A convert that may be null at run time leaves Markup without a converter, so only one written here is certain to need a convertBack.
 			return call.FindArgument("convert") is ArgumentSyntax convert && call.IsFunction(convert.Expression) && !call.HasArgument("convertBack") && canUseOneWay
 				? new(BindingRule.MissingConvertBack, "getter", getter, call.Method.Name) { Fixes = oneWay }
@@ -178,7 +191,7 @@ static class TypedBindingWriteBack
 		var isSourceTypeMismatch = path is not null && TwoWayBindingRules.IsSourceTypeMismatch(call, "getter");
 		var isMissingConvertBack = call.HasArgument("convert") && !call.HasArgument("convertBack");
 		var passSetterLambda = path is { StartsAtItem: true } && call.GetSourceType("getter") is ITypeSymbol sourceType
-			&& !isMissingConvertBack && !isSourceTypeMismatch
+			&& !isMissingConvertBack && !isSourceTypeMismatch && unreachableConvertBack is null
 			? path.CreateSetterLambda(call.Invocation, sourceType)
 			: null;
 		var passSetter = passSetterLambda is null ? BindingFixes.None : BindingFixes.PassSetter;
@@ -188,6 +201,7 @@ static class TypedBindingWriteBack
 		{
 			var setterAdvice = (isItemItself, isMissingConvertBack) switch
 			{
+				(false, _) when unreachableConvertBack is (_, ITypeSymbol given, _) => Format(Resources.PassSetterAndConvertersOfTypeAdvice, MarkupSymbols.GetDisplayName(given)),
 				(true, _) => Resources.PassSourceAndSetterAdvice,
 				(false, true) => Resources.PassSetterAndConvertBackAdvice,
 				_ => Resources.PassSetterAdvice
@@ -199,9 +213,7 @@ static class TypedBindingWriteBack
 			return oneWayToSource with { Fixes = passSetter | oneWay, PassSetterLambda = passSetterLambda };
 		}
 
-		var reached = isItemItself
-			? Resources.ReachedItem
-			: path?.GetMemberDisplayName() is string memberName ? Format(Resources.ReachedMember, memberName) : Resources.ReachedUnnamed;
+		var reached = DescribeReached(path);
 		// BindTwoWay takes a lambda or an expression in a variable, not a Func.
 		var canUseBindTwoWay = !isItemItself && (lambda is not null || call.HasExpressionParameter("getter"))
 			&& TwoWayBindingRules.TakesEveryArgument(call)
@@ -210,6 +222,14 @@ static class TypedBindingWriteBack
 		var advice = (isItemItself, canUseOneWay, canUseBindTwoWay) switch
 		{
 			(true, _, _) => Resources.PassSourceOrOneWayAdvice,
+			_ when unreachableConvertBack is (_, ITypeSymbol given, _) => Format(
+				(canUseOneWay, canUseBindTwoWay) switch
+				{
+					(false, _) => Resources.PassSetterAndConvertersOfTypeAdvice,
+					(true, true) => Resources.UseBindTwoWayOrConvertersOfTypeAdvice,
+					_ => Resources.PassSetterAndConvertersOfTypeOrOneWayAdvice
+				},
+				MarkupSymbols.GetDisplayName(given)),
 			(false, false, _) => isMissingConvertBack ? Resources.PassSetterAndConvertBackAdvice : Resources.PassSetterAdvice,
 			(false, true, true) => Resources.UseBindTwoWayAdvice,
 			_ when isMissingConvertBack => Resources.PassSetterAndConvertBackOrOneWayAdvice,
@@ -226,6 +246,13 @@ static class TypedBindingWriteBack
 
 		return problem with { Fixes = fixes, PassSetterLambda = passSetterLambda };
 	}
+
+	public static string DescribeReached(GetterPath? path) => path switch
+	{
+		{ IsItemItself: true } => Resources.ReachedItem,
+		_ when path?.GetMemberDisplayName() is string memberName => Format(Resources.ReachedMember, memberName),
+		_ => Resources.ReachedUnnamed
+	};
 
 	public static string Format(string format, params object[] arguments) => string.Format(CultureInfo.InvariantCulture, format, arguments);
 }
