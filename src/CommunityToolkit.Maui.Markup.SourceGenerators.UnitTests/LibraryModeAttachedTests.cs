@@ -49,7 +49,41 @@ class LibraryModeAttachedTests
 			public static readonly string TextProperty = "";
 
 			public static void SetText(BindableObject target, string value) { }
+
+			public static readonly BindableProperty Radius = BindableProperty.CreateAttached("Radius", typeof(int), typeof(Glow), 0);
+
+			public static void SetRadius(BindableObject target, int value) { }
+
+			public static readonly BindableProperty SpeedProperty = BindableProperty.CreateAttached("Speed", typeof(int), typeof(Glow), 0);
+
+			[Obsolete("Glow.SetSpeed goes away")]
+			public static void SetSpeed(BindableObject target, int value) { }
+
+			public static readonly BindableProperty VibrationProperty = BindableProperty.CreateAttached("Vibration", typeof(int), typeof(Glow), 0);
+
+			[System.Runtime.Versioning.SupportedOSPlatform("android33.0")]
+			public static void SetVibration(BindableObject target, int value) { }
 		}
+
+		[Obsolete("OldGlow goes away")]
+		public static class OldGlow
+		{
+			public static readonly BindableProperty StrengthProperty = BindableProperty.CreateAttached("Strength", typeof(int), typeof(OldGlow), 0);
+
+			public static void SetStrength(BindableObject target, int value) { }
+		}
+
+		[Obsolete("OldView goes away")]
+		public class OldView : View { }
+
+		public class GenericGlow<T>
+		{
+			public static readonly BindableProperty StrengthProperty = BindableProperty.CreateAttached("Strength", typeof(int), typeof(View), 0);
+
+			public static void SetStrength(BindableObject target, int value) { }
+		}
+
+		public class GenericView<T> : View { }
 
 		public sealed class SealedView : View { }
 
@@ -70,15 +104,15 @@ class LibraryModeAttachedTests
 		var source = LibraryModeHost.Source(
 			owners,
 			"""
-			[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TitleColorProperty), "ShellTitleColor", typeof(Page))]
-			[assembly: MarkupAttached(typeof(NavigationPage), nameof(NavigationPage.HasBackButtonProperty), "NavigationPageHasBackButton", typeof(Page))]
-			[assembly: MarkupAttached(typeof(ToolTipProperties), nameof(ToolTipProperties.TextProperty), "ToolTip", typeof(VisualElement))]
-			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.StrengthProperty), "GlowStrength", typeof(View))]
-			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.IsOnProperty), "GlowIsOn", typeof(View))]
-			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.CaptionProperty), "GlowCaption", typeof(SealedView))]
-			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.HintProperty), "GlowHint", typeof(View), ReceiverName = "target", ParameterName = "hintText", Description = "Gets or sets the hint.")]
-			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.NameProperty), "GlowName", typeof(View))]
-			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.HapticProperty), "GlowHaptic", typeof(View))]
+			[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TitleColorProperty), typeof(Page))]
+			[assembly: MarkupAttached(typeof(NavigationPage), nameof(NavigationPage.HasBackButtonProperty), typeof(Page))]
+			[assembly: MarkupAttached(typeof(ToolTipProperties), nameof(ToolTipProperties.TextProperty), typeof(VisualElement), MethodName = "ToolTip")]
+			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.StrengthProperty), typeof(View))]
+			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.IsOnProperty), typeof(View))]
+			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.CaptionProperty), typeof(SealedView))]
+			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.HintProperty), typeof(View), ReceiverName = "target", ParameterName = "hintText", Description = "Gets or sets the hint.")]
+			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.NameProperty), typeof(View))]
+			[assembly: MarkupAttached(typeof(Glow), nameof(Glow.HapticProperty), typeof(View))]
 			""");
 
 		// Act
@@ -100,7 +134,7 @@ class LibraryModeAttachedTests
 			owners,
 			"""
 			[assembly: GenerateMarkupExtensions(typeof(Gauge))]
-			[assembly: MarkupAttached(typeof(Gauge), nameof(Gauge.MarkProperty), "GaugeMark", typeof(View))]
+			[assembly: MarkupAttached(typeof(Gauge), nameof(Gauge.MarkProperty), typeof(View))]
 			""");
 
 		// Act
@@ -121,7 +155,7 @@ class LibraryModeAttachedTests
 		var source = LibraryModeHost.Source(
 			owners,
 			"""
-			[assembly: MarkupAttached(typeof(Glow), "OldProperty", "GlowOld", typeof(View))]
+			[assembly: MarkupAttached(typeof(Glow), "OldProperty", typeof(View))]
 			[assembly: MarkupObsoletion(typeof(Glow), "DEMO001", PropertyName = "Old")]
 			""");
 
@@ -139,12 +173,55 @@ class LibraryModeAttachedTests
 		}
 	}
 
-	[TestCase("""typeof(Glow), "MissingProperty", "Missing", typeof(View)""", "Demo.Glow.MissingProperty", "no public static BindableProperty field")]
-	[TestCase("""typeof(Glow), "TextProperty", "GlowText", typeof(View)""", "Demo.Glow.TextProperty", "no public static BindableProperty field")]
-	[TestCase("""typeof(Glow), "ReadOnlyProperty", "GlowReadOnly", typeof(View)""", "Demo.Glow.ReadOnlyProperty", "no public static SetReadOnly(target, value) method")]
-	[TestCase("""typeof(Shell), nameof(Shell.TitleColorProperty), "ShellTitleColor", typeof(string)""", "Microsoft.Maui.Controls.Shell.TitleColorProperty", "string can't be passed to SetTitleColor")]
-	[TestCase("""typeof(Glow), nameof(Glow.StrengthProperty), "Opacity", typeof(Label)""", "Demo.Glow.StrengthProperty", "has a property named Opacity")]
-	[TestCase("""typeof(Glow), "OldProperty", "GlowOld", typeof(View)""", "Demo.Glow.OldProperty", "made it obsolete")]
+	[Test]
+	public void ObsoleteOwner_WithAnObsoletionRowForTheType_IsEmittedAsObsolete()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(
+			owners,
+			"""
+			[assembly: MarkupAttached(typeof(OldGlow), "StrengthProperty", typeof(View))]
+			[assembly: MarkupObsoletion(typeof(OldGlow), "DEMO002")]
+			""");
+
+		// Act
+		var (output, result) = LibraryModeHost.Run(source);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result.Diagnostics, Is.Empty);
+			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
+			Assert.That(result.GeneratedSources.Single().SourceText.ToString(), Does.Contain("DiagnosticId = \"DEMO002\""));
+		}
+	}
+
+	[Test]
+	public void PlatformLimitOfTheSetMethod_IsCopied()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(owners, """[assembly: MarkupAttached(typeof(Glow), nameof(Glow.VibrationProperty), typeof(View))]""");
+
+		// Act
+		var generated = LibraryModeHost.Generate(source);
+
+		// Assert
+		Assert.That(generated, Does.Contain("SupportedOSPlatformAttribute(\"android33.0\")"));
+	}
+
+	[TestCase("""typeof(Glow), "MissingProperty", typeof(View)""", "Demo.Glow.MissingProperty", "no public static BindableProperty field")]
+	[TestCase("""typeof(Glow), "TextProperty", typeof(View)""", "Demo.Glow.TextProperty", "no public static BindableProperty field")]
+	[TestCase("""typeof(Glow), "ReadOnlyProperty", typeof(View)""", "Demo.Glow.ReadOnlyProperty", "no public static SetReadOnly(target, value) method")]
+	[TestCase("""typeof(Shell), nameof(Shell.TitleColorProperty), typeof(string)""", "Microsoft.Maui.Controls.Shell.TitleColorProperty", "string can't be passed to SetTitleColor")]
+	[TestCase("""typeof(Glow), nameof(Glow.StrengthProperty), typeof(Label), MethodName = nameof(Label.Opacity)""", "Demo.Glow.StrengthProperty", "has a property named Opacity")]
+	[TestCase("""typeof(Glow), nameof(Glow.StrengthProperty), typeof(VisualElement), MethodName = nameof(VisualElement.Opacity)""", "Demo.Glow.StrengthProperty", "has a property named Opacity")]
+	[TestCase("""typeof(Glow), "OldProperty", typeof(View)""", "Demo.Glow.OldProperty", "made it obsolete")]
+	[TestCase("""typeof(Glow), nameof(Glow.SpeedProperty), typeof(View)""", "Demo.Glow.SpeedProperty", "made it obsolete")]
+	[TestCase("""typeof(OldGlow), "StrengthProperty", typeof(View)""", "Demo.OldGlow.StrengthProperty", "made it obsolete")]
+	[TestCase("""typeof(Glow), nameof(Glow.StrengthProperty), typeof(OldView)""", "Demo.Glow.StrengthProperty", "made it obsolete")]
+	[TestCase("""typeof(Glow), nameof(Glow.Radius), typeof(View)""", "Demo.Glow.Radius", "ends in 'Property'")]
+	[TestCase("""typeof(GenericGlow<>), "StrengthProperty", typeof(View)""", "Demo.GenericGlow", "open generic type")]
+	[TestCase("""typeof(Glow), nameof(Glow.StrengthProperty), typeof(GenericView<>)""", "Demo.Glow.StrengthProperty", "open generic type")]
 	public void WrongRow_ReportsAnError(string row, string member, string reason)
 	{
 		// Act
@@ -170,7 +247,7 @@ class LibraryModeAttachedTests
 		// Arrange
 		var source = LibraryModeHost.Source(
 			owners,
-			"""[assembly: MarkupAttached(typeof(Glow), nameof(Glow.IsOnProperty), "GlowIsOn", typeof(View))]""");
+			"""[assembly: MarkupAttached(typeof(Glow), nameof(Glow.IsOnProperty), typeof(View))]""");
 		var (originalCulture, originalUICulture) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
 		CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 		var expected = LibraryModeHost.Generate(source);

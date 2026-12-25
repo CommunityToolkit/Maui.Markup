@@ -108,7 +108,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 // The types below are generated whole too. These rows only replace a MAUI summary that is missing or wrong.
 [assembly: MarkupSetter(typeof(BindableObject), nameof(BindableObject.BindingContext),
 	// MAUI's summary says that the object's properties are the targets of the bindings
-	Description = "Gets or sets the object that this element's bindings read from. Child elements inherit it. With <see langword=\"null\"/>, the element has no binding context and doesn't inherit one from its parent.")]
+	Description = "Gets or sets the object that this element's bindings read from. Child elements inherit it. To keep an element from inheriting its parent's, set <see langword=\"null\"/> before adding the element to the parent.")]
 [assembly: MarkupSetter(typeof(Element), nameof(Element.StyleId),
 	// MAUI's summary doesn't say what reads it
 	Description = "Gets or sets a value that identifies this element, which a CSS <c>#id</c> selector matches.")]
@@ -129,8 +129,8 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 // .NET MAUI's handlers ignore it, so the method would do nothing
 [assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Visual))]
 
-[assembly: MarkupAttached(typeof(HandlerProperties), nameof(HandlerProperties.DisconnectPolicyProperty), "HandlerDisconnectPolicy", typeof(VisualElement),
-	Description = "Gets or sets whether the element's handler disconnects automatically or only when you call <c>DisconnectHandler()</c>.")]
+[assembly: MarkupAttached(typeof(HandlerProperties), nameof(HandlerProperties.DisconnectPolicyProperty), typeof(VisualElement),
+	Description = "Gets or sets whether the handlers of this element and of the elements inside it disconnect automatically. With <c>Manual</c>, call <c>DisconnectHandler()</c> on each of these handlers yourself.")]
 
 [assembly: GenerateMarkupExtensions(typeof(BindableObject))]
 [assembly: GenerateMarkupExtensions(typeof(Element))]

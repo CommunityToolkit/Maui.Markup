@@ -51,39 +51,19 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	static IEnumerable<TestCaseData> TextAlignmentMethods => GetTextAlignmentMethods().Select(CreateTestCase);
 
+	// A test case source that finds nothing passes without running a test. CallShapes_CoverEveryPublicMethod names a method that is new.
 	[Test]
-	public void EveryRow_GeneratesAMethod()
+	public void GeneratedMethods_AreFound()
 	{
 		// Act
-		var methods = GetGeneratedMethods();
 		var setters = GetGeneratedSetters();
+		var textAlignmentMethods = GetTextAlignmentMethods();
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(135));
-
-			// 8 methods for each of 6 controls, and 2 for each direction
-			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
-
-			// 51 rows, 1 attached row, 10 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(63));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BindableObjectExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ElementExtensions)), Is.EqualTo(2));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(25));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(HandlerPropertiesExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(3));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(LayoutExtensions)), Is.EqualTo(2));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackBaseExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackLayoutExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(FlexLayoutExtensions)), Is.EqualTo(5));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(GridExtensions)), Is.EqualTo(2));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ScrollViewExtensions)), Is.EqualTo(5));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentViewExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
+			Assert.That(setters, Is.Not.Empty);
+			Assert.That(textAlignmentMethods, Is.Not.Empty);
 		}
 	}
 

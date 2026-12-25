@@ -6,6 +6,7 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 sealed partial class LibraryAnalyzer
 {
 	const string bindableFieldSuffix = "Property";
+	const string ownerSuffix = "Properties";
 
 	readonly List<(INamedTypeSymbol OwnerType, string FieldName, AttributeData Attribute)> attachedRows = [];
 
@@ -24,7 +25,7 @@ sealed partial class LibraryAnalyzer
 
 	MarkupSetterModel? CreateAttachedSetter(INamedTypeSymbol ownerType, string fieldName, AttributeData attribute)
 	{
-		if (attribute.ConstructorArguments is not [_, _, { Value: string methodName }, { Value: INamedTypeSymbol receiverType }])
+		if (attribute.ConstructorArguments is not [_, _, { Value: INamedTypeSymbol receiverType }])
 		{
 			return null;
 		}
@@ -43,6 +44,7 @@ sealed partial class LibraryAnalyzer
 
 		var propertyName = fieldName.Substring(0, fieldName.Length - bindableFieldSuffix.Length);
 		var setMethodName = "Set" + propertyName;
+		var methodName = GetNamedArgument(attribute, "MethodName") ?? GetOwnerPrefix(ownerType) + propertyName;
 		var setMethods = ownerType.GetMembers(setMethodName).OfType<IMethodSymbol>()
 			.Where(static method => method is { IsStatic: true, IsGenericMethod: false, DeclaredAccessibility: Accessibility.Public, Parameters.Length: 2 })
 			.ToList();
@@ -104,4 +106,8 @@ sealed partial class LibraryAnalyzer
 			return null;
 		}
 	}
+
+	// HandlerProperties.DisconnectPolicy becomes HandlerDisconnectPolicy, as the shipped SemanticDescription did
+	static string GetOwnerPrefix(INamedTypeSymbol ownerType)
+		=> ownerType.Name.EndsWith(ownerSuffix, StringComparison.Ordinal) ? ownerType.Name.Substring(0, ownerType.Name.Length - ownerSuffix.Length) : ownerType.Name;
 }
