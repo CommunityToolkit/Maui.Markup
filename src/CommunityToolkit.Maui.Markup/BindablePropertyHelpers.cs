@@ -93,6 +93,7 @@ static class BindablePropertyHelpers
 	{
 		Image => Image.SourceProperty,
 		ImageButton => ImageButton.SourceProperty,
+		MenuItem => MenuItem.IconImageSourceProperty,
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Source) ?? throw CreateUnsupportedException(bindable, "Source")
 	};
 
