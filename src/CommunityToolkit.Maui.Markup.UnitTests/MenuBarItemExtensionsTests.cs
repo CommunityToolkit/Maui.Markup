@@ -9,7 +9,10 @@ class MenuBarItemExtensionsTests : BaseMarkupTestFixture<MenuBarItem>
 {
 	[Test]
 	public void Text_SetsTheText()
-		=> TestPropertiesSet(menuBarItem => menuBarItem.Text("File"), (MenuBarItem.TextProperty, "File"));
+	{
+		// Act & Assert
+		TestPropertiesSet(menuBarItem => menuBarItem.Text("File"), (MenuBarItem.TextProperty, "File"));
+	}
 
 	[Test]
 	public void Text_Null_ThrowsArgumentNullException()

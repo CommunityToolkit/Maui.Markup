@@ -4,7 +4,7 @@ namespace CommunityToolkit.Maui.Markup;
 public static partial class WindowExtensions
 {
 	// A window without a page throws, so the parameter isn't nullable as .NET MAUI's property is
-	/// <summary>Sets <see cref="Window.Page"/>: the page that the window shows. A window needs a page: opening it without one, or setting <see langword="null"/> while it is open, throws an exception.</summary>
+	/// <summary>Sets <see cref="Window.Page"/>: the page that the window shows. A window needs a page: opening it without one throws an exception.</summary>
 	/// <typeparam name="TWindow">The type of the <paramref name="window"/>.</typeparam>
 	/// <param name="window">The <see cref="Window"/> to change.</param>
 	/// <param name="page">The value for <see cref="Window.Page"/>.</param>

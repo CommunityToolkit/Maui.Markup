@@ -3,7 +3,7 @@ namespace CommunityToolkit.Maui.Markup;
 /// <summary>Fluent extension methods for <see cref="TitleBar"/>.</summary>
 public static partial class TitleBarExtensions
 {
-	// .NET MAUI declares Icon, Title, Subtitle and ForegroundColor as never null, although null clears them, so the generator would not accept it
+	// .NET MAUI declares Icon, Title, Subtitle and ForegroundColor as never null, although null clears them, so a generated parameter would not accept null
 
 	/// <summary>Sets <see cref="TitleBar.Icon"/>: the icon in the title bar, or <see langword="null"/> for none. It is shown at 16 by 16 units.</summary>
 	/// <typeparam name="TTitleBar">The type of the <paramref name="titleBar"/>.</typeparam>
