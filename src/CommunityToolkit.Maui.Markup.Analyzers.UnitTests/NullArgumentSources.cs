@@ -15,6 +15,8 @@ static class NullArgumentSources
 			class App
 			{
 				const string NoKey = null;
+				static readonly DataTemplate NoTemplate = null;
+				static DataTemplate FindTemplate() => null;
 
 				{{members.ReplaceLineEndings("\n\t")}}
 			}
