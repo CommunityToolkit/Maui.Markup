@@ -158,6 +158,64 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_RoundedBorder_UsesTheMarkupMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View Create() => [|new Border|]
+				{
+					StrokeShape = [|new RoundRectangle|] { CornerRadius = new CornerRadius(12) },
+					Stroke = Colors.Gray,
+					StrokeThickness = 1,
+					Content = [|new Label|] { Text = "Hello" }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View Create() => new Border()
+					.StrokeShape(new RoundRectangle().CornerRadius(new CornerRadius(12)))
+					.Stroke(Colors.Gray)
+					.StrokeThickness(1)
+					.Content(new Label().Text("Hello"));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_PropertiesWithAShorthand_UseTheirOwnMethod()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(IShape shape) => [|new Border|] { StrokeShape = shape };
+				View B(Geometry geometry) => [|new Microsoft.Maui.Controls.Shapes.Path|] { Data = geometry };
+				View C(IDrawable drawable) => [|new GraphicsView|] { Drawable = drawable };
+				View D(Geometry geometry) => [|new Image|] { Clip = geometry };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(IShape shape) => new Border().StrokeShape(shape);
+				View B(Geometry geometry) => new Microsoft.Maui.Controls.Shapes.Path().Data(geometry);
+				View C(IDrawable drawable) => new GraphicsView().Drawable(drawable);
+				View D(Geometry geometry) => new Image().Clip(geometry);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_SwipeItemTextColor_CallsTextColor()
 	{
 		// Arrange
