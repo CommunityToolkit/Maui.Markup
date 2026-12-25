@@ -24,6 +24,9 @@
   <data name="PassSourceTitle" xml:space="preserve">
     <value>Pass '{0}' as {1}</value>
   </data>
+  <data name="EmptyListTitle" xml:space="preserve">
+    <value>Use an empty list when there is no value</value>
+  </data>
   <data name="RemoveAsyncTitle" xml:space="preserve">
     <value>Remove 'async'</value>
   </data>

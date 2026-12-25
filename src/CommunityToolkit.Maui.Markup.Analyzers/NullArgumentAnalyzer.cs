@@ -13,11 +13,13 @@ public sealed class NullArgumentAnalyzer : DiagnosticAnalyzer
 
 	static readonly LocalizableString title = new LocalizableResourceString(nameof(Resources.NullArgumentTitle), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString messageFormat = new LocalizableResourceString(nameof(Resources.NullArgumentMessageFormat), Resources.ResourceManager, typeof(Resources));
+	static readonly LocalizableString itemMessageFormat = new LocalizableResourceString(nameof(Resources.NullArgumentItemMessageFormat), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString description = new LocalizableResourceString(nameof(Resources.NullArgumentDescription), Resources.ResourceManager, typeof(Resources));
 
 	static readonly DiagnosticDescriptor rule = new(DiagnosticId, title, messageFormat, "Usage", DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#" + DiagnosticId.ToLowerInvariant());
+	static readonly DiagnosticDescriptor itemRule = new(DiagnosticId, title, itemMessageFormat, "Usage", DiagnosticSeverity.Error, isEnabledByDefault: true, description: description, helpLinkUri: "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#" + DiagnosticId.ToLowerInvariant());
 
-	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule];
+	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [rule, itemRule];
 
 	public override void Initialize(AnalysisContext context)
 	{
@@ -43,20 +45,26 @@ public sealed class NullArgumentAnalyzer : DiagnosticAnalyzer
 			return;
 		}
 
-		var value = argument.Value is IConversionOperation { Operand: ICollectionExpressionOperation collection } ? collection : argument.Value;
-		var (type, values) = value is ICollectionExpressionOperation items && parameter.Type is INamedTypeSymbol { TypeArguments: [ITypeSymbol itemType] }
-			? (itemType, items.Elements)
-			: (parameter.Type, [value]);
+		var methodName = method.MethodKind is MethodKind.Constructor ? method.ContainingType.Name : method.Name;
+		Report(rule, parameter.Type, NullArgumentFinder.FindNulls(argument.Value));
 
-		// The app decides whether a type parameter, such as TValue, takes null
-		if (type is not { IsReferenceType: true, NullableAnnotation: NullableAnnotation.NotAnnotated, TypeKind: not TypeKind.TypeParameter })
+		if (parameter.Type is INamedTypeSymbol { TypeArguments: [ITypeSymbol itemType] })
 		{
-			return;
+			Report(itemRule, itemType, NullArgumentFinder.FindItems(argument.Value).SelectMany(NullArgumentFinder.FindNulls));
 		}
 
-		foreach (var nullValue in values.SelectMany(NullArgumentFinder.FindNulls))
+		void Report(DiagnosticDescriptor descriptor, ITypeSymbol type, IEnumerable<IOperation> nulls)
 		{
-			context.ReportDiagnostic(Diagnostic.Create(rule, nullValue.Syntax.GetLocation(), method.MethodKind is MethodKind.Constructor ? method.ContainingType.Name : method.Name, parameter.Name));
+			// The app decides whether a type parameter, such as TValue, takes null
+			if (type is not { IsReferenceType: true, NullableAnnotation: NullableAnnotation.NotAnnotated, TypeKind: not TypeKind.TypeParameter })
+			{
+				return;
+			}
+
+			foreach (var nullValue in nulls)
+			{
+				context.ReportDiagnostic(Diagnostic.Create(descriptor, nullValue.Syntax.GetLocation(), methodName, parameter.Name));
+			}
 		}
 	}
 }

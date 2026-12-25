@@ -24,7 +24,6 @@ public class NullArgumentCodeFixTests
 	[TestCase("page?.ItemTemplate(flag ? template : [|null|]);", "page?.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(item is DataTemplate rows ? rows : [|null|]);", "page.Invoke(multiPage => { if (item is DataTemplate rows) { multiPage.ItemTemplate(rows); } });")]
 	[TestCase("var multiPage = template; page.ItemTemplate(flag ? multiPage : [|null|]);", "var multiPage = template; page.Invoke(multiPage1 => { if (flag) { multiPage1.ItemTemplate(multiPage); } });")]
-	[TestCase("label.FormattedText(flag ? span : [|null|]);", "label.Invoke(label => { if (flag) { label.FormattedText(span); } });")]
 	[TestCase("page.ItemTemplate(flag ? [|null|] : template);", "page.Invoke(multiPage => { if (!flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(!flag ? [|null|] : template);", "page.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(item is null ? [|null|] : template);", "page.Invoke(multiPage => { if (item is not null) { multiPage.ItemTemplate(template); } });")]
@@ -33,8 +32,25 @@ public class NullArgumentCodeFixTests
 	public async Task Fix_OneSideIsNull_MakesTheCallOnlyWithAValue(string before, string after)
 		=> await VerifyFixAsync(before, after);
 
+	[TestCase("label.Behaviors(flag ? behavior : [|null|]);", "label.Behaviors(flag ? [behavior] : []);")]
+	[TestCase("label.Behaviors(flag ? [|null|] : behavior);", "label.Behaviors(flag ? [] : [behavior]);")]
+	[TestCase("label.Behaviors([flag ? behavior : [|null|]]);", "label.Behaviors(flag ? [behavior] : []);")]
+	[TestCase("label.Behaviors((flag ? behavior : [|null|])!);", "label.Behaviors(flag ? [behavior] : []);")]
+	[TestCase("label.Effects(flag ? effect : [|null|]);", "label.Effects(flag ? [effect] : []);")]
+	[TestCase("label.FormattedText(flag ? span : [|null|]).Bold();", "label.FormattedText(flag ? [span] : []).Bold();")]
+	[TestCase("labelStyle.Add(flag ? behavior : [|null|]);", "labelStyle.Add(flag ? [behavior] : []);")]
+	[TestCase("labelStyle.Add(flag ? [|null|] : trigger);", "labelStyle.Add(flag ? [] : [trigger]);")]
+	[TestCase("label.RemoveDynamicResources(flag ? Label.TextProperty : [|null|]);", "label.RemoveDynamicResources(flag ? [Label.TextProperty] : []);")]
+	[TestCase("page?.Children(flag ? inbox : [|null|]);", "page?.Children(flag ? [inbox] : []);")]
+	[TestCase("label.Behaviors(flag ? behavior : [|null|]).Effects(flag ? [|null|] : effect).FormattedText(flag ? span : [|null|]);", "label.Behaviors(flag ? [behavior] : []).Effects(flag ? [] : [effect]).FormattedText(flag ? [span] : []);")]
+	public async Task Fix_ConditionalItem_UsesAnEmptyList(string before, string after)
+		=> await VerifyFixAsync(before, after);
+
+	[TestCase("label.Behaviors(behavior, flag ? behavior : [|null|]);", TestName = "OneItemOfSeveral")]
+	[TestCase("label.Behaviors([behavior, flag ? behavior : [|null|]]);", TestName = "OneItemOfSeveralInBrackets")]
+	[TestCase("label.Behaviors(flag ? behavior /* digits */ : [|null|]);", TestName = "CommentInTheList")]
+	[TestCase("label.Behaviors(flag ? [behavior, [|null|]] : []);", TestName = "NullInAChosenList")]
 	[TestCase("label.DynamicResource(Label.TextProperty, [|null|]);", TestName = "MoreArguments")]
-	[TestCase("label.FormattedText(span, flag ? span : [|null|]);", TestName = "MoreItems")]
 	[TestCase("MultiPageExtensions.ItemTemplate(page, [|null|]);", TestName = "StaticCall")]
 	[TestCase("page?.ItemTemplate([|null|]);", TestName = "NullConditionalAccess")]
 	[TestCase("_ = new ToStringConverter([|null|]);", TestName = "Constructor")]

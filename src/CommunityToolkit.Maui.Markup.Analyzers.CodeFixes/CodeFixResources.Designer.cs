@@ -97,6 +97,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use an empty list when there is no value.
+        /// </summary>
+        internal static string EmptyListTitle {
+            get {
+                return ResourceManager.GetString("EmptyListTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Remove the '{0}' call.
         /// </summary>
         internal static string RemoveCallTitle {

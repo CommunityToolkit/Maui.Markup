@@ -188,6 +188,44 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 		Assert.That(tabbedPage.ItemTemplate, isWide ? Is.SameAs(template) : Is.Null);
 	}
 
+	[TestCase(true)]
+	[TestCase(false)]
+	public void List_ChosenByACondition_AddsOneItemOrNone(bool isNew)
+	{
+		// Arrange
+		var behavior = new EmptyBehavior();
+		var effect = new RoundEffect();
+		var span = new Span();
+		var view = new Label();
+		var page = new ContentPage();
+		var styleBehavior = new EmptyBehavior();
+
+		// Act
+		var label = new Label()
+			.Behaviors(isNew ? [behavior] : [])
+			.Effects(isNew ? [effect] : [])
+			.FormattedText(isNew ? [span] : []);
+		var style = new Style<Label>().Add(isNew ? [styleBehavior] : []);
+		var layout = new VerticalStackLayout().Children(isNew ? [view] : []);
+		var tabbedPage = new TabbedPage().Children(isNew ? [page] : []);
+
+		// Assert
+		var count = isNew ? 1 : 0;
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.Behaviors, Has.Count.EqualTo(count));
+			Assert.That(label.Effects, Has.Count.EqualTo(count));
+			Assert.That(label.FormattedText.Spans, Has.Count.EqualTo(count));
+			Assert.That(style.MauiStyle.Behaviors, Has.Count.EqualTo(count));
+			Assert.That(layout.Children, Has.Count.EqualTo(count));
+			Assert.That(tabbedPage.Children, Has.Count.EqualTo(count));
+		}
+	}
+
+	sealed class EmptyBehavior : Behavior<Label>;
+
+	sealed class RoundEffect : RoutingEffect;
+
 	sealed class RowTemplateSelector : DataTemplateSelector
 	{
 		protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => new(static () => new Label());

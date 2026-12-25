@@ -18,6 +18,16 @@ static class NullArgumentFinder
 		_ => []
 	};
 
+	/// <summary>Finds the items of a list that is written in the code, also of each list that <c>?:</c> or <c>switch</c> chooses between.</summary>
+	public static IEnumerable<IOperation> FindItems(IOperation value) => value switch
+	{
+		ICollectionExpressionOperation list => list.Elements,
+		IConversionOperation { OperatorMethod: null } conversion => FindItems(conversion.Operand),
+		IConditionalOperation { WhenFalse: IOperation whenFalse } conditional => [.. FindItems(conditional.WhenTrue), .. FindItems(whenFalse)],
+		ISwitchExpressionOperation choice => choice.Arms.SelectMany(static arm => FindItems(arm.Value)),
+		_ => []
+	};
+
 	public static bool HasNull(ExpressionSyntax value, SemanticModel semanticModel, CancellationToken cancellationToken)
 		// Roslyn has no operation for `null!`, only for the null in it
 		=> semanticModel.GetOperation(StripNullForgiving(value), cancellationToken) is IOperation operation && FindNulls(operation).Any();

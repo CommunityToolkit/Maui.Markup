@@ -25,10 +25,6 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("page.ItemTemplate(template: [|null|]);")]
 	[TestCase("page?.ItemTemplate([|null|]);")]
 	[TestCase("MultiPageExtensions.ItemTemplate(template: [|null|], multiPage: page);")]
-	[TestCase("label.FormattedText(span, flag ? span : [|null|]);")]
-	[TestCase("label.FormattedText([|(Span)null|]);")]
-	[TestCase("label.FormattedText([span, [|null|]]);")]
-	[TestCase("label.Bind(Label.TextProperty, bindings: [new Binding(\"Name\"), [|null|]], converter: null, stringFormat: \"{0}\");")]
 	[TestCase("_ = new ToStringConverter([|null|]);")]
 	[TestCase("new Style<Label>().Add([|null|], \"text\");")]
 	public async Task Argument_NullThatIsNotAllowed_ReportsError(string statement)
@@ -40,7 +36,48 @@ public class NullArgumentAnalyzerTests(string nullable)
 		await VerifyAsync(source);
 	}
 
+	[TestCase("label.Behaviors(flag ? behavior : {|#0:null|});", "Behaviors", "behaviors")]
+	[TestCase("label.Behaviors(behavior, flag ? behavior : {|#0:null|});", "Behaviors", "behaviors")]
+	[TestCase("label.Behaviors([flag ? behavior : {|#0:null|}]);", "Behaviors", "behaviors")]
+	[TestCase("label.Effects(flag ? effect : {|#0:null|});", "Effects", "effects")]
+	[TestCase("label.Effects(effect, flag ? effect : {|#0:null|});", "Effects", "effects")]
+	[TestCase("label.Effects([flag ? effect : {|#0:null|}]);", "Effects", "effects")]
+	[TestCase("label.FormattedText(flag ? span : {|#0:null|});", "FormattedText", "spans")]
+	[TestCase("label.FormattedText(span, flag ? span : {|#0:null|});", "FormattedText", "spans")]
+	[TestCase("label.FormattedText([flag ? span : {|#0:null|}]);", "FormattedText", "spans")]
+	[TestCase("labelStyle.Add(flag ? behavior : {|#0:null|});", "Add", "behaviors")]
+	[TestCase("labelStyle.Add(behavior, flag ? behavior : {|#0:null|});", "Add", "behaviors")]
+	[TestCase("labelStyle.Add([flag ? behavior : {|#0:null|}]);", "Add", "behaviors")]
+	[TestCase("labelStyle.Add(flag ? trigger : {|#0:null|});", "Add", "triggers")]
+	[TestCase("labelStyle.Add(trigger, flag ? trigger : {|#0:null|});", "Add", "triggers")]
+	[TestCase("labelStyle.Add([flag ? trigger : {|#0:null|}]);", "Add", "triggers")]
+	[TestCase("label.RemoveDynamicResources(flag ? Label.TextColorProperty : {|#0:null|});", "RemoveDynamicResources", "properties")]
+	[TestCase("label.RemoveDynamicResources(Label.TextProperty, flag ? Label.TextColorProperty : {|#0:null|});", "RemoveDynamicResources", "properties")]
+	[TestCase("label.RemoveDynamicResources([flag ? Label.TextColorProperty : {|#0:null|}]);", "RemoveDynamicResources", "properties")]
+	[TestCase("page.Children(flag ? inbox : {|#0:null|});", "Children", "children")]
+	[TestCase("page.Children(inbox, flag ? inbox : {|#0:null|});", "Children", "children")]
+	[TestCase("page.Children([flag ? inbox : {|#0:null|}]);", "Children", "children")]
+	[TestCase("label.FormattedText(flag ? [span, {|#0:null|}] : []);", "FormattedText", "spans")]
+	[TestCase("label.FormattedText([span, {|#0:null|}]);", "FormattedText", "spans")]
+	[TestCase("label.FormattedText({|#0:(Span)null|});", "FormattedText", "spans")]
+	[TestCase("label.Bind(Label.TextProperty, bindings: [new Binding(\"Name\"), {|#0:null|}], converter: null, stringFormat: \"{0}\");", "Bind", "bindings")]
+	public async Task Argument_NullItemOfAList_ReportsTheItemMessage(string statement, string method, string parameter)
+	{
+		// Arrange
+		var source = NullArgumentSources.CreateStatementSource(statement, nullable);
+
+		// Act & Assert
+		await VerifyAsync(source, Diagnostic().WithLocation(0).WithMessage($"'{method}' doesn't allow a null item in '{parameter}'. To add an item only sometimes, choose between two lists: isNew ? [item] : []."));
+	}
+
 	[TestCase("page.ItemTemplate(template);")]
+	[TestCase("label.Behaviors(flag ? [behavior] : []);")]
+	[TestCase("label.Behaviors(flag ? [behavior, behavior] : [behavior]);")]
+	[TestCase("label.Effects(flag ? [effect] : []);")]
+	[TestCase("label.FormattedText(flag ? [span] : []);")]
+	[TestCase("labelStyle.Add(flag ? [behavior] : []);")]
+	[TestCase("page.Children(flag ? [inbox] : []);")]
+	[TestCase("new VerticalStackLayout().Children(flag ? label : null);")]
 	[TestCase("page.ItemTemplate(template ?? null);")]
 	[TestCase("DataTemplate none = null; page.ItemTemplate(none);")]
 	[TestCase("label.AppThemeBinding(Label.TextProperty, null, \"text\");")]

@@ -12,6 +12,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>
 /// Offers one fix for MCTM018 when the null is the call's only argument: remove the call, or, when the null is one side of <c>?:</c>, make the call only when there is a value.
+/// Where that side is one item of a list method, it chooses between a list with the item and an empty one instead.
 /// It offers none where a comment would go with the call, or where the changed code would not compile.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(NullArgumentCodeFixProvider)), Shared]
@@ -19,6 +20,7 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 {
 	public const string RemoveCallEquivalenceKey = "RemoveCall";
 	public const string CallOnlyWithValueEquivalenceKey = "CallOnlyWithValue";
+	public const string EmptyListEquivalenceKey = "EmptyList";
 
 	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [NullArgumentAnalyzer.DiagnosticId];
 
@@ -37,15 +39,31 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 		{
 			var nullSpan = diagnostic.Location.SourceSpan;
 			if (root.FindNode(nullSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<ArgumentSyntax>() is not { Parent: ArgumentListSyntax { Arguments.Count: 1, Parent: InvocationExpressionSyntax call } } argument
-				|| semanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol { ReducedFrom: IMethodSymbol method }
-				|| !symbols.IsMarkupFluentMethod(method))
+				|| semanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol method)
 			{
 				continue;
 			}
 
-			var (title, equivalenceKey, change) = NullArgumentFinder.StripNullForgiving(argument.Expression) is ConditionalExpressionSyntax choice
-				? (CodeFixResources.CallOnlyWithValueTitle, CallOnlyWithValueEquivalenceKey, CallOnlyWithValue(call, choice, method.Parameters[0].Name, nullSpan, semanticModel))
-				: (CodeFixResources.RemoveCallTitle, RemoveCallEquivalenceKey, RemoveCall(call, argument, semanticModel));
+			var expression = NullArgumentFinder.StripNullForgiving(argument.Expression);
+			string title, equivalenceKey;
+			TextChange? change;
+
+			if (method.Parameters is [{ IsParams: true }]
+				&& SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, symbols.MarkupAssembly)
+				&& FindOnlyConditionalItem(expression) is ConditionalExpressionSyntax item)
+			{
+				(title, equivalenceKey, change) = (CodeFixResources.EmptyListTitle, EmptyListEquivalenceKey, UseEmptyList(call, argument, item, nullSpan, semanticModel));
+			}
+			else if (method.ReducedFrom is IMethodSymbol extension && symbols.IsMarkupFluentMethod(extension))
+			{
+				(title, equivalenceKey, change) = expression is ConditionalExpressionSyntax choice
+					? (CodeFixResources.CallOnlyWithValueTitle, CallOnlyWithValueEquivalenceKey, CallOnlyWithValue(call, choice, extension.Parameters[0].Name, nullSpan, semanticModel))
+					: (CodeFixResources.RemoveCallTitle, RemoveCallEquivalenceKey, RemoveCall(call, argument, semanticModel));
+			}
+			else
+			{
+				continue;
+			}
 
 			if (change is TextChange textChange && await ChangeAsync(context.Document, textChange, semanticModel, context.CancellationToken).ConfigureAwait(false) is Document changedDocument)
 			{
@@ -69,12 +87,42 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 		return HasCommentOrDirective(call, TextSpan.FromBounds(removed.Start, Math.Max(removed.End, call.FullSpan.End))) ? null : new TextChange(removed, string.Empty);
 	}
 
-	/// <summary>Changes <c>.ItemTemplate(isWide ? template : null)</c> to <c>.Invoke(page => { if (isWide) { page.ItemTemplate(template); } })</c>.</summary>
-	static TextChange? CallOnlyWithValue(InvocationExpressionSyntax call, ConditionalExpressionSyntax choice, string receiverName, TextSpan nullSpan, SemanticModel semanticModel)
+	/// <summary>Gets the condition of <c>flag ? item : null</c>, also in brackets, when it is all that the list method gets.</summary>
+	static ConditionalExpressionSyntax? FindOnlyConditionalItem(ExpressionSyntax argument) => argument switch
+	{
+		ConditionalExpressionSyntax choice => choice,
+		CollectionExpressionSyntax { Elements: [ExpressionElementSyntax element] } => NullArgumentFinder.StripNullForgiving(element.Expression) as ConditionalExpressionSyntax,
+		_ => null
+	};
+
+	/// <summary>Changes <c>.Behaviors(isNumeric ? check : null)</c> to <c>.Behaviors(isNumeric ? [check] : [])</c>.</summary>
+	static TextChange? UseEmptyList(InvocationExpressionSyntax call, ArgumentSyntax argument, ConditionalExpressionSyntax choice, TextSpan nullSpan, SemanticModel semanticModel)
+	{
+		if (SplitOffNull(choice, nullSpan, semanticModel) is not var (value, isNullLast) || HasCommentOrDirective(call, call.ArgumentList.Span))
+		{
+			return null;
+		}
+
+		var sides = isNullLast ? $"[{value}] : []" : $"[] : [{value}]";
+
+		return new TextChange(argument.Expression.Span, $"{choice.Condition} ? {sides}");
+	}
+
+	static (ExpressionSyntax Value, bool IsNullLast)? SplitOffNull(ConditionalExpressionSyntax choice, TextSpan nullSpan, SemanticModel semanticModel)
 	{
 		var isNullLast = IsNull(choice.WhenFalse, semanticModel);
 		var (value, nullSide) = isNullLast ? (choice.WhenTrue, choice.WhenFalse) : (choice.WhenFalse, choice.WhenTrue);
-		if (!IsNull(nullSide, semanticModel) || !nullSide.Span.Contains(nullSpan) || HasCommentOrDirective(call, call.ArgumentList.Span))
+
+		// A value that can be null too would keep its error
+		return IsNull(nullSide, semanticModel) && nullSide.Span.Contains(nullSpan) && !NullArgumentFinder.HasNull(value, semanticModel, CancellationToken.None)
+			? (value, isNullLast)
+			: null;
+	}
+
+	/// <summary>Changes <c>.ItemTemplate(isWide ? template : null)</c> to <c>.Invoke(page => { if (isWide) { page.ItemTemplate(template); } })</c>.</summary>
+	static TextChange? CallOnlyWithValue(InvocationExpressionSyntax call, ConditionalExpressionSyntax choice, string receiverName, TextSpan nullSpan, SemanticModel semanticModel)
+	{
+		if (SplitOffNull(choice, nullSpan, semanticModel) is not var (value, isNullLast) || HasCommentOrDirective(call, call.ArgumentList.Span))
 		{
 			return null;
 		}

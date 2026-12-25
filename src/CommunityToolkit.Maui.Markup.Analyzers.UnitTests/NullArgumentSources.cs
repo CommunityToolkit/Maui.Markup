@@ -23,7 +23,7 @@ static class NullArgumentSources
 	public static string CreateStatementSource(string statement, string nullable = "disable")
 		=> CreateSource(
 			$$"""
-			void Build(TabbedPage page, FlyoutPage flyoutPage, Label label, Entry entry, Image image, Page inbox, DataTemplate template, Span span, Style mauiStyle, Style<Label> labelStyle, object item, bool flag, int kind)
+			void Build(TabbedPage page, FlyoutPage flyoutPage, Label label, Entry entry, Image image, Page inbox, DataTemplate template, Span span, Behavior behavior, Effect effect, TriggerBase trigger, Style mauiStyle, Style<Label> labelStyle, object item, bool flag, int kind)
 			{
 				{{statement}}
 			}

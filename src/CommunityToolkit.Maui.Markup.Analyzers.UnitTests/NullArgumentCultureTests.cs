@@ -18,10 +18,14 @@ public class NullArgumentCultureTests(string cultureName)
 		var before = NullArgumentSources.CreateSource("TabbedPage Build(DataTemplate itemTemplate, bool isWide) => new TabbedPage().ItemTemplate(isWide ? itemTemplate : {|#0:null|}).Title(\"Items\");");
 		var after = NullArgumentSources.CreateSource("TabbedPage Build(DataTemplate itemTemplate, bool isWide) => new TabbedPage().Invoke(multiPage => { if (isWide) { multiPage.ItemTemplate(itemTemplate); } }).Title(\"Items\");");
 
+		var listBefore = NullArgumentSources.CreateSource("void Build(Label label, Behavior inputItem, bool isWide) => label.Behaviors(isWide ? inputItem : {|#0:null|});");
+		var listAfter = NullArgumentSources.CreateSource("void Build(Label label, Behavior inputItem, bool isWide) => label.Behaviors(isWide ? [inputItem] : []);");
+
 		try
 		{
 			// Act & Assert
 			await VerifyCodeFixAsync(before, Diagnostic().WithLocation(0).WithMessage("'ItemTemplate' doesn't allow null for 'template'. Pass a value, or remove the call."), after);
+			await VerifyCodeFixAsync(listBefore, Diagnostic().WithLocation(0).WithMessage("'Behaviors' doesn't allow a null item in 'behaviors'. To add an item only sometimes, choose between two lists: isNew ? [item] : []."), listAfter);
 		}
 		finally
 		{
