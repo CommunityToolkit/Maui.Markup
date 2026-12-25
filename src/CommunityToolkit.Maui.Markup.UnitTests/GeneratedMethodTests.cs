@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(126));
+			Assert.That(methods, Has.Count.EqualTo(179));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
-			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(54));
+			// The one-value methods of every row and opted-in type, and one method that sets a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(107));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -72,7 +72,9 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ScrollViewExtensions)), Is.EqualTo(5));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(9));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ShapeExtensions)), Is.EqualTo(9));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(CompositeTransformExtensions)), Is.EqualTo(9));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
 		}
 	}
@@ -99,7 +101,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var values = properties.Select(property => CreateNewValue(property.PropertyType, property.GetValue(element))).ToArray();
 
 		// Act
-		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, .. values]);
+		CreateMethodFor(setter, element).Invoke(null, [element, .. values]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -116,7 +118,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var element = CreateElement(generatedMethod);
-		var method = generatedMethod.MakeGenericMethod(element.GetType());
+		var method = CreateMethodFor(generatedMethod, element);
 		var arguments = generatedMethod.GetParameters().Skip(1).Select(parameter => CreateNewValue(parameter.ParameterType, null));
 
 		// Act
@@ -248,9 +250,17 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate)))) // EventMethodTests covers these
 	];
 
+	// A method for a sealed type isn't generic
+	static MethodInfo CreateMethodFor(MethodInfo method, BindableObject element) => method.IsGenericMethodDefinition ? method.MakeGenericMethod(element.GetType()) : method;
+
 	// A subclass of the constraint, to show that each method keeps the caller's type
 	static BindableObject CreateElement(MethodInfo method)
 	{
+		if (!method.IsGenericMethodDefinition)
+		{
+			return (BindableObject)Activator.CreateInstance(method.GetParameters()[0].ParameterType)!;
+		}
+
 		var constraint = method.GetGenericArguments().Single().GetGenericParameterConstraints().Single();
 
 		return constraint.Name switch
@@ -270,6 +280,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
+			nameof(BoxView) => new DerivedBoxView(),
+			nameof(GraphicsView) => new DerivedGraphicsView(),
+			nameof(Shape) => new DerivedShape(),
+			nameof(Shadow) => new DerivedShadow(),
+			nameof(LinearGradientBrush) => new DerivedLinearGradientBrush(),
+			nameof(RadialGradientBrush) => new DerivedRadialGradientBrush(),
+			nameof(GradientStop) => new DerivedGradientStop(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
@@ -289,12 +306,20 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	{
 		_ when type == typeof(bool) => currentValue is not true,
 		_ when type == typeof(double) => 0.25,
+		_ when type == typeof(float) => 0.25f,
 		_ when type == typeof(int) => 7,
 		_ when type.IsEnum => Enum.GetValues(type).Cast<object>().First(value => !value.Equals(currentValue)),
 		_ when type == typeof(Thickness) => new Thickness(1, 2, 3, 4),
 		_ when type == typeof(Color) => Colors.Red,
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
+		_ when type == typeof(CornerRadius) => new CornerRadius(1, 2, 3, 4),
+		_ when type == typeof(Point) => new Point(0.25, 0.75),
+		_ when type == typeof(IShape) => new RoundRectangle(),
+		_ when type == typeof(IDrawable) => new EmptyDrawable(),
+		_ when type == typeof(Transform) => new RotateTransform(45),
+		_ when type == typeof(DoubleCollection) => new DoubleCollection([4, 2]),
+		_ when type == typeof(PointCollection) => new PointCollection([new Point(1, 2)]),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
 		_ when type == typeof(View) => new Label(),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
@@ -302,6 +327,28 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(object) => new object(),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
+
+	sealed class EmptyDrawable : IDrawable
+	{
+		public void Draw(ICanvas canvas, RectF dirtyRect) { }
+	}
+
+	sealed class DerivedBoxView : BoxView;
+
+	sealed class DerivedGraphicsView : GraphicsView;
+
+	sealed class DerivedShape : Shape
+	{
+		public override PathF GetPath() => new();
+	}
+
+	sealed class DerivedShadow : Shadow;
+
+	sealed class DerivedLinearGradientBrush : LinearGradientBrush;
+
+	sealed class DerivedRadialGradientBrush : RadialGradientBrush;
+
+	sealed class DerivedGradientStop : GradientStop;
 
 	sealed class DerivedLabel : Label;
 

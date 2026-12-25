@@ -400,6 +400,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInDefaultCase<Frame>(Frame.ContentProperty);
 #pragma warning restore CS0618 // Type or member is obsolete
 			yield return CreateBuiltInDefaultCase<FlyoutPage>(FlyoutPage.IsPresentedProperty);
+			yield return CreateBuiltInDefaultCase<GradientStop>(GradientStop.ColorProperty);
 			yield return CreateBuiltInDefaultCase<GraphicsView>(GraphicsView.DrawableProperty);
 			yield return CreateBuiltInDefaultCase<HtmlWebViewSource>(HtmlWebViewSource.HtmlProperty);
 			yield return CreateBuiltInDefaultCase<Image>(Image.SourceProperty);

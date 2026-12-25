@@ -26,7 +26,8 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 
 					new Label().Text("Two topics in each row").Bold(),
 
-					new Border { Stroke = Colors.Gray }
+					new Border()
+						.Stroke(Colors.Gray)
 						.Padding(8)
 						.Content(new FlexLayout()
 							.Wrap(FlexWrap.Wrap)

@@ -28,13 +28,22 @@ public class ObjectInitializerSameStateTests
 	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
+		"CommunityToolkit.Maui.Markup.BorderExtensions.RoundRectangle<TBorder>(TBorder, Microsoft.Maui.CornerRadius)",
+		"CommunityToolkit.Maui.Markup.BorderExtensions.StrokeDashArray<TBorder>(TBorder, params double[])",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
+		"CommunityToolkit.Maui.Markup.GraphicsViewExtensions.Drawable<TGraphicsView>(TGraphicsView, System.Action<Microsoft.Maui.Graphics.ICanvas, Microsoft.Maui.Graphics.RectF>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid, TColumn>(TGrid, params System.ReadOnlySpan<(TColumn Name, Microsoft.Maui.GridLength Width)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.PathExtensions.Data(Microsoft.Maui.Controls.Shapes.Path, string)",
+		"CommunityToolkit.Maui.Markup.PolygonExtensions.Points(Microsoft.Maui.Controls.Shapes.Polygon, params Microsoft.Maui.Graphics.Point[])",
+		"CommunityToolkit.Maui.Markup.PolylineExtensions.Points(Microsoft.Maui.Controls.Shapes.Polyline, params Microsoft.Maui.Graphics.Point[])",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
+		"CommunityToolkit.Maui.Markup.ShapeExtensions.StrokeDashArray<TShape>(TShape, params double[])",
+		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToEllipse<TVisualElement>(TVisualElement)",
+		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToRoundRectangle<TVisualElement>(TVisualElement, Microsoft.Maui.CornerRadius)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
 	];
 
@@ -168,6 +177,11 @@ public class ObjectInitializerSameStateTests
 			foreach (var (property, _, element) in lists.Where(list => properties.Exists(candidate => IsList(candidate, list.Property, list.ElementType))))
 			{
 				AddRow($"{property}{{}}", $"{property} = {{ {element}, {element} }}");
+			}
+
+			if (control.Name is "LinearGradientBrush" or "RadialGradientBrush")
+			{
+				AddRow("GradientStops{}", "GradientStops = new Microsoft.Maui.Controls.GradientStopCollection { new GradientStop(Microsoft.Maui.Graphics.Colors.Red, 0), new GradientStop(Microsoft.Maui.Graphics.Colors.Blue, 1) }");
 			}
 
 			if (control.Name is "Grid")
@@ -325,6 +339,7 @@ public class ObjectInitializerSameStateTests
 	{
 		(RowDefinitionCollection expectedRows, RowDefinitionCollection actualRows) => expectedRows.Select(static row => row.Height).SequenceEqual(actualRows.Select(static row => row.Height)),
 		(ColumnDefinitionCollection expectedColumns, ColumnDefinitionCollection actualColumns) => expectedColumns.Select(static column => column.Width).SequenceEqual(actualColumns.Select(static column => column.Width)),
+		(GradientStopCollection expectedStops, GradientStopCollection actualStops) => expectedStops.SequenceEqual(actualStops),
 		_ => Equals(expected, actual)
 			|| (expected is FormattedString expectedText && actual is FormattedString actualText && GetSpanValues(expectedText).SequenceEqual(GetSpanValues(actualText)))
 			|| (expected is not null && actual is not null && expected.GetType() == actual.GetType()
@@ -353,6 +368,14 @@ public class ObjectInitializerSameStateTests
 			_ when type == typeof(ImageSource) => ImageSource.FromFile("a.png"),
 			_ when type == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 			_ when type == typeof(View) => new Label(),
+			_ when type == typeof(Point) => new Point(0.25, 0.75),
+			_ when type == typeof(CornerRadius) => new CornerRadius(1, 2, 3, 4),
+			_ when type == typeof(IShape) => new Microsoft.Maui.Controls.Shapes.RoundRectangle(),
+			_ when type == typeof(IDrawable) => new SampleDrawable(),
+			_ when type == typeof(Microsoft.Maui.Controls.Shapes.Geometry) => new Microsoft.Maui.Controls.Shapes.RectangleGeometry(),
+			_ when type == typeof(Microsoft.Maui.Controls.Shapes.Transform) => new Microsoft.Maui.Controls.Shapes.RotateTransform(45),
+			_ when type == typeof(DoubleCollection) => new DoubleCollection([4]),
+			_ when type == typeof(PointCollection) => new PointCollection([new Point(1, 2)]),
 			_ when type == typeof(Page) => new ContentPage(),
 			_ when type == typeof(System.Windows.Input.ICommand) => new Command(static () => { }),
 			_ when type == typeof(IEnumerable) || type == typeof(IList) => new List<string> { "a", "b", "c", "d" },
@@ -361,6 +384,11 @@ public class ObjectInitializerSameStateTests
 			{ IsAbstract: false } when type.GetConstructor(Type.EmptyTypes) is not null => Activator.CreateInstance(type),
 			_ => null
 		};
+	}
+
+	sealed class SampleDrawable : IDrawable
+	{
+		public void Draw(ICanvas canvas, RectF dirtyRect) { }
 	}
 
 	sealed class InlineDispatcherProvider : IDispatcherProvider

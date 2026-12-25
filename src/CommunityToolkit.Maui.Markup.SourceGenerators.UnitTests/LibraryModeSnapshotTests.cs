@@ -166,6 +166,37 @@ class LibraryModeSnapshotTests
 	}
 
 	[Test]
+	public void RowThatAllowsNull_MakesTheParameterNullable()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(
+			"""
+			public class Gauge : View
+			{
+				public Brush Needle { get; set; } = Brush.Red;
+
+				public Brush Scale { get; set; } = Brush.Red;
+			}
+			""",
+			"""
+			[assembly: MarkupSetter(typeof(Gauge), nameof(Gauge.Needle), AllowsNull = true)]
+			[assembly: MarkupSetter(typeof(Gauge), nameof(Gauge.Scale))]
+			""");
+
+		// Act
+		var generated = LibraryModeHost.Generate(source);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(generated, Does.Contain("global::Microsoft.Maui.Controls.Brush? needle)"));
+			Assert.That(generated, Does.Contain("gauge.Needle = needle!;"));
+			Assert.That(generated, Does.Contain("global::Microsoft.Maui.Controls.Brush scale)"));
+			Assert.That(generated, Does.Contain("gauge.Scale = scale;"));
+		}
+	}
+
+	[Test]
 	public void Skip_RemovesOneProperty()
 	{
 		// Arrange

@@ -50,6 +50,8 @@ static class MarkupMethodProperties
 		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
 		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
 		("Bold" or "Italic", 0) => ["FontAttributes"],
+		("RoundRectangle", 1 or 4) => ["StrokeShape"],
+		("ClipToEllipse", 0) or ("ClipToRoundRectangle", 1 or 4) => ["Clip"],
 		("ScrollBarVisibility", 1) => ["HorizontalScrollBarVisibility", "VerticalScrollBarVisibility"],
 		("Center" or "Fill", 0) => ["HorizontalOptions", "VerticalOptions"],
 		("Start" or "CenterHorizontal" or "FillHorizontal" or "End" or "Left" or "Right", 0) => ["HorizontalOptions"],

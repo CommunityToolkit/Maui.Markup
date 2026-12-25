@@ -171,7 +171,8 @@ static class MarkupEmitter
 		foreach (var value in setter.Values.AsImmutableArray().Reverse())
 		{
 			var cast = value.CastTypeName is null ? "" : $"({value.CastTypeName})";
-			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {cast}{EscapeKeyword(value.ParameterName)};\n");
+			var nullForgiving = value.NeedsNullForgiving ? "!" : "";
+			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {cast}{EscapeKeyword(value.ParameterName)}{nullForgiving};\n");
 		}
 	}
 }
