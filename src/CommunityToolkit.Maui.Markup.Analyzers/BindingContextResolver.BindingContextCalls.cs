@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -46,9 +47,53 @@ sealed partial class BindingContextResolver
 			else if (node is InvocationExpressionSyntax call && IsBindingContextCallOnExistingObject(call))
 			{
 				var chain = FluentChain.FromCall(call);
-				var value = call.ArgumentList.Arguments is [ArgumentSyntax argument] ? argument.Expression : null;
-				yield return new(call, value, chain.Root is ThisExpressionSyntax or BaseExpressionSyntax, chain.Outermost.Parent as ExpressionStatementSyntax);
+				yield return new(call, GetContextArgument(call), chain.Root is ThisExpressionSyntax or BaseExpressionSyntax, chain.Outermost.Parent as ExpressionStatementSyntax);
 			}
+		}
+	}
+
+	static ExpressionSyntax? GetContextArgument(InvocationExpressionSyntax? contextCall)
+		=> contextCall?.ArgumentList.Arguments is [ArgumentSyntax argument] ? argument.Expression : null;
+
+	/// <summary>Whether these calls keep the context of their object, except for one <c>BindingContext(value)</c> at most.</summary>
+	/// <param name="calls">The calls of one chain.</param>
+	/// <param name="contextCall">The <c>BindingContext(value)</c> call, or null when there is none.</param>
+	bool TryGetSingleContextCall(IEnumerable<InvocationExpressionSyntax> calls, out InvocationExpressionSyntax? contextCall)
+	{
+		var foundCall = calls.FirstOrDefault(IsBindingContextCall);
+		contextCall = foundCall;
+		return AreCallsSafe(calls.Where(call => call != foundCall));
+	}
+
+	/// <summary>Whether this statement only sets the context of a local: <c>label.BindingContext = person;</c> or <c>label.BindingContext(person).FontSize(12);</c></summary>
+	bool TryGetContextWriteToLocal(StatementSyntax statement, [NotNullWhen(true)] out IdentifierNameSyntax? target, [NotNullWhen(true)] out ExpressionSyntax? value)
+	{
+		target = null;
+		value = null;
+
+		switch ((statement as ExpressionStatementSyntax)?.Expression)
+		{
+			case AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax assignedLocal } } assignment
+				when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && IsBindingContextWrite(assignment):
+				target = assignedLocal;
+				value = assignment.Right;
+				return true;
+
+			case InvocationExpressionSyntax lastCall:
+				var chain = FluentChain.FromCall(lastCall);
+				if (chain.Root is not IdentifierNameSyntax calledLocal
+					|| !TryGetSingleContextCall(chain.Calls, out var contextCall)
+					|| chain.Calls.Any(IsAssignCall))
+				{
+					return false;
+				}
+
+				target = calledLocal;
+				value = GetContextArgument(contextCall);
+				return value is not null;
+
+			default:
+				return false;
 		}
 	}
 

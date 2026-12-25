@@ -179,6 +179,72 @@ public class TypedBindingContextTypeBindingContextCallTests
 		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", origin));
 	}
 
+	// MCTM007 suggests the first of these for `new Label { BindingContext = person }`
+	[TestCase("var label = new Label().BindingContext({|#1:person|}); label.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);")]
+	[TestCase("var label = new Label().Text(\"Name\").BindingContext({|#1:person|}).FontSize(12); label.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);")]
+	[TestCase("var label = new Label(); label.BindingContext({|#1:person|}); label.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);")]
+	[TestCase("var label = new Label(); label.FontSize(12).BindingContext({|#1:person|}); label.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);")]
+	[TestCase("var label = new Label(); label.BindingContext({|#1:person|}).Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);")]
+	public async Task Bind_UnrelatedContextOfALocalSetWithBindingContextMethod_ReportsError(string statements)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views : ContentPage
+			{
+				Views(PersonViewModel person)
+				{
+					{{statements}}
+					Content = label;
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on 'label'"));
+	}
+
+	[TestCase("var label = new Label().BindingContext(person); label.BindingContext(company);")]
+	[TestCase("var label = new Label().BindingContext(person); label.BindingContext = company;")]
+	[TestCase("var label = new Label().BindingContext(person).BindingContext(company);")]
+	[TestCase("var label = new Label { BindingContext = person }.BindingContext(company);")]
+	[TestCase("var label = new Label().BindingContext(person).UseCompany(company);")]
+	[TestCase("var label = new Label().BindingContext(person); label.UseCompany(company);")]
+	[TestCase("var label = new Label().BindingContext(person).Assign(out Label alias); alias.BindingContext(company);")]
+	[TestCase("var label = new Label(); label.BindingContext(person).UseCompany(company);")]
+	[TestCase("var label = new Label(); label.BindingContext(person).BindingContext(company);")]
+	[TestCase("var label = new Label(); label.BindingContext(person).Assign(out Label alias); alias.BindingContext(company);")]
+	[TestCase("var label = new Label().BindingContext(person); if (company.Name.Length > 0) { label.BindingContext(company); }")]
+	[TestCase("var label = new Label().BindingContext(person); var useCompany = () => label.BindingContext(company); useCompany();")]
+	public async Task Bind_ContextOfALocalSetWithBindingContextMethodMayChange_ReportsNothing(string statements)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views : ContentPage
+			{
+				Views(PersonViewModel person, CompanyViewModel company)
+				{
+					{{statements}}
+					label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);
+					Content = label;
+				}
+			}
+
+			static class AppViewExtensions
+			{
+				public static TView UseCompany<TView>(this TView view, CompanyViewModel company) where TView : View
+				{
+					view.BindingContext = company;
+					return view;
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	[Test]
 	public async Task Bind_AnotherViewsContextIsASlider_StillReportsErrorOnThePage()
 	{
