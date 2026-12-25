@@ -97,7 +97,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the command that runs every time <see cref=\"global::Microsoft.Maui.Controls.CheckBox.IsChecked\"/> changes, also when code or a binding changes it. The check box is disabled while the command can't run.")]
 [assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.Content),
 	// MAUI's summary doesn't say that Android can't show a view, or that iOS shows only strings and views
-	Description = "Gets or sets what the radio button shows next to its circle: a string or a <see cref=\"global::Microsoft.Maui.Controls.View\"/>. In .NET MAUI 11, Android shows a view as text unless the radio button has a <see cref=\"global::Microsoft.Maui.Controls.TemplatedView.ControlTemplate\"/>. iOS and Mac Catalyst show nothing for other types, such as a number or an enum value.")]
+	Description = "Gets or sets the string or <see cref=\"global::Microsoft.Maui.Controls.View\"/> shown next to the radio button's circle. In .NET MAUI 11, Android shows a view as text unless the radio button has a <see cref=\"global::Microsoft.Maui.Controls.TemplatedView.ControlTemplate\"/>. iOS and Mac Catalyst show nothing for other types, such as a number or an enum value.")]
 [assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.BorderColor),
 	// MAUI's summary doesn't say that no platform draws a border without a width
 	Description = "Gets or sets the color of the border around the whole radio button, not of its circle. Set <see cref=\"global::Microsoft.Maui.Controls.RadioButton.BorderWidth\"/> too: without it, no border is drawn.")]
@@ -116,12 +116,18 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(Slider), nameof(Slider.Maximum),
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets the highest value that the slider can select. The default value is 1.")]
+[assembly: MarkupSetter(typeof(Slider), nameof(Slider.Value),
+	// MAUI's summary doesn't say that a value outside the bounds is moved
+	Description = "Gets or sets the selected value, which always stays between <see cref=\"global::Microsoft.Maui.Controls.Slider.Minimum\"/> and <see cref=\"global::Microsoft.Maui.Controls.Slider.Maximum\"/>. In the default range, 0 to 1, 50 becomes 1. The default value is 0.")]
 [assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Minimum),
 	// MAUI's summary doesn't say that a minimum above the maximum is ignored
 	Description = "Gets or sets the lowest value that the stepper can reach. The default value is 0. .NET MAUI ignores a value above <see cref=\"global::Microsoft.Maui.Controls.Stepper.Maximum\"/>, so use <see cref=\"global::CommunityToolkit.Maui.Markup.StepperExtensions.Range{TStepper}(TStepper, double, double)\"/> to set both bounds.")]
 [assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Maximum),
 	// MAUI's summary doesn't say that a maximum below the minimum is ignored
 	Description = "Gets or sets the highest value that the stepper can reach. The default value is 100. .NET MAUI ignores a value below <see cref=\"global::Microsoft.Maui.Controls.Stepper.Minimum\"/>, so use <see cref=\"global::CommunityToolkit.Maui.Markup.StepperExtensions.Range{TStepper}(TStepper, double, double)\"/> to set both bounds.")]
+[assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Value),
+	// MAUI's summary doesn't say that a value outside the bounds is moved
+	Description = "Gets or sets the selected value, which always stays between <see cref=\"global::Microsoft.Maui.Controls.Stepper.Minimum\"/> and <see cref=\"global::Microsoft.Maui.Controls.Stepper.Maximum\"/>. The default range is 0 to 100, and the default value is 0.")]
 [assembly: MarkupSetter(typeof(ProgressBar), nameof(ProgressBar.Progress),
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets how much of the bar is filled, from 0 (empty) to 1 (full). A value below 0 becomes 0, and a value above 1 becomes 1. The default value is 0.")]

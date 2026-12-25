@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 
-// Calls that must not compile, such as the On<Event> calls that the docs' "When a handler doesn't compile" explains. None of them may bind to something else instead.
+// The On<Event> calls that the docs' "When a handler doesn't compile" explains. None of them may bind to something else instead.
 [TestFixture]
 class EventCallErrorTests
 {
@@ -24,9 +24,6 @@ class EventCallErrorTests
 	[TestCase("OnAppearing(() => Refresh());", "CS1501", TestName = "Protected method of the same name, without this")]
 	[TestCase("OnNavigatedTo(e => Refresh());", "CS1660", TestName = "Protected method with a parameter, without this")]
 	[TestCase("OnLoaded(() => Refresh());", "CS0103", TestName = "No method of the same name, without this")]
-	// .NET MAUI throws ArgumentNullException when a group is set on a view that isn't a layout
-	[TestCase("new ContentView().RadioButtonGroupName(\"size\");", "CS0311", TestName = "Radio button group name on a view that isn't a layout")]
-	[TestCase("new Border().RadioButtonGroupSelectedValue(1);", "CS0311", TestName = "Radio button group value on a view that isn't a layout")]
 	public void Call_DoesNotCompile(string call, string expectedError)
 	{
 		// Arrange

@@ -96,6 +96,29 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ViewInContentAndAPropertyThatStays_MovesTheView()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(ControlTemplate template) => [|new RadioButton|] { ControlTemplate = template, Content = [|new Label|] { Text = "Cat" }, Value = 1 };
+				View B(bool isWide) => [|new Border|] { StrokeThickness = 1, Content = isWide ? new Grid() : new Label() };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(ControlTemplate template) => new RadioButton { ControlTemplate = template }.Content(new Label().Text("Cat")).Value(1);
+				View B(bool isWide) => new Border { StrokeThickness = 1 }.Content(isWide ? new Grid() : new Label());
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_RangeSetsMaximumAgain_KeepsBothCalls()
 	{
 		// Arrange

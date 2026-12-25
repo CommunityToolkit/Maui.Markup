@@ -44,6 +44,22 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	static IEnumerable<TestCaseData> TextAlignmentMethods => GetTextAlignmentMethods().Select(CreateTestCase);
 
+	// A test case source that finds nothing passes without running a test. CallShapes_CoverEveryPublicMethod names a method that is new.
+	[Test]
+	public void GeneratedMethods_AreFound()
+	{
+		// Act
+		var setters = GetGeneratedSetters();
+		var textAlignmentMethods = GetTextAlignmentMethods();
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(setters, Is.Not.Empty);
+			Assert.That(textAlignmentMethods, Is.Not.Empty);
+		}
+	}
+
 	[Test]
 	public void Rows_AreNotInTheAssembly()
 	{

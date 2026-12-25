@@ -47,6 +47,8 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 						.Row(Row.Notifications).Column(Column.Input)
 						.End()
 						.AppThemeBinding(Switch.OnColorProperty, accentColorLight, accentColorDark)
+						// Without it, the white thumb can't be seen on Windows while the switch is off
+						.OffColor(Colors.Gray)
 						.ThumbColor(Colors.White)
 						.SemanticDescription("Notifications")
 						.Bind(Switch.IsToggledProperty, static (TogglesAndRangesViewModel vm) => vm.AreNotificationsEnabled, static (vm, areEnabled) => vm.AreNotificationsEnabled = areEnabled),
@@ -57,6 +59,8 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 
 					new CheckBox()
 						.Row(Row.Terms).Column(Column.Input)
+						// Without it, Windows keeps room for a text next to the box, and the box isn't at the edge
+						.MinWidth(0)
 						.End()
 						.AppThemeBinding(CheckBox.ColorProperty, accentColorLight, accentColorDark)
 						.SemanticDescription("I accept the terms of use")
