@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Controls.StyleSheets;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -150,6 +151,20 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(methods, Is.Empty);
+	}
+
+	[Test]
+	public void StyleId_IsMatchedByACssIdSelector()
+	{
+		// Arrange
+		var label = new Label().StyleId("title");
+		var page = new ContentPage { Content = label };
+
+		// Act
+		page.Resources.Add(StyleSheet.FromString("#title { color: red; }"));
+
+		// Assert
+		Assert.That(label.TextColor, Is.EqualTo(Colors.Red));
 	}
 
 	[Test]

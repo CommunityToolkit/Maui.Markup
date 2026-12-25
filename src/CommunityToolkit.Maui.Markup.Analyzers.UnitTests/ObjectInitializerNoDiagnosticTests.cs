@@ -129,6 +129,24 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// Markup's methods of these names set attached properties, not the control's own
+	[Test]
+	public async Task Analyze_PropertyNamedLikeAnAttachedPropertyMethod_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			class Gadget : GraphicsView
+			{
+				public string ToolTipText { get; set; } = "";
+				public HandlerDisconnectPolicy HandlerDisconnectPolicy { get; set; }
+			}
+			class V { object A() => new Gadget { ToolTipText = "tip", HandlerDisconnectPolicy = HandlerDisconnectPolicy.Manual }; }
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
+
 	// Markup's Bold() for a Span returns Span, so the subclass would be lost.
 	[Test]
 	public async Task Analyze_MethodReturnsBaseTypeOfSpanSubclass_ReportsNothing()
