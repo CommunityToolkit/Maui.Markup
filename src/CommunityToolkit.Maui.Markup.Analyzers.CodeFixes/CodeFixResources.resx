@@ -30,4 +30,16 @@
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
   </data>
+  <data name="ReadResourceAsTitle" xml:space="preserve">
+    <value>Read the resource as '{0}'</value>
+  </data>
+  <data name="CastResourceTitle" xml:space="preserve">
+    <value>Cast the '{0}' resource to '{1}'</value>
+  </data>
+  <data name="SetStyleTitle" xml:space="preserve">
+    <value>Set the style</value>
+  </data>
+  <data name="UseResourceKeyTitle" xml:space="preserve">
+    <value>Use the resource '{0}'</value>
+  </data>
 </root>

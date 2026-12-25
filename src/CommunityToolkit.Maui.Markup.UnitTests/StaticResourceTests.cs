@@ -78,7 +78,9 @@ class StaticResourceTests : BaseMarkupTestFixture
 	public void StaticResource_ResourceOfAnotherType_ThrowsWithTheKeyAndBothTypes()
 	{
 		// Arrange
-		AppResources.Add("Primary", Colors.Teal);
+		// As object, so that MCTM021 doesn't report the mistake that this test makes on purpose
+		object teal = Colors.Teal;
+		AppResources.Add("Primary", teal);
 
 		// Act & Assert
 		Assert.That(() => StaticResource<Brush>("Primary"), Throws.TypeOf<InvalidCastException>().With.Message.EqualTo("The resource for key Primary is Microsoft.Maui.Graphics.Color, not Microsoft.Maui.Controls.Brush."));
@@ -187,7 +189,9 @@ class StaticResourceTests : BaseMarkupTestFixture
 	public void ElementStaticResource_ResourceOfAnotherType_KeepsTheValueLikeSet()
 	{
 		// Arrange
-		AppResources.Add("PrimaryBrush", new SolidColorBrush(Colors.Teal));
+		// As object, so that MCTM021 doesn't report the mistake that this test makes on purpose
+		object brush = new SolidColorBrush(Colors.Teal);
+		AppResources.Add("PrimaryBrush", brush);
 		var label = new Label().TextColor(Colors.Red);
 		var setLabel = new Label().TextColor(Colors.Red);
 

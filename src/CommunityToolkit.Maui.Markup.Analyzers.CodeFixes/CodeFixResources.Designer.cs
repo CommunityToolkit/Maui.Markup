@@ -110,5 +110,41 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Read the resource as '{0}'.
+        /// </summary>
+        internal static string ReadResourceAsTitle {
+            get {
+                return ResourceManager.GetString("ReadResourceAsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cast the '{0}' resource to '{1}'.
+        /// </summary>
+        internal static string CastResourceTitle {
+            get {
+                return ResourceManager.GetString("CastResourceTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the style.
+        /// </summary>
+        internal static string SetStyleTitle {
+            get {
+                return ResourceManager.GetString("SetStyleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use the resource '{0}'.
+        /// </summary>
+        internal static string UseResourceKeyTitle {
+            get {
+                return ResourceManager.GetString("UseResourceKeyTitle", resourceCulture);
+            }
+        }
     }
 }

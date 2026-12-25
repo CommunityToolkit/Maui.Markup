@@ -90,4 +90,19 @@
   <data name="ObjectInitializerDescription" xml:space="preserve">
     <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
   </data>
+  <data name="StaticResourceTypeTitle" xml:space="preserve">
+    <value>StaticResource with a resource of the wrong type</value>
+  </data>
+  <data name="StaticResourceTypeMessageFormat" xml:space="preserve">
+    <value>The resource '{0}' is '{1}', not '{2}': {3}</value>
+  </data>
+  <data name="StaticResourceTypeDescription" xml:space="preserve">
+    <value>Every definition of this key in the project has a type that the property, or T, can't take. .NET MAUI logs a warning and keeps the property's old value, and StaticResource&lt;T&gt; throws an InvalidCastException.</value>
+  </data>
+  <data name="StaticResourceTypeAdviceIgnored" xml:space="preserve">
+    <value>.NET MAUI ignores it and doesn't set '{0}'</value>
+  </data>
+  <data name="StaticResourceTypeAdviceThrows" xml:space="preserve">
+    <value>StaticResource&lt;{0}&gt; throws an InvalidCastException</value>
+  </data>
 </root>
