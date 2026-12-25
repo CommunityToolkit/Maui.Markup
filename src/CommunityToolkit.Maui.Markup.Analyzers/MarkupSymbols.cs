@@ -282,7 +282,8 @@ sealed class MarkupSymbols
 	ImmutableDictionary<string, string> FindRenamedSetters()
 		=> TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
 			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
-			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
+			// A params method adds to its property: AddSpans is not the setter of FormattedText
+			.Where(static method => method is { IsExtensionMethod: true, Parameters: [_, { IsParams: false }] })
 			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
 			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
 			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)

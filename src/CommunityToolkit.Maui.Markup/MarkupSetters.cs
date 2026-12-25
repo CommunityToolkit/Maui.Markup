@@ -130,7 +130,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(Span), nameof(Span.FontAutoScalingEnabled),
 	Description = "Gets or sets whether the font size follows the text size that the user chose in the device settings. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontAutoScalingEnabled\"/>.")]
 [assembly: MarkupSetter(typeof(Span), nameof(Span.FontFamily),
-	Description = "Gets or sets the font, by the name or alias that the app registered with <c>ConfigureFonts</c> or by the name of a system font. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontFamily\"/>.")]
+	Description = "Gets or sets the font, by the name or alias that the app registered with <c>ConfigureFonts</c> or by the name of a system font. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontFamily\"/>, but <see langword=\"null\"/> is the platform's default font.")]
 [assembly: MarkupSetter(typeof(Span), nameof(Span.LineHeight),
 	// MAUI's summary doesn't say what the default is
 	Description = "Gets or sets the multiplier of the default line height, such as 1.5. It has no effect on Windows. The default value is -1, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.LineHeight\"/> on iOS and Mac Catalyst, and the platform's line height on Android.")]

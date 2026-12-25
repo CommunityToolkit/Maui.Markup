@@ -39,6 +39,7 @@ public static partial class LabelExtensions
 	}
 
 	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Underline"/> to <see cref="Label.TextDecorations"/>, and keeps the strikethrough that is set.</summary>
+	/// <remarks>On iOS and Mac Catalyst, a label with spans ignores it, so call <see cref="SpanExtensions.Underline{TSpan}(TSpan)"/> on each span.</remarks>
 	/// <typeparam name="TLabel">The type of the <paramref name="label"/>.</typeparam>
 	/// <param name="label">The <see cref="Label"/> to change.</param>
 	/// <returns>The same <paramref name="label"/>, so calls chain.</returns>
@@ -49,6 +50,7 @@ public static partial class LabelExtensions
 	}
 
 	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Strikethrough"/> to <see cref="Label.TextDecorations"/>, and keeps the underline that is set.</summary>
+	/// <remarks>On iOS and Mac Catalyst, a label with spans ignores it, so call <see cref="SpanExtensions.Strikethrough{TSpan}(TSpan)"/> on each span.</remarks>
 	/// <typeparam name="TLabel">The type of the <paramref name="label"/>.</typeparam>
 	/// <param name="label">The <see cref="Label"/> to change.</param>
 	/// <returns>The same <paramref name="label"/>, so calls chain.</returns>
