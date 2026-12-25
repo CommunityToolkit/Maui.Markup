@@ -108,8 +108,8 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets whether the font size follows the text size that the user chose in the device settings. The default value is <see langword=\"true\"/>, so pass <see langword=\"false\"/> to turn scaling off.")]
 [assembly: MarkupSetter(typeof(Picker), nameof(Picker.IsOpen),
-	// MAUI's summary doesn't say that setting it opens the list
-	Description = "Gets or sets whether the list of items is open. Set it to <see langword=\"true\"/> to open the list. On Android and iOS, a list set to open before the page is shown opens when the page appears.")]
+	// MAUI's summary doesn't say that setting it opens the list, or where it doesn't close it
+	Description = "Gets or sets whether the list of items is open. Set it to <see langword=\"true\"/> to open the list. A list set to open before the page is shown opens when the page appears. In .NET MAUI 11, <see langword=\"false\"/> doesn't close the list on Mac Catalyst.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.FontAttributes),
 	// MAUI's summary says "gets" only and doesn't say that Mac Catalyst ignores it
 	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default. In .NET MAUI 11, Mac Catalyst ignores it.")]
@@ -135,8 +135,8 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary doesn't say that a date before MinimumDate is ignored
 	Description = "Gets or sets the latest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years after today). The default value is December 31, 2100. .NET MAUI ignores a date before <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/>. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.IsOpen),
-	// MAUI's summary doesn't say that setting it opens the calendar
-	Description = "Gets or sets whether the calendar is open. Set it to <see langword=\"true\"/> to open the calendar. On Android and iOS, a calendar set to open before the page is shown opens when the page appears.")]
+	// MAUI's summary doesn't say that setting it opens the calendar, or where it doesn't work
+	Description = "Gets or sets whether the calendar is open. Set it to <see langword=\"true\"/> to open the calendar. A calendar set to open before the page is shown opens when the page appears. In .NET MAUI 11, Mac Catalyst doesn't open it.")]
 [assembly: MarkupSetter(typeof(TimePicker), nameof(TimePicker.FontAttributes),
 	// MAUI's summary leaves out that a text can be both, and that Mac Catalyst ignores it
 	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default. In .NET MAUI 11, Mac Catalyst ignores it.")]
@@ -157,7 +157,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the selected time of day, or <see langword=\"null\"/> for no time. .NET MAUI ignores a negative time and one of 24 hours or more.")]
 [assembly: MarkupSetter(typeof(TimePicker), nameof(TimePicker.IsOpen),
 	// MAUI's summary doesn't say that setting it opens the clock, or where it doesn't work
-	Description = "Gets or sets whether the clock is open. Set it to <see langword=\"true\"/> to open the clock. On Android and iOS, a clock set to open before the page is shown opens when the page appears. In .NET MAUI 11, Mac Catalyst ignores it, and on Windows it stays <see langword=\"true\"/> after the user closes the clock.")]
+	Description = "Gets or sets whether the clock is open. Set it to <see langword=\"true\"/> to open the clock. A clock set to open before the page is shown opens when the page appears. In .NET MAUI 11, Mac Catalyst doesn't open it, and on Windows it stays <see langword=\"true\"/> after the user closes the clock: set it to <see langword=\"false\"/> and then to <see langword=\"true\"/> to open the clock again.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
