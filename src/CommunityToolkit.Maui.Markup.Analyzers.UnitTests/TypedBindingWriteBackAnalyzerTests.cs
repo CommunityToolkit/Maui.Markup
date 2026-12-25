@@ -506,7 +506,7 @@ public class TypedBindingWriteBackAnalyzerTests
 	{
 		// Arrange
 		var code = Create($"new Entry().BindTwoWay({{|#0:static (Library.LibraryViewModel vm) => vm.InternalSet|}}, source: {source});");
-		var expected = UnwritableSource().WithMessage("BindTwoWay can't write to 'InternalSet': the build sees no setter that this code can use. Give it a setter that this code can use, or use Bind to only read it.");
+		var expected = UnwritableSource().WithMessage("BindTwoWay may not write to 'InternalSet': the build sees no setter that this code can use. Give it a setter that this code can use, or use Bind to only read it.");
 
 		// Act & Assert
 		await VerifyAnalyzerWithReferencedAssemblyAsync(code, library, expected: expected);
