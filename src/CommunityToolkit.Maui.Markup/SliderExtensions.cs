@@ -5,7 +5,7 @@ public static partial class SliderExtensions
 {
 	/// <summary>Sets <see cref="Slider.Minimum"/> and <see cref="Slider.Maximum"/> together.</summary>
 	/// <remarks>
-	/// It sets both bounds in the order that never leaves them reversed. A value that was set before is kept and moved into the new range.
+	/// It sets both bounds in the order that never leaves them reversed. A value that was set before is kept, or moved to the nearest bound when it is outside the new range.
 	/// </remarks>
 	/// <typeparam name="TSlider">The type of the <paramref name="slider"/>.</typeparam>
 	/// <param name="slider">The slider to change.</param>

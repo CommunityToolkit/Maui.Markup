@@ -5,7 +5,7 @@ public static partial class StepperExtensions
 {
 	/// <summary>Sets <see cref="Stepper.Minimum"/> and <see cref="Stepper.Maximum"/> together.</summary>
 	/// <remarks>
-	/// Use it rather than <c>.Minimum(200).Maximum(300)</c>: .NET MAUI ignores a minimum that is above the current maximum, 100 by default, so that chain leaves the range at 0 to 300. A value that was set before is kept and moved into the new range.
+	/// Use it rather than <c>.Minimum(200).Maximum(300)</c>: .NET MAUI ignores a minimum that is above the current maximum, 100 by default, so that chain leaves the range at 0 to 300. A value that was set before is kept, or moved to the nearest bound when it is outside the new range.
 	/// </remarks>
 	/// <typeparam name="TStepper">The type of the <paramref name="stepper"/>.</typeparam>
 	/// <param name="stepper">The stepper to change.</param>
