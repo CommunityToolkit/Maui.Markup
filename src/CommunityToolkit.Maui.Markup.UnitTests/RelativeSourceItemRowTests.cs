@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
@@ -210,6 +211,69 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void PageListReplacedWhileTheRowIsOffThePage_ShowsTheItemsChoiceAgain([Values] bool isRelative, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Choices = ["a", "b", "c"] };
+		var answer = new Answer { Choice = "b" };
+		var picker = BindChoice(CreatePicker(page, isRelative), isBoundWithASetter);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout { picker };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Remove(picker);
+		page.Choices = ["a", "b", "c", "d"];
+		rows.Add(picker);
+
+		// Assert
+		Assert.That((answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo(("b", "b", 1)));
+	}
+
+	// Its ConvertBack gives null while nothing is selected, which the item's int can't take
+	[Test]
+	public void ConverterThatCannotConvertNullBack_RowLeavesAndReturns_ShowsTheItemsChoiceAgain([Values] bool isRelative)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Choices = ["a", "b", "c"] };
+		var answer = new Answer { Index = 1 };
+		var picker = CreatePicker(page, isRelative)
+			.Bind<Picker, Answer, int, string>(Picker.SelectedItemProperty, static answer => answer.Index, static (answer, index) => answer.Index = index, converter: new LetterConverter());
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout { picker };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Remove(picker);
+		rows.Add(picker);
+
+		// Assert
+		Assert.That((answer.Index, picker.SelectedItem), Is.EqualTo((1, "b")));
+	}
+
+	[Test]
+	public void PageListEmptiedWhileTheRowIsOffThePage_KeepsTheItemsChoiceAndShowsItOnceTheListHasIt([Values] bool isBoundWithASetter, [Values] bool isFilledInPlace)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Choices = ["a", "b", "c"] };
+		var answer = new Answer { Choice = "b" };
+		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout { picker };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Remove(picker);
+		page.Choices = [];
+		rows.Add(picker);
+		var choiceBeforeLoading = answer.Choice;
+		LoadChoices(page, isFilledInPlace);
+
+		// Assert
+		Assert.That((choiceBeforeLoading, answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo(("b", "b", "b", 1)));
+	}
+
+	[Test]
 	public void EmptyPageList_RowRecycledForAnotherItem_KeepsBothChoicesAndShowsTheNewOne([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values("b", null)] string? firstChoice)
 	{
 		// Arrange
@@ -322,6 +386,13 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		static SurveyPage? shownPage;
 
 		public SurveyPage() => shownPage = this;
+	}
+
+	sealed class LetterConverter : IValueConverter
+	{
+		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is int index ? "abc"[index].ToString() : null;
+
+		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is string letter ? "abc".IndexOf(letter, StringComparison.Ordinal) : null;
 	}
 
 	internal sealed class SurveyViewModel : INotifyPropertyChanged

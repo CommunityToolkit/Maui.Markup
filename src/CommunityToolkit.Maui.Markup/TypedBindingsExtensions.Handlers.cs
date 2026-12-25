@@ -431,7 +431,18 @@ public static partial class TypedBindingExtensions
 				ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, () => binding);
 			}
 
-			return hasEveryNestedOwner is null || hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false);
+			return CanReadSource(bindingContext) ? (getter(bindingContext), true) : (default!, false);
+		}
+
+		// MAUI keeps reading the last source after a view leaves the page. A page's list that was replaced meanwhile would not change when the view returns, so nothing would show the item's choice again.
+		bool CanReadSource(TBindingContext bindingContext)
+		{
+			if (sourceObject is RelativeBindingSource { AncestorType: not null } ancestorSource && !ReferenceEquals(FindAncestorSource(bindable, ancestorSource), bindingContext))
+			{
+				return false;
+			}
+
+			return hasEveryNestedOwner is null || hasEveryNestedOwner(bindingContext);
 		}
 	}
 
@@ -601,8 +612,10 @@ public static partial class TypedBindingExtensions
 		Func<object?, bool>? canWriteToSource)
 		=> (sourceObject, sourceValue) =>
 		{
-			if (writeBackConverter.ConsumeSkipRequest()
+			// canWriteToSource comes before the skip request, because it also has to show the source again after a Picker's null that a converter can't convert back.
+			if (writeBackConverter.IsShownValue
 				|| (canWriteToSource is not null && !canWriteToSource(sourceObject))
+				|| writeBackConverter.ConsumeSkipRequest()
 				|| !TryGetCurrentSourceValue(sourceObject, getter, out var currentSourceValue)
 				|| Equals(currentSourceValue, sourceValue))
 			{
@@ -862,6 +875,8 @@ public static partial class TypedBindingExtensions
 		bool hasLastTargetValue;
 		bool shouldSkipNextSourceWrite;
 
+		public bool IsShownValue { get; private set; }
+
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
 
@@ -899,10 +914,11 @@ public static partial class TypedBindingExtensions
 		// MAUI converts the returned value to the source type before calling the setter, so a skipped write returns a value that always converts.
 		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
-			shouldSkipNextSourceWrite = IsLastTargetValue(value);
+			IsShownValue = IsLastTargetValue(value);
+			shouldSkipNextSourceWrite = false;
 			ClearLastTargetValue();
 			lastTypedDecimalText = null;
-			if (shouldSkipNextSourceWrite)
+			if (IsShownValue)
 			{
 				return default(TSource);
 			}
