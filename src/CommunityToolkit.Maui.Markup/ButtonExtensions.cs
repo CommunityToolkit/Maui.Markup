@@ -8,11 +8,14 @@ public static partial class ButtonExtensions
 	/// <param name="button">The button to change.</param>
 	/// <param name="contentLayout">The position of the image and the space between the image and the text.</param>
 	/// <returns>The same <paramref name="button"/>, so calls chain.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="contentLayout"/> is null.</exception>
 	/// <seealso cref="ContentLayout{TButton}(TButton, Button.ButtonContentLayout.ImagePosition, double)"/>
-	// Not generated, because the generated method would accept null and .NET MAUI then crashes on a button with an image and text
+	// Not generated, because the generated method would accept null, and .NET MAUI crashes when it reads the Spacing of a null ContentLayout
 	public static TButton ContentLayout<TButton>(this TButton button, Button.ButtonContentLayout contentLayout)
 		where TButton : Button
 	{
+		ArgumentNullException.ThrowIfNull(contentLayout);
+
 		button.ContentLayout = contentLayout;
 		return button;
 	}

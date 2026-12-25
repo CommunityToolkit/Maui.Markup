@@ -98,12 +98,21 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(Button), nameof(Button.FontAutoScalingEnabled),
 	// MAUI's summary says "entry"
 	Description = "Gets or sets whether the font of the button's text scales with the text size setting of the operating system. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
 [assembly: MarkupSetter(typeof(Button), nameof(Button.BorderWidth),
 	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
-	Description = "Gets or sets the width of the border, in device-independent units. The default value, -1, keeps the platform's default border: Android draws a border 1 unit wide once <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> is set, iOS draws none and Windows keeps the border of its theme. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> and BorderWidth together for the same border on every platform.")]
+	Description = "Gets or sets the width of the border, in device-independent units. The default value, -1, keeps the platform's default border: Android draws a border 1 unit wide once <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> is set, iOS and Mac Catalyst draw none, and Windows keeps the border of its theme. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> and BorderWidth together for the same border on every platform.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.ImageSource),
+	// MAUI's summary says "bitmap", but a font icon works too
+	Description = "Gets or sets the image shown next to the button's text, such as an image file or a font icon, or <see langword=\"null\"/> for no image.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
 [assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderWidth),
 	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
-	Description = "Gets or sets the width of the border, in device-independent units. The default value, -1, keeps the platform's default border: Android draws a border 1 unit wide once <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> is set, iOS draws none and Windows keeps the border of its theme. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> and BorderWidth together for the same border on every platform.")]
+	Description = "Gets or sets the width of the border, in device-independent units. The default value, -1, keeps the platform's default border: Android draws a border 1 unit wide once <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> is set, iOS and Mac Catalyst draw none, and Windows keeps the border of its theme. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> and BorderWidth together for the same border on every platform.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]

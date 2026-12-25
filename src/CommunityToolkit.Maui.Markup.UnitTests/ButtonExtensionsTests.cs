@@ -53,6 +53,16 @@ class ButtonExtensionsTests : BaseMarkupTestFixture<Button>
 	}
 
 	[Test]
+	public void ContentLayout_Null_ThrowsArgumentNullException()
+	{
+		// Arrange
+		Button.ButtonContentLayout? noContentLayout = null;
+
+		// Act & Assert
+		Assert.Throws<ArgumentNullException>(() => Bindable.ContentLayout(noContentLayout!));
+	}
+
+	[Test]
 	public void SupportDerivedFromButton()
 	{
 		// Act

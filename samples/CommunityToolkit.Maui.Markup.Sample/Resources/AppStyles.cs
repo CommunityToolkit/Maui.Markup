@@ -21,6 +21,8 @@ public partial class AppStyles : ResourceDictionary
 
 	public static Color BlackColor { get; } = Color.FromArgb("#000000");
 
+	public static Color OutlineColor { get; } = darkOrange;
+
 	public static Color PrimaryTextColorDark { get; } = Color.FromArgb("FFF2EA");
 
 	public static Color SecondaryTextColorDark { get; } = Color.FromArgb("E9DDD5");

@@ -4,8 +4,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 {
-	static readonly Color outlineColor = Color.FromArgb("C3560E");
-
 	public ButtonsPage(ButtonsViewModel buttonsViewModel) : base(buttonsViewModel, "Buttons")
 	{
 		Content = new ScrollView()
@@ -34,7 +32,7 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 						.Text("Outlined")
 						.BackgroundColor(Colors.Transparent)
 						.AppThemeBinding(Button.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
-						.BorderColor(outlineColor)
+						.BorderColor(AppStyles.OutlineColor)
 						.BorderWidth(2),
 
 					new Button()
@@ -61,7 +59,9 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 					new Button()
 						.Text("This caption is too long for one line, so LineBreakMode wraps it onto the next line of the button")
 						.Style(AppStyles.ButtonStyle)
-						.LineBreakMode(LineBreakMode.WordWrap),
+						.LineBreakMode(LineBreakMode.WordWrap)
+						.Width(280)
+						.CenterHorizontal(),
 
 					CreateHeading("Image only"),
 
@@ -71,7 +71,7 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 						.Size(56)
 						.Padding(12)
 						.CornerRadius(28)
-						.BorderColor(outlineColor)
+						.BorderColor(AppStyles.OutlineColor)
 						.BorderWidth(2)
 						.CenterHorizontal()
 						.Command(buttonsViewModel.PressCommand, "Favorite")));
