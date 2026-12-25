@@ -450,6 +450,66 @@ searchBar.TextCenterVertical();
 searchBar.TextBottom();
 searchBar.TextCenter();
 
+// Text, font, Label and Span methods
+label.FormattedText();
+label.FormattedText(span);
+label.FormattedText(null);
+label.Text(null);
+label.AddSpans(span);
+new FormattedString().Spans(span);
+label.FontFamily("a");
+label.FontAttributes(FontAttributes.Bold);
+label.FontAutoScalingEnabled(false);
+label.CharacterSpacing(1);
+label.TextTransform(TextTransform.Uppercase);
+label.TextDecorations(TextDecorations.Underline);
+label.LineHeight(1);
+label.Underline();
+label.Strikethrough();
+label.Hyperlink(new Uri("https://example.com/"));
+span.FontFamily("a");
+span.FontAttributes(FontAttributes.Bold);
+span.FontAutoScalingEnabled(false);
+span.CharacterSpacing(1);
+span.TextTransform(TextTransform.Uppercase);
+span.TextDecorations(TextDecorations.Underline);
+span.LineHeight(1);
+span.Underline();
+span.Strikethrough();
+span.Hyperlink(new Uri("https://example.com/"));
+label.HorizontalTextAlignment(TextAlignment.Center);
+label.VerticalTextAlignment(TextAlignment.Center);
+label.LineBreakMode(LineBreakMode.NoWrap);
+label.MaxLines(2);
+label.TextType(TextType.Html);
+span.Text("a");
+span.Text(null);
+span.Text("a", Colors.Red);
+span.TextColor(Colors.Red);
+span.BackgroundColor(Colors.Red);
+span.Style(new Style(typeof(Span)));
+span.Style(new Style<Span>());
+label.Uppercase();
+label.Lowercase();
+span.Uppercase();
+span.Lowercase();
+button.Uppercase();
+button.Lowercase();
+entry.Uppercase();
+entry.Lowercase();
+new RadioButton().Uppercase();
+new RadioButton().Lowercase();
+searchHandler.Uppercase();
+searchHandler.Lowercase();
+searchHandler.TextStart();
+searchHandler.TextCenterHorizontal();
+searchHandler.TextEnd();
+searchHandler.TextJustify();
+searchHandler.TextTop();
+searchHandler.TextCenterVertical();
+searchHandler.TextBottom();
+searchHandler.TextCenter();
+
 // On<Event>: each kind of handler, on an event without data, an event with data, and an event that has no async methods
 button.OnClicked(() => { });
 button.OnClicked(() => viewModel.Command.Execute(null));
@@ -491,6 +551,8 @@ label.OnBindingContextChanged<Label, string>(ShowContext);
 label.OnBindingContextChanged<Label, string>(LoadContextAsync);
 
 [using CommunityToolkit.Maui.Markup.LeftToRight;]
+searchHandler.TextLeft();
+searchHandler.TextRight();
 label.Left();
 label.Right();
 editor.TextLeft();
@@ -507,6 +569,8 @@ searchBar.TextLeft();
 searchBar.TextRight();
 
 [using CommunityToolkit.Maui.Markup.RightToLeft;]
+searchHandler.TextLeft();
+searchHandler.TextRight();
 label.Left();
 label.Right();
 editor.TextLeft();
