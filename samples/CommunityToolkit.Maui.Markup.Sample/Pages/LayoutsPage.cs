@@ -15,7 +15,7 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 				.Spacing(16)
 				.Padding(OnIdiom(16, tablet: 32, desktop: 32))
 				.Children(
-					new Label().Text("One row that scrolls sideways").Bold(),
+					new Label().Text("One row that scrolls sideways").StaticResource(VisualElement.StyleProperty, "Headline"),
 
 					new ScrollView()
 						.Orientation(ScrollOrientation.Horizontal)
@@ -25,7 +25,7 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 							.Spacing(8)
 							.Children([.. topics.Select(CreateTopic)])),
 
-					new Label().Text("Two topics in each row").Bold(),
+					new Label().Text("Two topics in each row").StaticResource(VisualElement.StyleProperty, "Headline"),
 
 					new Border { Stroke = Colors.Gray }
 						.Padding(8)

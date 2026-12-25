@@ -13,14 +13,14 @@ sealed class LibraryAnalyzer
 	readonly CancellationToken token;
 
 	readonly List<(INamedTypeSymbol Type, string PropertyName, AttributeData Attribute)> rows = [];
-	readonly List<(INamedTypeSymbol Type, INamespaceSymbol MarkupNamespace, AttributeData Attribute)> wholeTypes = [];
+	readonly List<(INamedTypeSymbol Type, AttributeData Attribute)> wholeTypes = [];
 	readonly List<(INamedTypeSymbol Type, string PropertyName)> skips = [];
 	readonly List<(INamedTypeSymbol Type, string? PropertyName, string DiagnosticId)> obsoletions = [];
 	readonly List<(INamedTypeSymbol Type, string EventName, AttributeData Attribute)> eventRows = [];
 	readonly HashSet<string> documentedClasses = new(StringComparer.Ordinal);
 	readonly List<DiagnosticInfo> diagnostics = [];
 
-	INamespaceSymbol? markupNamespace;
+	MarkupCoverage? coverage;
 	AttributeData? textAlignmentRow;
 	bool hasEventsRow;
 
@@ -64,7 +64,7 @@ sealed class LibraryAnalyzer
 				continue;
 			}
 
-			markupNamespace = attribute.AttributeClass.ContainingNamespace;
+			coverage ??= new MarkupCoverage(attribute.AttributeClass.ContainingNamespace, compilation);
 
 			if (attribute.AttributeClass.Name is "MarkupTextAlignmentAttribute")
 			{
@@ -101,7 +101,7 @@ sealed class LibraryAnalyzer
 					eventRows.Add((type, secondArgument, attribute));
 					break;
 				case "GenerateMarkupExtensionsAttribute":
-					wholeTypes.Add((type, attribute.AttributeClass.ContainingNamespace, attribute));
+					wholeTypes.Add((type, attribute));
 					break;
 			}
 		}
@@ -111,9 +111,9 @@ sealed class LibraryAnalyzer
 	{
 		var members = new List<LibraryMember>();
 
-		foreach (var (type, markupNamespace, attribute) in wholeTypes)
+		foreach (var (type, attribute) in wholeTypes)
 		{
-			members.AddRange(GetWholeTypeMembers(type, markupNamespace, attribute));
+			members.AddRange(GetWholeTypeMembers(type, attribute));
 		}
 
 		// Two identical rows emit two identical methods, which the compiler rejects
@@ -179,12 +179,10 @@ sealed class LibraryAnalyzer
 	// Markup's own TextColor(color) and PlaceholderColor(color) set the property of every type that implements their interface
 	IEnumerable<LibraryMember> GetMembersOfHandWrittenSetters()
 	{
-		if (markupNamespace is null || FindMauiControls() is not IAssemblySymbol mauiControls)
+		if (coverage is null || FindMauiControls() is not IAssemblySymbol mauiControls)
 		{
 			return [];
 		}
-
-		var coverage = new MarkupCoverage(markupNamespace, compilation);
 
 		return from type in GetPublicClasses(mauiControls.GlobalNamespace)
 			   where !type.IsGenericType
@@ -414,10 +412,8 @@ sealed class LibraryAnalyzer
 
 	// Every property that the type declares and that Markup has nothing for yet. A row for a member takes its place.
 	// An open generic type, typeof(Chart<>), has no members, so it gets no method: calls to one would not compile.
-	IEnumerable<LibraryMember> GetWholeTypeMembers(INamedTypeSymbol type, INamespaceSymbol markupNamespace, AttributeData attribute)
+	IEnumerable<LibraryMember> GetWholeTypeMembers(INamedTypeSymbol type, AttributeData attribute)
 	{
-		var coverage = new MarkupCoverage(markupNamespace, compilation);
-
 		var properties = type.GetMembers().OfType<IPropertySymbol>()
 			.Where(property => CanHaveSetter(type, property) && !HasRow(type, property.Name))
 			.ToList();
@@ -425,7 +421,7 @@ sealed class LibraryAnalyzer
 		return properties.Where(property => FindHiddenMember(type, property.Name) is null)
 			.Select(property => new LibraryMember(type, property, MarkupPropertyRules.GetLibraryMethodName(property), null, null, attribute))
 			.Where(member => !MarkupPropertyRules.HasMethodOrEvent(type, member.MethodName)
-				&& !coverage.IsCovered(member.MethodName, MarkupPropertyRules.GetParameterType(member.Property, compilation), type));
+				&& coverage?.IsCovered(member.MethodName, MarkupPropertyRules.GetParameterType(member.Property, compilation), type) is not true);
 	}
 
 	// An obsolete property is included even when MAUI hides it from IntelliSense, because its method may have shipped

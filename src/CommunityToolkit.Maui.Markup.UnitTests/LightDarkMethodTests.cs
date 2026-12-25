@@ -45,17 +45,18 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 	}
 
 	[TestCaseSource(nameof(LightDarkMethods))]
-	public void EveryLightDarkMethod_FollowsTheTheme(MethodInfo method)
+	public void EveryLightDarkMethod_FollowsTheTheme(MethodInfo generatedMethod)
 	{
 		// Arrange
-		var element = CreateElement(method);
-		var property = GetBindableProperty(method);
-		var (light, dark) = CreateValues(method);
+		var element = CreateElement(generatedMethod);
+		var method = generatedMethod.MakeGenericMethod(element.GetType());
+		var property = GetBindableProperty(generatedMethod);
+		var (light, dark) = CreateValues(generatedMethod);
 		AddToWindow(element);
 		SetTheme(AppTheme.Light);
 
 		// Act
-		var result = method.MakeGenericMethod(element.GetType()).Invoke(null, [element, light, dark]);
+		var result = method.Invoke(null, [element, light, dark]);
 		var valueInLight = element.GetValue(property);
 		SetTheme(AppTheme.Dark);
 		var valueInDark = element.GetValue(property);
@@ -65,6 +66,7 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
+			Assert.That(method.ReturnType, Is.EqualTo(element.GetType()));
 			Assert.That(result, Is.SameAs(element));
 			Assert.That(valueInLight, Is.EqualTo(light));
 			Assert.That(valueInDark, Is.EqualTo(dark));
@@ -76,21 +78,30 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 	public void EveryLightDarkMethod_NullForOneTheme_SetsNullInThatThemeOnly(MethodInfo method)
 	{
 		// Arrange
-		var elementWithoutLight = CreateElement(method);
-		var elementWithoutDark = CreateElement(method);
 		var property = GetBindableProperty(method);
 		var (light, dark) = CreateValues(method);
-		SetTheme(AppTheme.Dark);
 
 		// Act
-		method.MakeGenericMethod(elementWithoutLight.GetType()).Invoke(null, [elementWithoutLight, null, dark]);
-		method.MakeGenericMethod(elementWithoutDark.GetType()).Invoke(null, [elementWithoutDark, light, null]);
+		var withoutLight = GetValueInEachTheme(null, dark);
+		var withoutDark = GetValueInEachTheme(light, null);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(elementWithoutLight.GetValue(property), Is.EqualTo(dark));
-			Assert.That(elementWithoutDark.GetValue(property), Is.Null);
+			Assert.That(withoutLight, Is.EqualTo((default(object), dark)));
+			Assert.That(withoutDark, Is.EqualTo((light, default(object))));
+		}
+
+		(object? InLight, object? InDark) GetValueInEachTheme(object? light, object? dark)
+		{
+			var element = CreateElement(method);
+			AddToWindow(element);
+			SetTheme(AppTheme.Light);
+			method.MakeGenericMethod(element.GetType()).Invoke(null, [element, light, dark]);
+			var valueInLight = element.GetValue(property);
+			SetTheme(AppTheme.Dark);
+
+			return (valueInLight, element.GetValue(property));
 		}
 	}
 

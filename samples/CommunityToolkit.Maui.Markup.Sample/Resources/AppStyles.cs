@@ -19,6 +19,7 @@ public partial class AppStyles : ResourceDictionary
 		Add(ShellStyle);
 		Add("Gray900", Color.FromArgb("212121"));
 		Add("Gray100", Color.FromArgb("E1E1E1"));
+		Add("Headline", new Style<Label>(Label.FontAttributesProperty, FontAttributes.Bold));
 	}
 
 	public static Color BlackColor { get; } = Color.FromArgb("#000000");

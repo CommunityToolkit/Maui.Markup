@@ -189,12 +189,18 @@ class StaticResourceTests : BaseMarkupTestFixture
 		// Arrange
 		AppResources.Add("PrimaryBrush", new SolidColorBrush(Colors.Teal));
 		var label = new Label().TextColor(Colors.Red);
+		var setLabel = new Label().TextColor(Colors.Red);
 
 		// Act
 		label.StaticResource(Label.TextColorProperty, "PrimaryBrush");
+		setLabel.Set(Label.TextColorProperty, AppResources["PrimaryBrush"]);
 
 		// Assert
-		Assert.That(label.TextColor, Is.EqualTo(Colors.Red));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.TextColor, Is.EqualTo(Colors.Red));
+			Assert.That(setLabel.TextColor, Is.EqualTo(Colors.Red));
+		}
 	}
 
 	[Test]
@@ -343,24 +349,33 @@ class StaticResourceTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void OnPlatformResource_NoValueForThePlatform_IsNullLikeInXaml()
+	public void OnPlatformResource_NoValueForThePlatform_IsNullOrZero()
 	{
 		// Arrange
 		MockDeviceInfo.SetCurrent(null, new MockDeviceInfo(DevicePlatform.WinUI, DeviceIdiom.Unknown));
 		AppResources.Add("BodyFont", new OnPlatform<string> { Platforms = { new On { Platform = ["Android"], Value = "Roboto" } } });
+		AppResources.Add("BodySize", new OnPlatform<double> { Platforms = { new On { Platform = ["Android"], Value = 14.0 } } });
 
 		// Act
 		var fontFamily = StaticResource<string>("BodyFont");
-		var wasFound = AppResources.TryGetValue("BodyFont", out string? foundFontFamily);
-		var label = new Label().StaticResource(Label.FontFamilyProperty, "BodyFont");
+		var wasFontFamilyFound = AppResources.TryGetValue("BodyFont", out string? foundFontFamily);
+		var size = StaticResource<double>("BodySize");
+		var wasSizeFound = AppResources.TryGetValue("BodySize", out double foundSize);
+		var label = new Label()
+			.StaticResource(Label.FontFamilyProperty, "BodyFont")
+			.StaticResource(Label.FontSizeProperty, "BodySize");
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(fontFamily, Is.Null);
-			Assert.That(wasFound, Is.False);
+			Assert.That(wasFontFamilyFound, Is.False);
 			Assert.That(foundFontFamily, Is.Null);
 			Assert.That(label.FontFamily, Is.Null);
+			Assert.That(size, Is.Zero);
+			Assert.That(wasSizeFound, Is.True);
+			Assert.That(foundSize, Is.Zero);
+			Assert.That(label.FontSize, Is.Zero);
 		}
 	}
 

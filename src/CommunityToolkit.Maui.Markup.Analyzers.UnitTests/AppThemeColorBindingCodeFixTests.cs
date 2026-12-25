@@ -10,6 +10,7 @@ public class AppThemeColorBindingCodeFixTests
 	[TestCase("{|#0:label.AppThemeColorBinding(Label.TextColorProperty, light: Colors.Black, dark: Colors.White)|}.Text(\"a\");", "label.AppThemeBinding(Label.TextColorProperty, light: Colors.Black, dark: Colors.White).Text(\"a\");")]
 	[TestCase("{|#0:label.AppThemeColorBinding<Label>(Label.TextColorProperty, Colors.Black, Colors.White)|};", "label.AppThemeBinding(Label.TextColorProperty, Colors.Black, Colors.White);")]
 	[TestCase("{|#0:CommunityToolkit.Maui.Markup.BindableObjectExtensions.AppThemeColorBinding(label, Label.TextColorProperty, Colors.Black, Colors.White)|};", "CommunityToolkit.Maui.Markup.BindableObjectExtensions.AppThemeBinding(label, Label.TextColorProperty, Colors.Black, Colors.White);")]
+	[TestCase("new Grid().Children({|#0:new Label().AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White)|});", "new Grid().Children(new Label().AppThemeBinding(Label.TextColorProperty, Colors.Black, Colors.White));")]
 	[TestCase("optionalLabel?{|#0:.AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White)|};", "optionalLabel?.AppThemeBinding(Label.TextColorProperty, Colors.Black, Colors.White);")]
 	public async Task Fix_ObsoleteCall_CallsAppThemeBinding(string call, string fixedCall)
 	{

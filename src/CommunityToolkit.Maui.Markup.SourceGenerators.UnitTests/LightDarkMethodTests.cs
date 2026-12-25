@@ -254,6 +254,58 @@ class LightDarkMethodTests
 		Snapshot.AssertMatches("AppMode/ControlHidesTheProperty_UsesItsOwnBindableProperty.txt", AppModeHost.Generate(source));
 	}
 
+	// The base type's method would set a color that the control hides behind its brush
+	[Test]
+	public void AppMode_ControlHidesTheColorWithABrush_OnlyTheBrushGetsALightDarkMethod()
+	{
+		// Arrange
+		var source = AppModeHost.App(
+			"""
+			public class ButtonBase : View
+			{
+				public static readonly BindableProperty RippleProperty = BindableProperty.Create(nameof(Ripple), typeof(Color), typeof(ButtonBase));
+
+				public Color? Ripple { get => (Color?)GetValue(RippleProperty); set => SetValue(RippleProperty, value); }
+			}
+
+			[GenerateMarkupExtensions]
+			public class SfButton : ButtonBase
+			{
+				public static new readonly BindableProperty RippleProperty = BindableProperty.Create(nameof(Ripple), typeof(Brush), typeof(SfButton));
+
+				public new Brush? Ripple { get => (Brush?)GetValue(RippleProperty); set => SetValue(RippleProperty, value); }
+			}
+			""");
+
+		// Act & Assert
+		AppModeHost.AssertCalls(source,
+			("new SfButton().Ripple(light: Colors.Black, dark: Colors.White)", "Demo_SfButton_MarkupExtensions"),
+			("new ButtonBase().Ripple(light: Colors.Black, dark: Colors.White)", null));
+	}
+
+	[Test]
+	public void AppMode_PropertyWithAnOSVersionLimit_LightDarkMethodHasItToo()
+	{
+		// Arrange
+		var source = AppModeHost.App(
+			"""
+			[GenerateMarkupExtensions]
+			public class GlassCard : View
+			{
+				public static readonly BindableProperty TintColorProperty = BindableProperty.Create(nameof(TintColor), typeof(Color), typeof(GlassCard));
+
+				[System.Runtime.Versioning.SupportedOSPlatform("ios26.0")]
+				public Color? TintColor { get => (Color?)GetValue(TintColorProperty); set => SetValue(TintColorProperty, value); }
+			}
+			""");
+
+		// Act
+		var generated = AppModeHost.Generate(source);
+
+		// Assert
+		Assert.That(Regex.Count(generated, Regex.Escape("SupportedOSPlatformAttribute(\"ios26.0\")")), Is.EqualTo(2));
+	}
+
 	[Test]
 	public void AppMode_GenericBaseControl_UsesTheBindablePropertyOfTheClosedType()
 	{

@@ -83,7 +83,7 @@ public static class MarkupValues
 	/// <summary>Returns a resource of the app, like <c>{StaticResource}</c> in XAML: <c>.TextColor(StaticResource&lt;Color&gt;("Primary"))</c>.</summary>
 	/// <typeparam name="TValue">The type of the resource, such as <see cref="Color"/>, <see langword="double"/> or <see cref="Style"/>.</typeparam>
 	/// <param name="key">The key of the resource in <c>Application.Current.Resources</c> or in a dictionary merged into it.</param>
-	/// <returns>The resource. For a XAML <c>OnPlatform</c> or <c>OnIdiom</c> resource, its value on the current platform or type of device. That value is <see langword="null"/> when the resource sets none for it and <typeparamref name="TValue"/> is a class, such as <see langword="string"/>.</returns>
+	/// <returns>The resource. For a XAML <c>OnPlatform</c> or <c>OnIdiom</c> resource, its value on the current platform or type of device. When the resource sets none for it, that is the default of <typeparamref name="TValue"/>, as in XAML: <see langword="null"/> for a class, such as <see langword="string"/>, and <c>0</c> for a <see langword="double"/>.</returns>
 	/// <remarks>It reads the resource once, when it's called. The app must exist and its <c>Resources</c> must contain the key by then. To follow later changes, call <c>DynamicResource</c> on the element.</remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
 	/// <exception cref="InvalidOperationException">There is no <c>Application.Current</c> yet, for example in a page that the app's constructor receives.</exception>
