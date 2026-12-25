@@ -28,13 +28,23 @@ public class ObjectInitializerSameStateTests
 	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
+		"CommunityToolkit.Maui.Markup.BorderExtensions.RoundRectangle<TBorder>(TBorder, Microsoft.Maui.CornerRadius)",
+		"CommunityToolkit.Maui.Markup.BorderExtensions.StrokeDashArray<TBorder>(TBorder, params double[])",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
+		"CommunityToolkit.Maui.Markup.GradientBrushExtensions.GradientStops<TGradientBrush>(TGradientBrush, params System.ReadOnlySpan<Microsoft.Maui.Controls.GradientStop>)",
+		"CommunityToolkit.Maui.Markup.GraphicsViewExtensions.Draw<TGraphicsView>(TGraphicsView, System.Action<Microsoft.Maui.Graphics.ICanvas, Microsoft.Maui.Graphics.RectF>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid, TColumn>(TGrid, params System.ReadOnlySpan<(TColumn Name, Microsoft.Maui.GridLength Width)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.PathExtensions.DataFromMarkup(Microsoft.Maui.Controls.Shapes.Path, string)",
+		"CommunityToolkit.Maui.Markup.PolygonExtensions.Points(Microsoft.Maui.Controls.Shapes.Polygon, params Microsoft.Maui.Graphics.Point[])",
+		"CommunityToolkit.Maui.Markup.PolylineExtensions.Points(Microsoft.Maui.Controls.Shapes.Polyline, params Microsoft.Maui.Graphics.Point[])",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
+		"CommunityToolkit.Maui.Markup.ShapeExtensions.StrokeDashArray<TShape>(TShape, params double[])",
+		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToEllipse<TVisualElement>(TVisualElement)",
+		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToRoundRectangle<TVisualElement>(TVisualElement, Microsoft.Maui.CornerRadius)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
 	];
 

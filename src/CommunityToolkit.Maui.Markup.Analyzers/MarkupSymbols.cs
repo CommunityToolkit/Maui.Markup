@@ -283,8 +283,11 @@ sealed class MarkupSymbols
 		=> TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
 			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
 			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
-			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
-			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
+			.Select(method => (MethodName: method.Name, ValueType: method.Parameters[1].Type, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
+			// RoundRectangle(cornerRadius) takes another type than StrokeShape, so it is a shorthand and not the setter
+			.Where(static setter => setter.Properties is [IPropertySymbol property]
+				&& !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal)
+				&& SymbolEqualityComparer.Default.Equals(property.Type, setter.ValueType))
 			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
 			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 

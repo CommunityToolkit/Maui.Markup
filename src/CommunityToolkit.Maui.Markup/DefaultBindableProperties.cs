@@ -193,6 +193,7 @@ public static class DefaultBindableProperties
 			{ typeof(Frame), static () => Frame.ContentProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
 			{ typeof(FlyoutPage), static () => FlyoutPage.IsPresentedProperty },
+			{ typeof(GradientStop), static () => GradientStop.ColorProperty },
 			{ typeof(GraphicsView), static () => GraphicsView.DrawableProperty },
 			{ typeof(HtmlWebViewSource), static () => HtmlWebViewSource.HtmlProperty },
 			{ typeof(Image), static () => Image.SourceProperty },

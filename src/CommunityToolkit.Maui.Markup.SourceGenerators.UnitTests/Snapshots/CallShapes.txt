@@ -254,6 +254,165 @@ border.Content(null);
 new ContentPresenter().Content(label);
 new ContentPresenter().Content(null);
 
+// Border's shape and stroke
+border.RoundRectangle(12);
+border.RoundRectangle(new CornerRadius(8, 8, 0, 0));
+border.RoundRectangle(cornerRadius: 12);
+border.StrokeShape(new RoundRectangle());
+border.StrokeShape(null);
+border.Stroke(brush);
+border.Stroke(Colors.Gray);
+border.Stroke(null);
+border.StrokeThickness(1);
+border.StrokeDashArray(4, 2);
+border.StrokeDashArray([4, 2]);
+border.StrokeDashArray();
+border.StrokeDashArray(new DoubleCollection([4, 2]));
+border.StrokeDashArray((DoubleCollection?)null);
+border.StrokeDashOffset(1);
+border.StrokeLineCap(PenLineCap.Round);
+border.StrokeLineJoin(PenLineJoin.Round);
+border.StrokeMiterLimit(4);
+
+// BoxViewExtensions
+boxView.Color(Colors.Red);
+boxView.Color(null);
+boxView.CornerRadius(8);
+boxView.CornerRadius(8, 8, 0, 0);
+boxView.CornerRadius(new CornerRadius(8, 8, 0, 0));
+boxView.CornerRadius(topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0);
+boxView.Fill(brush);
+boxView.Fill(null);
+boxView.Fill().Fill(brush);
+boxView.Fill(brush).Fill();
+
+// GraphicsViewExtensions
+graphicsView.Drawable(drawable);
+graphicsView.Drawable(null);
+graphicsView.Draw((canvas, dirtyRect) => canvas.DrawEllipse(dirtyRect));
+graphicsView.Draw(drawable.Draw);
+graphicsView.Draw(draw: static (canvas, dirtyRect) => { });
+
+// ShapeExtensions
+line.Aspect(Stretch.Uniform);
+line.Fill(brush);
+line.Fill(Colors.Red);
+line.Fill().Fill(brush);
+line.Fill(brush).Fill();
+line.Stroke(brush);
+line.Stroke(Colors.Teal);
+line.StrokeThickness(2);
+line.StrokeDashArray(4, 2);
+line.StrokeDashArray([4, 2]);
+line.StrokeDashArray();
+line.StrokeDashArray(new DoubleCollection([4, 2]));
+line.StrokeDashOffset(1);
+line.StrokeLineCap(PenLineCap.Round);
+line.StrokeLineJoin(PenLineJoin.Round);
+line.StrokeMiterLimit(4);
+
+// Shapes of one type
+line.X1(1);
+line.Y1(1);
+line.X2(1);
+line.Y2(1);
+path.Data(geometry);
+path.Data(null);
+path.Data((Geometry?)null);
+path.DataFromMarkup("M0,0 L10,5 L0,10 Z");
+path.RenderTransform(new RotateTransform(45));
+path.RenderTransform(null);
+polygon.FillRule(FillRule.Nonzero);
+polygon.Points(new Point(0, 0), new Point(10, 0));
+polygon.Points([new Point(0, 0), new Point(10, 0)]);
+polygon.Points([.. points]);
+polygon.Points();
+polygon.Points(new PointCollection());
+polygon.Points((PointCollection?)null);
+polyline.FillRule(FillRule.Nonzero);
+polyline.Points(new Point(0, 0), new Point(10, 0));
+polyline.Points([new Point(0, 0), new Point(10, 0)]);
+polyline.Points([.. points]);
+polyline.Points();
+polyline.Points(null!);
+polyline.Points(new PointCollection());
+polyline.Points((PointCollection?)null);
+rectangle.RadiusX(4);
+rectangle.RadiusY(4);
+roundRectangle.CornerRadius(8);
+roundRectangle.CornerRadius(8, 8, 0, 0);
+roundRectangle.CornerRadius(new CornerRadius(8, 8, 0, 0));
+
+// Geometries, PathSegments, PathFigureExtensions
+Geometries.Path("M0,0 L10,5 L0,10 Z");
+Geometries.Circle(new Point(5, 5), 5);
+Geometries.Group(geometry, geometry);
+Geometries.Group([geometry, geometry]);
+Geometries.Group();
+Geometries.Group(FillRule.Nonzero, geometry, geometry);
+Geometries.Figure(new Point(0, 0));
+Geometries.Figure(new Point(0, 0), PathSegments.Arc(new Point(10, 0), new Size(5, 5)), new LineSegment(new Point(0, 0)));
+PathSegments.Arc(new Point(10, 0), new Size(5, 5));
+PathSegments.Arc(new Point(10, 0), new Size(5, 5), SweepDirection.Clockwise, isLargeArc: true, rotationAngle: 45);
+pathFigure.IsClosed(true);
+pathFigure.IsFilled(false);
+
+// Transforms, CompositeTransformExtensions
+Transforms.Group(new RotateTransform(45), new ScaleTransform(2, 2));
+Transforms.Group();
+Transforms.Matrix(1, 0, 0, 1, 10, 10);
+Transforms.Matrix(new Matrix());
+compositeTransform.CenterX(1);
+compositeTransform.CenterY(1);
+compositeTransform.Rotation(45);
+compositeTransform.ScaleX(2);
+compositeTransform.ScaleY(2);
+compositeTransform.SkewX(1);
+compositeTransform.SkewY(1);
+compositeTransform.TranslateX(1);
+compositeTransform.TranslateY(1);
+
+// VisualElementClipExtensions
+image.ClipToEllipse();
+image.ClipToRoundRectangle(12);
+image.ClipToRoundRectangle(new CornerRadius(12, 12, 0, 0));
+
+// Brushes and Gradients
+Gradients.Linear(new Point(0, 0), new Point(1, 1), Colors.Red, Colors.Blue);
+Gradients.Horizontal(Colors.Red, Colors.Blue);
+Gradients.Vertical(Colors.Red, Colors.Blue);
+Gradients.Vertical([Colors.Red, Colors.Blue]);
+Gradients.Vertical();
+Gradients.Radial(Colors.Red, Colors.Blue);
+Gradients.Radial(new Point(0.5, 0.5), 0.5, Colors.Red, Colors.Blue);
+solidColorBrush.Color(Colors.Red);
+linearGradientBrush.StartPoint(0, 0);
+linearGradientBrush.StartPoint(new Point(0, 0));
+linearGradientBrush.EndPoint(1, 0);
+linearGradientBrush.EndPoint(new Point(1, 0));
+linearGradientBrush.GradientStops(gradientStop, gradientStop);
+linearGradientBrush.GradientStops([gradientStop, gradientStop]);
+linearGradientBrush.GradientStops([.. gradientStopCollection]);
+linearGradientBrush.GradientStops(null);
+linearGradientBrush.GradientStops();
+linearGradientBrush.GradientStop(Colors.Red, 0.5);
+radialGradientBrush.Center(0.5, 0.5);
+radialGradientBrush.Center(new Point(0.5, 0.5));
+radialGradientBrush.Radius(0.5);
+radialGradientBrush.GradientStop(Colors.Red, 0.5);
+gradientStop.Color(Colors.Red);
+gradientStop.Offset(0.5);
+label.Background(Gradients.Vertical(Colors.Red, Colors.Blue));
+
+// ShadowExtensions
+shadow.Brush(brush);
+shadow.Brush(Colors.Black);
+shadow.Brush(null);
+shadow.Offset(0, 4);
+shadow.Offset(new Point(0, 4));
+shadow.Opacity(0.3);
+shadow.Radius(8);
+
 // ScrollViewExtensions
 new ScrollView().Content(label);
 new ScrollView().Content(null);

@@ -1,5 +1,7 @@
 using CommunityToolkit.Maui.Markup;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
+using Microsoft.Maui.Controls.Shapes;
+using Path = Microsoft.Maui.Controls.Shapes.Path;
 
 // Each row is one MAUI property that the build turns into a public Markup method.
 // The VisualElement, View and ItemsView rows keep the names released in 9.0.0.
@@ -92,6 +94,72 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+// Borders, shapes, brushes, shadows and GraphicsView
+// The StrokeDashArray and Points rows are needed: their hand-written params methods also take a value that converts to the property's type, so the typeof lines would skip these setters.
+// The other rows only replace a MAUI summary that is missing or wrong.
+[assembly: MarkupSetter(typeof(Border), nameof(Border.Stroke),
+	// MAUI's summary doesn't warn about a Color that is null
+	Description = "Gets or sets the brush that paints the border's stroke. Don't pass a <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/>: Windows crashes. For no stroke, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>.")]
+[assembly: MarkupSetter(typeof(Border), nameof(Border.StrokeDashArray),
+	// MAUI's summary doesn't say that the thickness multiplies the values, or what an odd number of them does on Android
+	Description = "Gets or sets the lengths of the dashes and gaps in the border's stroke, as multiples of <see cref=\"global::Microsoft.Maui.Controls.Border.StrokeThickness\"/>: 4, 2 draws dashes four times as long as the stroke is thick, with gaps half as long as the dashes. Use an even number of lengths: Android skips the last of an odd number. An empty collection, the default, or <see langword=\"null\"/> draws a solid line.")]
+[assembly: MarkupSetter(typeof(Border), nameof(Border.StrokeDashOffset),
+	// MAUI's docs say device-independent units, but every platform multiplies the value by the thickness
+	Description = "Gets or sets how far into the dash pattern the stroke starts, as a multiple of <see cref=\"global::Microsoft.Maui.Controls.Border.StrokeThickness\"/>. The default value is 0.")]
+[assembly: MarkupSetter(typeof(BoxView), nameof(BoxView.Color),
+	// MAUI's summary doesn't say that Fill wins
+	Description = "Gets or sets the color that fills the box when <see cref=\"global::Microsoft.Maui.Controls.BoxView.Fill\"/> is <see langword=\"null\"/>.")]
+[assembly: MarkupSetter(typeof(BoxView), nameof(BoxView.Fill),
+	// MAUI's summary doesn't mention Color, and Markup has a Fill() that sets the layout options
+	Description = "Gets or sets the brush that fills the box, such as a gradient. While it is set, <see cref=\"global::Microsoft.Maui.Controls.BoxView.Color\"/> isn't used. The default value is <see langword=\"null\"/>. To make the box fill its space in a layout, call <see cref=\"global::CommunityToolkit.Maui.Markup.ViewExtensions.Fill{TView}(TView)\"/>.")]
+[assembly: MarkupSetter(typeof(GraphicsView), nameof(GraphicsView.Drawable),
+	// MAUI has no summary for it
+	Description = "Gets or sets the object that draws the view's content, or <see langword=\"null\"/> to draw nothing. When what it draws changes, call <see cref=\"global::Microsoft.Maui.Controls.GraphicsView.Invalidate\"/>.")]
+[assembly: MarkupSetter(typeof(Shape), nameof(Shape.Fill),
+	// Markup has a Fill() that sets the layout options
+	Description = "Gets or sets the brush that paints the shape's interior. To make the shape fill its space in a layout, call <see cref=\"global::CommunityToolkit.Maui.Markup.ViewExtensions.Fill{TView}(TView)\"/>.")]
+[assembly: MarkupSetter(typeof(Shape), nameof(Shape.StrokeDashArray),
+	// MAUI's summary doesn't say that the thickness multiplies the values, or what an odd number of them does on Android
+	Description = "Gets or sets the lengths of the dashes and gaps in the shape's outline, as multiples of <see cref=\"global::Microsoft.Maui.Controls.Shapes.Shape.StrokeThickness\"/>: 4, 2 draws dashes four times as long as the outline is thick, with gaps half as long as the dashes. Use an even number of lengths: Android crashes when it draws a shape with only one. An empty collection, the default, draws a solid line.")]
+[assembly: MarkupSetter(typeof(Shape), nameof(Shape.StrokeDashOffset),
+	// MAUI's summary doesn't say that the thickness multiplies the value
+	Description = "Gets or sets how far into the dash pattern the outline starts, as a multiple of <see cref=\"global::Microsoft.Maui.Controls.Shapes.Shape.StrokeThickness\"/>. The default value is 0.")]
+[assembly: MarkupSetter(typeof(Polygon), nameof(Polygon.Points))]
+[assembly: MarkupSetter(typeof(Polyline), nameof(Polyline.Points))]
+[assembly: MarkupSetter(typeof(Rectangle), nameof(Rectangle.RadiusX),
+	// MAUI's summary promises an elliptical corner, but Rectangle.GetPath takes the larger of the two values
+	Description = "Gets or sets the radius of the corners. In .NET MAUI 11, the corners are always circular, and the larger one of this value and <see cref=\"global::Microsoft.Maui.Controls.Shapes.Rectangle.RadiusY\"/> is used.")]
+[assembly: MarkupSetter(typeof(Rectangle), nameof(Rectangle.RadiusY),
+	// MAUI's summary promises an elliptical corner, but Rectangle.GetPath takes the larger of the two values
+	Description = "Gets or sets the radius of the corners. In .NET MAUI 11, the corners are always circular, and the larger one of this value and <see cref=\"global::Microsoft.Maui.Controls.Shapes.Rectangle.RadiusX\"/> is used.")]
+[assembly: MarkupSetter(typeof(Shadow), nameof(Shadow.Brush),
+	// MAUI has no summary for it
+	Description = "Gets or sets the brush that colors the shadow. The default value is <see cref=\"global::Microsoft.Maui.Controls.Brush.Black\"/>. Don't pass a <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/>: Android crashes. For no shadow, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>.")]
+[assembly: MarkupSetter(typeof(Shadow), nameof(Shadow.Offset),
+	// MAUI has no summary for it
+	Description = "Gets or sets how far the shadow is moved to the right and down from the element, in device-independent units. The default value is (0, 0).")]
+[assembly: MarkupSetter(typeof(Shadow), nameof(Shadow.Opacity),
+	// MAUI has no summary for it
+	Description = "Gets or sets how opaque the shadow is, from 0 (invisible) to 1, which is the default.")]
+[assembly: MarkupSetter(typeof(Shadow), nameof(Shadow.Radius),
+	// MAUI has no summary for it
+	Description = "Gets or sets how far the shadow's edge is blurred, in device-independent units. The default value is 10.")]
+[assembly: MarkupSetter(typeof(LinearGradientBrush), nameof(LinearGradientBrush.StartPoint),
+	// MAUI's summary doesn't say that the point is relative
+	Description = "Gets or sets where the gradient starts in the painted area, from (0, 0), the top left corner and the default, to (1, 1), the bottom right corner.")]
+[assembly: MarkupSetter(typeof(LinearGradientBrush), nameof(LinearGradientBrush.EndPoint),
+	// MAUI's summary doesn't say that the point is relative
+	Description = "Gets or sets where the gradient ends in the painted area, from (0, 0), the top left corner, to (1, 1), the bottom right corner and the default.")]
+[assembly: MarkupSetter(typeof(RadialGradientBrush), nameof(RadialGradientBrush.Center),
+	// MAUI's summary doesn't say that the point is relative
+	Description = "Gets or sets the center of the gradient in the painted area, from (0, 0), the top left corner, to (1, 1), the bottom right corner. The default value is (0.5, 0.5), the middle.")]
+[assembly: MarkupSetter(typeof(RadialGradientBrush), nameof(RadialGradientBrush.Radius),
+	// MAUI's summary doesn't say that the radius is relative
+	Description = "Gets or sets the radius of the gradient, as a fraction of the size of the painted area. The default value is 0.5.")]
+[assembly: MarkupSetter(typeof(PathFigure), nameof(PathFigure.IsFilled),
+	// MAUI's summary promises an effect, but PathGeometry.AppendPath never reads the property
+	Description = "Gets or sets whether the inside of the figure is filled. .NET MAUI 11 ignores this value: <see cref=\"global::Microsoft.Maui.Controls.Shapes.Shape.Fill\"/> paints every figure of a path.")]
+
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
 
@@ -99,9 +167,29 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSkip(typeof(Layout), "IgnoreSafeArea")]
 [assembly: MarkupSkip(typeof(ScrollView), "LayoutAreaOverride")]
 
+// Geometries.Figure takes both
+[assembly: MarkupSkip(typeof(PathFigure), nameof(PathFigure.StartPoint))]
+[assembly: MarkupSkip(typeof(PathFigure), nameof(PathFigure.Segments))]
+
 [assembly: GenerateMarkupExtensions(typeof(Layout))]
 [assembly: GenerateMarkupExtensions(typeof(StackBase))]
 [assembly: GenerateMarkupExtensions(typeof(StackLayout))]
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(Border))]
+[assembly: GenerateMarkupExtensions(typeof(BoxView))]
+[assembly: GenerateMarkupExtensions(typeof(GraphicsView))]
+[assembly: GenerateMarkupExtensions(typeof(Shape))]
+[assembly: GenerateMarkupExtensions(typeof(Line))]
+[assembly: GenerateMarkupExtensions(typeof(Path))]
+[assembly: GenerateMarkupExtensions(typeof(Polygon))]
+[assembly: GenerateMarkupExtensions(typeof(Polyline))]
+[assembly: GenerateMarkupExtensions(typeof(Rectangle))]
+[assembly: GenerateMarkupExtensions(typeof(RoundRectangle))]
+[assembly: GenerateMarkupExtensions(typeof(CompositeTransform))]
+[assembly: GenerateMarkupExtensions(typeof(Shadow))]
+[assembly: GenerateMarkupExtensions(typeof(LinearGradientBrush))]
+[assembly: GenerateMarkupExtensions(typeof(RadialGradientBrush))]
+[assembly: GenerateMarkupExtensions(typeof(GradientStop))]
+[assembly: GenerateMarkupExtensions(typeof(PathFigure))]

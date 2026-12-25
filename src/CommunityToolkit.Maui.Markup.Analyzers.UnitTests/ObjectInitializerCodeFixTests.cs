@@ -428,9 +428,9 @@ public class ObjectInitializerCodeFixTests
 									{
 										Text = "a",
 									},
-									[|new Border|]
+									[|new Card|]
 									{
-										StrokeThickness = 1,
+										Elevation = 1,
 										Content = [|new Grid|]
 										{
 											BindingContext = 2,
@@ -447,6 +447,7 @@ public class ObjectInitializerCodeFixTests
 					};
 				}
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V : ContentPage
@@ -462,9 +463,9 @@ public class ObjectInitializerCodeFixTests
 								.Children(
 									new Label()
 										.Text("a"),
-									new Border
+									new Card
 									{
-										StrokeThickness = 1
+										Elevation = 1
 									}
 									.Content(new Grid
 									{
@@ -476,6 +477,7 @@ public class ObjectInitializerCodeFixTests
 									.Row(1)))));
 				}
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1016,10 +1018,11 @@ public class ObjectInitializerCodeFixTests
 					StyleId = "10",
 					Children = { new Label() } };
 
-				View C(View v) => [|new Border|] { StrokeThickness = 1,
+				View C(View v) => [|new Card|] { Elevation = 1,
 					Padding = 4,
 					Content = v };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
@@ -1034,11 +1037,12 @@ public class ObjectInitializerCodeFixTests
 				}
 				.Children(new Label());
 
-				View C(View v) => new Border { StrokeThickness = 1
+				View C(View v) => new Card { Elevation = 1
 				}
 				.Padding(4)
 				.Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1074,16 +1078,18 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A(View v) => [|new Border|] { StrokeThickness = 8, /*Margin = 1,*/ Padding = 4, Content = v };
-				View B(View v) => [|new Border|] { StrokeThickness = 8 /* thick */, Content = v /* body */ };
+				View A(View v) => [|new Card|] { Elevation = 8, /*Margin = 1,*/ Padding = 4, Content = v };
+				View B(View v) => [|new Card|] { Elevation = 8 /* thick */, Content = v /* body */ };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
 			{
-				View A(View v) => new Border { StrokeThickness = 8 } /*Margin = 1,*/ .Padding(4).Content(v);
-				View B(View v) => new Border { StrokeThickness = 8 /* thick */ } /* body */ .Content(v);
+				View A(View v) => new Card { Elevation = 8 } /*Margin = 1,*/ .Padding(4).Content(v);
+				View B(View v) => new Card { Elevation = 8 /* thick */ } /* body */ .Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1522,12 +1528,13 @@ public class ObjectInitializerCodeFixTests
 					FontSize = 3
 				};
 				View C(View v) => [|new Grid|]() { v };
-				View D(View v) => [|new Border|]()
+				View D(View v) => [|new Card|]()
 				{
-					StrokeThickness = 1,
+					Elevation = 1,
 					Content = v
 				};
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
@@ -1537,12 +1544,13 @@ public class ObjectInitializerCodeFixTests
 					.Text("a")
 					.FontSize(3);
 				View C(View v) => new Grid().Children(v);
-				View D(View v) => new Border()
+				View D(View v) => new Card()
 				{
-					StrokeThickness = 1
+					Elevation = 1
 				}
 				.Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
