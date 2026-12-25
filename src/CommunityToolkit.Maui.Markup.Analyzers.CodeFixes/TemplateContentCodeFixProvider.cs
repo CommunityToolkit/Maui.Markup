@@ -215,7 +215,7 @@ public sealed class TemplateContentCodeFixProvider : CodeFixProvider
 
 		var newLine = lineBreak > 0 && text[lineBreak - 1] is '\r' ? "\r\n" : "\n";
 		var indentation = Alignment.GetLineIndentation(view);
-		var contentIndentation = indentation + (indentation.EndsWith(" ", StringComparison.Ordinal) ? "    " : "\t");
+		var contentIndentation = indentation + Alignment.GetIndentationStep(indentation);
 		var movedView = new Alignment(indentation, contentIndentation, StartsLine: false).MoveLinesOf(view).WithoutTrivia().ToFullString();
 
 		return $"new ContentPage{newLine}{indentation}{{{newLine}{contentIndentation}Content = {movedView}{newLine}{indentation}}}";

@@ -169,7 +169,16 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant..
+        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
+        /// </summary>
+        internal static string BindingContextOriginTemplateSubclassItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.
         /// </summary>
         internal static string BindingContextTypeDescription {
             get {
@@ -187,51 +196,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take the view itself, and show the type name of a function. This rule reports only what is certain, so it says nothing about a template from a field or a method..
-        /// </summary>
-        internal static string TemplateContentDescription {
-            get {
-                return ResourceManager.GetString("TemplateContentDescription", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to '{0}' shows the name of this function's type, not what the function creates. Pass what it creates, or use '{0}Template'..
-        /// </summary>
-        internal static string TemplateContentFunctionMessageFormat {
-            get {
-                return ResourceManager.GetString("TemplateContentFunctionMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to '{0}' needs a template that creates a '{1}'. This one creates '{2}', so .NET MAUI throws an exception or doesn't show it..
-        /// </summary>
-        internal static string TemplateContentMessageFormat {
-            get {
-                return ResourceManager.GetString("TemplateContentMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to A layout's 'ItemTemplate' throws NotSupportedException for a DataTemplateSelector. Use 'ItemTemplateSelector' instead..
-        /// </summary>
-        internal static string TemplateContentSelectorMessageFormat {
-            get {
-                return ResourceManager.GetString("TemplateContentSelectorMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Template creates a type that its control can't show.
-        /// </summary>
-        internal static string TemplateContentTitle {
-            get {
-                return ResourceManager.GetString("TemplateContentTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Typed binding's BindingContext can never be the getter's type.
         /// </summary>
         internal static string BindingContextTypeTitle {
@@ -241,43 +205,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
-        /// </summary>
-        internal static string BindingContextOriginTemplateSubclassItem {
-            get {
-                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match..
-        /// </summary>
-        internal static string TemplateSubclassDescription {
-            get {
-                return ResourceManager.GetString("TemplateSubclassDescription", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to DataTemplate subclass's typed binding can never take the items it's given.
-        /// </summary>
-        internal static string TemplateSubclassTitle {
-            get {
-                return ResourceManager.GetString("TemplateSubclassTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items.
-        /// </summary>
-        internal static string TemplateSubclassUseMessageFormat {
-            get {
-                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Set the property directly
+        ///   Looks up a localized string similar to Set the property directly.
         /// </summary>
         internal static string HiddenPropertyAdviceAssign {
             get {
@@ -286,7 +214,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use .Set({0}.{1}, value)
+        ///   Looks up a localized string similar to Use .Set({0}.{1}, value).
         /// </summary>
         internal static string HiddenPropertyAdviceSet {
             get {
@@ -313,7 +241,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup method sets a property that the control hides
+        ///   Looks up a localized string similar to Markup method sets a property that the control hides.
         /// </summary>
         internal static string HiddenPropertyTitle {
             get {
@@ -322,20 +250,38 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
+        ///   Looks up a localized string similar to Android and iOS reuse the rows of a list for items with the same DataTemplate object, and Windows keeps a row's view only while its template stays the same object.
         /// </summary>
-        internal static string ObjectInitializerTitle {
+        internal static string NewTemplatePerItemDescription {
             get {
-                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
+                return ResourceManager.GetString("NewTemplatePerItemDescription", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
+        ///   Looks up a localized string similar to This lambda creates a new DataTemplate each time the list asks for one, so the list can't reuse its rows. Keep the templates in fields, or use TemplateSelector&lt;{0}&gt;.
         /// </summary>
-        internal static string ObjectInitializerMessageFormat {
+        internal static string NewTemplatePerItemMessageFormat {
             get {
-                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+                return ResourceManager.GetString("NewTemplatePerItemMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selector lambda creates a new template each time.
+        /// </summary>
+        internal static string NewTemplatePerItemTitle {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
+        /// </summary>
+        internal static string ObjectInitializerDescription {
+            get {
+                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
             }
         }
         
@@ -349,11 +295,92 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
+        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
         /// </summary>
-        internal static string ObjectInitializerDescription {
+        internal static string ObjectInitializerMessageFormat {
             get {
-                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerTitle {
+            get {
+                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take the view itself, and show the type name of a function. This rule reports only what is certain, so it says nothing about a template from a field or a method.
+        /// </summary>
+        internal static string TemplateContentDescription {
+            get {
+                return ResourceManager.GetString("TemplateContentDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' shows the name of this function's type, not what the function creates. Pass what it creates, or use '{0}Template'.
+        /// </summary>
+        internal static string TemplateContentFunctionMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentFunctionMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' needs a template that creates a '{1}'. This one creates '{2}', so .NET MAUI throws an exception or doesn't show it.
+        /// </summary>
+        internal static string TemplateContentMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A layout's 'ItemTemplate' throws NotSupportedException for a DataTemplateSelector. Use 'ItemTemplateSelector' instead.
+        /// </summary>
+        internal static string TemplateContentSelectorMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentSelectorMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template creates a type that its control can't show.
+        /// </summary>
+        internal static string TemplateContentTitle {
+            get {
+                return ResourceManager.GetString("TemplateContentTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match.
+        /// </summary>
+        internal static string TemplateSubclassDescription {
+            get {
+                return ResourceManager.GetString("TemplateSubclassDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DataTemplate subclass's typed binding can never take the items it's given.
+        /// </summary>
+        internal static string TemplateSubclassTitle {
+            get {
+                return ResourceManager.GetString("TemplateSubclassTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items.
+        /// </summary>
+        internal static string TemplateSubclassUseMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
             }
         }
     }

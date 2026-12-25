@@ -111,4 +111,13 @@
   <data name="ObjectInitializerDescription" xml:space="preserve">
     <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
   </data>
+  <data name="NewTemplatePerItemDescription" xml:space="preserve">
+    <value>Android and iOS reuse the rows of a list for items with the same DataTemplate object, and Windows keeps a row's view only while its template stays the same object.</value>
+  </data>
+  <data name="NewTemplatePerItemMessageFormat" xml:space="preserve">
+    <value>This lambda creates a new DataTemplate each time the list asks for one, so the list can't reuse its rows. Keep the templates in fields, or use TemplateSelector&lt;{0}&gt;.</value>
+  </data>
+  <data name="NewTemplatePerItemTitle" xml:space="preserve">
+    <value>Selector lambda creates a new template each time</value>
+  </data>
 </root>

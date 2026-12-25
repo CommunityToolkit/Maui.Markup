@@ -149,5 +149,14 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use TemplateSelector&lt;{0}&gt;.
+        /// </summary>
+        internal static string UseTemplateSelectorTitle {
+            get {
+                return ResourceManager.GetString("UseTemplateSelectorTitle", resourceCulture);
+            }
+        }
     }
 }

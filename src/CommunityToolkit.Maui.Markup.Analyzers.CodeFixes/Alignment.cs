@@ -35,6 +35,8 @@ readonly record struct Alignment(string OldIndentation, string NewIndentation, b
 		}
 	}
 
+	public static string GetIndentationStep(string indentation) => indentation.EndsWith(" ", StringComparison.Ordinal) ? "    " : "\t";
+
 	public static string GetLineIndentation(SyntaxNode node)
 	{
 		var text = node.SyntaxTree.GetText();

@@ -85,7 +85,7 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 			: [returned];
 	}
 
-	static IEnumerable<ExpressionSyntax> GetBranchesOrSelf(ExpressionSyntax returned)
+	internal static IEnumerable<ExpressionSyntax> GetBranchesOrSelf(ExpressionSyntax returned)
 	{
 		var branches = GetBranches(returned);
 
@@ -99,7 +99,7 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 		_ => []
 	};
 
-	static IEnumerable<ExpressionSyntax> GetReturnedValues(ExpressionSyntax function) => function switch
+	internal static IEnumerable<ExpressionSyntax> GetReturnedValues(ExpressionSyntax function) => function switch
 	{
 		LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax value } => [FluentChain.StripParentheses(value)],
 		AnonymousFunctionExpressionSyntax { Block: BlockSyntax body } => body

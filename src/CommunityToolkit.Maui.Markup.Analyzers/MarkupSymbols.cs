@@ -59,6 +59,7 @@ sealed class MarkupSymbols
 		MarkupStyle = GetType($"{markupNamespace}.Style`1");
 		TemplateOfContentType = GetType($"{markupNamespace}.DataTemplate`1");
 		TemplateSelector = GetType($"{markupNamespace}.TemplateSelector`1");
+		FuncDataTemplateSelector = GetType($"{markupNamespace}.FuncDataTemplateSelector`1");
 		CanCallParamsSpan = compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp13 };
 
 		GenericEnumerable = compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
@@ -106,6 +107,7 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? MarkupStyle { get; }
 	public INamedTypeSymbol? TemplateOfContentType { get; }
 	public INamedTypeSymbol? TemplateSelector { get; }
+	public INamedTypeSymbol? FuncDataTemplateSelector { get; }
 	public bool CanCallParamsSpan { get; }
 	public INamedTypeSymbol GenericEnumerable { get; }
 	public INamedTypeSymbol Enumerable { get; }

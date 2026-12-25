@@ -185,12 +185,15 @@ class TemplateMethodTests : BaseMarkupTestFixture
 	[Test]
 	public void SupportDerivedFromCollectionViewCarouselViewIndicatorViewAndContentView()
 	{
+		// Arrange
+		var template = new DataTemplate(loadLabel);
+
 		// Act & Assert
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(new DerivedCollectionView().ItemTemplate(loadLabel).EmptyViewTemplate(loadLabel).HeaderTemplate(loadLabel).FooterTemplate(loadLabel).GroupHeaderTemplate(loadLabel).GroupFooterTemplate(loadLabel).VerticalList(8).HorizontalList().VerticalGrid(2).HorizontalGrid(2, 4, 4), Is.InstanceOf<DerivedCollectionView>());
-			Assert.That(new DerivedCollectionView().ItemTemplateSelector((string _) => new DataTemplate(loadLabel)).VerticalList(), Is.InstanceOf<DerivedCollectionView>());
-			Assert.That(new DerivedCarouselView().ItemTemplateSelector((string _) => new DataTemplate(loadLabel)).HorizontalList(), Is.InstanceOf<DerivedCarouselView>());
+			Assert.That(new DerivedCollectionView().ItemTemplateSelector((string _) => template).VerticalList(), Is.InstanceOf<DerivedCollectionView>());
+			Assert.That(new DerivedCarouselView().ItemTemplateSelector((string _) => template).HorizontalList(), Is.InstanceOf<DerivedCarouselView>());
 			Assert.That(new DerivedCarouselView().ItemTemplate(loadLabel).VerticalList(8).HorizontalList().IndicatorView(new IndicatorView()), Is.InstanceOf<DerivedCarouselView>());
 			Assert.That(new DerivedIndicatorView().IndicatorTemplate(loadLabel).LinkTo(new CarouselView()), Is.InstanceOf<DerivedIndicatorView>());
 			Assert.That(new DerivedContentView().ControlTemplate(loadLabel), Is.InstanceOf<DerivedContentView>());
