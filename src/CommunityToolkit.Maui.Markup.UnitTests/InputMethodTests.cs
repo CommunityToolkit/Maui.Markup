@@ -179,7 +179,14 @@ class InputMethodTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var executionCount = 0;
-		var command = new Command(() => executionCount++, static () => false);
+		var canExecuteCallCount = 0;
+		var command = new Command(
+			() => executionCount++,
+			() =>
+			{
+				canExecuteCallCount++;
+				return false;
+			});
 		var entry = new Entry().ReturnCommand(command);
 		var editor = new Editor().ReturnCommand(command);
 
@@ -190,6 +197,7 @@ class InputMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
+			Assert.That(canExecuteCallCount, Is.EqualTo(2));
 			Assert.That(executionCount, Is.Zero);
 			Assert.That(entry.IsEnabled, Is.True);
 			Assert.That(editor.IsEnabled, Is.True);

@@ -17,20 +17,21 @@ sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 						.Placeholder("name@example.com")
 						.Keyboard(Keyboard.Email)
 						.IsSpellCheckEnabled(false)
+						.IsTextPredictionEnabled(false)
 						.ReturnType(ReturnType.Next)
 						.ScreenReaderName("Email")
-						.Bind(Entry.TextProperty, static (InputsViewModel vm) => vm.Email, static (vm, email) => vm.Email = email),
+						.BindTwoWay(Entry.TextProperty, static (InputsViewModel vm) => vm.Email),
 
 					CreateLabel("Password"),
 
 					new Entry()
-						.Placeholder("Press Go to sign in")
+						.Placeholder("Press the return key to sign in")
 						.IsPassword(true)
 						.MaxLength(64)
 						.ReturnType(ReturnType.Go)
 						.ClearButtonVisibility(ClearButtonVisibility.WhileEditing)
 						.ScreenReaderName("Password")
-						.Bind(Entry.TextProperty, static (InputsViewModel vm) => vm.Password, static (vm, password) => vm.Password = password)
+						.BindTwoWay(Entry.TextProperty, static (InputsViewModel vm) => vm.Password)
 						.BindCommand(static (InputsViewModel vm) => vm.SignInCommand, mode: BindingMode.OneTime),
 
 					CreateLabel()
@@ -57,7 +58,7 @@ sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 						.Keyboard(Keyboard.Chat)
 						.AutoSize(EditorAutoSizeOption.TextChanges)
 						.ScreenReaderName("Message")
-						.Bind(Editor.TextProperty, static (InputsViewModel vm) => vm.Message, static (vm, message) => vm.Message = message)
+						.BindTwoWay(Editor.TextProperty, static (InputsViewModel vm) => vm.Message)
 						.BindCommand(static (InputsViewModel vm) => vm.SaveDraftCommand, mode: BindingMode.OneTime),
 
 					CreateLabel()

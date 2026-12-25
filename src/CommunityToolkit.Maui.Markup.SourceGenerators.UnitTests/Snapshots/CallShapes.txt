@@ -281,6 +281,7 @@ entry.TextTransform(TextTransform.Uppercase);
 entry.Text("x");
 entry.Placeholder("x");
 entry.MaxLength(maxLength: 5);
+
 // EntryExtensions
 entry.ClearButtonVisibility(ClearButtonVisibility.WhileEditing);
 entry.HorizontalTextAlignment(TextAlignment.Center);
@@ -294,6 +295,7 @@ entry.ReturnCommandParameter(1);
 entry.ReturnCommandParameter(null);
 entry.ReturnType(ReturnType.Go);
 entry.VerticalTextAlignment(TextAlignment.Center);
+
 // EditorExtensions
 editor.AutoSize(EditorAutoSizeOption.TextChanges);
 editor.HorizontalTextAlignment(TextAlignment.Center);
@@ -304,6 +306,7 @@ editor.ReturnCommand(null, null);
 editor.ReturnCommandParameter(1);
 editor.ReturnCommandParameter(null);
 editor.VerticalTextAlignment(verticalTextAlignment: TextAlignment.Center);
+
 // SearchBarExtensions
 searchBar.CancelButtonColor(Colors.Red);
 searchBar.CancelButtonColor(null);
@@ -316,6 +319,7 @@ searchBar.SearchCommandParameter("query");
 searchBar.SearchIconColor(Colors.Red);
 searchBar.VerticalTextAlignment(TextAlignment.Center);
 searchBar.SearchCommand(searchCommand: viewModel.Command, searchCommandParameter: "query");
+
 // SafeAreaElementMarkupExtensions
 grid.SafeAreaEdges(SafeAreaEdges.All);
 grid.SafeAreaEdges(SafeAreaRegions.All);

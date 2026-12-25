@@ -24,22 +24,22 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.Assign(out Label topNewsStoriesToFetchLabel),
 
 				new Entry()
-				.Keyboard(Keyboard.Numeric)
-				.BackgroundColor(Colors.White)
-				.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
-				.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
-				.LayoutBounds(0.5, 45, 0.8, 40)
-				.Behaviors(new NumericValidationBehavior
-				{
-					Flags = ValidationFlags.ValidateOnValueChanged,
-					MinimumValue = SettingsService.MinimumStoriesToFetch,
-					MaximumValue = SettingsService.MaximumStoriesToFetch,
-					ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
-					InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
-				})
-				.TextCenter()
-				.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
-				.BindTwoWay(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch),
+					.Keyboard(Keyboard.Numeric)
+					.BackgroundColor(Colors.White)
+					.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
+					.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
+					.LayoutBounds(0.5, 45, 0.8, 40)
+					.Behaviors(new NumericValidationBehavior
+					{
+						Flags = ValidationFlags.ValidateOnValueChanged,
+						MinimumValue = SettingsService.MinimumStoriesToFetch,
+						MaximumValue = SettingsService.MaximumStoriesToFetch,
+						ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
+						InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
+					})
+					.TextCenter()
+					.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
+					.BindTwoWay(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch),
 
 				new Label()
 					.Text(string.Format(CultureInfo.CurrentUICulture, $"The number must be between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}."))

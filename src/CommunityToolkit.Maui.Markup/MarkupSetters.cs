@@ -93,7 +93,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 [assembly: MarkupSetter(typeof(InputView), nameof(InputView.Keyboard),
 	// MAUI's summary doesn't say what null does, or that a custom keyboard overrides two other properties
-	Description = "Gets or sets which on-screen keyboard opens, such as <see cref=\"global::Microsoft.Maui.Keyboard.Email\"/>. A <see langword=\"null\"/> value, like the default value, means <see cref=\"global::Microsoft.Maui.Keyboard.Default\"/>. A keyboard from <see cref=\"global::Microsoft.Maui.Keyboard.Create(global::Microsoft.Maui.KeyboardFlags)\"/> also decides spell check and text prediction, so <see cref=\"global::Microsoft.Maui.Controls.InputView.IsSpellCheckEnabled\"/> and <see cref=\"global::Microsoft.Maui.Controls.InputView.IsTextPredictionEnabled\"/> do nothing with it.")]
+	Description = "Gets or sets which on-screen keyboard opens, such as <see cref=\"global::Microsoft.Maui.Keyboard.Email\"/>. A <see langword=\"null\"/> value, like the default value, means <see cref=\"global::Microsoft.Maui.Keyboard.Default\"/>. <see cref=\"global::Microsoft.Maui.Keyboard.Plain\"/> and a keyboard from <see cref=\"global::Microsoft.Maui.Keyboard.Create(global::Microsoft.Maui.KeyboardFlags)\"/> also decide spell check and text prediction: choose them with the keyboard's flags, not with <see cref=\"global::Microsoft.Maui.Controls.InputView.IsSpellCheckEnabled\"/> and <see cref=\"global::Microsoft.Maui.Controls.InputView.IsTextPredictionEnabled\"/>.")]
 [assembly: MarkupSetter(typeof(InputView), nameof(InputView.CursorPosition),
 	// MAUI's summary states a range, but the property only rejects negative values
 	Description = "Gets or sets the index in the text where the cursor is. .NET MAUI ignores a negative value.")]
@@ -117,7 +117,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets whether the text is changed to uppercase or lowercase. In .NET MAUI 11 this can change the text itself: a view model with a two-way binding can get the changed text, also for a value that it only loaded. Casing ignores the app's language (a Turkish i becomes I, not İ).")]
 [assembly: MarkupSetter(typeof(InputView), nameof(InputView.MaxLength),
 	// MAUI's summary only speaks of text that the user types
-	Description = "Gets or sets the most characters that the text can have. Longer text that code or a binding sets is cut as well, and a view model with a two-way binding can get the cut text.")]
+	Description = "Gets or sets the maximum number of characters in the text. Longer text that code or a binding sets is cut as well (in .NET MAUI 11, not always in a search bar on Windows), and a view model with a two-way binding can get the cut text.")]
 [assembly: MarkupSetter(typeof(Entry), nameof(Entry.ReturnType),
 	// MAUI's summary doesn't say what the default is
 	Description = "Gets or sets the label or icon of the return key on the on-screen keyboard. The default value is <see cref=\"global::Microsoft.Maui.ReturnType.Default\"/>.")]
@@ -126,13 +126,16 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the label or icon of the return key on the on-screen keyboard. The default value is <see cref=\"global::Microsoft.Maui.ReturnType.Search\"/>.")]
 [assembly: MarkupSetter(typeof(Entry), nameof(Entry.ClearButtonVisibility),
 	// MAUI's summary doesn't say what the choices or the default are
-	Description = "Gets or sets when the button that clears the text is shown: never (the default) or while the user edits.")]
+	Description = "Gets or sets when the button that clears the text is shown, either never (the default) or while the user edits.")]
 [assembly: MarkupSetter(typeof(Editor), nameof(Editor.ReturnCommand),
 	// MAUI's summary doesn't say that the return key never runs it
 	Description = "Gets or sets the command that runs when the user finishes editing, which is when the editor loses focus. The return key adds a new line instead.")]
 [assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchCommand),
 	// MAUI's summary doesn't say that the command disables the search bar, or that the text isn't passed
 	Description = "Gets or sets the command that runs when the user submits the search. The search bar is disabled while the command can't run. The search text isn't passed by itself: bind <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommandParameter\"/> to it.")]
+[assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchCommandParameter),
+	// MAUI's summary doesn't say that a value set here doesn't follow the typed text
+	Description = "Gets or sets the parameter that <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommand\"/> gets. A value set here doesn't follow what the user types: to pass the search text, bind this property to <see cref=\"global::Microsoft.Maui.Controls.InputView.Text\"/>.")]
 [assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.CancelButtonColor),
 	// MAUI's summary doesn't say what null does
 	Description = "Gets or sets the color of the cancel button. A <see langword=\"null\"/> value, which is the default, uses the platform's color.")]
