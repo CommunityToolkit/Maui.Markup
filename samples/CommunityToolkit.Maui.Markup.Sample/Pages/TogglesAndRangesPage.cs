@@ -8,8 +8,8 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 
 	static readonly Color accentColorLight = Color.FromArgb("#C3560E"),
 							accentColorDark = Color.FromArgb("#FF8A3D"),
-							trackColorLight = Color.FromArgb("#C8C8C8"),
-							trackColorDark = Color.FromArgb("#5A5A5A");
+							trackColorLight = Color.FromArgb("#767676"),
+							trackColorDark = Color.FromArgb("#A0A0A0");
 
 	enum Row { Notifications, Terms, TermsMessage, VolumeValue, Volume, Quantity, DeliveryHeading, Delivery, DeliveryValue, Download, DownloadProgress, DownloadValue }
 
@@ -45,6 +45,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 
 					new Switch()
 						.Row(Row.Notifications).Column(Column.Input)
+						.End()
 						.AppThemeBinding(Switch.OnColorProperty, accentColorLight, accentColorDark)
 						.ThumbColor(Colors.White)
 						.SemanticDescription("Notifications")
@@ -56,6 +57,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 
 					new CheckBox()
 						.Row(Row.Terms).Column(Column.Input)
+						.End()
 						.AppThemeBinding(CheckBox.ColorProperty, accentColorLight, accentColorDark)
 						.SemanticDescription("I accept the terms of use")
 						.Bind(CheckBox.IsCheckedProperty, static (TogglesAndRangesViewModel vm) => vm.AreTermsAccepted, static (vm, areAccepted) => vm.AreTermsAccepted = areAccepted)
@@ -138,5 +140,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 	static RadioButton CreateDeliveryOption(DeliverySpeed deliverySpeed) => new RadioButton()
 		.Content(deliverySpeed.ToString())
 		.Value(deliverySpeed)
+		// Without it, Android paints a gray box behind each option on a dark page
+		.BackgroundColor(Colors.Transparent)
 		.AppThemeBinding(RadioButton.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
 }
