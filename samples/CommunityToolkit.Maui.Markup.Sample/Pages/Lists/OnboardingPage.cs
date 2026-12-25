@@ -16,7 +16,6 @@ sealed partial class OnboardingPage : BaseContentPage<OnboardingViewModel>
 					.Row(Row.Steps).Column(0)
 					.Assign(out CarouselView steps)
 					.Loop(false)
-					.PeekAreaInsets(new Thickness(24, 0))
 					.ItemTemplate(() => new OnboardingStepView())
 					.Bind(ItemsView.ItemsSourceProperty, static (OnboardingViewModel vm) => vm.Steps),
 
