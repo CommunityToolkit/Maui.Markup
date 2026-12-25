@@ -275,6 +275,54 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Choice, answer.Index), Is.EqualTo(isIndexBound ? ("x", 1) : (null, -1)));
 	}
 
+	// The app loads the list after Markup saw that it lacks the choice and before the Picker looks for it
+	[Test]
+	public void AppLoadsThePageListWhenThePickerGetsItsHandler_NullInCode_IsWritten([Values] bool isBoundWithASetter, [Values] bool isFilledInPlace)
+	{
+		// Arrange
+		var page = new SurveyViewModel();
+		var answer = new Answer { Choice = "b" };
+		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
+		picker.HandlerChanged += (_, _) => LoadChoices(page, isFilledInPlace);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+		AddRowAndHandler(rows, picker, isOnThePageFirst: true);
+		var choiceOnThePage = (answer.Choice, picker.SelectedItem);
+
+		// Act
+		picker.SelectedItem = null;
+
+		// Assert
+		Assert.That((choiceOnThePage, answer.Choice, picker.SelectedItem), Is.EqualTo((("b", "b"), (string?)null, (object?)null)));
+	}
+
+	// A Picker's null can't be written to an int, so .NET MAUI doesn't call the setter
+	[Test]
+	public void ChoiceThatCanNotBeNull_ListLoadsLaterAndRowComesBack_ShowsTheItemsChoice([Values] bool isBoundWithASetter, [Values] bool isLoadedLater)
+	{
+		// Arrange
+		var page = new RatingViewModel { Ratings = isLoadedLater ? [] : [1, 2, 3] };
+		var answer = new Answer { Index = 3 };
+		var picker = new Picker().Bind(Picker.ItemsSourceProperty, static (RatingViewModel rating) => rating.Ratings, source: Relative.AncestorBindingContext<RatingViewModel>());
+		_ = isBoundWithASetter
+			? picker.Bind(Picker.SelectedItemProperty, static (Answer answer) => answer.Index, static (answer, index) => answer.Index = index)
+			: picker.BindTwoWay(Picker.SelectedItemProperty, static (Answer answer) => answer.Index);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Add(picker);
+		page.Ratings = [1, 2, 3];
+		var choiceAfterLoading = (answer.Index, picker.SelectedItem);
+		rows.Remove(picker);
+		rows.Add(picker);
+
+		// Assert
+		Assert.That((choiceAfterLoading, answer.Index, picker.SelectedItem), Is.EqualTo(((3, (object?)3), 3, (object?)3)));
+	}
+
 	// Without a list the Picker shows the choice again for each change, and this converter makes each of them a change
 	[Test]
 	public void ListAndChoiceOfThePage_ConverterMakesANewObjectForEachRead_StopsReading()
@@ -825,6 +873,13 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public IReadOnlyList<Answer> Answers { get; init; } = [];
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];
+	}
+
+	internal sealed class RatingViewModel : INotifyPropertyChanged
+	{
+		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public ObservableCollection<int> Ratings { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Ratings))); } } = [];
 	}
 
 	internal sealed class Answer : INotifyPropertyChanged

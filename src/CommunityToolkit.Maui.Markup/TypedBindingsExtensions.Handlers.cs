@@ -18,7 +18,7 @@ public static partial class TypedBindingExtensions
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, RelativeBindingSource>> ancestorSources = [];
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, PropertyChangedEventHandler>> showSourceAgainHandlers = [];
-	static readonly ConditionalWeakTable<BindableObject, BindableObject> pickersAboutToClearTheirChoice = [];
+	static readonly ConditionalWeakTable<BindableObject, object> choicesAboutToBeCleared = [];
 	// Once per process, so that a DataTemplate doesn't repeat the warning for every item.
 	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
 
@@ -667,7 +667,10 @@ public static partial class TypedBindingExtensions
 			return true;
 		}
 
-		if (targetProperty == Picker.SelectedItemProperty && pickersAboutToClearTheirChoice.Remove(bindable) && bindable is Picker { SelectedItem: null })
+		if (targetProperty == Picker.SelectedItemProperty
+			&& choicesAboutToBeCleared.Remove(bindable, out var choice)
+			&& bindable is Picker { SelectedItem: null, ItemsSource: IList choices }
+			&& !choices.Contains(choice))
 		{
 			ShowSourceAgain(bindable, targetProperty, getBinding);
 			return true;
@@ -701,9 +704,9 @@ public static partial class TypedBindingExtensions
 			CancelShowingSourceAgain(bindable, targetProperty);
 			ShowSourceAgain(bindable, targetProperty, getBinding);
 
-			if (e.PropertyName == nameof(Picker.ItemsSource) && WillClearItsChoice(bindable))
+			if (e.PropertyName == nameof(Picker.ItemsSource))
 			{
-				pickersAboutToClearTheirChoice.TryAdd(bindable, bindable);
+				RememberChoiceAboutToBeCleared(bindable);
 			}
 		}
 	}
@@ -718,21 +721,28 @@ public static partial class TypedBindingExtensions
 	}
 
 	static bool IsChoiceWaitingForItsList(BindableObject bindable, BindableProperty targetProperty)
-		=> bindable is Picker { ItemsSource: null }
-			&& targetProperty == Picker.SelectedItemProperty
+		=> bindable is Picker { ItemsSource: null } && IsChoiceFromAListOfAnAncestor(bindable, targetProperty);
+
+	static bool IsChoiceFromAListOfAnAncestor(BindableObject bindable, BindableProperty targetProperty)
+		=> targetProperty == Picker.SelectedItemProperty
 			&& ancestorSources.TryGetValue(bindable, out var sources)
 			&& sources.ContainsKey(Picker.ItemsSourceProperty);
 
 	// The page's list can load later, or no longer hold an old choice. Right after PropertyChanged for ItemsSource, a Picker sets such a choice to null, and that is no edit.
-	static bool WillClearItsChoice(BindableObject bindable)
-		=> bindable is Picker { SelectedItem: object choice, ItemsSource: IList choices } && !choices.Contains(choice);
+	static void RememberChoiceAboutToBeCleared(BindableObject bindable)
+	{
+		if (bindable is Picker { SelectedItem: object choice, ItemsSource: IList choices } && !choices.Contains(choice))
+		{
+			choicesAboutToBeCleared.AddOrUpdate(bindable, choice);
+		}
+	}
 
 	// A BindableLayout, and a CollectionView on Windows, put a row on the page before it gets its handler. A Picker then sets a choice that its list lacks to null once more.
 	static void OnPickerHandlerChanged(object? sender, EventArgs e)
 	{
-		if (sender is Picker { Handler: not null } picker && WillClearItsChoice(picker))
+		if (sender is Picker { Handler: not null } picker)
 		{
-			pickersAboutToClearTheirChoice.TryAdd(picker, picker);
+			RememberChoiceAboutToBeCleared(picker);
 		}
 	}
 
@@ -741,7 +751,7 @@ public static partial class TypedBindingExtensions
 	{
 		if (targetProperty == Picker.SelectedItemProperty)
 		{
-			pickersAboutToClearTheirChoice.Remove(bindable);
+			choicesAboutToBeCleared.Remove(bindable);
 		}
 
 		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
@@ -948,6 +958,13 @@ public static partial class TypedBindingExtensions
 			lastTypedDecimalText = null;
 			if (IsShownValue)
 			{
+				return default(TSource);
+			}
+
+			// MAUI never calls the setter for a null that TSource can't take, such as an enum, so nothing would show the choice again after the Picker cleared it.
+			if (converter is null && value is null && default(TSource) is not null && IsChoiceFromAListOfAnAncestor(bindable, targetProperty))
+			{
+				shouldSkipNextSourceWrite = true;
 				return default(TSource);
 			}
 
