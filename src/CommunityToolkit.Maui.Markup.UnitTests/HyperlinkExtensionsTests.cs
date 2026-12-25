@@ -168,8 +168,9 @@ class HyperlinkExtensionsTests : BaseMarkupTestFixture<Label>
 	[TestCase("https://example.com/invoice.pdf?sig=secret#secret", "https://example.com/invoice.pdf")]
 	[TestCase("myapp://open/item?token=secret", "myapp://open/item")]
 	[TestCase("mailto:help@example.com?subject=secret", "mailto:help@example.com")]
+	[TestCase("https://example.com/signin#access_token=secret", "https://example.com/signin")]
 	[TestCase("terms", "terms")]
-	public void Tapped_UrlWithAQuery_TracesTheUrlWithoutIt(string address, string tracedAddress)
+	public void Tapped_UrlWithAQueryOrFragment_TracesTheUrlWithoutIt(string address, string tracedAddress)
 	{
 		// Arrange
 		launcher.Open = static () => Task.FromResult(false);

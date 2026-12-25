@@ -164,7 +164,7 @@ sealed class LibraryAnalyzer
 	}
 
 	// Every MAUI control that implements ITextAlignment and whose base type doesn't, so that a new one is found.
-	// SearchHandler isn't a view, so it has only ITextAlignmentElement.
+	// SearchHandler implements only ITextAlignmentElement.
 	ImmutableArray<TextAlignmentTypeModel> CreateTextAlignmentTypes()
 	{
 		if (textAlignmentRow is null
