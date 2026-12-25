@@ -3,6 +3,15 @@
 /// <summary>Markup methods for <see cref="Span"/>.</summary>
 public static partial class SpanExtensions
 {
+	/// <summary>Sets <see cref="Span.Text"/> and <see cref="Span.TextColor"/>.</summary>
+	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
+	/// <param name="span">The <see cref="Span"/> to change.</param>
+	/// <param name="text">The value for <see cref="Span.Text"/>.</param>
+	/// <param name="textColor">The value for <see cref="Span.TextColor"/>.</param>
+	/// <returns>The same <paramref name="span"/>, so calls chain.</returns>
+	public static TSpan Text<TSpan>(this TSpan span, string? text, Color? textColor) where TSpan : Span
+		=> span.Text(text).TextColor(textColor);
+
 	/// <summary>Sets <see cref="Span.Style"/> from a typed <see cref="Markup.Style{T}"/>.</summary>
 	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
 	/// <param name="span">The <see cref="Span"/> to change.</param>
