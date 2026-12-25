@@ -92,6 +92,46 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+[assembly: MarkupSetter(typeof(CheckBox), nameof(CheckBox.Command),
+	// MAUI's summary doesn't say that the command also runs when code sets IsChecked
+	Description = "Gets or sets the command that runs every time <see cref=\"global::Microsoft.Maui.Controls.CheckBox.IsChecked\"/> changes, also when code or a binding changes it. The check box is disabled while the command can't run.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.Content),
+	// MAUI's summary doesn't say that Android can't show a view, or that iOS shows only strings and views
+	Description = "Gets or sets what the radio button shows next to its circle: a string or a <see cref=\"global::Microsoft.Maui.Controls.View\"/>. In .NET MAUI 11, Android shows a view as text unless the radio button has a <see cref=\"global::Microsoft.Maui.Controls.TemplatedView.ControlTemplate\"/>. iOS and Mac Catalyst show nothing for other types, such as a number or an enum value.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.BorderColor),
+	// MAUI's summary doesn't say that no platform draws a border without a width
+	Description = "Gets or sets the color of the border around the whole radio button, not of its circle. Set <see cref=\"global::Microsoft.Maui.Controls.RadioButton.BorderWidth\"/> too: without it, no border is drawn.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.BorderWidth),
+	// MAUI's summary doesn't say that no platform draws a border without a color
+	Description = "Gets or sets the width of the border around the whole radio button, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.RadioButton.BorderColor\"/> too: without it, no border is drawn. The default value, -1, means no border.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.FontAutoScalingEnabled),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst ignore it
+	Description = "Gets or sets whether the size of the text follows the text size that the user chose in the device settings. The default value is <see langword=\"true\"/>. In .NET MAUI 11, <see langword=\"false\"/> has no effect on iOS and Mac Catalyst.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.Value),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the value that identifies this radio button in its group. When the button is checked, <c>RadioButtonGroup.SelectedValue</c> on the group's layout becomes this value.")]
+[assembly: MarkupSetter(typeof(Slider), nameof(Slider.Minimum),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the lowest value that the slider can select. The default value is 0.")]
+[assembly: MarkupSetter(typeof(Slider), nameof(Slider.Maximum),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the highest value that the slider can select. The default value is 1.")]
+[assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Minimum),
+	// MAUI's summary doesn't say that a minimum above the maximum is ignored
+	Description = "Gets or sets the lowest value that the stepper can reach. The default value is 0. .NET MAUI ignores a value above <see cref=\"global::Microsoft.Maui.Controls.Stepper.Maximum\"/>, so use <see cref=\"global::CommunityToolkit.Maui.Markup.StepperExtensions.Range{TStepper}(TStepper, double, double)\"/> to set both bounds.")]
+[assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Maximum),
+	// MAUI's summary doesn't say that a maximum below the minimum is ignored
+	Description = "Gets or sets the highest value that the stepper can reach. The default value is 100. .NET MAUI ignores a value below <see cref=\"global::Microsoft.Maui.Controls.Stepper.Minimum\"/>, so use <see cref=\"global::CommunityToolkit.Maui.Markup.StepperExtensions.Range{TStepper}(TStepper, double, double)\"/> to set both bounds.")]
+[assembly: MarkupSetter(typeof(ProgressBar), nameof(ProgressBar.Progress),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets how much of the bar is filled, from 0 (empty) to 1 (full). A value below 0 becomes 0, and a value above 1 becomes 1. The default value is 0.")]
+[assembly: MarkupSetter(typeof(ProgressBar), nameof(ProgressBar.ProgressColor),
+	// MAUI's summary doesn't say that only the filled part gets the color
+	Description = "Gets or sets the color of the filled part of the bar. The default value is <see langword=\"null\"/>, the platform's default color.")]
+[assembly: MarkupSetter(typeof(ActivityIndicator), nameof(ActivityIndicator.IsRunning),
+	// MAUI's summary doesn't say that an indicator that isn't running is hidden
+	Description = "Gets or sets whether the indicator is shown and spins. The default value is <see langword=\"false\"/>, so a new indicator stays hidden until this is <see langword=\"true\"/>.")]
+
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
 
