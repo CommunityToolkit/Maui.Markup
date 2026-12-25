@@ -40,7 +40,7 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 					new Button()
 						.Text("Rounded")
 						.Style(AppStyles.ButtonStyle)
-						.CornerRadius(22),
+						.CornerRadius(12),
 
 					CreateHeading("Icon and text"),
 
