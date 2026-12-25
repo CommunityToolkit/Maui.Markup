@@ -283,6 +283,48 @@ label.LayoutBounds(1, 2, new Size(3, 4));
 label.LayoutFlags(AbsoluteLayoutFlags.All);
 label.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.YProportional);
 
+// ButtonExtensions
+button.Text("x");
+button.Source("x");
+button.BorderColor(Colors.Red);
+button.BorderColor(null);
+button.BorderColor(borderColor: Colors.Red);
+button.BorderWidth(2);
+button.CharacterSpacing(2);
+button.Command(command);
+button.Command(null);
+button.Command(command, viewModel);
+button.Command(null, null);
+button.CommandParameter(viewModel);
+button.CommandParameter(null);
+button.ContentLayout(ImagePosition.Top);
+button.ContentLayout(ImagePosition.Right, 12);
+button.ContentLayout(position: ImagePosition.Bottom, spacing: 4);
+button.ContentLayout(new Button.ButtonContentLayout(ImagePosition.Left, 8));
+button.ContentLayout(contentLayout: new Button.ButtonContentLayout(ImagePosition.Left, 8));
+button.CornerRadius(8);
+button.FontAttributes(FontAttributes.Bold);
+button.FontAutoScalingEnabled(false);
+button.FontFamily("OpenSans");
+button.ImageSource("save.png");
+button.ImageSource(null);
+button.ImageSource(imageSource: "save.png");
+button.LineBreakMode(LineBreakMode.WordWrap);
+button.TextTransform(TextTransform.Uppercase);
+
+// ImageButtonExtensions
+imageButton.Source("x");
+imageButton.BorderColor(Colors.Red);
+imageButton.BorderColor(null);
+imageButton.BorderWidth(2);
+imageButton.Command(command);
+imageButton.Command(null);
+imageButton.Command(command, viewModel);
+imageButton.Command(null, null);
+imageButton.CommandParameter(viewModel);
+imageButton.CommandParameter(null);
+imageButton.CornerRadius(8);
+
 // ImageExtensions
 image.Aspect(Aspect.Center);
 image.IsOpaque(true);

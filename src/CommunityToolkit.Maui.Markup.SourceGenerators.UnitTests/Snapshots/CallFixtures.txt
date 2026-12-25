@@ -11,6 +11,7 @@ global using Microsoft.Maui.Graphics;
 global using Microsoft.Maui.Hosting;
 global using Microsoft.Maui.Layouts;
 global using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+global using static Microsoft.Maui.Controls.Button.ButtonContentLayout;
 global using Font = Microsoft.Maui.Font;
 global using Path = Microsoft.Maui.Controls.Shapes.Path;
 
@@ -32,6 +33,7 @@ static partial class Calls
 	static readonly Label label = new();
 	static readonly MyLabel myLabel = new();
 	static readonly Button button = new();
+	static readonly ImageButton imageButton = new();
 	static readonly Entry entry = new();
 	static readonly Editor editor = new();
 #pragma warning disable CS0618
