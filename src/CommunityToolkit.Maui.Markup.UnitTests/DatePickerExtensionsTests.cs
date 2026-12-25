@@ -101,6 +101,172 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 	}
 
 	[Test]
+	public void Range_NewLimits_SetsMinimumDateAndMaximumDate()
+	{
+		// Arrange
+		DatePicker? actual = null;
+
+		// Act & Assert
+		TestPropertiesSet(datePicker => actual = datePicker.Range(new DateTime(2000, 1, 1), new DateTime(2050, 1, 1)),
+			(DatePicker.MinimumDateProperty, new DateTime(2000, 1, 1)),
+			(DatePicker.MaximumDateProperty, new DateTime(2050, 1, 1)));
+		Assert.That(actual, Is.SameAs(Bindable));
+	}
+
+	[Test]
+	public void Range_LaterThenEarlierThanTheCurrentOne_SetsBothLimitsEachTime()
+	{
+		// Act
+		Bindable.Range(new DateTime(2200, 1, 1), new DateTime(2300, 1, 1));
+		var (laterMinimum, laterMaximum, laterDate) = (Bindable.MinimumDate, Bindable.MaximumDate, Bindable.Date);
+		Bindable.Range(new DateTime(1800, 1, 1), new DateTime(1850, 1, 1));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(laterMinimum, Is.EqualTo(new DateTime(2200, 1, 1)));
+			Assert.That(laterMaximum, Is.EqualTo(new DateTime(2300, 1, 1)));
+			Assert.That(laterDate, Is.EqualTo(new DateTime(2200, 1, 1)));
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(1800, 1, 1)));
+			Assert.That(Bindable.MaximumDate, Is.EqualTo(new DateTime(1850, 1, 1)));
+			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(1850, 1, 1)));
+		}
+	}
+
+	[Test]
+	public void Range_LimitsAfterTheDefaultMaximum_SetsBothUnlikeSeparateCalls()
+	{
+		// Arrange
+		var separateCalls = new DatePicker().MinimumDate(new DateTime(2200, 1, 1)).MaximumDate(new DateTime(2300, 1, 1));
+
+		// Act
+		Bindable.Range(new DateTime(2200, 1, 1), new DateTime(2300, 1, 1));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(separateCalls.MinimumDate, Is.EqualTo(new DateTime(1900, 1, 1)));
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(2200, 1, 1)));
+		}
+	}
+
+	[TestCase(true, false)]
+	[TestCase(false, true)]
+	[TestCase(true, true)]
+	public void Range_Null_RemovesThatLimit(bool isMinimumNull, bool isMaximumNull)
+	{
+		// Arrange
+		DateTime? minimum = isMinimumNull ? null : new DateTime(2000, 1, 1);
+		DateTime? maximum = isMaximumNull ? null : new DateTime(2050, 1, 1);
+
+		// Act
+		Bindable.Range(minimum, maximum);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(minimum));
+			Assert.That(Bindable.MaximumDate, Is.EqualTo(maximum));
+		}
+	}
+
+	[Test]
+	public void Range_SameDayWithALaterTimeFirst_SetsThatDayAsBothLimits()
+	{
+		// Act
+		Bindable.Range(new DateTime(2026, 1, 1, 10, 0, 0), new DateTime(2026, 1, 1, 8, 0, 0));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(2026, 1, 1)));
+			Assert.That(Bindable.MaximumDate, Is.EqualTo(new DateTime(2026, 1, 1)));
+		}
+	}
+
+	[Test]
+	public void Range_MinimumAfterMaximum_ThrowsAndChangesNothing()
+	{
+		// Arrange
+		Bindable.Range(new DateTime(2020, 1, 1), new DateTime(2030, 1, 1)).Date(new DateTime(2025, 1, 1));
+
+		// Act & Assert
+		Assert.That(() => Bindable.Range(new DateTime(2041, 1, 1), new DateTime(2040, 1, 1)),
+			Throws.TypeOf<ArgumentOutOfRangeException>().With.Property(nameof(ArgumentException.ParamName)).EqualTo("minimum"));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(2020, 1, 1)));
+			Assert.That(Bindable.MaximumDate, Is.EqualTo(new DateTime(2030, 1, 1)));
+			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2025, 1, 1)));
+		}
+	}
+
+	[TestCase(2010, 2030)]
+	[TestCase(2035, 2035)]
+	[TestCase(2045, 2040)]
+	public void Range_DateSetBefore_IsMovedIntoTheRange(int year, int expectedYear)
+	{
+		// Arrange
+		Bindable.Date(new DateTime(year, 1, 1));
+
+		// Act
+		Bindable.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1));
+
+		// Assert
+		Assert.That(Bindable.Date, Is.EqualTo(new DateTime(expectedYear, 1, 1)));
+	}
+
+	[Test]
+	public void Range_BeforeATwoWayBinding_KeepsTheViewModelsDate()
+	{
+		// Arrange
+		var viewModel = new BookingViewModel { Arrival = new DateTime(2035, 5, 5) };
+		Bindable.BindingContext = viewModel;
+
+		// Act
+		Bindable.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1))
+			.Bind(DatePicker.DateProperty, static (BookingViewModel vm) => vm.Arrival, static (BookingViewModel vm, DateTime? date) => vm.Arrival = date);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2035, 5, 5)));
+			Assert.That(viewModel.Arrival, Is.EqualTo(new DateTime(2035, 5, 5)));
+		}
+	}
+
+	[Test]
+	public void Range_DateOnly_SetsTheSameLimitsAsDateTime()
+	{
+		// Act
+		Bindable.Range(new DateOnly(2000, 1, 2), new DateOnly(2050, 1, 2));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(2000, 1, 2)));
+			Assert.That(Bindable.MaximumDate, Is.EqualTo(new DateTime(2050, 1, 2)));
+		}
+	}
+
+	[Test]
+	public void Range_NullDateOnlyVariables_RemovesBothLimits()
+	{
+		// Arrange
+		DateOnly? noDay = null;
+
+		// Act
+		Bindable.Range(noDay, noDay);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.MinimumDate, Is.Null);
+			Assert.That(Bindable.MaximumDate, Is.Null);
+		}
+	}
+
+	[Test]
 	public void IsOpen_SetBeforeTheHandler_RaisesOpenedOnceWhenTheHandlerIsAttached()
 	{
 		// Arrange
@@ -129,6 +295,8 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 		DerivedDatePicker actual = datePicker
 			.MinimumDate(new DateOnly(2000, 1, 1))
 			.MaximumDate(new DateOnly(2050, 1, 1))
+			.Range(new DateOnly(2000, 1, 1), new DateOnly(2050, 1, 1))
+			.Range(new DateTime(2000, 1, 1), new DateTime(2050, 1, 1))
 			.Date(new DateOnly(2026, 1, 2));
 
 		// Assert
@@ -140,4 +308,21 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 	}
 
 	class DerivedDatePicker : DatePicker;
+
+	internal sealed class BookingViewModel : System.ComponentModel.INotifyPropertyChanged
+	{
+		DateTime? arrival;
+
+		public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+		public DateTime? Arrival
+		{
+			get => arrival;
+			set
+			{
+				arrival = value;
+				PropertyChanged?.Invoke(this, new(nameof(Arrival)));
+			}
+		}
+	}
 }

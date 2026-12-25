@@ -41,6 +41,7 @@ static class MarkupMethodProperties
 		("MinWidth", 1) => ["MinimumWidthRequest"],
 		("MinSize", 1 or 2) => ["MinimumWidthRequest", "MinimumHeightRequest"],
 		("Anchor", 2) => ["AnchorX", "AnchorY"],
+		("Range", 2) => ["MinimumDate", "MaximumDate"],
 		("Scale", 1 or 2) => ["ScaleX", "ScaleY"],
 		// A stack layout has a Spacing property; a Grid has one for rows and one for columns
 		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],

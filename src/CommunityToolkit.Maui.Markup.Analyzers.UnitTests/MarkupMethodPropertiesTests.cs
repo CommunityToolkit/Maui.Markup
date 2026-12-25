@@ -181,7 +181,7 @@ public class MarkupMethodPropertiesTests
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
 				// A DatePicker moves Date back into the range when a bound changes
-				.Where(name => bindable is not DatePicker || name is not nameof(DatePicker.Date) || method.Name is not (nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate)))
+				.Where(name => bindable is not DatePicker || name is not nameof(DatePicker.Date) || method.Name is not (nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate) or nameof(DatePickerExtensions.Range)))
 				// A Picker writes its selection again when its items change
 				.Where(name => bindable is not Picker || name is not (nameof(Picker.SelectedIndex) or nameof(Picker.SelectedItem)) || method.Name is not (nameof(Picker.Items) or nameof(Picker.ItemsSource)))
 		];

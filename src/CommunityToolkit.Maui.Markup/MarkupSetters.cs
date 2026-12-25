@@ -121,10 +121,10 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the selected date, or <see langword=\"null\"/> for no date. A date outside <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/> to <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/> is moved to the nearest one, and the time of day is dropped.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.MinimumDate),
 	// MAUI's summary doesn't say that a date after MaximumDate is ignored
-	Description = "Gets or sets the earliest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years before today). The default value is January 1, 1900. .NET MAUI ignores a date after <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/>.")]
+	Description = "Gets or sets the earliest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years before today). The default value is January 1, 1900. .NET MAUI ignores a date after <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/>. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.MaximumDate),
 	// MAUI's summary doesn't say that a date before MinimumDate is ignored
-	Description = "Gets or sets the latest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years after today). The default value is December 31, 2100. .NET MAUI ignores a date before <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/>.")]
+	Description = "Gets or sets the latest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years after today). The default value is December 31, 2100. .NET MAUI ignores a date before <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/>. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.IsOpen),
 	// MAUI's summary doesn't say that setting it opens the calendar
 	Description = "Gets or sets whether the calendar is open. Set it to <see langword=\"true\"/> to open the calendar.")]
