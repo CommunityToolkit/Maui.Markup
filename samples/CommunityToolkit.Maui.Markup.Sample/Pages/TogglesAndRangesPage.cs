@@ -89,6 +89,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 
 					new Stepper()
 						.Row(Row.Quantity).Column(Column.Input)
+						.End()
 						.Range(1, 10)
 						.Increment(1)
 						// No screen reader name: on iOS it would hide the stepper's two buttons from VoiceOver
