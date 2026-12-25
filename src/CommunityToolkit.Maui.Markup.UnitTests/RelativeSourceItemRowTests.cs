@@ -619,6 +619,34 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 	}
 
+	// A BindableLayout reuses its rows, so they read the next items while they still have the previous survey's limit and list
+	[Test]
+	public void NextSurveyInTheSameRows_ChangesItsAnswersAsDotNetMauiDoes([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var createMarkupRow = () => CreateSurveyRow(isBoundWithASetter);
+
+		// Act
+		var answerInMarkupRow = GetAnswerAfterTheNextSurveyIsShown(createMarkupRow, areRowsRemovedFirst: false);
+		var answerInDotNetMauiRow = GetAnswerAfterTheNextSurveyIsShown(CreateDotNetMauiSurveyRow, areRowsRemovedFirst: false);
+
+		// Assert
+		Assert.That((answerInMarkupRow.Stars, answerInMarkupRow.Choice), Is.EqualTo((answerInDotNetMauiRow.Stars, answerInDotNetMauiRow.Choice)));
+	}
+
+	[Test]
+	public void NextSurveyAfterTheRowsWereRemoved_KeepsItsAnswers([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var createRow = () => CreateSurveyRow(isBoundWithASetter);
+
+		// Act
+		var answer = GetAnswerAfterTheNextSurveyIsShown(createRow, areRowsRemovedFirst: true);
+
+		// Assert
+		Assert.That((answer.Stars, answer.Choice), Is.EqualTo((50d, "z")));
+	}
+
 	internal enum LaterHandler
 	{
 		Same,
@@ -690,6 +718,48 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 			: datePicker.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
 	}
 
+	static HorizontalStackLayout CreateSurveyRow(bool isBoundWithASetter) =>
+	[
+		CreateLimitedSlider(FirstPageValue.Minimum, isBoundWithASetter),
+		BindChoice(CreatePicker(new SurveyViewModel(), isRelative: true), isBoundWithASetter)
+	];
+
+	static HorizontalStackLayout CreateDotNetMauiSurveyRow()
+	{
+		var source = new RelativeBindingSource(RelativeBindingSourceMode.FindAncestorBindingContext, typeof(SurveyViewModel));
+		var slider = new Slider();
+		slider.SetBinding(Slider.MinimumProperty, BindingBase.Create(static (SurveyViewModel survey) => survey.Minimum, source: source));
+		slider.SetBinding(Slider.MaximumProperty, BindingBase.Create(static (SurveyViewModel survey) => survey.Maximum, source: source));
+		slider.SetBinding(Slider.ValueProperty, BindingBase.Create(static (Answer answer) => answer.Stars, BindingMode.TwoWay));
+		var picker = new Picker();
+		picker.SetBinding(Picker.ItemsSourceProperty, BindingBase.Create(static (SurveyViewModel survey) => survey.Choices, source: source));
+		picker.SetBinding(Picker.SelectedItemProperty, BindingBase.Create(static (Answer answer) => answer.Choice, BindingMode.TwoWay));
+
+		return [slider, picker];
+	}
+
+	static Answer GetAnswerAfterTheNextSurveyIsShown(Func<View> createRow, bool areRowsRemovedFirst)
+	{
+		var nextAnswer = new Answer { Stars = 50, Choice = "z" };
+		var rows = new VerticalStackLayout()
+			.ItemTemplate(new DataTemplate(createRow))
+			.Bind(BindableLayout.ItemsSourceProperty, static (SurveyViewModel survey) => survey.Answers);
+		var page = new SurveyPage
+		{
+			BindingContext = new SurveyViewModel { Maximum = 10, Choices = ["a", "b"], Answers = [new Answer { Stars = 5, Choice = "a" }] },
+			Content = rows
+		};
+
+		if (areRowsRemovedFirst)
+		{
+			page.BindingContext = null;
+		}
+
+		page.BindingContext = new SurveyViewModel { Maximum = 100, Choices = ["w", "x", "y", "z"], Answers = [nextAnswer] };
+
+		return nextAnswer;
+	}
+
 	static void AddRowAndHandler(VerticalStackLayout rows, Picker picker, bool isOnThePageFirst)
 	{
 		if (isOnThePageFirst)
@@ -752,6 +822,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public bool CanAnswer { get; init; } = true;
 		public DateTime? FirstDay { get; init; }
 		public DateTime? LastDay { get; init; }
+		public IReadOnlyList<Answer> Answers { get; init; } = [];
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];
 	}
