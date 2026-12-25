@@ -6,6 +6,6 @@ sealed partial class OnboardingViewModel : BaseViewModel
 	[
 		new("Welcome", "Swipe to see the next step."),
 		new("Follow the dots", "The dots show which step you are on."),
-		new("Tap a dot", "The carousel moves to that step.")
+		new("Tap the dots", "The dots also move the carousel.")
 	];
 }

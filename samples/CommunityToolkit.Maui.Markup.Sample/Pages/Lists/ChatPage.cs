@@ -1,4 +1,6 @@
 using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+using AndroidApplication = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.Application;
+using SoftInputMode = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.WindowSoftInputModeAdjust;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
@@ -15,6 +17,7 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 				(Column.Send, Auto))
 			.Spacing(8)
 			.Padding(16)
+			.SafeAreaEdges(SafeAreaEdges.All)
 			.Children(
 				new CollectionView()
 					.Row(Row.Messages).Column(Column.Draft, Column.Send)
@@ -37,6 +40,27 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 					.Row(Row.Input).Column(Column.Send)
 					.Text("Send")
 					.BindCommand(static (ChatViewModel vm) => vm.SendCommand, mode: BindingMode.OneTime));
+	}
+
+	// Android moves the whole window up for the keyboard by default, which pushes the messages off the screen
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		SetAndroidSoftInputMode(SoftInputMode.Resize);
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		SetAndroidSoftInputMode(SoftInputMode.Pan);
+	}
+
+	static void SetAndroidSoftInputMode(SoftInputMode softInputMode)
+	{
+		if (Application.Current is Application application)
+		{
+			AndroidApplication.SetWindowSoftInputModeAdjust(application, softInputMode);
+		}
 	}
 
 	enum Row { Messages, Input }

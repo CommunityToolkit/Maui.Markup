@@ -1,9 +1,14 @@
+using Microsoft.Maui.Controls.Shapes;
+
 namespace CommunityToolkit.Maui.Markup.Sample.Views.Lists;
 
 sealed class StoryCard : Border
 {
 	public StoryCard()
 	{
+		Stroke = Colors.Gray;
+		StrokeShape = new RoundRectangle { CornerRadius = 12 };
+
 		this.Padding(12)
 			.Content(new VerticalStackLayout()
 				.Spacing(4)

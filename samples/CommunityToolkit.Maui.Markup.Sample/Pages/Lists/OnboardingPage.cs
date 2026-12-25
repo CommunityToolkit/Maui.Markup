@@ -23,7 +23,7 @@ sealed partial class OnboardingPage : BaseContentPage<OnboardingViewModel>
 				new IndicatorView()
 					.Row(Row.Dots).Column(0)
 					.LinkTo(steps)
-					.IndicatorColor(Colors.LightGray)
+					.IndicatorColor(Colors.Gray)
 					.SelectedIndicatorColor(Colors.DarkOrange)
 					.IndicatorSize(12)
 					.CenterHorizontal());
