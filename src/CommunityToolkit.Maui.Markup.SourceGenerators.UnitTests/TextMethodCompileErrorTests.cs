@@ -11,7 +11,6 @@ class TextMethodCompileErrorTests
 	[TestCase("new Picker().Uppercase();", "CS0311", "CS1061", "CS1929")]
 	[TestCase("new ToolbarItem().FontFamily(\"x\");", "CS0311", "CS1061", "CS1929")]
 	[TestCase("new Button().Hyperlink(new System.Uri(\"https://example.com/\"));", "CS0311", "CS1061", "CS1929")]
-	[TestCase("new Span().Style(null);", "CS0121")]
 	public void Call_UnsupportedByTheType_DoesNotCompile(string statement, params string[] expectedIds)
 	{
 		// Arrange

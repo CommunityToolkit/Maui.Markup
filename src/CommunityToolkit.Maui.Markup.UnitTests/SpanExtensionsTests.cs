@@ -47,6 +47,33 @@ class SpanExtensionsTests : BaseMarkupTestFixture<Span>
 	}
 
 	[Test]
+	public void Style_Null_RemovesStyle()
+	{
+		// Arrange
+		Bindable.Style(new Style<Span>((Span.TextColorProperty, Colors.Red)));
+
+		// Act
+		Bindable.Style(null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Style, Is.Null);
+			Assert.That(Bindable.TextColor, Is.Null);
+		}
+	}
+
+	[Test]
+	public void Style_StyleOfSpanOnADerivedSpan_AppliesItsSetters()
+	{
+		// Act
+		var span = new DerivedFromSpan().Style(new Style<Span>((Span.TextColorProperty, Colors.Red)));
+
+		// Assert
+		Assert.That(span.TextColor, Is.EqualTo(Colors.Red));
+	}
+
+	[Test]
 	public void Underline_AddsUnderline()
 	{
 		// Act & Assert

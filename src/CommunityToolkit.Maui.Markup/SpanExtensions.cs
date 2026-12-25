@@ -12,14 +12,6 @@ public static partial class SpanExtensions
 	public static TSpan Text<TSpan>(this TSpan span, string? text, Color? textColor) where TSpan : Span
 		=> span.Text(text).TextColor(textColor);
 
-	/// <summary>Sets <see cref="Span.Style"/> from a typed <see cref="Markup.Style{T}"/>.</summary>
-	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
-	/// <param name="span">The <see cref="Span"/> to change.</param>
-	/// <param name="style">The <see cref="Markup.Style{T}"/> to apply.</param>
-	/// <returns>The same <paramref name="span"/>, so calls chain.</returns>
-	public static TSpan Style<TSpan>(this TSpan span, Style<TSpan> style) where TSpan : Span
-		=> span.Style(style.MauiStyle);
-
 	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Underline"/> to <see cref="Span.TextDecorations"/>, and keeps the strikethrough that is set on the span.</summary>
 	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
 	/// <param name="span">The <see cref="Span"/> to change.</param>

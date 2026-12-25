@@ -135,8 +135,6 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(Span), nameof(Span.LineHeight),
 	// MAUI's summary doesn't say what the default is
 	Description = "Gets or sets the multiplier of the default line height, such as 1.5. In .NET MAUI 11, it has no effect on Windows. The default value is -1, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.LineHeight\"/> on iOS and Mac Catalyst, and the platform's line height on Android.")]
-// The typeof(Span) line would skip it, because Style(Style<T>) already takes what it would take
-[assembly: MarkupSetter(typeof(Span), nameof(Span.Style))]
 [assembly: MarkupSetter(typeof(Span), nameof(Span.TextColor),
 	Description = "Gets or sets the color of the span's text. The default value is <see langword=\"null\"/>, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextColor\"/>.")]
 [assembly: MarkupSetter(typeof(Span), nameof(Span.TextDecorations),

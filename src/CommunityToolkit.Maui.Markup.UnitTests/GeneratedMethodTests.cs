@@ -59,7 +59,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			// 8 methods for each of 7 types, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(84));
 
-			// 68 rows, 8 properties of the opted-in types that have no row, and one method that sets a command with its parameter
+			// 67 rows, 9 properties of the opted-in types that have no row, and one method that sets a command with its parameter
 			Assert.That(setters, Has.Count.EqualTo(77));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));

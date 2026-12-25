@@ -40,8 +40,7 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.LabelExtensions.Strikethrough<TLabel>(TLabel)",
 		"CommunityToolkit.Maui.Markup.SpanExtensions.Underline<TSpan>(TSpan)",
 		"CommunityToolkit.Maui.Markup.SpanExtensions.Strikethrough<TSpan>(TSpan)",
-		"CommunityToolkit.Maui.Markup.LabelExtensions.AddSpans<TLabel>(TLabel, params System.ReadOnlySpan<Microsoft.Maui.Controls.Span?>)",
-		"CommunityToolkit.Maui.Markup.SpanExtensions.Style<TSpan>(TSpan, CommunityToolkit.Maui.Markup.Style<TSpan>)"
+		"CommunityToolkit.Maui.Markup.LabelExtensions.AddSpans<TLabel>(TLabel, params System.ReadOnlySpan<Microsoft.Maui.Controls.Span?>)"
 	];
 
 	[TestCase(true)]
