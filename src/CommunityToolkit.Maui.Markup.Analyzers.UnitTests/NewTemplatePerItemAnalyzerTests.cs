@@ -28,6 +28,9 @@ public class NewTemplatePerItemAnalyzerTests
 	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:RowTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => ((new {|#0:DataTemplate|}())));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:DataTemplate|} { LoadTemplate = () => new OnlineRow() });")]
+	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:DataTemplate|}(() => new OnlineRow()).Set(VisualElement.HeightRequestProperty, 40d).Bind(SemanticProperties.DescriptionProperty, new Binding(\"Name\")));")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}().Bind(SemanticProperties.DescriptionProperty, new Binding(\"Name\")));")]
+	[TestCase("people.ItemTemplate(new FuncDataTemplateSelector<Person>(person => new {|#0:DataTemplate<OnlineRow>|}().Set(VisualElement.HeightRequestProperty, 40d)));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? new {|#0:DataTemplate<OnlineRow>|}() : new {|#1:RowTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person switch { { IsOnline: true } => new {|#0:DataTemplate|}(), _ => person.IsAway ? storedTemplate : new {|#1:DataTemplate<AwayRow>|}() });")]
@@ -72,6 +75,7 @@ public class NewTemplatePerItemAnalyzerTests
 	[TestCase("people.ItemTemplateSelector((Person person) => { var template = new DataTemplate(); templates[person.IsOnline] = template; return template; });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => { DataTemplate Create() { return new DataTemplate(); } return Create(); });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new DataTemplate().Keep());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => storedTemplate.Set(VisualElement.HeightRequestProperty, 40d));")]
 	// Assign and Invoke can store the template
 	[TestCase("DataTemplate? created = null; people.ItemTemplateSelector((Person person) => created is null ? new DataTemplate().Assign(out created) : created);")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new DataTemplate().Invoke(template => templates[person.IsOnline] = template));")]

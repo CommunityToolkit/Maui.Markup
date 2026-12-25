@@ -59,6 +59,7 @@ public class TemplateContentAnalyzerTests
 	[TestCase("people.ItemTemplate(new DataTemplate<{|#0:PersonPage|}>().Set(Page.TitleProperty, \"A\"));", "ItemTemplate", "PersonPage")]
 	[TestCase("people.ItemTemplate(new DataTemplate(typeof({|#0:PersonPage|})).Bind(Page.TitleProperty, new Binding(\"Name\")));", "ItemTemplate", "PersonPage")]
 	[TestCase("people.ItemTemplate(new DataTemplate(() => new {|#0:PersonPage|}()).Set(Page.TitleProperty, \"A\").Bind(Page.IconImageSourceProperty, new Binding(\"Icon\")));", "ItemTemplate", "PersonPage")]
+	[TestCase("people.ItemTemplateSelector((Animal animal) => animal is Cat ? storedTemplate : new DataTemplate<{|#0:PersonPage|}>().Set(Page.TitleProperty, \"A\"));", "ItemTemplate", "PersonPage")]
 	[TestCase("Content = new ContentView().ControlTemplate(() => new {|#0:PersonPage|}());", "ControlTemplate", "PersonPage")]
 	[TestCase("this.ControlTemplate(() => new {|#0:PersonPage|}());", "ControlTemplate", "PersonPage")]
 	[TestCase("ControlTemplate = new ControlTemplate(typeof({|#0:PersonPage|}));", "ControlTemplate", "PersonPage")]

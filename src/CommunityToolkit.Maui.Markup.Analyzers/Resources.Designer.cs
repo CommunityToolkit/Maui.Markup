@@ -106,15 +106,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to a group of the {0}'s ItemsSource.
-        /// </summary>
-        internal static string BindingContextOriginGroup {
-            get {
-                return ResourceManager.GetString("BindingContextOriginGroup", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to inherited from the {0}.
         /// </summary>
         internal static string BindingContextOriginInherited {
@@ -129,24 +120,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string BindingContextOriginItem {
             get {
                 return ResourceManager.GetString("BindingContextOriginItem", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to the {0}.
-        /// </summary>
-        internal static string BindingContextOriginItemsViewProperty {
-            get {
-                return ResourceManager.GetString("BindingContextOriginItemsViewProperty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to an item that {0} matches.
-        /// </summary>
-        internal static string BindingContextOriginSelectedItem {
-            get {
-                return ResourceManager.GetString("BindingContextOriginSelectedItem", resourceCulture);
             }
         }
         
@@ -169,16 +142,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
-        /// </summary>
-        internal static string BindingContextOriginTemplateSubclassItem {
-            get {
-                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.
+        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant..
         /// </summary>
         internal static string BindingContextTypeDescription {
             get {
@@ -205,7 +169,43 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the property directly.
+        ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
+        /// </summary>
+        internal static string BindingContextOriginTemplateSubclassItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginTemplateSubclassItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match..
+        /// </summary>
+        internal static string TemplateSubclassDescription {
+            get {
+                return ResourceManager.GetString("TemplateSubclassDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DataTemplate subclass's typed binding can never take the items it's given.
+        /// </summary>
+        internal static string TemplateSubclassTitle {
+            get {
+                return ResourceManager.GetString("TemplateSubclassTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items.
+        /// </summary>
+        internal static string TemplateSubclassUseMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the property directly
         /// </summary>
         internal static string HiddenPropertyAdviceAssign {
             get {
@@ -214,7 +214,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use .Set({0}.{1}, value).
+        ///   Looks up a localized string similar to Use .Set({0}.{1}, value)
         /// </summary>
         internal static string HiddenPropertyAdviceSet {
             get {
@@ -241,11 +241,74 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup method sets a property that the control hides.
+        ///   Looks up a localized string similar to Markup method sets a property that the control hides
         /// </summary>
         internal static string HiddenPropertyTitle {
             get {
                 return ResourceManager.GetString("HiddenPropertyTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerTitle {
+            get {
+                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set '{1}' of '{0}' with Markup methods.
+        /// </summary>
+        internal static string ObjectInitializerLastPropertiesMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
+        /// </summary>
+        internal static string ObjectInitializerDescription {
+            get {
+                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to a group of the {0}'s ItemsSource.
+        /// </summary>
+        internal static string BindingContextOriginGroup {
+            get {
+                return ResourceManager.GetString("BindingContextOriginGroup", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the {0}.
+        /// </summary>
+        internal static string BindingContextOriginItemsViewProperty {
+            get {
+                return ResourceManager.GetString("BindingContextOriginItemsViewProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to an item that {0} matches.
+        /// </summary>
+        internal static string BindingContextOriginSelectedItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginSelectedItem", resourceCulture);
             }
         }
         
@@ -273,42 +336,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string NewTemplatePerItemTitle {
             get {
                 return ResourceManager.GetString("NewTemplatePerItemTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
-        /// </summary>
-        internal static string ObjectInitializerDescription {
-            get {
-                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Set '{1}' of '{0}' with Markup methods.
-        /// </summary>
-        internal static string ObjectInitializerLastPropertiesMessageFormat {
-            get {
-                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
-        /// </summary>
-        internal static string ObjectInitializerMessageFormat {
-            get {
-                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Use Markup methods instead of an object initializer.
-        /// </summary>
-        internal static string ObjectInitializerTitle {
-            get {
-                return ResourceManager.GetString("ObjectInitializerTitle", resourceCulture);
             }
         }
         
@@ -354,33 +381,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string TemplateContentTitle {
             get {
                 return ResourceManager.GetString("TemplateContentTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match.
-        /// </summary>
-        internal static string TemplateSubclassDescription {
-            get {
-                return ResourceManager.GetString("TemplateSubclassDescription", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to DataTemplate subclass's typed binding can never take the items it's given.
-        /// </summary>
-        internal static string TemplateSubclassTitle {
-            get {
-                return ResourceManager.GetString("TemplateSubclassTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items.
-        /// </summary>
-        internal static string TemplateSubclassUseMessageFormat {
-            get {
-                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
             }
         }
     }

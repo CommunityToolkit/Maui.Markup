@@ -108,6 +108,8 @@ public class NewTemplatePerItemCodeFixTests
 	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:DataTemplate|}(() => new OnlineRow()));")]
 	[TestCase("people.ItemTemplateSelector(delegate (Person person) { return person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}(); });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}() { LoadTemplate = () => new OfflineRow() });")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}().Set(VisualElement.HeightRequestProperty, 40d));")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(() => new OfflineRow()).Bind(SemanticProperties.DescriptionProperty, new Binding(\"Name\")));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:LoggedTemplate|}(() => new OfflineRow()));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(CreateTemplate().LoadTemplate));")]
