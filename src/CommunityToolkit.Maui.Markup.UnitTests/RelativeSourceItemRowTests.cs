@@ -495,6 +495,64 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 	}
 
+	[Test]
+	public void NegativeValueInsideTheLimitsOfThePage_RowComesBackAndMaximumArrivesFirst_DoesNotWarn([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = -5 };
+		var source = Relative.AncestorBindingContext<SurveyViewModel>();
+		var slider = BindStars(
+			new Slider()
+				.Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source)
+				.Bind(Slider.MinimumProperty, static (SurveyViewModel survey) => survey.Minimum, source: source),
+			isBoundWithASetter);
+		slider.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = new SurveyViewModel { Minimum = -20, Maximum = 20 }, Content = rows };
+
+		// Act
+		rows.Add(slider);
+		rows.Remove(slider);
+		rows.Add(slider);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, slider.Value), Is.EqualTo((-5d, -5d)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	// A DatePicker allows 1900 to 2100 by default and, unlike a Slider, doesn't go back to the date when its limit arrives
+	[Test]
+	public void DateOutsideTheDefaultLimits_KeepsTheItemsDateAndWarnsWhenThePickerShowsAnotherOne([Values] bool isBoundWithASetter, [Values(1890, 9999)] int year, [Values] bool isMinimumBoundFirst)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Day = new DateTime(year, 1, 1) };
+		var datePicker = CreateLimitedDatePicker(isMinimumBoundFirst, isBoundWithASetter);
+		datePicker.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = new SurveyViewModel { FirstDay = new DateTime(1850, 1, 1), LastDay = DateTime.MaxValue }, Content = rows };
+		var shownYear = (year, isMinimumBoundFirst) switch
+		{
+			(1890, false) => 1900,
+			(9999, true) => 2100,
+			_ => year
+		};
+
+		// Act
+		rows.Add(datePicker);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((year, shownYear)));
+			Assert.That(warnings.Messages.Any(), Is.EqualTo(shownYear != year));
+		}
+	}
+
 	// Minimum 0 and IsEnabled true are the control's defaults, so the page's Maximum is all that changes
 	[Test]
 	public void ValueOutsideTheMaximumOfThePage_Warns([Values] FirstPageValue firstPageValue, [Values] bool isBoundWithASetter)
@@ -612,6 +670,26 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		? slider.Bind(Slider.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
 		: slider.BindTwoWay(Slider.ValueProperty, static (Answer answer) => answer.Stars);
 
+	static DatePicker CreateLimitedDatePicker(bool isMinimumBoundFirst, bool isBoundWithASetter)
+	{
+		var source = Relative.AncestorBindingContext<SurveyViewModel>();
+		var datePicker = new DatePicker();
+		if (isMinimumBoundFirst)
+		{
+			datePicker.Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay, source: source);
+		}
+
+		datePicker.Bind(DatePicker.MaximumDateProperty, static (SurveyViewModel survey) => survey.LastDay, source: source);
+		if (!isMinimumBoundFirst)
+		{
+			datePicker.Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay, source: source);
+		}
+
+		return isBoundWithASetter
+			? datePicker.Bind(DatePicker.DateProperty, static (Answer answer) => answer.Day, static (answer, day) => answer.Day = day)
+			: datePicker.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
+	}
+
 	static void AddRowAndHandler(VerticalStackLayout rows, Picker picker, bool isOnThePageFirst)
 	{
 		if (isOnThePageFirst)
@@ -672,6 +750,8 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public double Maximum { get; init; } = 1;
 		public Color? Accent { get; init; }
 		public bool CanAnswer { get; init; } = true;
+		public DateTime? FirstDay { get; init; }
+		public DateTime? LastDay { get; init; }
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];
 	}
@@ -683,6 +763,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public string? Choice { get; set { field = value; OnPropertyChanged(); } }
 		public int Index { get; set { field = value; OnPropertyChanged(); } }
 		public double Stars { get; set { field = value; OnPropertyChanged(); } }
+		public DateTime? Day { get; set { field = value; OnPropertyChanged(); } }
 
 		void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new(propertyName));
 	}

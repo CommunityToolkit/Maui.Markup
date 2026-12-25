@@ -883,12 +883,12 @@ public static partial class TypedBindingExtensions
 			=> (Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum && !IsLimitStillToCome(bindable, nameof(range.Minimum)))
 				|| (Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum && !IsLimitStillToCome(bindable, nameof(range.Maximum))),
 		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
-			=> (date.Date < datePicker.MinimumDate && !IsLimitStillToCome(bindable, nameof(datePicker.MinimumDate)))
-				|| (date.Date > datePicker.MaximumDate && !IsLimitStillToCome(bindable, nameof(datePicker.MaximumDate))),
+			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
 		_ => false
 	};
 
 	// A row gets its page's values one after the other, so a value can be shown again while a limit is still the control's default, such as a Slider's Maximum of 1.
+	// A Slider or Stepper returns to the value when the limit arrives. A DatePicker doesn't, so its warning is true.
 	static bool IsLimitStillToCome(BindableObject bindable, string limitName)
 		=> ancestorSources.TryGetValue(bindable, out var sources)
 			&& sources.Any(source => source.Key.PropertyName == limitName
