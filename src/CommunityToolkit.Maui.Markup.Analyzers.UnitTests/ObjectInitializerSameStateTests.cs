@@ -41,6 +41,7 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.IndicatorViewExtensions.IndicatorTemplate<TIndicatorView>(TIndicatorView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.EmptyViewTemplate<TItemsView>(TItemsView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(TItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplateSelector<TItemsView, TItem>(TItemsView, System.Func<TItem, Microsoft.Maui.Controls.DataTemplate>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
 		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.FooterTemplate<TStructuredItemsView>(TStructuredItemsView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.HeaderTemplate<TStructuredItemsView>(TStructuredItemsView, System.Func<object>)",

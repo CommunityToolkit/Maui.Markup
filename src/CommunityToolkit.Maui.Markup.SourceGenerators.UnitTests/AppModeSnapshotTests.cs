@@ -454,6 +454,26 @@ class AppModeSnapshotTests
 			("new FancyCardList().CardTemplate(null)", "Demo_CardList_MarkupExtensions"));
 	}
 
+	// Markup's ItemTemplateSelector takes a function, so it doesn't set an app's own selector property
+	[Test]
+	public void SelectorProperty_NextToMarkupsMethodOfTheSameName_GetsItsSetter()
+	{
+		// Arrange
+		var source = AppModeHost.App(
+			"""
+			[GenerateMarkupExtensions]
+			public class CardList : CollectionView
+			{
+				public DataTemplateSelector? ItemTemplateSelector { get; set; }
+			}
+			""");
+
+		// Act & Assert
+		AppModeHost.AssertCalls(source,
+			("new CardList().ItemTemplateSelector((DataTemplateSelector?)null)", "Demo_CardList_MarkupExtensions"),
+			("new CardList().ItemTemplateSelector((string text) => new DataTemplate(typeof(Label)))", "ItemsViewExtensions"));
+	}
+
 	static void AssertSnapshot(string source, DocumentationMode documentationMode = DocumentationMode.Parse, [System.Runtime.CompilerServices.CallerMemberName] string testName = "") =>
 		Snapshot.AssertMatches($"AppMode/{testName}.txt", AppModeHost.Generate(source, parseOptions: GeneratorTestHost.ParseOptions.WithDocumentationMode(documentationMode)));
 }

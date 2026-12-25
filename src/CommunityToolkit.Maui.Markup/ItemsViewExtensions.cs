@@ -16,4 +16,25 @@ public static partial class ItemsViewExtensions
 	{
 		return itemsView.HorizontalScrollBarVisibility(visibility).VerticalScrollBarVisibility(visibility);
 	}
+
+	/// <summary>Sets <see cref="ItemsView.ItemTemplate"/> to a selector that runs <paramref name="selectTemplate"/> to choose the template of each item.</summary>
+	/// <remarks>
+	/// Give the parameter of the lambda a type, as in <c>(Person person) => ...</c>. Without the type, the call doesn't compile.
+	/// Create the templates once, for example in fields, and return those. A new <see cref="DataTemplate"/> for each call keeps the list from reusing its rows.
+	/// To choose by the type of the item or by a condition, <see cref="TemplateSelector{TItem}"/> keeps one template for each case.
+	/// </remarks>
+	/// <typeparam name="TItemsView">The type of the <paramref name="itemsView"/>.</typeparam>
+	/// <typeparam name="TItem">The type of the items.</typeparam>
+	/// <param name="itemsView">The <see cref="ItemsView"/> to change.</param>
+	/// <param name="selectTemplate">Returns the template for an item. When the list shows an item that isn't a <typeparamref name="TItem"/>, it throws <see cref="InvalidOperationException"/>.</param>
+	/// <returns>The same <paramref name="itemsView"/>, so calls chain.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="selectTemplate"/> is <see langword="null"/>.</exception>
+	/// <example>
+	/// <code>
+	/// new CollectionView()
+	///     .ItemTemplateSelector((Person person) => person.IsOnline ? onlineTemplate : offlineTemplate);
+	/// </code>
+	/// </example>
+	public static TItemsView ItemTemplateSelector<TItemsView, TItem>(this TItemsView itemsView, Func<TItem, DataTemplate> selectTemplate) where TItemsView : ItemsView =>
+		itemsView.ItemTemplate(new FuncDataTemplateSelector<TItem>(selectTemplate));
 }

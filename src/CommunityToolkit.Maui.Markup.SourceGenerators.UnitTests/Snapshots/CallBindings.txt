@@ -88,6 +88,7 @@ collectionView.ItemTemplate(template: dataTemplate); => CommunityToolkit.Maui.Ma
 collectionView.ItemTemplate(() => new Label()); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(this TItemsView itemsView, System.Func<object> loadTemplate)
 collectionView.ItemTemplate(CreateRow); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(this TItemsView itemsView, System.Func<object> loadTemplate)
 collectionView.ItemTemplate(templateSelector); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(this TItemsView itemsView, Microsoft.Maui.Controls.DataTemplate template)
+collectionView.ItemTemplateSelector((ViewModel item) => dataTemplate); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplateSelector<TItemsView, TItem>(this TItemsView itemsView, System.Func<TItem, Microsoft.Maui.Controls.DataTemplate> selectTemplate)
 collectionView.ItemTemplate(new DataTemplate<Label>()); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(this TItemsView itemsView, Microsoft.Maui.Controls.DataTemplate template)
 collectionView.EmptyViewTemplate(() => new Label()); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.EmptyViewTemplate<TItemsView>(this TItemsView itemsView, System.Func<object> loadTemplate)
 collectionView.ItemsSource(list); => CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemsSource<TItemsView>(this TItemsView itemsView, System.Collections.IEnumerable itemsSource)

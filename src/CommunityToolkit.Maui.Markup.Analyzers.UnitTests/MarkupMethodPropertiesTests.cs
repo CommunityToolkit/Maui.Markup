@@ -233,6 +233,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Func<object>) => (Func<object>)(static () => new Label()),
+		var valueType when valueType == typeof(Func<object, DataTemplate>) => (Func<object, DataTemplate>)(static _ => new DataTemplate(static () => new Label())),
 		var valueType when valueType == typeof(IItemsLayout) || valueType == typeof(LinearItemsLayout) => new LinearItemsLayout(ItemsLayoutOrientation.Horizontal),
 		var valueType when valueType == typeof(IndicatorView) => new IndicatorView(),
 		var valueType when valueType == typeof(IList<object>) => new List<object> { "text" },

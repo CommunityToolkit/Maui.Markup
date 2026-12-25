@@ -354,6 +354,30 @@ public class ObjectInitializerCodeFixTests
 		await VerifyFixAsync(before, after);
 	}
 
+	// ItemTemplateSelector takes a function, so a selector object still goes to ItemTemplate
+	[Test]
+	public async Task Fix_SelectorAsItemTemplate_CallsItemTemplate()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(DataTemplateSelector selector) => [|new CollectionView|] { ItemTemplate = selector };
+				View B() => [|new CollectionView|] { ItemTemplate = new FuncDataTemplateSelector<string>(text => new DataTemplate()) };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(DataTemplateSelector selector) => new CollectionView().ItemTemplate(selector);
+				View B() => new CollectionView().ItemTemplate(new FuncDataTemplateSelector<string>(text => new DataTemplate()));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
 	[Test]
 	public async Task Fix_ObjectInAnyPosition_ConvertsIt()
 	{

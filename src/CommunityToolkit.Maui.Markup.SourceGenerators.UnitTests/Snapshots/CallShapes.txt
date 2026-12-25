@@ -95,6 +95,7 @@ collectionView.ItemTemplate(template: dataTemplate);
 collectionView.ItemTemplate(() => new Label());
 collectionView.ItemTemplate(CreateRow);
 collectionView.ItemTemplate(templateSelector);
+collectionView.ItemTemplateSelector((ViewModel item) => dataTemplate);
 collectionView.ItemTemplate(new DataTemplate<Label>());
 collectionView.EmptyViewTemplate(() => new Label());
 collectionView.ItemsSource(list);

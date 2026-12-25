@@ -14,9 +14,14 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 	{
 		var template = FluentChain.StripParentheses(value);
 
-		if (parameterType.TypeKind is TypeKind.Delegate)
+		if (parameterType is INamedTypeSymbol { DelegateInvokeMethod: IMethodSymbol function })
 		{
-			return FindReturned(template, template, semanticModel, cancellationToken);
+			// The function of ItemTemplateSelector returns templates, so what those create counts
+			return symbols.IsDataTemplateOrControlTemplate(function.ReturnType)
+				? GetReturnedValues(template)
+					.SelectMany(GetBranchesOrSelf)
+					.SelectMany(returned => Find(returned, function.ReturnType, semanticModel, symbols, cancellationToken))
+				: FindReturned(template, template, semanticModel, cancellationToken);
 		}
 
 		var chain = template is InvocationExpressionSyntax lastCall ? FluentChain.FromCall(lastCall) : FluentChain.FromRoot(template);
@@ -73,17 +78,26 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 	// A conditional or switch expression whose values share no type has none of its own, so each value counts
 	static IEnumerable<ExpressionSyntax> GetChoices(ExpressionSyntax returned, SemanticModel semanticModel, CancellationToken cancellationToken)
 	{
-		IEnumerable<ExpressionSyntax> choices = returned switch
-		{
-			ConditionalExpressionSyntax conditional => [conditional.WhenTrue, conditional.WhenFalse],
-			SwitchExpressionSyntax switchExpression => switchExpression.Arms.Select(static arm => arm.Expression),
-			_ => []
-		};
+		var branches = GetBranches(returned);
 
-		return choices.Any() && semanticModel.GetTypeInfo(returned, cancellationToken).Type is null
-			? choices.SelectMany(choice => GetChoices(FluentChain.StripParentheses(choice), semanticModel, cancellationToken))
+		return branches.Any() && semanticModel.GetTypeInfo(returned, cancellationToken).Type is null
+			? branches.SelectMany(branch => GetChoices(branch, semanticModel, cancellationToken))
 			: [returned];
 	}
+
+	static IEnumerable<ExpressionSyntax> GetBranchesOrSelf(ExpressionSyntax returned)
+	{
+		var branches = GetBranches(returned);
+
+		return branches.Any() ? branches.SelectMany(GetBranchesOrSelf) : [returned];
+	}
+
+	static IEnumerable<ExpressionSyntax> GetBranches(ExpressionSyntax expression) => expression switch
+	{
+		ConditionalExpressionSyntax conditional => [FluentChain.StripParentheses(conditional.WhenTrue), FluentChain.StripParentheses(conditional.WhenFalse)],
+		SwitchExpressionSyntax switchExpression => switchExpression.Arms.Select(static arm => FluentChain.StripParentheses(arm.Expression)),
+		_ => []
+	};
 
 	static IEnumerable<ExpressionSyntax> GetReturnedValues(ExpressionSyntax function) => function switch
 	{
