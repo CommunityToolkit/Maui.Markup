@@ -17,6 +17,7 @@ public static partial class VisualElementExtensions
 	/// to the supplied <paramref name="automationId"/>.
 	/// </returns>
 	/// <exception cref="InvalidOperationException">The <paramref name="element"/> already has an AutomationId: .NET MAUI lets it be set only once.</exception>
+	/// <remarks>On Android, .NET MAUI also makes the AutomationId of a <see cref="ToolbarItem"/> its content description, which a screen reader reads instead of the text. So give a toolbar item an id that reads well.</remarks>
 	public static TElement AutomationId<TElement>(
 		this TElement element,
 		string automationId)
@@ -128,7 +129,10 @@ public static partial class VisualElementExtensions
 		return visualElement;
 	}
 
-	/// <summary>Sets <see cref="VisualElement.Shadow"/> to a new <see cref="Microsoft.Maui.Controls.Shadow"/> built from the arguments.</summary>
+	/// <summary>
+	/// Sets <see cref="VisualElement.Shadow"/> to a new <see cref="Microsoft.Maui.Controls.Shadow"/> built from the arguments.
+	/// A <paramref name="brush"/> or color that is <see langword="null"/> removes the shadow.
+	/// </summary>
 	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
 	/// <param name="visualElement">The <see cref="VisualElement"/> to change.</param>
 	/// <param name="brush">The brush, or the color, of the shadow.</param>
@@ -137,8 +141,9 @@ public static partial class VisualElementExtensions
 	/// <param name="radius">How blurred the shadow is.</param>
 	/// <param name="opacity">The opacity of the shadow, from 0 to 1.</param>
 	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
-	public static TVisualElement Shadow<TVisualElement>(this TVisualElement visualElement, Brush brush, double offsetX = 0, double offsetY = 0, double radius = 10, double opacity = 1) where TVisualElement : VisualElement
-		=> visualElement.Shadow(new global::Microsoft.Maui.Controls.Shadow
+	public static TVisualElement Shadow<TVisualElement>(this TVisualElement visualElement, Brush? brush, double offsetX = 0, double offsetY = 0, double radius = 10, double opacity = 1) where TVisualElement : VisualElement
+		// .NET MAUI converts a null Color to Brush.Default, and a shadow with that brush crashes the app on Android
+		=> visualElement.Shadow(brush is null || ReferenceEquals(brush, Brush.Default) ? null : new global::Microsoft.Maui.Controls.Shadow
 		{
 			Brush = brush,
 			Offset = new Point(offsetX, offsetY),
@@ -192,7 +197,8 @@ public static partial class VisualElementExtensions
 	/// </summary>
 	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
 	/// <param name="visualElement">The <see cref="VisualElement"/> to add the behaviors to.</param>
-	/// <param name="inheritBindingContext">Whether each behavior gets the element's binding context. Without it, .NET MAUI gives a behavior none.</param>
+	/// <param name="inheritBindingContext">Whether each behavior gets the element's binding context, unless it has one of its own. Without it, .NET MAUI gives a behavior none.
+	/// Use a new behavior for each element: a shared one takes the context of the element that changed last.</param>
 	/// <param name="behaviors">The <see cref="Behavior"/>s to add. A <see langword="null"/> one is left out.</param>
 	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
 	public static TVisualElement Behaviors<TVisualElement>(this TVisualElement visualElement, bool inheritBindingContext, params ReadOnlySpan<Behavior?> behaviors) where TVisualElement : VisualElement
@@ -216,11 +222,12 @@ public static partial class VisualElementExtensions
 		return visualElement;
 	}
 
-	// Not a binding: one with the element as its source would keep the element alive as long as the behavior
+	// Not a binding: one with the element as its source would keep the element alive as long as the behavior.
+	// Not the BindingContext property: that would replace the behavior's own context, and typed bindings would throw when a page gets its host's context before its own.
 	static void FollowBindingContext(Behavior behavior, VisualElement visualElement)
 	{
-		behavior.BindingContext = visualElement.BindingContext;
-		visualElement.BindingContextChanged += (sender, _) => behavior.BindingContext = (sender as BindableObject)?.BindingContext;
+		BindableObject.SetInheritedBindingContext(behavior, visualElement.BindingContext);
+		visualElement.BindingContextChanged += (sender, _) => BindableObject.SetInheritedBindingContext(behavior, (sender as BindableObject)?.BindingContext);
 	}
 
 	/// <summary>
