@@ -36,7 +36,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		["RightToLeft.TextRight"] = (TextAlignment.Start, null)
 	};
 
-	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
+	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar", "SearchHandler"];
 
 	static IEnumerable<TestCaseData> GeneratedMethods => GetGeneratedMethods().Select(CreateTestCase);
 
@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(126));
+			Assert.That(methods, Has.Count.EqualTo(161));
 
-			// 8 methods for each of 6 controls, and 2 for each direction
-			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
+			// 8 methods for each of 7 types, and 2 for each direction
+			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(84));
 
-			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(54));
+			// 67 rows, 9 properties of the opted-in types that have no row, and one method that sets a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(77));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -74,6 +74,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(LabelExtensions)), Is.EqualTo(12));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(SpanExtensions)), Is.EqualTo(11));
 		}
 	}
 
@@ -149,8 +151,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(((ITextAlignment)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
-			Assert.That(((ITextAlignment)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
+			Assert.That(((ITextAlignmentElement)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
+			Assert.That(((ITextAlignmentElement)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
 		}
 	}
 
@@ -177,7 +179,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		{
 			var element = CreateElement(pair.Value);
 			pair.Value.MakeGenericMethod(element.GetType()).Invoke(null, [element]);
-			return ((ITextAlignment)element).HorizontalTextAlignment;
+			return ((ITextAlignmentElement)element).HorizontalTextAlignment;
 		}, StringComparer.Ordinal);
 
 		// Assert
@@ -261,6 +263,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			"EntryCell" => new DerivedEntryCell(),
 			nameof(Picker) => new DerivedPicker(),
 			nameof(SearchBar) => new DerivedSearchBar(),
+			nameof(SearchHandler) => new DerivedSearchHandler(),
 			nameof(Layout) or nameof(StackBase) => new DerivedVerticalStackLayout(),
 			nameof(StackLayout) => new DerivedStackLayout(),
 			nameof(FlexLayout) => new DerivedFlexLayout(),
@@ -271,6 +274,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
+			nameof(Span) => new DerivedSpan(),
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
 	}
@@ -300,10 +304,14 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(object) => new object(),
+		_ when type == typeof(string) => "text",
+		_ when type == typeof(Style) => new Style(typeof(Span)),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
 
 	sealed class DerivedLabel : Label;
+
+	sealed class DerivedSpan : Span;
 
 	sealed class DerivedCollectionView : CollectionView;
 
@@ -314,6 +322,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedPicker : Picker;
 
 	sealed class DerivedSearchBar : SearchBar;
+
+	sealed class DerivedSearchHandler : SearchHandler;
 
 	sealed class DerivedVerticalStackLayout : VerticalStackLayout;
 

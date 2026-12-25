@@ -61,6 +61,8 @@ public class ObjectInitializerFixAllTests
 	[TestCase("Heading = \"a\"", "Heading(\"a\")")]
 	[TestCase("TextColor = Colors.Red", "TextColor(Colors.Red)")]
 	[TestCase("FontAttributes = FontAttributes.Bold", "Bold()")]
+	[TestCase("FormattedText = new FormattedString()", "FormattedText(new FormattedString())")]
+	[TestCase("FormattedText = new FormattedString { Spans = { new Span() } }", "FormattedText(new FormattedString().Spans(new Span()))")]
 	public async Task FixAll_AppControlIsOptedIn_CallsMethodOfItsProperty(string member, string call)
 	{
 		// Arrange
@@ -77,6 +79,7 @@ public class ObjectInitializerFixAllTests
 				public static readonly BindableProperty HeadingProperty = BindableProperty.Create(nameof(Heading), typeof(string), typeof(Card));
 				public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(Card));
 				public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(Card), FontAttributes.None);
+				public static readonly BindableProperty FormattedTextProperty = BindableProperty.Create(nameof(FormattedText), typeof(FormattedString), typeof(Card));
 
 				public string? Heading
 				{
@@ -94,6 +97,12 @@ public class ObjectInitializerFixAllTests
 				{
 					get => (FontAttributes)GetValue(FontAttributesProperty);
 					set => SetValue(FontAttributesProperty, value);
+				}
+
+				public FormattedString? FormattedText
+				{
+					get => (FormattedString?)GetValue(FormattedTextProperty);
+					set => SetValue(FormattedTextProperty, value);
 				}
 
 				public Microsoft.Maui.Font Font => default;

@@ -101,5 +101,50 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Change the style to 'Style&lt;{0}&gt;'.
+        /// </summary>
+        internal static string ChangeStyleTitle {
+            get {
+                return ResourceManager.GetString("ChangeStyleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Create '{0}' from '{1}'.
+        /// </summary>
+        internal static string CreateStyleTitle {
+            get {
+                return ResourceManager.GetString("CreateStyleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use '{0}'.
+        /// </summary>
+        internal static string UseStyleTitle {
+            get {
+                return ResourceManager.GetString("UseStyleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fix all of these styles.
+        /// </summary>
+        internal static string FixAllStylesTitle {
+            get {
+                return ResourceManager.GetString("FixAllStylesTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} without {1}.
+        /// </summary>
+        internal static string WithoutPropertiesTitle {
+            get {
+                return ResourceManager.GetString("WithoutPropertiesTitle", resourceCulture);
+            }
+        }
     }
 }

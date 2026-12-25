@@ -57,6 +57,10 @@ static class MarkupMethodProperties
 		("TextCenter", 0) => ["HorizontalTextAlignment", "VerticalTextAlignment"],
 		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
 		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
+		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
+		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
+		("AddSpans", 1) => ["FormattedText"],
+		("Hyperlink", 1) => ["TextDecorations", "GestureRecognizers"],
 		_ => [method.Name]
 	};
 
@@ -73,7 +77,8 @@ static class MarkupMethodProperties
 		return current;
 	}
 
-	static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
+	/// <summary>Finds the public property with this name on a type or its base types.</summary>
+	public static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
 	{
 		for (var current = type; current is not null; current = current.BaseType)
 		{

@@ -1233,6 +1233,54 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_TextPropertiesOfALabelAndASpan_CallsTheirMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Label|] { Text = "a", MaxLines = 2, LineBreakMode = LineBreakMode.TailTruncation, TextDecorations = TextDecorations.Underline, TextTransform = TextTransform.Uppercase };
+				Span B(Style style) => [|new Span|] { Text = "a", TextColor = Colors.Red, TextDecorations = TextDecorations.Underline, Style = style };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Label().Text("a").MaxLines(2).LineBreakMode(LineBreakMode.TailTruncation).TextDecorations(TextDecorations.Underline).Uppercase();
+				Span B(Style style) => new Span().Text("a").TextColor(Colors.Red).TextDecorations(TextDecorations.Underline).Style(style);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TextTransformConstants_CallsUppercaseAndLowercase()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Button|] { Text = "a", TextTransform = TextTransform.Uppercase };
+				View B() => [|new Entry|] { Text = "a", TextTransform = TextTransform.Lowercase };
+				View C(TextTransform transform) => [|new Label|] { Text = "a", TextTransform = transform };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Button().Text("a").Uppercase();
+				View B() => new Entry().Text("a").Lowercase();
+				View C(TextTransform transform) => new Label().Text("a").TextTransform(transform);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_TextAlignmentValues_CallsTextAlignmentMethods()
 	{
 		// Arrange
@@ -1244,8 +1292,8 @@ public class ObjectInitializerCodeFixTests
 				View B() => [|new Label|] { Text = "Welcome", FontSize = 24, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
 				View C() => [|new Caption|] { HorizontalTextAlignment = TextAlignment.End, VerticalTextAlignment = TextAlignment.End };
 				View D() => [|new Caption|] { HorizontalTextAlignment = TextAlignment.Justify };
-				View E(TextAlignment alignment) => new Label { HorizontalTextAlignment = alignment };
-				View F() => new Label { VerticalTextAlignment = TextAlignment.Justify };
+				View E(TextAlignment alignment) => [|new Label|] { HorizontalTextAlignment = alignment };
+				View F() => [|new Label|] { VerticalTextAlignment = TextAlignment.Justify };
 			}
 			""";
 		const string after = """
@@ -1256,8 +1304,8 @@ public class ObjectInitializerCodeFixTests
 				View B() => new Label().Text("Welcome").FontSize(24).TextCenterHorizontal().TextCenterVertical();
 				View C() => new Caption().TextEnd().TextBottom();
 				View D() => new Caption().TextJustify();
-				View E(TextAlignment alignment) => new Label { HorizontalTextAlignment = alignment };
-				View F() => new Label { VerticalTextAlignment = TextAlignment.Justify };
+				View E(TextAlignment alignment) => new Label().HorizontalTextAlignment(alignment);
+				View F() => new Label().VerticalTextAlignment(TextAlignment.Justify);
 			}
 			""";
 
