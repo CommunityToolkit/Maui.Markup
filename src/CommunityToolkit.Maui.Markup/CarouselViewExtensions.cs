@@ -6,7 +6,7 @@ public static partial class CarouselViewExtensions
 	/// <summary>Sets <see cref="CarouselView.ItemsLayout"/>: the layout that arranges the items.</summary>
 	/// <typeparam name="TCarouselView">The type of the <paramref name="carouselView"/>.</typeparam>
 	/// <param name="carouselView">The <see cref="CarouselView"/> to change.</param>
-	/// <param name="itemsLayout">The new layout.</param>
+	/// <param name="itemsLayout">The new layout. To stop at one item at a time, use <c>HorizontalList</c> or <c>VerticalList</c> instead, or set its <see cref="Microsoft.Maui.Controls.ItemsLayout.SnapPointsType"/> to <see cref="SnapPointsType.MandatorySingle"/>.</param>
 	/// <returns>The same <paramref name="carouselView"/>, so calls chain.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="itemsLayout"/> is <see langword="null"/>.</exception>
 	public static TCarouselView ItemsLayout<TCarouselView>(this TCarouselView carouselView, LinearItemsLayout itemsLayout) where TCarouselView : CarouselView
