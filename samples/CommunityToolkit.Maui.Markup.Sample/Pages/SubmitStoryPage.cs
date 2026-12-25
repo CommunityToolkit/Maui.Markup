@@ -10,8 +10,6 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 
 	public SubmitStoryPage(SubmitStoryViewModel submitStoryViewModel) : base(submitStoryViewModel, "Submit")
 	{
-		UseThemedBackground();
-
 		// A form this tall doesn't fit a phone in landscape or above the keyboard, so it has to scroll
 		Content = new ScrollView()
 			.Content(new Grid()

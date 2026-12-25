@@ -61,7 +61,7 @@ class StaticResourceTests : BaseMarkupTestFixture
 	public void StaticResource_MissingKey_ThrowsWithTheKey()
 	{
 		// Arrange
-		const string expectedMessage = "StaticResource not found for key Primary. Add it to the app's Resources before this code runs. The resources of a page or another parent aren't searched.";
+		const string expectedMessage = "StaticResource not found for key Primary. Add it to the app's Resources before this code runs: a dictionary that is still being built isn't in them yet. The resources of a page or another parent aren't searched: call DynamicResource on the element for those.";
 		var label = new Label();
 		var style = new Style<Label>();
 

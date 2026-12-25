@@ -9,6 +9,8 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 
 	public LayoutsPage(LayoutsViewModel layoutsViewModel) : base(layoutsViewModel, "Layouts")
 	{
+		var topicStyle = new Style<Label>().StaticResource(Label.PaddingProperty, "TopicPadding");
+
 		Content = new ScrollView()
 			.VerticalScrollBarVisibility(ScrollBarVisibility.Never)
 			.Content(new VerticalStackLayout()
@@ -23,7 +25,7 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 						.Content(new StackLayout()
 							.Orientation(StackOrientation.Horizontal)
 							.Spacing(8)
-							.Children([.. topics.Select(CreateTopic)])),
+							.Children([.. topics.Select(topic => CreateTopic(topic, topicStyle))])),
 
 					new Label().Text("Two topics in each row").StaticResource(VisualElement.StyleProperty, "Headline"),
 
@@ -33,8 +35,8 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 							.Wrap(FlexWrap.Wrap)
 							.JustifyContent(FlexJustify.Start)
 							.AlignItems(FlexAlignItems.Center)
-							.Children([.. topics.Select(static topic => CreateTopic(topic).BasisPercentage(50))]))));
+							.Children([.. topics.Select(topic => CreateTopic(topic, topicStyle).BasisPercentage(50))]))));
 	}
 
-	static Label CreateTopic(string topic) => new Label().Text(topic).Padding(8);
+	static Label CreateTopic(string topic, Style topicStyle) => new Label().Text(topic).Style(topicStyle);
 }

@@ -13,7 +13,7 @@ static class ResourceLookup
 
 		return app.Resources.TryGetValue(key, out var resource)
 			? resource
-			: throw new KeyNotFoundException($"StaticResource not found for key {key}. Add it to the app's Resources before this code runs. The resources of a page or another parent aren't searched.");
+			: throw new KeyNotFoundException($"StaticResource not found for key {key}. Add it to the app's Resources before this code runs: a dictionary that is still being built isn't in them yet. The resources of a page or another parent aren't searched: call DynamicResource on the element for those.");
 	}
 
 	public static object? FindInElementOrApp(BindableObject bindable, string key)
