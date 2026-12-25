@@ -70,7 +70,14 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 
 		while (fixes.Count > 0)
 		{
-			var changedDocument = await ApplyAsync(document, root, fixes, cancellationToken).ConfigureAwait(false);
+			var changedDocument = await ApplyAsync(document, root, fixes, addsUsings: true, cancellationToken).ConfigureAwait(false);
+			if (await changedDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is SemanticModel importedModel
+				&& CountDocumentErrors(importedModel, cancellationToken) > CountDocumentErrors(semanticModel, cancellationToken))
+			{
+				// The new using directive made another name in the file ambiguous
+				changedDocument = await ApplyAsync(document, root, fixes, addsUsings: false, cancellationToken).ConfigureAwait(false);
+			}
+
 			var changedRoot = await changedDocument.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 			var changedModel = await changedDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
 			if (changedRoot is null || changedModel is null)
@@ -88,7 +95,7 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 		return null;
 	}
 
-	static async Task<Document> ApplyAsync(Document document, SyntaxNode root, IReadOnlyList<CallFix> fixes, CancellationToken cancellationToken)
+	static async Task<Document> ApplyAsync(Document document, SyntaxNode root, IReadOnlyList<CallFix> fixes, bool addsUsings, CancellationToken cancellationToken)
 	{
 		var lambdas = fixes.SelectMany(static fix => fix.Lambdas).ToDictionary(static lambda => (SyntaxNode)lambda.Lambda, static lambda => lambda.ParameterType);
 		var invocations = fixes.ToDictionary(static fix => (SyntaxNode)fix.Invocation, static fix => fix.Annotation);
@@ -104,7 +111,11 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 		});
 
 		var changedDocument = document.WithSyntaxRoot(changedRoot);
-		changedDocument = await ImportAdder.AddImportsAsync(changedDocument, Simplifier.AddImportsAnnotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+		if (addsUsings)
+		{
+			changedDocument = await ImportAdder.AddImportsAsync(changedDocument, Simplifier.AddImportsAnnotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+		}
+
 		return await Simplifier.ReduceAsync(changedDocument, Simplifier.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
 	}
 
@@ -114,6 +125,9 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 			&& !IsUntypedGetterSignature(method)
 			// The chain up to this call can have errors of its own, such as a name that doesn't exist yet.
 			&& CountErrors(changedModel, invocation, cancellationToken) <= fix.ErrorCount;
+
+	static int CountDocumentErrors(SemanticModel semanticModel, CancellationToken cancellationToken)
+		=> semanticModel.GetDiagnostics(cancellationToken: cancellationToken).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error);
 
 	static int CountErrors(SemanticModel semanticModel, InvocationExpressionSyntax invocation, CancellationToken cancellationToken)
 		=> semanticModel.GetDiagnostics(invocation.Span, cancellationToken).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error);

@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.UntypedBindingGetterCodeFixProvider>;
@@ -128,6 +129,39 @@ public class UntypedBindingGetterCodeFixTests
 
 		// Act & Assert
 		await VerifyCompilerWarningCodeFixAsync([source, models], [Obsolete(0)], [fixedSource, models]);
+	}
+
+	[Test]
+	public async Task UntypedGetter_WhoseNewUsingWouldMakeAnotherNameAmbiguous_IsGivenTheQualifiedType()
+	{
+		// Arrange
+		const string source =
+			"""
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+			using Sample.ViewModels;
+
+			namespace Sample.Views;
+
+			class ProfileView : ContentView
+			{
+				public ProfileView(ProfileViewModel vm) => Content = new VerticalStackLayout
+				{
+					new Image(),
+					{|#0:new Label().Bind(Label.TextProperty, static person => person.Name, source: vm.Person)|}
+				};
+			}
+			""";
+		const string viewModels = "#nullable enable\nnamespace Sample.ViewModels; internal class ProfileViewModel { public Sample.Data.Person Person { get; } = new(); }";
+		const string models = "#nullable enable\nnamespace Sample.Data; internal class Person { public string Name { get; set; } = \"\"; } internal class Image { }";
+
+		var fixedSource = source
+			.Replace("{|#0:", string.Empty, StringComparison.Ordinal)
+			.Replace("|}", string.Empty, StringComparison.Ordinal)
+			.Replace("static person =>", "static (Data.Person person) =>", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyCompilerWarningCodeFixAsync([source, viewModels, models], [new DiagnosticResult("MCTM104", DiagnosticSeverity.Warning).WithLocation(0)], [fixedSource, viewModels, models]);
 	}
 
 	[Test]
