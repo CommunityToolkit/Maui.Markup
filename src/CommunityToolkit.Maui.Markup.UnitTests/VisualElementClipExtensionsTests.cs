@@ -1,6 +1,6 @@
-using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.Shapes;
 using NUnit.Framework;
 

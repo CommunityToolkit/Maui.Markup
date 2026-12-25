@@ -1,5 +1,5 @@
-using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using System.Globalization;
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.Shapes;
 using NUnit.Framework;
 using Path = Microsoft.Maui.Controls.Shapes.Path;
