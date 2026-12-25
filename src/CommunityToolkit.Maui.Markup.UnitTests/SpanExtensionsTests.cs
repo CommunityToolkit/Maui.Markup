@@ -89,10 +89,13 @@ class SpanExtensionsTests : BaseMarkupTestFixture<Span>
 	}
 
 	[Test]
-	public void TextMethods_DerivedSpan_KeepItsType()
+	public void TextMethods_DerivedSpan_ReturnTheSameSpan()
 	{
+		// Arrange
+		var span = new DerivedFromSpan();
+
 		// Act
-		var span = new DerivedFromSpan()
+		DerivedFromSpan result = span
 			.Text("Text")
 			.Text("Text", Colors.Red)
 			.TextColor(Colors.Red)
@@ -105,7 +108,7 @@ class SpanExtensionsTests : BaseMarkupTestFixture<Span>
 			.Hyperlink(new Uri("https://example.com/"));
 
 		// Assert
-		Assert.That(span, Is.InstanceOf<DerivedFromSpan>());
+		Assert.That(result, Is.SameAs(span));
 	}
 
 	class DerivedFromSpan : Span { }

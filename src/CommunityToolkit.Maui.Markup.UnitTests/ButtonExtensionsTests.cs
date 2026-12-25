@@ -20,13 +20,16 @@ class ButtonExtensionsTests : BaseMarkupTestFixture<Button>
 	}
 
 	[Test]
-	public void TextCasing_DerivedButton_KeepsItsType()
+	public void TextCasing_DerivedButton_ReturnsTheSameButton()
 	{
+		// Arrange
+		var element = new DerivedFromButton();
+
 		// Act
-		var element = new DerivedFromButton().Uppercase().Lowercase();
+		DerivedFromButton result = element.Uppercase().Lowercase();
 
 		// Assert
-		Assert.That(element, Is.InstanceOf<DerivedFromButton>());
+		Assert.That(result, Is.SameAs(element));
 	}
 
 	class DerivedFromButton : Button { }

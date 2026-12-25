@@ -58,16 +58,21 @@ class HyperlinkExtensionsTests : BaseMarkupTestFixture<Label>
 	}
 
 	[Test]
-	public void Tapped_Label_OpensTheUrl()
+	public void Tapped_Label_OpensTheUrlAndTracesNothing()
 	{
 		// Arrange
 		Bindable.Hyperlink(url);
+		using var recorder = new TraceRecorder();
 
 		// Act
 		Tap(Bindable.GestureRecognizers);
 
 		// Assert
-		Assert.That(launcher.OpenedUrls, Has.Count.EqualTo(1).And.All.SameAs(url));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(launcher.OpenedUrls, Has.Count.EqualTo(1).And.All.SameAs(url));
+			Assert.That(recorder.Events, Is.Empty);
+		}
 	}
 
 	[Test]

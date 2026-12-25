@@ -437,7 +437,6 @@ public class ObjectInitializerCollectionTests
 	{
 		// Arrange
 		const string code = """
-			class Note : FormattedString;
 			class Paragraph : BindableObject { public IList<Span> Spans { get; } = new List<Span>(); }
 			class Names : List<string> { public void Add(object name) { } }
 			class Card : ContentView
@@ -448,7 +447,6 @@ public class ObjectInitializerCollectionTests
 			}
 			class V
 			{
-				object A(Span a) => new Label { FormattedText = new Note { Spans = { a } } };
 				object B() => new Label { StyleClass = new System.Collections.ObjectModel.ObservableCollection<string> { "a" } };
 				object C(Span a) => new Card { Summary = new Paragraph { Spans = { a } } };
 				object D() => new Card { Tags = new Names { "a" } };
@@ -484,7 +482,6 @@ public class ObjectInitializerCollectionTests
 				object A() => new Card { Tags = new object[] { new object() } };
 				object B(string? name) => new Label { StyleClass = [{|CS8601:name|}] };
 				object C(string? name) => new Label { StyleClass = new List<string> { {|CS8604:name|} } };
-				object D(Span a, Span? b) => new Label { FormattedText = new FormattedString { Spans = { a, b } } };
 				object E(Span a) => new Label { FormattedText = new FormattedString { Spans = { a, new Span { StyleId = a.Parent.ToString() } } } };
 				object F(Label first) => new Label { StyleClass = [first.Assign(out Label other).Text ?? "", other.BindingContext?.ToString() ?? ""] };
 			}
@@ -507,8 +504,8 @@ public class ObjectInitializerCollectionTests
 	{
 		// Arrange
 		const string code = """
-			class V { object A(Span a) => new Label { FormattedText = new FormattedString { Spans = { a } } }; }
-			static class Own { public static Label FormattedText(this Label label, int size) => label; }
+			class V { object A() => new Label { StyleClass = ["a"] }; }
+			static class Own { public static Label StyleClass(this Label label, int size) => label; }
 			""";
 
 		// Act & Assert
@@ -524,6 +521,39 @@ public class ObjectInitializerCollectionTests
 			""";
 		const string after = """
 			class V { View A(Span a) => new Label().FormattedText(a); }
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_NewFormattedStringOfAControlThatKeepsItsInitializer_CallsSpans()
+	{
+		// Arrange
+		const string before = """
+			class Card : ContentView { public FormattedString? FormattedText { get; set; } }
+			class Note : FormattedString;
+			class V
+			{
+				View A(Span a) => new Label { FormattedText = [|new FormattedString|] { Spans = { a } }, StyleId = "s" };
+				View B(Span a) => new Label { StyleId = "s", FormattedText = [|new FormattedString|] { Spans = { a } } };
+				View C(Span a, Span? b) => new Label { FormattedText = [|new FormattedString|] { Spans = { a, b } } };
+				View D(Span a) => new Card { FormattedText = [|new FormattedString|] { Spans = { a } } };
+				View E(Span a) => new Label { FormattedText = [|new Note|] { Spans = { a } } };
+			}
+			""";
+		const string after = """
+			class Card : ContentView { public FormattedString? FormattedText { get; set; } }
+			class Note : FormattedString;
+			class V
+			{
+				View A(Span a) => new Label { FormattedText = new FormattedString().Spans(a), StyleId = "s" };
+				View B(Span a) => new Label { StyleId = "s", FormattedText = new FormattedString().Spans(a) };
+				View C(Span a, Span? b) => new Label { FormattedText = new FormattedString().Spans(a, b) };
+				View D(Span a) => new Card { FormattedText = new FormattedString().Spans(a) };
+				View E(Span a) => new Label { FormattedText = new Note().Spans(a) };
+			}
 			""";
 
 		// Act & Assert

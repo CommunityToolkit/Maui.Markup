@@ -20,7 +20,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			|| HasDirective(creation, initializer)
 			|| semanticModel.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol createdType
 			|| !symbols.DerivesFrom(createdType, symbols.BindableObject)
-			|| IsValueOfFormattedText(creation, createdType))
+			|| (symbols.DerivesFrom(createdType, symbols.FormattedString) && IsReplacedByItsOwnersFix(creation)))
 		{
 			return false;
 		}
@@ -61,9 +61,11 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	}
 
 	// The Label's own fix passes the spans to FormattedText(), which couldn't take a FormattedString that a fix had converted first
-	bool IsValueOfFormattedText(BaseObjectCreationExpressionSyntax creation, INamedTypeSymbol createdType)
-		=> symbols.DerivesFrom(createdType, symbols.FormattedString)
-			&& creation.Parent is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "FormattedText" }, Parent: InitializerExpressionSyntax };
+	bool IsReplacedByItsOwnersFix(BaseObjectCreationExpressionSyntax creation)
+		=> creation.Parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax owner } members } member
+			&& TryFind(owner, out var conversion)
+			&& members.Expressions.IndexOf(member) - conversion.KeptMemberCount is >= 0 and var callIndex
+			&& conversion.Calls[callIndex].Argument is MarkupCallArgument.Elements;
 
 	bool TryGetCall(ExpressionSyntax member, INamedTypeSymbol createdType, out MarkupCall call)
 	{

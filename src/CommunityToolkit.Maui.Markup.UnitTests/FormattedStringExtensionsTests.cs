@@ -33,13 +33,16 @@ class FormattedStringExtensionsTests : BaseMarkupTestFixture<FormattedString>
 	}
 
 	[Test]
-	public void Spans_DerivedFormattedString_KeepsItsType()
+	public void Spans_DerivedFormattedString_ReturnsTheSameFormattedString()
 	{
+		// Arrange
+		var formattedString = new DerivedFromFormattedString();
+
 		// Act
-		var formattedString = new DerivedFromFormattedString().Spans(new Span());
+		DerivedFromFormattedString result = formattedString.Spans(new Span());
 
 		// Assert
-		Assert.That(formattedString, Is.InstanceOf<DerivedFromFormattedString>());
+		Assert.That(result, Is.SameAs(formattedString));
 	}
 
 	class DerivedFromFormattedString : FormattedString { }

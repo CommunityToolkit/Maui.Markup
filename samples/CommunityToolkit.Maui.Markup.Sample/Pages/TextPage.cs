@@ -76,7 +76,7 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 
 					new Label()
 						.FontSize(14)
-						// A top padding would move the links' tap areas above their text
+						// Not a padding: on iOS, .NET MAUI would then place the links' tap areas above their text
 						.Margins(top: 16)
 						.TextCenterHorizontal()
 						.FormattedText(

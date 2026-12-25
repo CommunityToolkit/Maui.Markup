@@ -20,13 +20,16 @@ class InputViewExtensionsTests : BaseMarkupTestFixture<Entry>
 	}
 
 	[Test]
-	public void TextCasing_DerivedEntry_KeepsItsType()
+	public void TextCasing_DerivedEntry_ReturnsTheSameEntry()
 	{
+		// Arrange
+		var element = new DerivedFromEntry();
+
 		// Act
-		var element = new DerivedFromEntry().Uppercase().Lowercase();
+		DerivedFromEntry result = element.Uppercase().Lowercase();
 
 		// Assert
-		Assert.That(element, Is.InstanceOf<DerivedFromEntry>());
+		Assert.That(result, Is.SameAs(element));
 	}
 
 	class DerivedFromEntry : Entry { }

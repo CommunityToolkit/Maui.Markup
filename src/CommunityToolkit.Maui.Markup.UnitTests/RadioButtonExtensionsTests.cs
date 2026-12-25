@@ -20,13 +20,16 @@ class RadioButtonExtensionsTests : BaseMarkupTestFixture<RadioButton>
 	}
 
 	[Test]
-	public void TextCasing_DerivedRadioButton_KeepsItsType()
+	public void TextCasing_DerivedRadioButton_ReturnsTheSameRadioButton()
 	{
+		// Arrange
+		var element = new DerivedFromRadioButton();
+
 		// Act
-		var element = new DerivedFromRadioButton().Uppercase().Lowercase();
+		DerivedFromRadioButton result = element.Uppercase().Lowercase();
 
 		// Assert
-		Assert.That(element, Is.InstanceOf<DerivedFromRadioButton>());
+		Assert.That(result, Is.SameAs(element));
 	}
 
 	class DerivedFromRadioButton : RadioButton { }

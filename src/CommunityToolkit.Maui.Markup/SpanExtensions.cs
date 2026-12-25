@@ -20,7 +20,7 @@ public static partial class SpanExtensions
 	public static TSpan Style<TSpan>(this TSpan span, Style<TSpan> style) where TSpan : Span
 		=> span.Style(style.MauiStyle);
 
-	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Underline"/> to <see cref="Span.TextDecorations"/>, and keeps the strikethrough that is set.</summary>
+	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Underline"/> to <see cref="Span.TextDecorations"/>, and keeps the strikethrough that is set on the span.</summary>
 	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
 	/// <param name="span">The <see cref="Span"/> to change.</param>
 	/// <returns>The same <paramref name="span"/>, so calls chain.</returns>
@@ -30,7 +30,7 @@ public static partial class SpanExtensions
 		return span;
 	}
 
-	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Strikethrough"/> to <see cref="Span.TextDecorations"/>, and keeps the underline that is set.</summary>
+	/// <summary>Adds <see cref="Microsoft.Maui.TextDecorations.Strikethrough"/> to <see cref="Span.TextDecorations"/>, and keeps the underline that is set on the span.</summary>
 	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
 	/// <param name="span">The <see cref="Span"/> to change.</param>
 	/// <returns>The same <paramref name="span"/>, so calls chain.</returns>

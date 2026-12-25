@@ -15,7 +15,7 @@ public static class HyperlinkExtensions
 	/// <remarks>
 	/// The text color stays as it is. On a <see cref="Label"/> the whole label is the link; use a <see cref="Span"/> to link part of a sentence.
 	/// If the URL can't be opened, the tap does nothing and <see cref="System.Diagnostics.Trace"/> gets a message.
-	/// Some URL schemes need platform setup, such as <c>queries</c> in the Android manifest or <c>LSApplicationQueriesSchemes</c> on iOS: see <see cref="Microsoft.Maui.ApplicationModel.Launcher"/>.
+	/// On iOS and Mac Catalyst, .NET MAUI 11 shows no underline of the label on its spans, and <see cref="Label.Padding"/> moves the tap area of a linked span away from its text: on a label with spans, link the spans, and use <see cref="View.Margin"/> instead of padding.
 	/// </remarks>
 	/// <typeparam name="TDecorableText">The type of the <paramref name="element"/>.</typeparam>
 	/// <param name="element">The <see cref="Label"/> or <see cref="Span"/> to change.</param>

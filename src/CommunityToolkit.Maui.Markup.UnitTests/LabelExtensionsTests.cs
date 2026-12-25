@@ -136,10 +136,13 @@ class LabelExtensionsTests : BaseMarkupTestFixture<Label>
 	}
 
 	[Test]
-	public void TextMethods_DerivedLabel_KeepItsType()
+	public void TextMethods_DerivedLabel_ReturnTheSameLabel()
 	{
+		// Arrange
+		var label = new DerivedFromLabel();
+
 		// Act
-		var label = new DerivedFromLabel()
+		DerivedFromLabel result = label
 			.Text("Text")
 			.FontFamily("OpenSans")
 			.CharacterSpacing(1)
@@ -153,7 +156,7 @@ class LabelExtensionsTests : BaseMarkupTestFixture<Label>
 			.Hyperlink(new Uri("https://example.com/"));
 
 		// Assert
-		Assert.That(label, Is.InstanceOf<DerivedFromLabel>());
+		Assert.That(result, Is.SameAs(label));
 	}
 
 	[TestCase("tr-TR")]

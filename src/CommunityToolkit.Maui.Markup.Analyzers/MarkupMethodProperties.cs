@@ -60,7 +60,6 @@ static class MarkupMethodProperties
 		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
 		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
 		("AddSpans", 1) => ["FormattedText"],
-		// Naming both also keeps the initializer fix from treating Hyperlink as the setter of TextDecorations
 		("Hyperlink", 1) => ["TextDecorations", "GestureRecognizers"],
 		_ => [method.Name]
 	};
