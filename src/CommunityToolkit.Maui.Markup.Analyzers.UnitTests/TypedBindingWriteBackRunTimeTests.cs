@@ -1,7 +1,9 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Text;
 using CommunityToolkit.Maui.Markup.UnitTests.Mocks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -355,6 +357,174 @@ public class TypedBindingWriteBackRunTimeTests
 		});
 	}
 
+	// Every control value kind that .NET MAUI converts an edit from, with edits that can change the source; text is tried with each content that a type parses.
+	// A string source starts with InitialText, and shows ShownText when the control can read it.
+	static readonly (string Name, string Control, string Property, string Value, string[] Edits, string Setup, string InitialText, string ShownText)[] pairControls =
+	[
+		("Text", "Entry", "Entry.TextProperty", "Text", ["\"True\"", "\"x\"", "\"7\"", "\"2020-02-03\""], "", "", "7"),
+		("Toggled", "Switch", "Switch.IsToggledProperty", "IsToggled", ["true"], "", "False", "True"),
+		("Slider", "Slider", "Slider.ValueProperty", "Value", ["7"], "control.Maximum = 100;", "1", "7"),
+		("Index", "Picker", "Picker.SelectedIndexProperty", "SelectedIndex", ["7"], "for (var index = 0; index < 10; index++) { control.Items.Add($\"{index}\"); }", "1", "7"),
+		("Date", "DatePicker", "DatePicker.DateProperty", "Date", ["new DateTime(2020, 2, 3)"], "", "1/2/2020", "3/4/2021"),
+		("Time", "TimePicker", "TimePicker.TimeProperty", "Time", ["new TimeSpan(8, 30, 0)"], "", "01:02:00", "05:06:00")
+	];
+
+	// The types of the source's property, and a value of each that a control could show.
+	static readonly (string Name, string Type, string Value)[] pairSources =
+	[
+		("String", "string", "shown"),
+		("Object", "object?", "7"),
+		("Bool", "bool", "true"),
+		("Char", "char", "'7'"),
+		("Int", "int", "7"),
+		("Long", "long", "7"),
+		("Decimal", "decimal", "7"),
+		("Double", "double", "7"),
+		("DateTime", "DateTime", "new DateTime(2021, 3, 4, 5, 6, 0)"),
+		("DateOnly", "DateOnly", "new DateOnly(2021, 3, 4)"),
+		("TimeOnly", "TimeOnly", "new TimeOnly(5, 6)"),
+		("TimeSpan", "TimeSpan", "new TimeSpan(5, 6, 0)"),
+		("DateTimeOffset", "DateTimeOffset", "new DateTimeOffset(new DateTime(2021, 3, 4, 5, 6, 0))"),
+		("Guid", "Guid", "Guid.NewGuid()"),
+		("Uri", "Uri?", "new Uri(\"https://example.com\")"),
+		("Kind", "Kind", "Kind.Seven"),
+		("MaybeBool", "bool?", "true"),
+		("MaybeInt", "int?", "7"),
+		("MaybeDouble", "double?", "7"),
+		("MaybeDateTime", "DateTime?", "new DateTime(2021, 3, 4, 5, 6, 0)"),
+		("MaybeDateOnly", "DateOnly?", "new DateOnly(2021, 3, 4)"),
+		("MaybeTimeSpan", "TimeSpan?", "new TimeSpan(5, 6, 0)"),
+		("MaybeKind", "Kind?", "Kind.Seven"),
+		("Own", "Own?", "new Own()")
+	];
+
+	[Test]
+	public async Task BindTwoWay_EveryPairOfControlAndSourceType_IsReportedWhenItsEditIsLostAndOffersToReadWhenTheValueShows()
+	{
+		// Arrange
+		DispatcherProvider.SetCurrent(new MockDispatcherProvider());
+		var cancellationToken = TestContext.CurrentContext.CancellationToken;
+		var source = CreatePairSource();
+		using var workspace = new AdhocWorkspace();
+		var project = workspace.AddProject("WriteBackPairs", LanguageNames.CSharp)
+			.WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable))
+			.WithMetadataReferences(((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+				.Split(Path.PathSeparator)
+				.Where(static path => !Path.GetFileName(path).StartsWith("CommunityToolkit.Maui.Markup.", StringComparison.Ordinal) || Path.GetFileName(path) is "CommunityToolkit.Maui.Markup.dll")
+				.Select(static path => MetadataReference.CreateFromFile(path)));
+		var document = project.AddDocument("Pairs.cs", source);
+		var compilation = (CSharpCompilation)(await document.Project.GetCompilationAsync(cancellationToken))!;
+
+		using var assemblyStream = new MemoryStream();
+		var emitResult = compilation.Emit(assemblyStream, cancellationToken: cancellationToken);
+		Assert.That(emitResult.Success, Is.True, () => string.Join(Environment.NewLine, emitResult.Diagnostics));
+		assemblyStream.Position = 0;
+		var assembly = new AssemblyLoadContext("WriteBackPairs").LoadFromStream(assemblyStream);
+
+		// Act
+		var written = RunEdits(assembly, "Edits").ToDictionary(static edit => edit.Name, static edit => edit.IsWritten);
+		var shown = RunEdits(assembly, "Shown").ToDictionary(static edit => edit.Name, static edit => edit.IsWritten);
+		var diagnostics = await compilation.WithAnalyzers([new TypedBindingWriteBackAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+		var reported = new Dictionary<string, string>();
+		var offersToRead = new Dictionary<string, bool>();
+		foreach (var diagnostic in diagnostics)
+		{
+			var name = diagnostic.Location.SourceTree!.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan).FirstAncestorOrSelf<MethodDeclarationSyntax>()!.Identifier.ValueText;
+			if (!reported.TryAdd(name, diagnostic.Id))
+			{
+				continue;
+			}
+
+			var fixes = new List<string?>();
+			await new TypedBindingWriteBackCodeFixProvider().RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (action, _) => fixes.Add(action.EquivalenceKey), cancellationToken));
+			offersToRead[name] = fixes.Contains(TypedBindingWriteBackCodeFixProvider.UseBindToOnlyReadEquivalenceKey);
+		}
+
+		// Assert
+		// An item's position is never meant by a string or an object, although .NET MAUI writes a number into both.
+		string[] reportedAlthoughWritten = ["Index_String", "Index_Object"];
+		Assert.Multiple(() =>
+		{
+			Assert.That(written, Has.Count.EqualTo(pairControls.Length * pairSources.Length));
+			Assert.That(reported.Values, Is.All.EqualTo("MCTM012"));
+			Assert.That(reported.Keys, Is.EquivalentTo(written.Where(static edit => !edit.Value).Select(static edit => edit.Key).Concat(reportedAlthoughWritten)));
+			Assert.That(offersToRead.Where(static offer => offer.Value).Select(static offer => offer.Key), Is.EquivalentTo(reported.Keys.Where(name => shown[name]).Except(reportedAlthoughWritten)));
+		});
+	}
+
+	static string CreatePairSource()
+	{
+		var builder = new StringBuilder(
+			"""
+			#nullable enable
+			using System;
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			public enum Kind { None, Seven = 7 }
+
+			public class Own { }
+
+			""");
+
+		builder.AppendLine("public class Model\n{");
+		foreach (var (name, type, _) in pairSources)
+		{
+			builder.AppendLine($"public {type} {name} {{ get; set; }}{(type is "string" ? " = \"\";" : "")}");
+		}
+
+		builder.AppendLine("}\npublic static class Edits\n{");
+		foreach (var control in pairControls)
+		{
+			builder.AppendLine(
+				$$"""
+				static bool Edit{{control.Name}}<T>(Action<{{control.Control}}> bind, Action<{{control.Control}}> edit, Func<Model, T> read)
+				{
+					var model = new Model { String = "{{control.InitialText}}" };
+					var control = new {{control.Control}}();
+					{{control.Setup}}
+					control.BindingContext = model;
+					bind(control);
+					var before = read(model);
+					edit(control);
+					var after = read(model);
+					return after is not null && !Equals(after, before);
+				}
+				""");
+
+			foreach (var (name, _, _) in pairSources)
+			{
+				var attempts = control.Edits.Select(edit =>
+					$"Edit{control.Name}(static control => control.BindTwoWay({control.Property}, static (Model m) => m.{name}), static control => control.{control.Value} = {edit}, static m => m.{name})");
+				builder.AppendLine($"public static bool {control.Name}_{name}() => {string.Join(" | ", attempts)};");
+			}
+		}
+
+		builder.AppendLine("}\npublic static class Shown\n{");
+		foreach (var control in pairControls)
+		{
+			foreach (var (name, _, value) in pairSources)
+			{
+				builder.AppendLine(
+					$$"""
+					public static bool {{control.Name}}_{{name}}()
+					{
+						var control = new {{control.Control}}();
+						{{control.Setup}}
+						var before = control.{{control.Value}};
+						control.BindingContext = new Model { {{name}} = {{(value is "shown" ? $"\"{control.ShownText}\"" : value)}} };
+						control.Bind({{control.Property}}, static (Model m) => m.{{name}}, mode: BindingMode.OneWay);
+						return !Equals(before, control.{{control.Value}});
+					}
+					""");
+			}
+		}
+
+		builder.AppendLine("}");
+
+		return builder.ToString();
+	}
+
 	static async Task<List<(string Method, string Id)>> GetReportedMethods(CSharpCompilation compilation)
 	{
 		var diagnostics = await compilation
@@ -376,7 +546,7 @@ public class TypedBindingWriteBackRunTimeTests
 		{
 			return (method.Name, (bool)method.Invoke(null, null)!, false);
 		}
-		catch (TargetInvocationException exception) when (exception.InnerException is InvalidOperationException or ArgumentException)
+		catch (TargetInvocationException exception) when (exception.InnerException is InvalidOperationException or ArgumentException or InvalidCastException)
 		{
 			return (method.Name, false, true);
 		}

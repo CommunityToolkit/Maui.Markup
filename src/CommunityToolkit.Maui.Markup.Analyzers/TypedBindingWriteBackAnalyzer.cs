@@ -35,6 +35,19 @@ public sealed class TypedBindingWriteBackAnalyzer : DiagnosticAnalyzer
 	static readonly DiagnosticDescriptor unchangeableDefaultPropertyRule = CreateRule(ControlCannotBindTwoWayDiagnosticId, nameof(Resources.ControlCannotBindTwoWayTitle), nameof(Resources.UnchangeableDefaultPropertyMessageFormat), nameof(Resources.ControlCannotBindTwoWayDescription), DiagnosticSeverity.Warning);
 	static readonly DiagnosticDescriptor controlValueTypeRule = CreateRule(UnwritableSourceDiagnosticId, nameof(Resources.UnwritableSourceTitle), nameof(Resources.SourceTypeMessageFormat), nameof(Resources.UnwritableSourceDescription), DiagnosticSeverity.Warning);
 
+	static readonly DiagnosticDescriptor convertBackTypeRule = CreateRule(UnwritableSourceDiagnosticId, nameof(Resources.UnwritableSourceTitle), nameof(Resources.ConvertBackTypeMessageFormat), nameof(Resources.UnwritableSourceDescription), DiagnosticSeverity.Warning);
+	static readonly DiagnosticDescriptor unreachableConvertBackRule = CreateRule(NeverWritesBackDiagnosticId, nameof(Resources.NeverWritesBackTitle), nameof(Resources.UnreachableConvertBackMessageFormat), nameof(Resources.NeverWritesBackDescription), DiagnosticSeverity.Warning);
+	static readonly DiagnosticDescriptor unseenSetterRule = CreateRule(UnwritableSourceDiagnosticId, nameof(Resources.UnwritableSourceTitle), nameof(Resources.UnseenSetterMessageFormat), nameof(Resources.UnwritableSourceDescription), DiagnosticSeverity.Warning);
+	static readonly DiagnosticDescriptor commandDefaultPropertyInLibraryRule = CreateRule(NothingToWriteBackDiagnosticId, nameof(Resources.NothingToWriteBackTitle), nameof(Resources.CommandDefaultPropertyInLibraryMessageFormat), nameof(Resources.NothingToWriteBackDescription), DiagnosticSeverity.Error);
+	static readonly DiagnosticDescriptor noDefaultPropertyInLibraryRule = CreateRule(NothingToWriteBackDiagnosticId, nameof(Resources.NothingToWriteBackTitle), nameof(Resources.NoDefaultPropertyInLibraryMessageFormat), nameof(Resources.NothingToWriteBackDescription), DiagnosticSeverity.Error);
+
+	// The app that references a class library can register a default property that the library's build never sees.
+	static readonly ImmutableDictionary<BindingRule, DiagnosticDescriptor> libraryRules = new Dictionary<BindingRule, DiagnosticDescriptor>
+	{
+		{ BindingRule.CommandDefaultProperty, commandDefaultPropertyInLibraryRule },
+		{ BindingRule.NoDefaultProperty, noDefaultPropertyInLibraryRule }
+	}.ToImmutableDictionary();
+
 	static readonly ImmutableDictionary<BindingRule, DiagnosticDescriptor> rules = new Dictionary<BindingRule, DiagnosticDescriptor>
 	{
 		{ BindingRule.ItemItselfWithSetter, itemItselfWithSetterRule },
@@ -50,10 +63,13 @@ public sealed class TypedBindingWriteBackAnalyzer : DiagnosticAnalyzer
 		{ BindingRule.ReadOnlyControlProperty, readOnlyControlPropertyRule },
 		{ BindingRule.OneWayToSourceByDefaultWithoutSetter, oneWayToSourceByDefaultWithoutSetterRule },
 		{ BindingRule.UnchangeableDefaultProperty, unchangeableDefaultPropertyRule },
-		{ BindingRule.ControlValueType, controlValueTypeRule }
+		{ BindingRule.ControlValueType, controlValueTypeRule },
+		{ BindingRule.ConvertBackType, convertBackTypeRule },
+		{ BindingRule.UnreachableConvertBack, unreachableConvertBackRule },
+		{ BindingRule.UnseenSetter, unseenSetterRule }
 	}.ToImmutableDictionary();
 
-	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [.. rules.Values];
+	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [.. rules.Values, .. libraryRules.Values];
 
 	public override void Initialize(AnalysisContext context)
 	{
@@ -90,7 +106,11 @@ public sealed class TypedBindingWriteBackAnalyzer : DiagnosticAnalyzer
 		foreach (var problem in TypedBindingWriteBack.Find(invocation, context.SemanticModel, symbols, registrations, context.CancellationToken))
 		{
 			var properties = ImmutableDictionary<string, string?>.Empty.Add(GetterParameterNameProperty, problem.GetterParameterName);
-			context.ReportDiagnostic(Diagnostic.Create(rules[problem.Rule], problem.Getter.Expression.GetLocation(), properties, [.. problem.MessageArguments]));
+			var location = problem.Getter.Expression.GetLocation();
+
+			context.ReportDiagnostic(context.Compilation.Options.OutputKind is OutputKind.DynamicallyLinkedLibrary && libraryRules.TryGetValue(problem.Rule, out var libraryRule)
+				? Diagnostic.Create(libraryRule, location, DiagnosticSeverity.Warning, additionalLocations: null, properties, [.. problem.MessageArguments])
+				: Diagnostic.Create(rules[problem.Rule], location, properties, [.. problem.MessageArguments]));
 		}
 	}
 

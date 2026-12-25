@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.FindSymbols;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
@@ -36,12 +37,27 @@ public sealed class MakeSetterAccessibleCodeFixProvider : CodeFixProvider
 		}
 	}
 
+	// Removing the modifier from one declaration alone would break the build: an override (CS0507) and a hand-written partial part (CS8799) repeat it.
+	static async Task<bool> MustChangeAnotherDeclarationAsync(IPropertySymbol property, Solution solution, CancellationToken cancellationToken)
+	{
+		var overrides = await SymbolFinder.FindOverridesAsync(property, solution, cancellationToken: cancellationToken).ConfigureAwait(false);
+		if (overrides.OfType<IPropertySymbol>().Any(static overridingProperty => overridingProperty.SetMethod is not null))
+		{
+			return true;
+		}
+
+		// A source generator, such as the one for [ObservableProperty], writes its part again to match.
+		return property.PartialImplementationPart?.SetMethod?.DeclaringSyntaxReferences is [SyntaxReference otherPart]
+			&& solution.GetDocument(otherPart.SyntaxTree) is Document and not SourceGeneratedDocument;
+	}
+
 	// The setter can be in another file, or in another project of the solution.
 	static async Task<Solution?> MakeSetterAccessibleAsync(Document document, InvocationExpressionSyntax invocation, BindingProblem problem, CancellationToken cancellationToken)
 	{
 		if (problem.UnwritableProperty?.SetMethod?.DeclaringSyntaxReferences is not [SyntaxReference reference]
 			|| await reference.GetSyntaxAsync(cancellationToken).ConfigureAwait(false) is not AccessorDeclarationSyntax accessor
 			|| document.Project.Solution.GetDocument(reference.SyntaxTree) is not Document declaringDocument
+			|| await MustChangeAnotherDeclarationAsync(problem.UnwritableProperty, document.Project.Solution, cancellationToken).ConfigureAwait(false)
 			|| await declaringDocument.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not SyntaxNode declaringRoot)
 		{
 			return null;
