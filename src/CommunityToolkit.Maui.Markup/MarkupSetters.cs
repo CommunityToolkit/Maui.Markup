@@ -105,3 +105,34 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+// The types below are generated whole too. These rows only replace a MAUI summary that is missing or wrong.
+[assembly: MarkupSetter(typeof(BindableObject), nameof(BindableObject.BindingContext),
+	// MAUI's summary says that the object's properties are the targets of the bindings
+	Description = "Gets or sets the object that this element's bindings read from. Child elements inherit it. With <see langword=\"null\"/>, the element has no binding context and doesn't inherit one from its parent.")]
+[assembly: MarkupSetter(typeof(Element), nameof(Element.StyleId),
+	// MAUI's summary doesn't say what reads it
+	Description = "Gets or sets a value that identifies this element, which a CSS <c>#id</c> selector matches.")]
+[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.Resources),
+	// MAUI's summary doesn't say who sees the dictionary or what null does
+	Description = "Gets or sets the resource dictionary in which this element and its children look keys up. It replaces the current dictionary, and <see langword=\"null\"/> removes it.")]
+[assembly: MarkupSetter(typeof(View), nameof(View.VerticalOptions),
+	// MAUI's summary says "arrange" for "arranged"
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.LayoutOptions\"/> that define how the element gets arranged vertically in a layout cycle.")]
+
+// .NET MAUI sets these itself
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Parent))]
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Handler))]
+
+// The layout's output, not its input
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Frame))]
+
+// .NET MAUI's handlers ignore it, so the method would do nothing
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Visual))]
+
+[assembly: MarkupAttached(typeof(HandlerProperties), nameof(HandlerProperties.DisconnectPolicyProperty), "HandlerDisconnectPolicy", typeof(VisualElement),
+	Description = "Gets or sets whether the element's handler disconnects automatically or only when you call <c>DisconnectHandler()</c>.")]
+
+[assembly: GenerateMarkupExtensions(typeof(BindableObject))]
+[assembly: GenerateMarkupExtensions(typeof(Element))]
+[assembly: GenerateMarkupExtensions(typeof(VisualElement))]
+[assembly: GenerateMarkupExtensions(typeof(View))]
