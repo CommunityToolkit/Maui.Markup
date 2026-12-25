@@ -26,7 +26,7 @@ sealed partial class ImagesPage : BaseContentPage<ImagesViewModel>
 							.Glyph(IconConstants.Heart)
 							.FontFamily("FontAwesome")
 							.Size(48)
-							.AppThemeBinding(FontImageSource.ColorProperty, Colors.Black, Colors.White))
+							.AppThemeBinding(FontImageSource.ColorProperty, Colors.Crimson, Colors.HotPink))
 						.Size(48)
 						.CenterHorizontal()
 						.SemanticDescription("Like")
@@ -54,8 +54,9 @@ sealed partial class ImagesPage : BaseContentPage<ImagesViewModel>
 
 					new Label().Text("Press the colors to change them").TextCenterHorizontal(),
 
+					// Without a width, iOS leaves a centered ImageButton 0 wide when its image arrives from a stream
 					new ImageButton()
-						.Height(80)
+						.Size(240, 80)
 						.CenterHorizontal()
 						.SemanticDescription("Change the colors")
 						.Invoke(ShowGradient)
