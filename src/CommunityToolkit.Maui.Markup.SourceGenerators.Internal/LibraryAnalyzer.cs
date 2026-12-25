@@ -163,7 +163,8 @@ sealed class LibraryAnalyzer
 		];
 	}
 
-	// Every MAUI control that implements ITextAlignment and whose base type doesn't, so that a new one is found
+	// Every MAUI control that implements ITextAlignment and whose base type doesn't, so that a new one is found.
+	// SearchHandler isn't a view, so it has only ITextAlignmentElement.
 	ImmutableArray<TextAlignmentTypeModel> CreateTextAlignmentTypes()
 	{
 		if (textAlignmentRow is null
@@ -173,10 +174,11 @@ sealed class LibraryAnalyzer
 			return ImmutableArray<TextAlignmentTypeModel>.Empty;
 		}
 
+		var textAlignmentElement = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.ITextAlignmentElement");
 		var types = new List<TextAlignmentTypeModel>();
 
 		foreach (var type in GetPublicClasses(mauiControls.GlobalNamespace)
-			.Where(type => Implements(type, textAlignment) && !(type.BaseType is INamedTypeSymbol baseType && Implements(baseType, textAlignment)))
+			.Where(type => HasTextAlignment(type) && !(type.BaseType is INamedTypeSymbol baseType && HasTextAlignment(baseType)))
 			.OrderBy(static type => type.Name, StringComparer.Ordinal))
 		{
 			token.ThrowIfCancellationRequested();
@@ -209,6 +211,8 @@ sealed class LibraryAnalyzer
 		}
 
 		return types.ToImmutableArray();
+
+		bool HasTextAlignment(INamedTypeSymbol type) => Implements(type, textAlignment) || (textAlignmentElement is not null && Implements(type, textAlignmentElement));
 	}
 
 	// Every event of MAUI's bindable types, so that a new one is found

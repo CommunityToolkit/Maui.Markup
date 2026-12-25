@@ -36,7 +36,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		["RightToLeft.TextRight"] = (TextAlignment.Start, null)
 	};
 
-	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
+	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar", "SearchHandler"];
 
 	static IEnumerable<TestCaseData> GeneratedMethods => GetGeneratedMethods().Select(CreateTestCase);
 
@@ -54,10 +54,10 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(149));
+			Assert.That(methods, Has.Count.EqualTo(161));
 
-			// 8 methods for each of 6 controls, and 2 for each direction
-			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
+			// 8 methods for each of 7 types, and 2 for each direction
+			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(84));
 
 			// 68 rows, 8 properties of the opted-in types that have no row, and one method that sets a command with its parameter
 			Assert.That(setters, Has.Count.EqualTo(77));
@@ -151,8 +151,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(((ITextAlignment)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
-			Assert.That(((ITextAlignment)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
+			Assert.That(((ITextAlignmentElement)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
+			Assert.That(((ITextAlignmentElement)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
 		}
 	}
 
@@ -179,7 +179,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		{
 			var element = CreateElement(pair.Value);
 			pair.Value.MakeGenericMethod(element.GetType()).Invoke(null, [element]);
-			return ((ITextAlignment)element).HorizontalTextAlignment;
+			return ((ITextAlignmentElement)element).HorizontalTextAlignment;
 		}, StringComparer.Ordinal);
 
 		// Assert
@@ -263,6 +263,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			"EntryCell" => new DerivedEntryCell(),
 			nameof(Picker) => new DerivedPicker(),
 			nameof(SearchBar) => new DerivedSearchBar(),
+			nameof(SearchHandler) => new DerivedSearchHandler(),
 			nameof(Layout) or nameof(StackBase) => new DerivedVerticalStackLayout(),
 			nameof(StackLayout) => new DerivedStackLayout(),
 			nameof(FlexLayout) => new DerivedFlexLayout(),
@@ -321,6 +322,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedPicker : Picker;
 
 	sealed class DerivedSearchBar : SearchBar;
+
+	sealed class DerivedSearchHandler : SearchHandler;
 
 	sealed class DerivedVerticalStackLayout : VerticalStackLayout;
 
