@@ -8,7 +8,7 @@ public static partial class RadioButtonGroupExtensions
 	/// Every <see cref="RadioButton"/> inside the layout joins the group, nested ones too, whether it is added before or after this call.
 	/// A radio button that already has a different <see cref="RadioButton.GroupName"/> keeps it. Give each group a layout of its own, because .NET MAUI can mix up the selected values of two groups in one layout.
 	/// Give each group on a page its own name too: radio buttons with the same group name uncheck each other, also when they are in different layouts.
-	/// Set the name before <see cref="RadioButtonGroupSelectedValue{TLayout}(TLayout, object?)"/>, and before you add a radio button that is already checked, because .NET MAUI doesn't copy the value of a button that was checked before the name was set.
+	/// Set the name before <see cref="RadioButtonGroupSelectedValue{TLayout}(TLayout, object?)"/>, and before you add a radio button that is already checked, because a checked button that is already in the layout when the name is set doesn't update the selected value.
 	/// Give every radio button in the group a <see cref="RadioButton.Value"/>.
 	/// </remarks>
 	/// <typeparam name="TLayout">The type of the <paramref name="layout"/>.</typeparam>
