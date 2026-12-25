@@ -114,7 +114,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 	Description = "Gets or sets the brush that fills the box, such as a gradient. While it is <see langword=\"null\"/>, the default, <see cref=\"global::Microsoft.Maui.Controls.BoxView.Color\"/> is used. A <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/> paints the box white. To make the box fill its space in a layout, call <see cref=\"global::CommunityToolkit.Maui.Markup.ViewExtensions.Fill{TView}(TView)\"/>.")]
 [assembly: MarkupSetter(typeof(BoxView), nameof(BoxView.CornerRadius),
 	// MAUI's summary doesn't say that one number sets every corner
-	Description = "Gets or sets the radius of the corners: one number for all of them, such as 12, or a <see cref=\"global::Microsoft.Maui.CornerRadius\"/>.")]
+	Description = "Gets or sets the radius of the corners. One number, such as 12, rounds all of them. To give each corner its own radius, pass four numbers or a <see cref=\"global::Microsoft.Maui.CornerRadius\"/>.")]
 [assembly: MarkupSetter(typeof(GraphicsView), nameof(GraphicsView.Drawable),
 	// MAUI has no summary for it
 	Description = "Gets or sets the object that draws the view's content, or <see langword=\"null\"/> to draw nothing. When what it draws changes, call <see cref=\"global::Microsoft.Maui.Controls.GraphicsView.Invalidate\"/>.")]
@@ -140,7 +140,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 	Description = "Gets or sets the radius of the corners. In .NET MAUI 11, the corners are always circular, and the larger one of this value and <see cref=\"global::Microsoft.Maui.Controls.Shapes.Rectangle.RadiusX\"/> is used.")]
 [assembly: MarkupSetter(typeof(RoundRectangle), nameof(RoundRectangle.CornerRadius),
 	// MAUI's summary doesn't say that one number sets every corner
-	Description = "Gets or sets the radius of the corners: one number for all of them, such as 12, or a <see cref=\"global::Microsoft.Maui.CornerRadius\"/>.")]
+	Description = "Gets or sets the radius of the corners. One number, such as 12, rounds all of them. To give each corner its own radius, pass four numbers or a <see cref=\"global::Microsoft.Maui.CornerRadius\"/>.")]
 [assembly: MarkupSetter(typeof(Shadow), nameof(Shadow.Brush),
 	// MAUI has no summary for it
 	Description = "Gets or sets the brush that colors the shadow. The default value is <see cref=\"global::Microsoft.Maui.Controls.Brush.Black\"/>. Don't pass a <see cref=\"global::Microsoft.Maui.Graphics.Color\"/> that is <see langword=\"null\"/>: the app crashes on Android. For no shadow, pass <see cref=\"global::Microsoft.Maui.Graphics.Colors.Transparent\"/>.")]
