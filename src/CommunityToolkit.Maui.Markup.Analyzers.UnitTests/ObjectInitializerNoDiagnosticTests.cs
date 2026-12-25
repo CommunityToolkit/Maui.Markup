@@ -16,9 +16,9 @@ public class ObjectInitializerNoDiagnosticTests
 			{
 				object A() => new ColumnDefinition { Width = 50 };
 				object B() => new Label { Text = "a", MaxLines = 2 };
-				object C() => new Slider { BackgroundColor = Colors.Red, Maximum = 9, Opacity = 0.5 };
+				object C() => new DatePicker { BackgroundColor = Colors.Red, Format = "D", Opacity = 0.5 };
 				object F() => new Span { Text = "Hello ", FontSize = 12, FontAttributes = FontAttributes.Bold };
-				object G() => new Slider { Maximum = 9, Opacity = 0.5 };
+				object G() => new DatePicker { Format = "D", Opacity = 0.5 };
 				object H(View[] views) => new Border { StrokeThickness = 1, Padding = 10, Behaviors = { new Digits() } };
 				class Digits : Behavior<Border>;
 				object D() => new Label { };
