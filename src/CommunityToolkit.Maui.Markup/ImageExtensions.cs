@@ -3,7 +3,7 @@
 /// <summary>
 /// Extension methods for <see cref="Image"/> and <see cref="ImageButton"/>
 /// </summary>
-public static class ImageExtensions
+public static partial class ImageExtensions
 {
 	/// <summary>
 	/// Sets the <see cref="IImageSourcePart.Source" /> property.
@@ -39,6 +39,42 @@ public static class ImageExtensions
 	public static TBindable IsOpaque<TBindable>(this TBindable bindable, bool isOpaque) where TBindable : BindableObject, Microsoft.Maui.IImage
 	{
 		return SetIsOpaque(bindable, isOpaque);
+	}
+
+	/// <summary>Sets <see cref="Image.Source"/> to an image that is read from a stream.</summary>
+	/// <typeparam name="TImage">The type of the <paramref name="image"/>.</typeparam>
+	/// <param name="image">The image that shows the image.</param>
+	/// <param name="openStream">Opens a stream with the image data.</param>
+	/// <returns>The same <paramref name="image"/>.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="openStream"/> is <see langword="null"/>.</exception>
+	/// <remarks>
+	/// <para>.NET MAUI calls <paramref name="openStream"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>() => new MemoryStream(bytes)</c>. A stream that was opened before the call works only once.</para>
+	/// <para><paramref name="openStream"/> runs on a background thread, so it can't touch controls.</para>
+	/// </remarks>
+	public static TImage SourceFromStream<TImage>(this TImage image, Func<Stream?> openStream) where TImage : Image
+	{
+		ArgumentNullException.ThrowIfNull(openStream);
+
+		image.Source = ImageSource.FromStream(openStream);
+		return image;
+	}
+
+	/// <summary>Sets <see cref="Image.Source"/> to an image that is read from a stream that is opened asynchronously.</summary>
+	/// <typeparam name="TImage">The type of the <paramref name="image"/>.</typeparam>
+	/// <param name="image">The image that shows the image.</param>
+	/// <param name="openStreamAsync">Opens a stream with the image data.</param>
+	/// <returns>The same <paramref name="image"/>.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="openStreamAsync"/> is <see langword="null"/>.</exception>
+	/// <remarks>
+	/// <para>.NET MAUI calls <paramref name="openStreamAsync"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>_ => FileSystem.OpenAppPackageFileAsync("photo.png")</c>. A stream that was opened before the call works only once.</para>
+	/// <para>The <see cref="CancellationToken"/> is canceled when the load is no longer needed, for example when <see cref="Image.Source"/> changes before the load finishes.</para>
+	/// </remarks>
+	public static TImage SourceFromStream<TImage>(this TImage image, Func<CancellationToken, Task<Stream>> openStreamAsync) where TImage : Image
+	{
+		ArgumentNullException.ThrowIfNull(openStreamAsync);
+
+		image.Source = ImageSource.FromStream(openStreamAsync);
+		return image;
 	}
 
 	static TBindable SetSource<TBindable>(TBindable bindable, ImageSource? imageSource) where TBindable : BindableObject

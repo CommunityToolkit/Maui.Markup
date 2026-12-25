@@ -92,6 +92,25 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+[assembly: MarkupSetter(typeof(Image), nameof(Image.IsAnimationPlaying),
+	// MAUI's docs say that the default value is true
+	Description = "Gets or sets whether an animated image, such as a GIF, plays. The default value is <see langword=\"false\"/>: an animated image stands still until this is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.FontAutoScalingEnabled),
+	// MAUI has no summary for it
+	Description = "Gets or sets whether the size of the icon follows the text size setting of the operating system. The default value is <see langword=\"false\"/>. Windows ignores it.")]
+[assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.Color),
+	// MAUI's summary doesn't say what null does, and a white icon on a white page is a common surprise
+	Description = "Gets or sets the color of the icon. With <see langword=\"null\"/>, the default, the icon is white on Android and Windows, and in an <see cref=\"global::Microsoft.Maui.Controls.Image\"/> on iOS and Mac Catalyst, unless the control tints it, as a tab bar does.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.Uri),
+	// MAUI's summary doesn't say that a relative URI is ignored
+	Description = "Gets or sets the address of the image, as an absolute URI. .NET MAUI ignores a relative URI and only logs a warning.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CachingEnabled),
+	// MAUI's summary doesn't say when to turn caching off, or that Windows has no cache
+	Description = "Gets or sets whether a downloaded image is cached. The default value is <see langword=\"true\"/>. With <see langword=\"false\"/>, the image is downloaded each time it loads: use that for an image that changes at the same address. .NET MAUI 11 has no cache on Windows.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CacheValidity),
+	// MAUI's summary promises a lifetime that no platform of .NET MAUI 11 reads
+	Description = "Gets or sets how long a cached image stays valid. .NET MAUI 11 ignores it on every platform. To download a changed image again, set <see cref=\"global::Microsoft.Maui.Controls.UriImageSource.CachingEnabled\"/> to <see langword=\"false\"/>.")]
+
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
 
@@ -105,3 +124,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(Image))]
+[assembly: GenerateMarkupExtensions(typeof(FontImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(UriImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(FileImageSource))]
