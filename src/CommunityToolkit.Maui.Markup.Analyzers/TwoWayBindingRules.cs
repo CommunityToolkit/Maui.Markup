@@ -410,7 +410,6 @@ static class TwoWayBindingRules
 	{
 		var converterName = call.HasArgument("convertBack") ? "convertBack" : "convert";
 		if (!call.HasArgument(converterName)
-			|| call.HasArgument("converter")
 			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
 			|| call.Method.Parameters.FirstOrDefault(parameter => string.Equals(parameter.Name, converterName, StringComparison.Ordinal))?.Type is not INamedTypeSymbol { TypeArguments.Length: > 1 } function)
 		{
@@ -422,8 +421,7 @@ static class TwoWayBindingRules
 		var compilation = call.SemanticModel.Compilation;
 
 		// An object, or a type more derived than the property's, may well be what the control holds at run time.
-		if (given.SpecialType is SpecialType.System_Object
-			|| given.TypeKind is TypeKind.TypeParameter or TypeKind.Error
+		if (given.TypeKind is TypeKind.TypeParameter or TypeKind.Error
 			|| taken.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic
 			|| IsAlready(compilation, given, taken)
 			|| IsAlready(compilation, taken, given)
@@ -447,7 +445,6 @@ static class TwoWayBindingRules
 			(SpecialType.System_DateTime, _) => to is SpecialType.System_DateTime,
 			(_, SpecialType.System_DateTime) => false,
 			(SpecialType.System_Boolean or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal, SpecialType.System_Char) => false,
-			(SpecialType.System_Char, SpecialType.System_Boolean or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal) => false,
 			_ => true
 		};
 

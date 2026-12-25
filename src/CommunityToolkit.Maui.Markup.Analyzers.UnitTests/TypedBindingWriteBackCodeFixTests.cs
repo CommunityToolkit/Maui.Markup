@@ -1,5 +1,10 @@
+using System.Reflection;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
 using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;
@@ -923,6 +928,60 @@ public class TypedBindingWriteBackCodeFixTests
 
 		// Act & Assert
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	// The test verifier hands the generated file over as a regular document, but an editor's workspace runs the generator itself.
+	[Test]
+	public async Task CodeFix_SetterOfAGeneratorsPartialPropertyInAWorkspace_IsOffered()
+	{
+		// Arrange
+		var cancellationToken = TestContext.CurrentContext.CancellationToken;
+		using var workspace = new AdhocWorkspace();
+		var project = workspace.AddProject("GeneratedPartialCase", LanguageNames.CSharp)
+			.WithParseOptions(new CSharpParseOptions(LanguageVersion.Preview))
+			.WithCompilationOptions(new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable))
+			.WithMetadataReferences(((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+				.Split(Path.PathSeparator)
+				.Where(static path => !Path.GetFileName(path).StartsWith("CommunityToolkit.Maui.Markup.", StringComparison.Ordinal) || Path.GetFileName(path) is "CommunityToolkit.Maui.Markup.dll")
+				.Select(static path => MetadataReference.CreateFromFile(path)))
+			.AddAnalyzerReference(new AnalyzerFileReference(typeof(PartialNameGenerator).Assembly.Location, new LoadedAssemblyLoader()));
+		var document = project.AddDocument("Views.cs", CreateClass(
+			"""
+			public partial class ViewModel
+			{
+				public partial string? Name { get; private set; }
+			}
+
+			public class Views
+			{
+				void Create() => new Entry().BindTwoWay(Entry.TextProperty, static (ViewModel vm) => vm.Name);
+			}
+			"""));
+		var compilation = (await document.Project.GetCompilationAsync(cancellationToken))!;
+		var diagnostics = await compilation.WithAnalyzers([new TypedBindingWriteBackAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+		var actions = new List<CodeAction>();
+
+		// Act
+		foreach (var diagnostic in diagnostics)
+		{
+			await new MakeSetterAccessibleCodeFixProvider().RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action), cancellationToken));
+		}
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(diagnostics.Select(static diagnostic => diagnostic.Id), Is.EqualTo(new[] { "MCTM012" }));
+			Assert.That(actions.Select(static action => action.EquivalenceKey), Is.EqualTo(new[] { "MakeSetterAccessible" }));
+		});
+	}
+
+	sealed class LoadedAssemblyLoader : IAnalyzerAssemblyLoader
+	{
+		public void AddDependencyLocation(string fullPath)
+		{
+		}
+
+		public Assembly LoadFromPath(string fullPath) => typeof(PartialNameGenerator).Assembly;
 	}
 
 	// Stands for the MVVM Toolkit, whose [ObservableProperty] implements a partial property with the accessibility that its declaration has.

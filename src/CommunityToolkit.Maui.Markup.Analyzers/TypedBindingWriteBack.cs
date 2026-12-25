@@ -175,7 +175,7 @@ static class TypedBindingWriteBack
 		{
 			if (call.HasArgument("convertBack") && unreachableConvertBack is (ITypeSymbol taken, ITypeSymbol given, ControlProperty property))
 			{
-				return new(BindingRule.UnreachableConvertBack, "getter", getter, call.Method.Name, MarkupSymbols.GetDisplayName(taken), property.DisplayName, MarkupSymbols.GetDisplayName(given), DescribeReached(path))
+				return new(BindingRule.UnreachableConvertBack, "getter", getter, call.Method.Name, MarkupSymbols.GetDisplayName(taken), property.DisplayName, MarkupSymbols.GetDisplayName(given), DescribeReached(path), Format(canUseOneWay ? Resources.ConvertersOfTypeOrOneWayAdvice : Resources.ConvertersOfTypeAdvice, MarkupSymbols.GetDisplayName(given)))
 				{
 					Fixes = oneWay
 				};
@@ -204,6 +204,7 @@ static class TypedBindingWriteBack
 				(false, _) when unreachableConvertBack is (_, ITypeSymbol given, _) => Format(Resources.PassSetterAndConvertersOfTypeAdvice, MarkupSymbols.GetDisplayName(given)),
 				(true, _) => Resources.PassSourceAndSetterAdvice,
 				(false, true) => Resources.PassSetterAndConvertBackAdvice,
+				_ when isSourceTypeMismatch => Resources.PassSetterAndConvertersAdvice,
 				_ => Resources.PassSetterAdvice
 			};
 			var oneWayToSource = mode is oneWayToSourceMode

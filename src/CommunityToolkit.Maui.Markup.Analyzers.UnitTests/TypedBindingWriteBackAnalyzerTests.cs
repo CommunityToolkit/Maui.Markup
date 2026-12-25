@@ -147,6 +147,10 @@ public class TypedBindingWriteBackAnalyzerTests
 	[TestCase("new Entry().Bind({|#0:static (WritableViewModel vm) => vm.Name|}, mode: BindingMode.OneWayToSource);", "Pass a setter.")]
 	[TestCase("new Entry().Bind(Entry.TextProperty, {|#0:static (string text) => text|}, mode: BindingMode.OneWayToSource);", "Pass a source object with a property, and a setter.")]
 	[TestCase("new Entry().Bind(Entry.TextProperty, {|#0:static (WritableViewModel vm) => vm.Count|}, convert: static (int count) => $\"{count}\", mode: BindingMode.OneWayToSource);", "Pass a setter and a convertBack.")]
+	[TestCase("new Entry().Bind(Entry.TextProperty, {|#0:static (WritableViewModel vm) => vm.Day|}, mode: BindingMode.OneWayToSource);", "Pass a setter, convert and convertBack.")]
+	[TestCase("new Entry().Bind(Entry.TextProperty, {|#0:static (WritableViewModel vm) => vm.Birthday|}, mode: BindingMode.OneWayToSource);", "Pass a setter, convert and convertBack.")]
+	[TestCase("new DatePicker().Bind(DatePicker.DateProperty, {|#0:static (WritableViewModel vm) => vm.Birthday|}, mode: BindingMode.OneWayToSource);", "Pass a setter, convert and convertBack.")]
+	[TestCase("new Entry().Bind(Entry.TextProperty, {|#0:static (WritableViewModel vm) => vm.Count|}, convert: static (int count) => (decimal)count, convertBack: static (decimal value) => (int)value, mode: BindingMode.OneWayToSource);", "Pass a setter, and give convert and convertBack the type string.")]
 	public async Task Bind_OneWayToSourceWithoutASetter_ReportsThatItDoesNothing(string call, string advice)
 	{
 		// Arrange
@@ -362,6 +366,39 @@ public class TypedBindingWriteBackAnalyzerTests
 	{
 		// Arrange
 		var code = Create(statements);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code);
+	}
+
+	[Test]
+	public async Task Bind_UnreachableConvertBackOnAReadOnlyControlProperty_DoesNotAdviseOneWay()
+	{
+		// Arrange
+		var code = Create("new BoxView().Bind(VisualElement.WidthProperty, {|#0:static (WritableViewModel vm) => vm.Count|}, setter: static (vm, width) => vm.Count = width, convertBack: static (int width) => width);");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("This Bind has a setter, but convertBack takes int, while VisualElement.Width gives back double, so a change in the control never reaches 'Count'. Give convert and convertBack the type double."));
+	}
+
+	[TestCase("void Show<T>() => new Entry().BindTwoWay(Entry.TextProperty, static (GenericViewModel<T> vm) => vm.Value);")]
+	[TestCase("void Show<TDest>(Func<string?, TDest> convert, Func<TDest?, string> convertBack) => new Entry().BindTwoWay(Entry.TextProperty, static (WritableViewModel vm) => vm.Name, convert: convert, convertBack: convertBack);")]
+	[TestCase("void Show() => new Shell().BindTwoWay(Shell.CurrentItemProperty, static (WritableViewModel vm) => vm.Name, convert: static name => new FlyoutItem { Title = name }, convertBack: static (FlyoutItem? item) => item?.Title ?? string.Empty);")]
+	public async Task BindTwoWay_TypesThatMayMatchAtRunTime_ReportsNothing(string method)
+	{
+		// Arrange
+		var code = CreateClass(
+			$$"""
+			public class GenericViewModel<T>
+			{
+				public T Value { get; set; } = default!;
+			}
+
+			public class Views
+			{
+				{{method}}
+			}
+			""");
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(code);

@@ -304,6 +304,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Give convert and convertBack the type {0}..
+        /// </summary>
+        internal static string ConvertersOfTypeAdvice {
+            get {
+                return ResourceManager.GetString("ConvertersOfTypeAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string ConvertersOfTypeOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("ConvertersOfTypeOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Pass the control's property, convert and convertBack..
         /// </summary>
         internal static string DefaultPropertyConvertersAdvice {
@@ -561,6 +579,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string PassSetterAndConvertBackOrOneWayAdvice {
             get {
                 return ResourceManager.GetString("PassSetterAndConvertBackOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack..
+        /// </summary>
+        internal static string PassSetterAndConvertersAdvice {
+            get {
+                return ResourceManager.GetString("PassSetterAndConvertersAdvice", resourceCulture);
             }
         }
         
@@ -961,7 +988,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to is a text.
+        ///   Looks up a localized string similar to is text.
         /// </summary>
         internal static string ValueIsText {
             get {

@@ -304,7 +304,7 @@
     <value>Pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
   </data>
   <data name="UnreachableConvertBackMessageFormat" xml:space="preserve">
-    <value>This {0} has a setter, but convertBack takes {1}, while {2} gives back {3}, so a change in the control never reaches {4}. Give convert and convertBack the type {3}, or only read with mode: BindingMode.OneWay.</value>
+    <value>This {0} has a setter, but convertBack takes {1}, while {2} gives back {3}, so a change in the control never reaches {4}. {5}</value>
   </data>
   <data name="UnseenSetterMessageFormat" xml:space="preserve">
     <value>BindTwoWay may not write to '{0}': the build sees no setter that this code can use. {1}</value>
@@ -316,6 +316,15 @@
     <value>is a bool</value>
   </data>
   <data name="ValueIsText" xml:space="preserve">
-    <value>is a text</value>
+    <value>is text</value>
+  </data>
+  <data name="ConvertersOfTypeAdvice" xml:space="preserve">
+    <value>Give convert and convertBack the type {0}.</value>
+  </data>
+  <data name="ConvertersOfTypeOrOneWayAdvice" xml:space="preserve">
+    <value>Give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSetterAndConvertersAdvice" xml:space="preserve">
+    <value>Pass a setter, convert and convertBack.</value>
   </data>
 </root>
