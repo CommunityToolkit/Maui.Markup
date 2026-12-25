@@ -63,7 +63,7 @@ public class FuncMultiConverter<TDest, TParam> : IMultiValueConverter
 	}
 
 	/// <inheritdoc />
-	public object? Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+	public object? Convert(object[] values, Type? targetType, object? parameter, CultureInfo? culture)
 	{
 		if (convert is not null)
 		{
@@ -79,17 +79,18 @@ public class FuncMultiConverter<TDest, TParam> : IMultiValueConverter
 
 		if (convertWithParamAndCulture != null)
 		{
+			// .NET MAUI always passes a culture. Only an app's own test of the converter leaves it out.
 			return convertWithParamAndCulture(
 				values,
 				parameter != null ? (TParam)parameter : default,
-				culture);
+				culture!);
 		}
 
 		return BindableProperty.UnsetValue;
 	}
 
 	/// <inheritdoc />
-	public object?[]? ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture)
+	public object?[]? ConvertBack(object? value, Type[]? targetTypes, object? parameter, CultureInfo? culture)
 	{
 		if (convertBack != null)
 		{
@@ -107,7 +108,7 @@ public class FuncMultiConverter<TDest, TParam> : IMultiValueConverter
 		return convertBackWithParamAndCulture?.Invoke(
 			value != null ? (TDest)value : default,
 			parameter != null ? (TParam)parameter : default,
-			culture);
+			culture!);
 
 	}
 }

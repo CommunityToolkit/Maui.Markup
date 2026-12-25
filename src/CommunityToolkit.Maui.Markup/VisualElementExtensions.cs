@@ -11,7 +11,7 @@ public static partial class VisualElementExtensions
 	/// </summary>
 	/// <typeparam name="TElement">The type of element being updated.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="automationId"/> to.</param>
-	/// <param name="automationId">The value that the automation framework can use to find and interact with.</param>
+	/// <param name="automationId">The value that the automation framework can use to find and interact with. <see langword="null"/> on a new element leaves the id unset.</param>
 	/// <returns>
 	/// The supplied <paramref name="element"/> with the AutomationId property set
 	/// to the supplied <paramref name="automationId"/>.
@@ -20,7 +20,7 @@ public static partial class VisualElementExtensions
 	/// <remarks>On Android, .NET MAUI also makes the AutomationId of a <see cref="ToolbarItem"/> its content description, which a screen reader reads instead of the text. So give a toolbar item an id that reads well.</remarks>
 	public static TElement AutomationId<TElement>(
 		this TElement element,
-		string automationId)
+		string? automationId)
 		where TElement : Element
 	{
 		element.AutomationId = automationId;
@@ -156,19 +156,19 @@ public static partial class VisualElementExtensions
 	/// </summary>
 	/// <typeparam name="TVisualElement">The type of element.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="style"/> to.</param>
-	/// <param name="style">The <see cref="Markup.Style{T}"/> to apply.</param>
+	/// <param name="style">The <see cref="Markup.Style{T}"/> to apply. <see langword="null"/> removes the style.</param>
 	/// <returns>The supplied <paramref name="element"/> with the supplied <paramref name="style"/> applied.</returns>
-	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style<TVisualElement> style) where TVisualElement : VisualElement
-		=> element.Style(style.MauiStyle);
+	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style<TVisualElement>? style) where TVisualElement : VisualElement
+		=> element.Style(style?.MauiStyle);
 
 	/// <summary>
 	/// Sets the supplied <paramref name="style"/> on this <paramref name="element"/>.
 	/// </summary>
 	/// <typeparam name="TVisualElement">The type of element.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="style"/> to.</param>
-	/// <param name="style">The <see cref="Microsoft.Maui.Controls.Style"/> to apply.</param>
+	/// <param name="style">The <see cref="Microsoft.Maui.Controls.Style"/> to apply. <see langword="null"/> removes the style.</param>
 	/// <returns>The supplied <paramref name="element"/> with the supplied <paramref name="style"/> applied.</returns>
-	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style style) where TVisualElement : VisualElement
+	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style? style) where TVisualElement : VisualElement
 	{
 		element.Style = style;
 		return element;

@@ -1,0 +1,170 @@
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
+using NUnit.Framework;
+
+namespace CommunityToolkit.Maui.Markup.UnitTests;
+
+// What null does where a parameter is nullable
+class NullArgumentRuntimeTests : BaseMarkupTestFixture
+{
+	[Test]
+	public void BindableLayout_NullAfterAValue_ClearsIt()
+	{
+		// Arrange
+		var template = new DataTemplate(static () => new Label());
+		var layout = new VerticalStackLayout()
+			.EmptyView("Nothing here")
+			.EmptyViewTemplate(template)
+			.ItemTemplate(template)
+			.ItemTemplateSelector(new RowTemplateSelector())
+			.ItemsSource(new[] { "Ada" });
+
+		// Act
+		layout
+			.EmptyView(null)
+			.EmptyViewTemplate((DataTemplate?)null)
+			.ItemTemplate((DataTemplate?)null)
+			.ItemTemplateSelector(null)
+			.ItemsSource(null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(BindableLayout.GetEmptyView(layout), Is.Null);
+			Assert.That(BindableLayout.GetEmptyViewTemplate(layout), Is.Null);
+			Assert.That(BindableLayout.GetItemTemplate(layout), Is.Null);
+			Assert.That(BindableLayout.GetItemTemplateSelector(layout), Is.Null);
+			Assert.That(BindableLayout.GetItemsSource(layout), Is.Null);
+			// .NET MAUI shows an empty label where nothing else is left
+			Assert.That(layout.Children.Cast<Label>().Select(static label => label.Text), Is.All.Null.Or.Empty);
+		}
+	}
+
+	[Test]
+	public void Style_NullAfterAStyle_ClearsIt()
+	{
+		// Arrange
+		var mauiStyled = new Label().Style(new Style(typeof(Label)) { Setters = { new Setter { Property = Label.TextProperty, Value = "styled" } } });
+		var markupStyled = new Label().Style(new Style<Label>(Label.TextProperty, "styled"));
+
+		// Act
+		mauiStyled.Style((Style?)null);
+		markupStyled.Style((Style<Label>?)null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((mauiStyled.Style, mauiStyled.Text), Is.EqualTo(((Style?)null, (string?)null)));
+			Assert.That((markupStyled.Style, markupStyled.Text), Is.EqualTo(((Style?)null, (string?)null)));
+		}
+	}
+
+	[Test]
+	public void AutomationId_NullOnANewElement_LeavesItUnset()
+	{
+		// Arrange
+		var label = new Label();
+
+		// Act
+		label.AutomationId(null).AutomationId("Title");
+
+		// Assert
+		Assert.That(label.AutomationId, Is.EqualTo("Title"));
+	}
+
+	[TestCase(AppTheme.Light)]
+	[TestCase(AppTheme.Dark)]
+	public void AppThemeColorBinding_NullForOneTheme_KeepsThePlatformsColorInThatTheme(AppTheme appTheme)
+	{
+		// Act & Assert
+		ApplicationTestHelpers.PerformAppThemeBasedTest(
+			appTheme,
+			static () => new Label().AppThemeColorBinding(Label.TextColorProperty, null, Colors.White),
+			label => Assert.That(label.TextColor, Is.EqualTo(appTheme is AppTheme.Dark ? Colors.White : null)));
+	}
+
+	[TestCase(AppTheme.Light)]
+	[TestCase(AppTheme.Dark)]
+	public void AddAppThemeBinding_NullForOneTheme_KeepsThePlatformsColorInThatTheme(AppTheme appTheme)
+	{
+		// Act & Assert
+		ApplicationTestHelpers.PerformAppThemeBasedTest(
+			appTheme,
+			static () => new Label().Style(new Style<Label>().AddAppThemeBinding(Label.TextColorProperty, null, Colors.White)),
+			label => Assert.That(label.TextColor, Is.EqualTo(appTheme is AppTheme.Dark ? Colors.White : null)));
+	}
+
+	[Test]
+	public void StyleOfT_NullValue_OverridesTheBaseStyle()
+	{
+		// Arrange
+		var redText = new Style<Label>(Label.TextColorProperty, Colors.Red);
+
+		// Act
+		var label = new Label().Style(new Style<Label>(Label.TextColorProperty, null).BasedOn(redText));
+		var otherLabel = new Label().Style(new Style<Label>().Add(Label.TextColorProperty, null).BasedOn(redText));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.TextColor, Is.Null);
+			Assert.That(otherLabel.TextColor, Is.Null);
+		}
+	}
+
+	[Test]
+	public void BasedOn_Null_RemovesTheBaseStyle()
+	{
+		// Arrange
+		Style<Label>? noStyle = null;
+		var redText = new Style<Label>(Label.TextColorProperty, Colors.Red);
+		var style = new Style<Label>().BasedOn(redText);
+		var otherStyle = new Style<Label>().BasedOn(redText);
+
+		// Act
+		style.BasedOn(null);
+		otherStyle.BasedOn(noStyle);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(style.MauiStyle.BasedOn, Is.Null);
+			Assert.That(otherStyle.MauiStyle.BasedOn, Is.Null);
+		}
+	}
+
+	[Test]
+	public void Bind_NullConverterWithStringFormat_FormatsTheValues()
+	{
+		// Arrange
+		var label = new Label();
+
+		// Act
+		label.Bind(Label.TextProperty, [new Binding(".", source: "Ada"), new Binding(".", source: "Lima")], converter: null, stringFormat: "{0} from {1}");
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("Ada from Lima"));
+	}
+
+	[Test]
+	public void FuncMultiConverter_NullForWhatItDoesNotUse_Converts()
+	{
+		// Arrange
+		var converter = new FuncMultiConverter<string, object>(static values => string.Join(' ', values), static name => name?.Split(' ') ?? []);
+
+		// Act
+		var name = converter.Convert(["Ada", "Lovelace"], null, null, null);
+		var parts = converter.ConvertBack("Ada Lovelace", null, null, null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(name, Is.EqualTo("Ada Lovelace"));
+			Assert.That(parts, Is.EqualTo(new[] { "Ada", "Lovelace" }));
+		}
+	}
+
+	sealed class RowTemplateSelector : DataTemplateSelector
+	{
+		protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => new(static () => new Label());
+	}
+}

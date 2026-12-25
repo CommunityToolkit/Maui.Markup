@@ -28,10 +28,10 @@ public static partial class BindableObjectExtensions
 	/// <typeparam name="TBindable">The type of the <paramref name="bindable"/> object.</typeparam>
 	/// <param name="bindable">The bindable object to <c>SetAppThemeColor</c> on.</param>
 	/// <param name="bindableProperty">The property to apply to the <paramref name="light"/> and <paramref name="dark"/> values to.</param>
-	/// <param name="light">The <see cref="Color"/> to use when the device is configured to use a light theme.</param>
-	/// <param name="dark">The <see cref="Color"/> to use when the device is configured to use a dark theme.</param>
+	/// <param name="light">The <see cref="Color"/> to use when the device is configured to use a light theme. <see langword="null"/> keeps the platform's color in that theme.</param>
+	/// <param name="dark">The <see cref="Color"/> to use when the device is configured to use a dark theme. <see langword="null"/> keeps the platform's color in that theme.</param>
 	/// <returns>The <paramref name="bindable"/> instance to allow for fluently building the user interface.</returns>
-	public static TBindable AppThemeColorBinding<TBindable>(this TBindable bindable, BindableProperty bindableProperty, Color light, Color dark) where TBindable : BindableObject
+	public static TBindable AppThemeColorBinding<TBindable>(this TBindable bindable, BindableProperty bindableProperty, Color? light, Color? dark) where TBindable : BindableObject
 	{
 		bindable.SetAppThemeColor(bindableProperty, light, dark);
 
