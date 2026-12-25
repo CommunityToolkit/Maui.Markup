@@ -58,6 +58,29 @@ class VisualElementClipExtensionsTests<TControl> : BaseMarkupTestFixture<TContro
 	}
 
 	[Test]
+	public void ClipToRoundRectangle_FourNumbers_RoundsEachCorner()
+	{
+		// Arrange
+		Arrange(100, 50);
+
+		// Act
+		var actual = Bindable.ClipToRoundRectangle(5, 10, 15, 20);
+
+		// Assert
+		var points = GetPath().Points.ToList();
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(actual, Is.SameAs(Bindable));
+
+			// Where each rounded corner meets the two edges beside it
+			Assert.That(points, Does.Contain(new PointF(0, 5)).And.Contain(new PointF(5, 0)), "top left");
+			Assert.That(points, Does.Contain(new PointF(90, 0)).And.Contain(new PointF(100, 10)), "top right");
+			Assert.That(points, Does.Contain(new PointF(0, 35)).And.Contain(new PointF(15, 50)), "bottom left");
+			Assert.That(points, Does.Contain(new PointF(80, 50)).And.Contain(new PointF(100, 30)), "bottom right");
+		}
+	}
+
+	[Test]
 	public void ClipToRoundRectangle_ElementResized_FollowsTheSize()
 	{
 		// Arrange
@@ -227,7 +250,7 @@ class VisualElementClipExtensionsDerivedTests : BaseTestFixture
 		var control = new DerivedClippedImage();
 
 		// Act
-		DerivedClippedImage actual = control.ClipToEllipse().ClipToRoundRectangle(12);
+		DerivedClippedImage actual = control.ClipToEllipse().ClipToRoundRectangle(1, 2, 3, 4).ClipToRoundRectangle(12);
 
 		// Assert
 		using (Assert.EnterMultipleScope())

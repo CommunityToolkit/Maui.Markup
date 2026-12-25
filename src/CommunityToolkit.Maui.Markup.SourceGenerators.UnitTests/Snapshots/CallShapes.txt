@@ -257,6 +257,8 @@ new ContentPresenter().Content(null);
 // Border's shape and stroke
 border.RoundRectangle(12);
 border.RoundRectangle(new CornerRadius(8, 8, 0, 0));
+border.RoundRectangle(8, 8, 0, 0);
+border.RoundRectangle(topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0);
 border.RoundRectangle(cornerRadius: 12);
 border.StrokeShape(new RoundRectangle());
 border.StrokeShape(null);
@@ -375,6 +377,8 @@ compositeTransform.TranslateY(1);
 image.ClipToEllipse();
 image.ClipToRoundRectangle(12);
 image.ClipToRoundRectangle(new CornerRadius(12, 12, 0, 0));
+image.ClipToRoundRectangle(12, 12, 0, 0);
+image.ClipToRoundRectangle(topLeft: 12, topRight: 12, bottomLeft: 0, bottomRight: 0);
 
 // Brushes and Gradients
 Gradients.Linear(new Point(0, 0), new Point(1, 1), Colors.Red, Colors.Blue);

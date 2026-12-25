@@ -65,6 +65,25 @@ class BorderExtensionsTests<TControl> : BaseMarkupTestFixture<TControl> where TC
 	}
 
 	[Test]
+	public void RoundRectangle_FourNumbers_KeepsTheOrder()
+	{
+		// Arrange
+		// Act
+		var actual = Bindable.RoundRectangle(1, 2, 3, 4);
+
+		// Assert
+		var cornerRadius = (Bindable.StrokeShape as RoundRectangle)?.CornerRadius ?? default;
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(actual, Is.SameAs(Bindable));
+			Assert.That(cornerRadius.TopLeft, Is.EqualTo(1));
+			Assert.That(cornerRadius.TopRight, Is.EqualTo(2));
+			Assert.That(cornerRadius.BottomLeft, Is.EqualTo(3));
+			Assert.That(cornerRadius.BottomRight, Is.EqualTo(4));
+		}
+	}
+
+	[Test]
 	public void StrokeDashArray_Numbers_SetsThem()
 	{
 		// Arrange
@@ -159,7 +178,7 @@ class BorderExtensionsDerivedTests : BaseTestFixture
 		var control = new DerivedBorder();
 
 		// Act
-		DerivedBorder actual = control.RoundRectangle(12).StrokeDashArray(4, 2);
+		DerivedBorder actual = control.RoundRectangle(1, 2, 3, 4).RoundRectangle(12).StrokeDashArray(4, 2);
 
 		// Assert
 		using (Assert.EnterMultipleScope())

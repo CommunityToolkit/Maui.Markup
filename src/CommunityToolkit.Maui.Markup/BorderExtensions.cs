@@ -9,13 +9,25 @@ public static partial class BorderExtensions
 	/// <remarks>To change the radius later, call it again. A radius larger than half of the border's width or height is drawn as that half.</remarks>
 	/// <typeparam name="TBorder">The type of the <paramref name="border"/>.</typeparam>
 	/// <param name="border">The border to change.</param>
-	/// <param name="cornerRadius">One radius for all corners, such as <c>12</c>, or a <see cref="Microsoft.Maui.CornerRadius"/> with a radius for each corner, in the order top left, top right, bottom left, bottom right: <c>new CornerRadius(12, 12, 0, 0)</c>.</param>
+	/// <param name="cornerRadius">One radius for all corners, such as <c>12</c>, or a <see cref="Microsoft.Maui.CornerRadius"/>. To give each corner its own radius, use <see cref="RoundRectangle{TBorder}(TBorder, double, double, double, double)"/>.</param>
 	/// <returns>The same <paramref name="border"/>, so calls chain.</returns>
 	public static TBorder RoundRectangle<TBorder>(this TBorder border, CornerRadius cornerRadius) where TBorder : Border
 	{
 		border.StrokeShape = new RoundRectangle { CornerRadius = cornerRadius };
 		return border;
 	}
+
+	/// <summary>Rounds the corners of the border with a radius for each corner: sets <see cref="Border.StrokeShape"/> to a new <see cref="Microsoft.Maui.Controls.Shapes.RoundRectangle"/>.</summary>
+	/// <remarks>The order is .NET MAUI's: both top corners first, then both bottom corners. A radius larger than half of the border's width or height is drawn as that half.</remarks>
+	/// <typeparam name="TBorder">The type of the <paramref name="border"/>.</typeparam>
+	/// <param name="border">The border to change.</param>
+	/// <param name="topLeft">The radius of the top left corner.</param>
+	/// <param name="topRight">The radius of the top right corner.</param>
+	/// <param name="bottomLeft">The radius of the bottom left corner.</param>
+	/// <param name="bottomRight">The radius of the bottom right corner.</param>
+	/// <returns>The same <paramref name="border"/>, so calls chain.</returns>
+	public static TBorder RoundRectangle<TBorder>(this TBorder border, double topLeft, double topRight, double bottomLeft, double bottomRight) where TBorder : Border =>
+		border.RoundRectangle(new CornerRadius(topLeft, topRight, bottomLeft, bottomRight));
 
 	/// <summary>Sets <see cref="Border.StrokeDashArray"/> from the lengths of the dashes and the gaps between them. Replaces the pattern it already has.</summary>
 	/// <typeparam name="TBorder">The type of the <paramref name="border"/>.</typeparam>

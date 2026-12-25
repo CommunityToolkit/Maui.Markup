@@ -20,7 +20,7 @@ public static class VisualElementClipExtensions
 	/// <remarks><inheritdoc cref="ClipToEllipse{TVisualElement}(TVisualElement)" path="/remarks/node()"/></remarks>
 	/// <typeparam name="TVisualElement">The type of the <paramref name="element"/>.</typeparam>
 	/// <param name="element">The element to clip.</param>
-	/// <param name="cornerRadius">One radius for all corners, such as <c>12</c>, or a <see cref="CornerRadius"/> with a radius for each corner, in the order top left, top right, bottom left, bottom right: <c>new CornerRadius(12, 12, 0, 0)</c>. A radius larger than half of the element's width or height is drawn as that half.</param>
+	/// <param name="cornerRadius">One radius for all corners, such as <c>12</c>, or a <see cref="CornerRadius"/>. To give each corner its own radius, use <see cref="ClipToRoundRectangle{TVisualElement}(TVisualElement, double, double, double, double)"/>. A radius larger than half of the element's width or height is drawn as that half.</param>
 	/// <returns>The same <paramref name="element"/>, so calls chain.</returns>
 	public static TVisualElement ClipToRoundRectangle<TVisualElement>(this TVisualElement element, CornerRadius cornerRadius) where TVisualElement : VisualElement
 	{
@@ -28,6 +28,18 @@ public static class VisualElementClipExtensions
 			0, 0, width, height, (float)cornerRadius.TopLeft, (float)cornerRadius.TopRight, (float)cornerRadius.BottomLeft, (float)cornerRadius.BottomRight));
 		return element;
 	}
+
+	/// <summary>Clips the element to a rectangle with a radius for each corner that always fills it, also after the element changes size.</summary>
+	/// <remarks>The order is .NET MAUI's: both top corners first, then both bottom corners. A radius larger than half of the element's width or height is drawn as that half. <inheritdoc cref="ClipToEllipse{TVisualElement}(TVisualElement)" path="/remarks/node()"/></remarks>
+	/// <typeparam name="TVisualElement">The type of the <paramref name="element"/>.</typeparam>
+	/// <param name="element">The element to clip.</param>
+	/// <param name="topLeft">The radius of the top left corner.</param>
+	/// <param name="topRight">The radius of the top right corner.</param>
+	/// <param name="bottomLeft">The radius of the bottom left corner.</param>
+	/// <param name="bottomRight">The radius of the bottom right corner.</param>
+	/// <returns>The same <paramref name="element"/>, so calls chain.</returns>
+	public static TVisualElement ClipToRoundRectangle<TVisualElement>(this TVisualElement element, double topLeft, double topRight, double bottomLeft, double bottomRight) where TVisualElement : VisualElement =>
+		element.ClipToRoundRectangle(new CornerRadius(topLeft, topRight, bottomLeft, bottomRight));
 
 	// .NET MAUI asks the geometry for its path again each time the element's size changes, so nothing has to listen to SizeChanged
 	sealed class FullSizeGeometry(VisualElement element, Action<PathF, float, float> appendShape) : Geometry, IShape
