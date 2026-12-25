@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
-// Rows that take a list from the page and a value from the item. With the page's view model as source, .NET MAUI sets the list before the value, so those cases show the expected result.
+// Rows that take a list or limits from the page and a value from the item. With the page's view model as source, .NET MAUI sets the list before the value, so those cases show the expected result.
 [TestFixture]
 class RelativeSourceItemRowTests : BaseMarkupTestFixture
 {
@@ -345,6 +345,104 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 	}
 
+	[Test]
+	public void ValueInsideTheLimitsOfThePage_RowAddedRemovedAndAddedAgain_DoesNotWarn([Values] FirstPageValue firstPageValue, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var page = new SurveyViewModel { Minimum = 10, Maximum = 100, Accent = Colors.Red, CanAnswer = false };
+		var answer = new Answer { Stars = 80 };
+		var slider = CreateLimitedSlider(firstPageValue, isBoundWithASetter);
+		slider.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Add(slider);
+		rows.Remove(slider);
+		rows.Add(slider);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, slider.Value), Is.EqualTo((80d, 80d)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	// Minimum 0 and IsEnabled true are the control's defaults, so the page's Maximum is all that changes
+	[Test]
+	public void ValueOutsideTheMaximumOfThePage_Warns([Values] FirstPageValue firstPageValue, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var slider = CreateLimitedSlider(firstPageValue, isBoundWithASetter);
+		slider.BindingContext = new Answer { Stars = 150 };
+		var rows = new VerticalStackLayout();
+		_ = new SurveyPage { BindingContext = new SurveyViewModel { Maximum = 100 }, Content = rows };
+
+		// Act
+		rows.Add(slider);
+
+		// Assert
+		Assert.That(warnings.Messages, Has.One.Contains("outside the control's minimum and maximum"));
+	}
+
+	[Test]
+	public void ValueOutsideALimitThatNoAncestorSupplies_Warns([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer();
+		var slider = CreateLimitedSlider(FirstPageValue.Minimum, isBoundWithASetter);
+		slider.BindingContext = answer;
+		_ = new SurveyPage { Content = new VerticalStackLayout { slider } };
+
+		// Act
+		answer.Stars = 80;
+
+		// Assert
+		Assert.That(warnings.Messages, Has.One.Contains("outside the control's minimum and maximum"));
+	}
+
+	[Test]
+	public void LimitsAndListOfThePageInOneRow_RowComesBackToAnEmptyList_KeepsTheItemAndDoesNotWarn([Values] bool isBoundWithASetter, [Values] bool isRecycled)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var page = new SurveyViewModel { Minimum = 10, Maximum = 100, Choices = ["a", "b", "c"] };
+		var (first, second) = (new Answer { Choice = "b", Stars = 80 }, new Answer { Choice = "c", Stars = 60 });
+		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
+		var slider = CreateLimitedSlider(FirstPageValue.Minimum, isBoundWithASetter);
+		var row = new HorizontalStackLayout { slider, picker };
+		row.BindingContext = first;
+		var rows = new VerticalStackLayout { row };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+		var shownItem = isRecycled ? second : first;
+
+		// Act
+		rows.Remove(row);
+		page.Choices = [];
+		row.BindingContext = shownItem;
+		rows.Add(row);
+		LoadChoices(page, isFilledInPlace: true);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((first.Choice, first.Stars, second.Choice, second.Stars), Is.EqualTo(("b", 80d, "c", 60d)));
+			Assert.That((picker.SelectedItem, slider.Value), Is.EqualTo((shownItem.Choice, shownItem.Stars)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	internal enum FirstPageValue
+	{
+		Minimum,
+		MinimumTrackColor,
+		IsEnabled
+	}
+
 	static VerticalStackLayout CreateRows(SurveyViewModel page, Func<View> createRow)
 	{
 		var rows = new VerticalStackLayout().ItemTemplate(new DataTemplate(createRow));
@@ -362,6 +460,25 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	static Picker BindChoice(Picker picker, bool isBoundWithASetter) => isBoundWithASetter
 		? picker.Bind(Picker.SelectedItemProperty, static (Answer answer) => answer.Choice, static (answer, choice) => answer.Choice = choice)
 		: picker.BindTwoWay(Picker.SelectedItemProperty, static (Answer answer) => answer.Choice);
+
+	static Slider CreateLimitedSlider(FirstPageValue firstPageValue, bool isBoundWithASetter)
+	{
+		var slider = new Slider();
+		_ = firstPageValue switch
+		{
+			FirstPageValue.Minimum => slider.Bind(Slider.MinimumProperty, static (SurveyViewModel survey) => survey.Minimum, source: Relative.AncestorBindingContext<SurveyViewModel>()),
+			FirstPageValue.MinimumTrackColor => slider.Bind(Slider.MinimumTrackColorProperty, static (SurveyViewModel survey) => survey.Accent, source: Relative.AncestorBindingContext<SurveyViewModel>()),
+			_ => slider.Bind(VisualElement.IsEnabledProperty, static (SurveyViewModel survey) => survey.CanAnswer, source: Relative.AncestorBindingContext<SurveyViewModel>())
+		};
+
+		return BindStars(
+			slider.Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: Relative.AncestorBindingContext<SurveyViewModel>()),
+			isBoundWithASetter);
+	}
+
+	static Slider BindStars(Slider slider, bool isBoundWithASetter) => isBoundWithASetter
+		? slider.Bind(Slider.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+		: slider.BindTwoWay(Slider.ValueProperty, static (Answer answer) => answer.Stars);
 
 	static void LoadChoices(SurveyViewModel page, bool isFilledInPlace)
 	{
@@ -400,6 +517,10 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public event PropertyChangedEventHandler? PropertyChanged;
 
 		public string? Question { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Question))); } }
+		public double Minimum { get; init; }
+		public double Maximum { get; init; } = 1;
+		public Color? Accent { get; init; }
+		public bool CanAnswer { get; init; } = true;
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];
 	}
@@ -410,6 +531,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		public string? Choice { get; set { field = value; OnPropertyChanged(); } }
 		public int Index { get; set { field = value; OnPropertyChanged(); } }
+		public double Stars { get; set { field = value; OnPropertyChanged(); } }
 
 		void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new(propertyName));
 	}

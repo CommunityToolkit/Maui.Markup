@@ -861,11 +861,20 @@ public static partial class TypedBindingExtensions
 	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
 	{
 		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
-			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
+			=> (Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum && !IsLimitStillToCome(bindable, nameof(range.Minimum)))
+				|| (Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum && !IsLimitStillToCome(bindable, nameof(range.Maximum))),
 		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
-			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
+			=> (date.Date < datePicker.MinimumDate && !IsLimitStillToCome(bindable, nameof(datePicker.MinimumDate)))
+				|| (date.Date > datePicker.MaximumDate && !IsLimitStillToCome(bindable, nameof(datePicker.MaximumDate))),
 		_ => false
 	};
+
+	// A row gets its page's values one after the other, so a value can be shown again while a limit is still the control's default, such as a Slider's Maximum of 1.
+	static bool IsLimitStillToCome(BindableObject bindable, string limitName)
+		=> ancestorSources.TryGetValue(bindable, out var sources)
+			&& sources.Any(source => source.Key.PropertyName == limitName
+				&& Equals(bindable.GetValue(source.Key), source.Key.DefaultValue)
+				&& FindAncestorSource(bindable, source.Value) is not null);
 
 	// MAUI writes back every target change, including the value it just displayed; 9.0.0 never did, so a StringFormat or
 	// TargetNullValue would change the source. This converter recognizes that value and failed ConvertBack calls and skips the write.
