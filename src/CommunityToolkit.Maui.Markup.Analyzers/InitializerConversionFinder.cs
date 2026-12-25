@@ -253,7 +253,9 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 	bool AcceptsValue(IParameterSymbol parameter, IPropertySymbol property, ExpressionSyntax value)
 		=> (IsSameType(parameter.Type, property.Type) || IsWiderNumber(parameter.Type, property.Type) || symbols.IsMarkupStyle(parameter.Type))
-			&& AcceptsNullability(parameter.Type, value);
+			&& AcceptsNullability(parameter.Type, value)
+			// The fix would write a call that MCTM018 reports
+			&& !(NullArgumentFinder.FindPlatformThatCrashesOnNullColor(parameter) is not null && NullArgumentFinder.HasNullColor(value, semanticModel, cancellationToken));
 
 	// The generated methods take a double for a float property, so that `0.5` compiles.
 	static bool IsWiderNumber(ITypeSymbol parameterType, ITypeSymbol propertyType)

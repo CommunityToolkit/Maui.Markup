@@ -13,6 +13,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>
 /// Offers one fix for MCTM018 when the null is the call's only argument: remove the call, or, when the null is one side of <c>?:</c>, make the call only when there is a value.
 /// Where that side is one item of a list method, it chooses between a list with the item and an empty one instead.
+/// For a null <c>Color</c> on one side of <c>?:</c>, it chooses between brushes instead, also in a call with more arguments.
 /// It offers none where a comment would go with the call, or where the changed code would not compile.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(NullArgumentCodeFixProvider)), Shared]
@@ -21,6 +22,7 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 	public const string RemoveCallEquivalenceKey = "RemoveCall";
 	public const string CallOnlyWithValueEquivalenceKey = "CallOnlyWithValue";
 	public const string EmptyListEquivalenceKey = "EmptyList";
+	public const string UseBrushEquivalenceKey = "UseBrush";
 
 	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [NullArgumentAnalyzer.DiagnosticId];
 
@@ -38,7 +40,7 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 		foreach (var diagnostic in context.Diagnostics)
 		{
 			var nullSpan = diagnostic.Location.SourceSpan;
-			if (root.FindNode(nullSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<ArgumentSyntax>() is not { Parent: ArgumentListSyntax { Arguments.Count: 1, Parent: InvocationExpressionSyntax call } } argument
+			if (root.FindNode(nullSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<ArgumentSyntax>() is not { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax call } arguments } argument
 				|| semanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol is not IMethodSymbol method)
 			{
 				continue;
@@ -48,7 +50,15 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 			string title, equivalenceKey;
 			TextChange? change;
 
-			if (method.Parameters is [{ IsParams: true }]
+			if (diagnostic.Properties.ContainsKey(NullArgumentAnalyzer.NullColorProperty))
+			{
+				(title, equivalenceKey, change) = (CodeFixResources.UseBrushTitle, UseBrushEquivalenceKey, UseBrush(argument, semanticModel));
+			}
+			else if (arguments.Arguments.Count is not 1)
+			{
+				continue;
+			}
+			else if (method.Parameters is [{ IsParams: true }]
 				&& SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, symbols.MarkupAssembly)
 				&& FindOnlyConditionalItem(expression) is ConditionalExpressionSyntax item)
 			{
@@ -108,6 +118,41 @@ public sealed class NullArgumentCodeFixProvider : CodeFixProvider
 
 		return new TextChange(argument.Expression.Span, lists.ToString());
 	}
+
+	/// <summary>Changes <c>.Stroke(isActive ? Colors.Red : null)</c> to <c>.Stroke(isActive ? Brush.Red : null)</c>.</summary>
+	static TextChange? UseBrush(ArgumentSyntax argument, SemanticModel semanticModel)
+	{
+		if (NullArgumentFinder.StripNullForgiving(argument.Expression) is not ConditionalExpressionSyntax choice
+			|| HasCommentOrDirective(argument, argument.Span))
+		{
+			return null;
+		}
+
+		var (color, nullSide) = IsNull(choice.WhenFalse, semanticModel) ? (choice.WhenTrue, choice.WhenFalse) : (choice.WhenFalse, choice.WhenTrue);
+
+		// A Color that can be null too would still become a brush without a color
+		if (!IsNull(nullSide, semanticModel)
+			|| FluentChain.StripParentheses(color) is ConditionalExpressionSyntax or SwitchExpressionSyntax
+			|| NullArgumentFinder.HasNull(color, semanticModel, CancellationToken.None)
+			|| semanticModel.GetTypeInfo(color) is not { Type.Name: "Color", Nullability.FlowState: not NullableFlowState.MaybeNull })
+		{
+			return null;
+		}
+
+		// The null side can be `(Color?)null`, which would turn into a brush without a color again
+		var brushes = choice.ReplaceNodes([color, nullSide], (side, _) => SyntaxFactory.ParseExpression(side == color ? CreateBrush(color, semanticModel) : "null").WithTriviaFrom(side));
+
+		return new TextChange(argument.Expression.Span, brushes.ToString());
+	}
+
+	/// <summary>Gets <c>Brush.Red</c> for MAUI's <c>Colors.Red</c>, and a new <c>SolidColorBrush</c> for a color without a brush of its own.</summary>
+	static string CreateBrush(ExpressionSyntax color, SemanticModel semanticModel)
+		=> semanticModel.GetSymbolInfo(color).Symbol is ISymbol { IsStatic: true } namedColor
+			&& SymbolEqualityComparer.Default.Equals(namedColor.ContainingType, semanticModel.Compilation.GetTypeByMetadataName("Microsoft.Maui.Graphics.Colors"))
+			&& semanticModel.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Brush") is INamedTypeSymbol brush
+			&& brush.GetMembers(namedColor.Name).Any(static member => member is IPropertySymbol { IsStatic: true })
+				? $"Brush.{namedColor.Name}"
+				: $"new SolidColorBrush({color.WithoutTrivia()})";
 
 	static (ExpressionSyntax Value, bool IsNullLast)? SplitOffNull(ConditionalExpressionSyntax choice, TextSpan nullSpan, SemanticModel semanticModel)
 	{

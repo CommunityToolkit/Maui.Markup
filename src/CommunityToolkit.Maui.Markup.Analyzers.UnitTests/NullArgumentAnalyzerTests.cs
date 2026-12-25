@@ -100,6 +100,9 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("_ = new Style<Label>((Style<Label>)null);")]
 	[TestCase("page.ItemTemplate = null;")]
 	[TestCase("label.Text(null).BindingContext(null).BackgroundColor(flag ? Colors.Red : null);")]
+	// .NET MAUI's conversion from a string or a Uri doesn't throw for null, so MCTM018 doesn't follow it
+	[TestCase("image.Source((string)null);")]
+	[TestCase("image.Source((Uri)null);")]
 	public async Task Argument_NotANullThatIsWrittenInTheCallOrAllowed_ReportsNothing(string statement)
 	{
 		// Arrange

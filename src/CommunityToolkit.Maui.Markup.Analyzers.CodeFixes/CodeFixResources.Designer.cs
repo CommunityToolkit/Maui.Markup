@@ -115,6 +115,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use a brush instead of a Color.
+        /// </summary>
+        internal static string UseBrushTitle {
+            get {
+                return ResourceManager.GetString("UseBrushTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Remove 'async'.
         /// </summary>
         internal static string RemoveAsyncTitle {

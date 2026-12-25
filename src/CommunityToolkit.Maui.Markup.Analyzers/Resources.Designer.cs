@@ -250,7 +250,16 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup declares a parameter as nullable when null does something useful: Text(null), for example, clears the text. For every other parameter, null throws an exception, crashes the app later or does nothing. The C# compiler only warns about it, and only in a project that uses nullable reference types. This rule reports only a null that is written in the call, also as one result of a condition. To fix it, remove the call. When the app decides at run time whether there is a value, use Invoke: .Invoke(page =&gt; { if (isWide) { page.ItemTemplate(template); } }). For an item of a list, choose between two lists instead: isNew ? [item] : [].
+        ///   Looks up a localized string similar to A null Color for '{0}' crashes the app on {1}, because .NET MAUI makes a brush without a color from it. Choose between brushes: isActive ? Brush.Red : null.
+        /// </summary>
+        internal static string NullArgumentColorMessageFormat {
+            get {
+                return ResourceManager.GetString("NullArgumentColorMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup declares a parameter as nullable when null does something useful: Text(null), for example, clears the text. For every other parameter, null throws an exception, crashes the app later or does nothing. The C# compiler only warns about it, and only in a project that uses nullable reference types. This rule reports only a null that is written in the call, also as one result of a condition. To fix it, remove the call. When the app decides at run time whether there is a value, use Invoke: .Invoke(page =&gt; { if (isWide) { page.ItemTemplate(template); } }). For an item of a list, choose between two lists instead: isNew ? [item] : []. A null Color for a Border&apos;s Stroke or a Shadow&apos;s Brush is reported too, because .NET MAUI makes a brush without a color from it, which crashes the app: choose between brushes instead.
         /// </summary>
         internal static string NullArgumentDescription {
             get {
