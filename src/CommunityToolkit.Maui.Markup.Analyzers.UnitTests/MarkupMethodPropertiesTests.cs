@@ -179,7 +179,7 @@ public class MarkupMethodPropertiesTests
 				.Select(static property => property.Name)
 				.Distinct(StringComparer.Ordinal)
 				// A Label clears its FormattedText when Text is set, and the other way round
-				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
+				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name || (method.Name, name) is (nameof(LabelExtensions.AddSpans), "FormattedText"))
 		];
 		return true;
 	}
@@ -216,6 +216,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
+		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/"),
 		var valueType when valueType == typeof(RowDefinitionCollection) => new RowDefinitionCollection(),
 		var valueType when valueType == typeof(ColumnDefinitionCollection) => new ColumnDefinitionCollection(),
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),

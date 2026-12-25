@@ -57,6 +57,11 @@ static class MarkupMethodProperties
 		("TextCenter", 0) => ["HorizontalTextAlignment", "VerticalTextAlignment"],
 		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
 		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
+		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
+		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
+		("AddSpans", 1) => ["FormattedText"],
+		// Naming both also keeps the initializer fix from treating Hyperlink as the setter of TextDecorations
+		("Hyperlink", 1) => ["TextDecorations", "GestureRecognizers"],
 		_ => [method.Name]
 	};
 

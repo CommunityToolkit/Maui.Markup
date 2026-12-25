@@ -41,7 +41,7 @@ public class ObjectInitializerCollectionTests
 						{
 							new Span
 							{
-								Text = "a"
+								StyleId = "a"
 							},
 							b
 						}
@@ -68,7 +68,7 @@ public class ObjectInitializerCollectionTests
 					.FormattedText(
 						new Span
 						{
-							Text = "a"
+							StyleId = "a"
 						},
 						b)
 					.Padding(2);
@@ -516,29 +516,41 @@ public class ObjectInitializerCollectionTests
 	}
 
 	[Test]
-	public async Task Fix_ParamsMethodForTheSpansThemselves_PassesThemToTheLabel()
+	public async Task Fix_NewFormattedStringOfAControl_PassesTheSpansToTheLabel()
 	{
 		// Arrange
-		const string members = """
-
-			namespace CommunityToolkit.Maui.Markup
-			{
-				static class FormattedString_MarkupExtensions
-				{
-					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-					public static TText Spans<TText>(this TText text, params ReadOnlySpan<Span> spans) where TText : FormattedString => text;
-				}
-			}
-			""";
 		const string before = """
-			class V { View A(Span a) => [|new Label|] { FormattedText = [|new FormattedString|] { Spans = { a } } }; }
+			class V { View A(Span a) => [|new Label|] { FormattedText = new FormattedString { Spans = { a } } }; }
 			""";
 		const string after = """
 			class V { View A(Span a) => new Label().FormattedText(a); }
 			""";
 
 		// Act & Assert
-		await VerifyFixAsync(before + members, after + members);
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_NewFormattedStringOutsideAnInitializer_CallsSpans()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				object A(Span a, Span b) => [|new FormattedString|] { Spans = { a, b } };
+				void B(Label label, Span a) => label.FormattedText = [|new FormattedString|] { Spans = { a } };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				object A(Span a, Span b) => new FormattedString().Spans(a, b);
+				void B(Label label, Span a) => label.FormattedText = new FormattedString().Spans(a);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
 	}
 
 	[Test]
@@ -559,14 +571,14 @@ public class ObjectInitializerCollectionTests
 		const string before = """
 			class V
 			{
-				View A() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" } } } };
-				View B() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" }, new() { Text = "b" } } } };
+				View A() => [|new Label|] { FormattedText = new() { Spans = { new() { StyleId = "a" } } } };
+				View B() => [|new Label|] { FormattedText = new() { Spans = { new() { StyleId = "a" }, new() { StyleId = "b" } } } };
 				View C() => [|new Label|] { FormattedText = new() { Spans = { [|new()|] { FontSize = 12 } } } };
 				Brush D() => [|new LinearGradientBrush|] { GradientStops = [new(Colors.Red, 0)] };
 				object E() => [|new MenuFlyoutItem|] { KeyboardAccelerators = { new() { Key = "A" } } };
-				View H(bool isNew) => [|new Label|] { FormattedText = new() { Spans = { isNew ? new() { Text = "a" } : (new() { Text = "b" }) } } };
-				View J() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" }! } } };
-				View I(int count) => [|new Label|] { FormattedText = new() { Spans = { count switch { 0 => new() { Text = "a" }, _ => new() { Text = "b" } } } } };
+				View H(bool isNew) => [|new Label|] { FormattedText = new() { Spans = { isNew ? new() { StyleId = "a" } : (new() { StyleId = "b" }) } } };
+				View J() => [|new Label|] { FormattedText = new() { Spans = { new() { StyleId = "a" }! } } };
+				View I(int count) => [|new Label|] { FormattedText = new() { Spans = { count switch { 0 => new() { StyleId = "a" }, _ => new() { StyleId = "b" } } } } };
 			Brush F() => [|new LinearGradientBrush|] { GradientStops = new() { new(Colors.Red, 0) } };
 			View G() => [|new Label|]
 			{
@@ -576,7 +588,7 @@ public class ObjectInitializerCollectionTests
 					{
 						new()
 						{
-							Text = "a"
+							StyleId = "a"
 						}
 					}
 				}
@@ -586,20 +598,20 @@ public class ObjectInitializerCollectionTests
 		const string after = """
 			class V
 			{
-				View A() => new Label().FormattedText(new Span() { Text = "a" });
-				View B() => new Label().FormattedText(new() { Text = "a" }, new() { Text = "b" });
+				View A() => new Label().FormattedText(new Span() { StyleId = "a" });
+				View B() => new Label().FormattedText(new() { StyleId = "a" }, new() { StyleId = "b" });
 				View C() => new Label().FormattedText(new Span().FontSize(12));
 				Brush D() => new LinearGradientBrush().GradientStops(new GradientStop(Colors.Red, 0));
 				object E() => new MenuFlyoutItem().KeyboardAccelerators(new KeyboardAccelerator() { Key = "A" });
-				View H(bool isNew) => new Label().FormattedText(isNew ? new Span() { Text = "a" } : (new Span() { Text = "b" }));
-				View J() => new Label().FormattedText(new Span() { Text = "a" }!);
-				View I(int count) => new Label().FormattedText(count switch { 0 => new Span() { Text = "a" }, _ => new Span() { Text = "b" } });
+				View H(bool isNew) => new Label().FormattedText(isNew ? new Span() { StyleId = "a" } : (new Span() { StyleId = "b" }));
+				View J() => new Label().FormattedText(new Span() { StyleId = "a" }!);
+				View I(int count) => new Label().FormattedText(count switch { 0 => new Span() { StyleId = "a" }, _ => new Span() { StyleId = "b" } });
 			Brush F() => new LinearGradientBrush().GradientStops(new GradientStop(Colors.Red, 0));
 			View G() => new Label()
 				.FormattedText(
 					new Span()
 					{
-						Text = "a"
+						StyleId = "a"
 					});
 			}
 			""";
@@ -640,7 +652,7 @@ public class ObjectInitializerCollectionTests
 					FormattedText = new FormattedString
 					{
 						Spans = { a,
-							new Span { Text = "b" } }
+							new Span { StyleId = "b" } }
 					}
 				};
 			}
@@ -659,7 +671,7 @@ public class ObjectInitializerCollectionTests
 					.StyleClass("a", "b");
 				View D(Span a) => new Label()
 					.FormattedText(a,
-						new Span { Text = "b" });
+						new Span { StyleId = "b" });
 			}
 			""";
 
@@ -690,7 +702,7 @@ public class ObjectInitializerCollectionTests
 					{
 						Spans = { new Span
 						{
-							Text = "a"
+							StyleId = "a"
 						}, b }
 					}
 				};
@@ -706,7 +718,7 @@ public class ObjectInitializerCollectionTests
 				View C(Span b) => new Label()
 					.FormattedText(new Span
 					{
-						Text = "a"
+						StyleId = "a"
 					}, b);
 			}
 			""";
@@ -822,15 +834,15 @@ public class ObjectInitializerCollectionTests
 		const string before = """
 			class V
 			{
-				object A(View a) => [|new Card|] { Number = "a", Lines = { new() { Text = "a" } }, Content = a };
-				object B(View a) => [|new Card|] { Number = "a", Notes = new List<Span> { new() { Text = "a" } }, Content = a };
+				object A(View a) => [|new Card|] { Number = "a", Lines = { new() { StyleId = "a" } }, Content = a };
+				object B(View a) => [|new Card|] { Number = "a", Notes = new List<Span> { new() { StyleId = "a" } }, Content = a };
 			}
 			""";
 		const string after = """
 			class V
 			{
-				object A(View a) => new Card { Number = "a" }.Lines(new Span() { Text = "a" }).Content(a);
-				object B(View a) => new Card { Number = "a" }.Notes(new List<Span> { new() { Text = "a" } }).Content(a);
+				object A(View a) => new Card { Number = "a" }.Lines(new Span() { StyleId = "a" }).Content(a);
+				object B(View a) => new Card { Number = "a" }.Notes(new List<Span> { new() { StyleId = "a" } }).Content(a);
 			}
 			""";
 

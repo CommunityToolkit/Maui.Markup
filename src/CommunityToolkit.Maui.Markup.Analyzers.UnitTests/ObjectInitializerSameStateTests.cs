@@ -25,7 +25,7 @@ public class ObjectInitializerSameStateTests
 	const string initializersFileName = "Initializers.cs";
 	const string callsFileName = "Calls.cs";
 
-	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
+	// Each sets one property, but takes a value of another type, no value, or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
@@ -35,7 +35,25 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
-		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
+		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)",
+		"CommunityToolkit.Maui.Markup.ButtonExtensions.Uppercase<TButton>(TButton)",
+		"CommunityToolkit.Maui.Markup.ButtonExtensions.Lowercase<TButton>(TButton)",
+		"CommunityToolkit.Maui.Markup.InputViewExtensions.Uppercase<TInputView>(TInputView)",
+		"CommunityToolkit.Maui.Markup.InputViewExtensions.Lowercase<TInputView>(TInputView)",
+		"CommunityToolkit.Maui.Markup.RadioButtonExtensions.Uppercase<TRadioButton>(TRadioButton)",
+		"CommunityToolkit.Maui.Markup.RadioButtonExtensions.Lowercase<TRadioButton>(TRadioButton)",
+		"CommunityToolkit.Maui.Markup.SearchHandlerExtensions.Uppercase<TSearchHandler>(TSearchHandler)",
+		"CommunityToolkit.Maui.Markup.SearchHandlerExtensions.Lowercase<TSearchHandler>(TSearchHandler)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Underline<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Strikethrough<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Uppercase<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Lowercase<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Underline<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Strikethrough<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Uppercase<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Lowercase<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.AddSpans<TLabel>(TLabel, params System.ReadOnlySpan<Microsoft.Maui.Controls.Span?>)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Style<TSpan>(TSpan, CommunityToolkit.Maui.Markup.Style<TSpan>)"
 	];
 
 	[TestCase(true)]
@@ -132,7 +150,8 @@ public class ObjectInitializerSameStateTests
 			("Children", "IView", "new Label()"),
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
-			("Effects", "Effect", "new SampleEffect()")
+			("Effects", "Effect", "new SampleEffect()"),
+			("Spans", "Span", "new Span()")
 		];
 
 		var rows = new List<Row>();
