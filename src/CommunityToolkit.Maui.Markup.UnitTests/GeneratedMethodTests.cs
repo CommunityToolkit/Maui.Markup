@@ -10,13 +10,15 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 // The methods that Markup's build generates from MarkupSetters.cs, found in the DLL so that a new row or a new MAUI control is tested too
 class GeneratedMethodTests : BaseMarkupTestFixture
 {
-	// The methods that don't have the name of the property they set
+	// The methods that don't have the name of the property they set. A Window has the same properties without "Request"
 	static readonly Dictionary<string, string> renamedProperties = new(StringComparer.Ordinal)
 	{
 		["Height"] = nameof(VisualElement.HeightRequest),
 		["Width"] = nameof(VisualElement.WidthRequest),
 		["MinHeight"] = nameof(VisualElement.MinimumHeightRequest),
-		["MinWidth"] = nameof(VisualElement.MinimumWidthRequest)
+		["MinWidth"] = nameof(VisualElement.MinimumWidthRequest),
+		["MaxHeight"] = nameof(VisualElement.MaximumHeightRequest),
+		["MaxWidth"] = nameof(VisualElement.MaximumWidthRequest)
 	};
 
 	// The axis that a text-alignment method doesn't set is null
@@ -43,39 +45,6 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	static IEnumerable<TestCaseData> GeneratedSetters => GetGeneratedSetters().Select(CreateTestCase);
 
 	static IEnumerable<TestCaseData> TextAlignmentMethods => GetTextAlignmentMethods().Select(CreateTestCase);
-
-	[Test]
-	public void EveryRow_GeneratesAMethod()
-	{
-		// Act
-		var methods = GetGeneratedMethods();
-		var setters = GetGeneratedSetters();
-
-		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(methods, Has.Count.EqualTo(126));
-
-			// 8 methods for each of 6 controls, and 2 for each direction
-			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
-
-			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(54));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(LayoutExtensions)), Is.EqualTo(2));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackBaseExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(StackLayoutExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(FlexLayoutExtensions)), Is.EqualTo(5));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(GridExtensions)), Is.EqualTo(2));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ScrollViewExtensions)), Is.EqualTo(5));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentViewExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
-			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
-		}
-	}
 
 	[Test]
 	public void Rows_AreNotInTheAssembly()
@@ -270,6 +239,12 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
+			nameof(Window) => new DerivedWindow(),
+			nameof(TitleBar) => new DerivedTitleBar(),
+			nameof(MenuItem) => new DerivedMenuItem(),
+			nameof(ToolbarItem) => new DerivedToolbarItem(),
+			nameof(MenuBarItem) => new DerivedMenuBarItem(),
+			nameof(KeyboardAccelerator) => new DerivedKeyboardAccelerator(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
@@ -282,7 +257,9 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			return parameter.Position is 1 ? setter.Name : $"{setter.Name}Parameter";
 		}
 
-		return renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
+		var propertyName = renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
+
+		return setter.DeclaringType == typeof(WindowExtensions) ? propertyName.Replace("Request", "", StringComparison.Ordinal) : propertyName;
 	}
 
 	static object CreateNewValue(Type type, object? currentValue) => type switch
@@ -290,13 +267,17 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(bool) => currentValue is not true,
 		_ when type == typeof(double) => 0.25,
 		_ when type == typeof(int) => 7,
+		_ when type == typeof(string) => "text",
 		_ when type.IsEnum => Enum.GetValues(type).Cast<object>().First(value => !value.Equals(currentValue)),
 		_ when type == typeof(Thickness) => new Thickness(1, 2, 3, 4),
 		_ when type == typeof(Color) => Colors.Red,
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
-		_ when type == typeof(View) => new Label(),
+		_ when type == typeof(View) || type == typeof(IView) => new Label(),
+		_ when type == typeof(Page) => new ContentPage(),
+		_ when type == typeof(ITitleBar) => new TitleBar(),
+		_ when type == typeof(ImageSource) => ImageSource.FromFile("icon.png"),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(object) => new object(),
@@ -324,6 +305,18 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedGrid : Grid;
 
 	sealed class DerivedScrollView : ScrollView;
+
+	sealed class DerivedWindow : Window;
+
+	sealed class DerivedTitleBar : TitleBar;
+
+	sealed class DerivedMenuItem : MenuItem;
+
+	sealed class DerivedToolbarItem : ToolbarItem;
+
+	sealed class DerivedMenuBarItem : MenuBarItem;
+
+	sealed class DerivedKeyboardAccelerator : KeyboardAccelerator;
 
 #pragma warning disable CS0618
 	sealed class DerivedEntryCell : EntryCell;

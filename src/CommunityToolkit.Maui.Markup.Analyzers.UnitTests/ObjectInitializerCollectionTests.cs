@@ -545,17 +545,6 @@ public class ObjectInitializerCollectionTests
 	public async Task Fix_OnlyElementIsNewWithoutType_WritesItsType()
 	{
 		// Arrange
-		const string members = """
-
-			namespace CommunityToolkit.Maui.Markup
-			{
-				static class MenuFlyoutItem_MarkupExtensions
-				{
-					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-					public static TItem KeyboardAccelerators<TItem>(this TItem item, params ReadOnlySpan<KeyboardAccelerator> accelerators) where TItem : MenuFlyoutItem => item;
-				}
-			}
-			""";
 		const string before = """
 			class V
 			{
@@ -563,7 +552,7 @@ public class ObjectInitializerCollectionTests
 				View B() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" }, new() { Text = "b" } } } };
 				View C() => [|new Label|] { FormattedText = new() { Spans = { [|new()|] { FontSize = 12 } } } };
 				Brush D() => [|new LinearGradientBrush|] { GradientStops = [new(Colors.Red, 0)] };
-				object E() => [|new MenuFlyoutItem|] { KeyboardAccelerators = { new() { Key = "A" } } };
+				object E() => [|new MenuFlyoutItem|] { KeyboardAccelerators = { [|new()|] { Key = "A" } } };
 				View H(bool isNew) => [|new Label|] { FormattedText = new() { Spans = { isNew ? new() { Text = "a" } : (new() { Text = "b" }) } } };
 				View J() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" }! } } };
 				View I(int count) => [|new Label|] { FormattedText = new() { Spans = { count switch { 0 => new() { Text = "a" }, _ => new() { Text = "b" } } } } };
@@ -590,7 +579,7 @@ public class ObjectInitializerCollectionTests
 				View B() => new Label().FormattedText(new() { Text = "a" }, new() { Text = "b" });
 				View C() => new Label().FormattedText(new Span().FontSize(12));
 				Brush D() => new LinearGradientBrush().GradientStops(new GradientStop(Colors.Red, 0));
-				object E() => new MenuFlyoutItem().KeyboardAccelerators(new KeyboardAccelerator() { Key = "A" });
+				object E() => new MenuFlyoutItem().KeyboardAccelerators(new KeyboardAccelerator().Key("A"));
 				View H(bool isNew) => new Label().FormattedText(isNew ? new Span() { Text = "a" } : (new Span() { Text = "b" }));
 				View J() => new Label().FormattedText(new Span() { Text = "a" }!);
 				View I(int count) => new Label().FormattedText(count switch { 0 => new Span() { Text = "a" }, _ => new Span() { Text = "b" } });
@@ -605,7 +594,7 @@ public class ObjectInitializerCollectionTests
 			""";
 
 		// Act & Assert
-		await VerifyFixAsync(before + paramsMethods + members, after + paramsMethods + members);
+		await VerifyFixAsync(before + paramsMethods, after + paramsMethods);
 	}
 
 	[Test]
