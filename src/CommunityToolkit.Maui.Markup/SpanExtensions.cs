@@ -41,6 +41,7 @@ public static partial class SpanExtensions
 	}
 
 	/// <summary>Sets <see cref="Span.TextTransform"/> to <see cref="Microsoft.Maui.TextTransform.Uppercase"/>.</summary>
+	/// <remarks>In .NET MAUI 11, casing ignores the app's language, so a Turkish i becomes I, not İ.</remarks>
 	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
 	/// <param name="span">The <see cref="Span"/> to change.</param>
 	/// <returns>The same <paramref name="span"/>, so calls chain.</returns>
@@ -51,6 +52,7 @@ public static partial class SpanExtensions
 	}
 
 	/// <summary>Sets <see cref="Span.TextTransform"/> to <see cref="Microsoft.Maui.TextTransform.Lowercase"/>.</summary>
+	/// <remarks>In .NET MAUI 11, casing ignores the app's language, so a Turkish I becomes i, not ı.</remarks>
 	/// <typeparam name="TSpan">The type of the <paramref name="span"/>.</typeparam>
 	/// <param name="span">The <see cref="Span"/> to change.</param>
 	/// <returns>The same <paramref name="span"/>, so calls chain.</returns>

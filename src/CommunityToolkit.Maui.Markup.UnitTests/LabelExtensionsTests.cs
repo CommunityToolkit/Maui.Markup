@@ -94,6 +94,23 @@ class LabelExtensionsTests : BaseMarkupTestFixture<Label>
 	}
 
 	[Test]
+	public void AddSpans_NothingToAdd_KeepsText()
+	{
+		// Arrange
+		Bindable.Text = "No items";
+
+		// Act
+		Bindable.AddSpans().AddSpans(null, null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Text, Is.EqualTo("No items"));
+			Assert.That(Bindable.FormattedText, Is.Null);
+		}
+	}
+
+	[Test]
 	public void Underline_AddsUnderline()
 	{
 		// Act & Assert
