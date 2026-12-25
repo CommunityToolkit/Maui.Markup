@@ -28,8 +28,6 @@ public class NewTemplatePerItemAnalyzerTests
 	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:RowTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => ((new {|#0:DataTemplate|}())));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:DataTemplate|} { LoadTemplate = () => new OnlineRow() });")]
-	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:DataTemplate|}().Assign(out DataTemplate created));")]
-	[TestCase("people.ItemTemplateSelector((Person person) => (new {|#0:DataTemplate|}()).Invoke(template => template.LoadTemplate = () => new OnlineRow()).Assign(out DataTemplate created));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? new {|#0:DataTemplate<OnlineRow>|}() : new {|#1:RowTemplate|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person switch { { IsOnline: true } => new {|#0:DataTemplate|}(), _ => person.IsAway ? storedTemplate : new {|#1:DataTemplate<AwayRow>|}() });")]
@@ -74,6 +72,10 @@ public class NewTemplatePerItemAnalyzerTests
 	[TestCase("people.ItemTemplateSelector((Person person) => { var template = new DataTemplate(); templates[person.IsOnline] = template; return template; });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => { DataTemplate Create() { return new DataTemplate(); } return Create(); });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new DataTemplate().Keep());")]
+	// Assign and Invoke can store the template
+	[TestCase("DataTemplate? created = null; people.ItemTemplateSelector((Person person) => created is null ? new DataTemplate().Assign(out created) : created);")]
+	[TestCase("people.ItemTemplateSelector((Person person) => new DataTemplate().Invoke(template => templates[person.IsOnline] = template));")]
+	[TestCase("people.ItemTemplateSelector((Person person) => (new DataTemplate()).Invoke(template => cachedTemplate = template).Assign(out DataTemplate created));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new RowSelector());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => throw new NotSupportedException());")]
 	[TestCase("people.ItemTemplate(new FuncDataTemplateSelector<Person>(person => storedTemplate));")]
@@ -82,6 +84,8 @@ public class NewTemplatePerItemAnalyzerTests
 	[TestCase("people.ItemTemplate(() => new OnlineRow());")]
 	[TestCase("people.ItemTemplate(new TemplateSelector<Person>().When(person => person.IsOnline, () => new OnlineRow()).Default(new DataTemplate()));")]
 	[TestCase("Func<Person, DataTemplate> select = new(person => new DataTemplate());")]
+	// The docs give this for a template that shows a value of the item
+	[TestCase("new CollectionView().ItemTemplate(() => new Label().Bind(Label.TextProperty, static (Person person) => person.Name));")]
 	public async Task SelectorLambda_DoesNotCreateItsTemplate_ReportsNothing(string statement)
 	{
 		// Act & Assert
@@ -95,6 +99,17 @@ public class NewTemplatePerItemAnalyzerTests
 		// Arrange
 		const string statement = "people.ItemTemplate(new RowSelector()).ItemTemplate(new OwnSelector(person => new DataTemplate()));";
 		const string members = "class OwnSelector(Func<Person, DataTemplate> select) : DataTemplateSelector { protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => select((Person)item); public void ItemTemplateSelector(Func<Person, DataTemplate> create) { } public void Use() => ItemTemplateSelector(person => new DataTemplate()); }";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreatePage(statement, members));
+	}
+
+	[Test]
+	public async Task OwnSelectorClass_WithTargetTypedNew_ReportsNothing()
+	{
+		// Arrange
+		const string statement = "OwnSelector selector = new(person => new DataTemplate());";
+		const string members = "class OwnSelector(Func<Person, DataTemplate> select) : DataTemplateSelector { protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => select((Person)item); }";
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreatePage(statement, members));

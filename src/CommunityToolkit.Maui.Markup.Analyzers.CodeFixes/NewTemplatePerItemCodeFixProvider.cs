@@ -46,12 +46,12 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 				}
 
 				var selectorLambda = found.Value;
-				if (TryWriteReplacement(selectorLambda, semanticModel, symbols, cancellationToken, out var replacement, out var selectorName))
+				if (TryWriteReplacement(selectorLambda, semanticModel, symbols, cancellationToken, out var replacement))
 				{
 					var fixedDocument = context.Document.WithSyntaxRoot(root.ReplaceNode(selectorLambda.Place, replacement));
 					if (await CompilesAsBeforeAsync(fixedDocument, semanticModel, cancellationToken).ConfigureAwait(false))
 					{
-						var title = string.Format(CultureInfo.InvariantCulture, CodeFixResources.UseTemplateSelectorTitle, selectorName);
+						var title = string.Format(CultureInfo.InvariantCulture, CodeFixResources.UseTemplateSelectorTitle, MarkupSymbols.GetDisplayName(selectorLambda.ItemType));
 						context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(fixedDocument), UseTemplateSelectorEquivalenceKey), diagnostic);
 					}
 				}
@@ -79,10 +79,9 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 			.Select(static diagnostic => $"{diagnostic.Id} {diagnostic.GetMessage(CultureInfo.InvariantCulture)}");
 
 	static bool TryWriteReplacement(SelectorLambda selectorLambda, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken,
-		[NotNullWhen(true)] out ExpressionSyntax? replacement, [NotNullWhen(true)] out string? selectorName)
+		[NotNullWhen(true)] out ExpressionSyntax? replacement)
 	{
 		replacement = null;
-		selectorName = null;
 
 		var place = selectorLambda.Place;
 		if (symbols.TemplateSelector is null
@@ -94,11 +93,11 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 			return false;
 		}
 
-		// The name of the call, or the `new` of the selector: the line that the calls of the chain are indented from
+		// The lambda, or the `new` of the selector: the line that the calls of the chain are indented from
 		SyntaxNode? anchor = place switch
 		{
 			InvocationExpressionSyntax { ArgumentList.Arguments: var arguments } call when arguments.Count is 1 || arguments.All(static argument => argument.NameColon is null)
-				=> GetName(call.Expression),
+				=> arguments.Last(),
 			ObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments.Count: 1 } creation => creation,
 			_ => null
 		};
@@ -112,7 +111,7 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 		var callIndentation = indentation + Alignment.GetIndentationStep(indentation);
 		var newLine = place.SyntaxTree.GetText(cancellationToken).ToString().Contains("\r\n") ? "\r\n" : "\n";
 
-		selectorName = symbols.TemplateSelector.Construct(selectorLambda.ItemType).ToMinimalDisplayString(semanticModel, place.SpanStart);
+		var selectorName = symbols.TemplateSelector.Construct(selectorLambda.ItemType).ToMinimalDisplayString(semanticModel, place.SpanStart);
 		var text = $"new {selectorName}()";
 		var conditionStart = $"{(lambda.Modifiers.Any(SyntaxKind.StaticKeyword) ? "static " : "")}{parameter.Identifier.Text} => ";
 
@@ -124,7 +123,11 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 				return false;
 			}
 
-			text += $"{newLine}{callIndentation}.When({conditionStart}{Write(FluentChain.StripParentheses(conditional.Condition), callIndentation)}, {template})";
+			var condition = FluentChain.StripParentheses(conditional.Condition);
+			var startsLine = condition.GetFirstToken().GetPreviousToken().TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia);
+			var conditionIndentation = startsLine ? callIndentation + Alignment.GetIndentationStep(indentation) : callIndentation;
+
+			text += $"{newLine}{callIndentation}.When({conditionStart}{Write(condition, conditionIndentation)}, {template})";
 			remaining = FluentChain.StripParentheses(conditional.WhenFalse);
 		}
 
@@ -267,7 +270,7 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 		{
 			ILocalSymbol or IParameterSymbol => true,
 			IFieldSymbol field => field.IsReadOnly || field.IsConst,
-			IPropertySymbol { SetMethod: null } property => property.DeclaringSyntaxReferences is [var declaration]
+			IPropertySymbol { SetMethod: null, IsAbstract: false, IsVirtual: false, IsOverride: false } property => property.DeclaringSyntaxReferences is [var declaration]
 				&& declaration.GetSyntax(cancellationToken) is PropertyDeclarationSyntax { ExpressionBody: null, AccessorList.Accessors: var accessors }
 				&& accessors.All(static accessor => accessor.Body is null && accessor.ExpressionBody is null),
 			_ => false

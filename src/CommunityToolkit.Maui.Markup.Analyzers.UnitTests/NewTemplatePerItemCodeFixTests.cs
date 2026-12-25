@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.NewTemplatePerItemAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.NewTemplatePerItemCodeFixProvider>;
@@ -11,6 +12,23 @@ public class NewTemplatePerItemCodeFixTests
 	const string mistake = "people.ItemTemplateSelector((Person person) => person.IsOnline ? new {|#0:DataTemplate|}(() => new OnlineRow()) : new {|#1:DataTemplate|}(() => new OfflineRow()));";
 	const string fixedMistake = "people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, () => new OnlineRow())\n\t\t\t.Default(() => new OfflineRow()));";
 
+	// What the cases without a fix need in the page
+	const string unfixableMembers =
+		"""
+		readonly DataTemplate lateTemplate = null!;
+		readonly Person person = new();
+		readonly RowSource rowSource = null!;
+		readonly DerivedSource derivedSource = null!;
+		readonly ITemplateSource templateSource = null!;
+		DataTemplate SettableTemplate { get; set; } = new(() => new OnlineRow());
+		DataTemplate BodyTemplate { get { return new(() => new OnlineRow()); } }
+		protected virtual DataTemplate VirtualTemplate { get; } = new(() => new OnlineRow());
+		abstract class RowSource { public abstract DataTemplate AbstractTemplate { get; } }
+		class DerivedSource : RowSource { public override DataTemplate AbstractTemplate { get; } = new(); }
+		interface ITemplateSource { DataTemplate Template { get; } }
+		class LoggedTemplate(Func<object> load) : DataTemplate(load);
+		""";
+
 	[TestCase(mistake, fixedMistake)]
 	[TestCase(
 		"people.ItemTemplateSelector(static (Person person) => person.IsOnline ? new {|#0:DataTemplate|}(() => new OnlineRow()) : person.IsAway ? new {|#1:DataTemplate<AwayRow>|}() : sharedTemplate).Margin(4);",
@@ -18,9 +36,6 @@ public class NewTemplatePerItemCodeFixTests
 	[TestCase(
 		"people.ItemTemplateSelector((Person person) => { return (person.IsOnline) ? (new {|#0:DataTemplate|}(typeof(OnlineRow))) : {|#1:new(typeof(OfflineRow))|}; });",
 		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, new DataTemplate(typeof(OnlineRow)))\n\t\t\t.Default(new DataTemplate(typeof(OfflineRow))));")]
-	[TestCase(
-		"people.ItemTemplateSelector((Person _) => isCompact ? new {|#0:DataTemplate|}(CreateRow) : {|#1:new(rows.Create)|});",
-		null)]
 	[TestCase(
 		"people.ItemTemplateSelector((Person _) => isCompact ? new {|#0:DataTemplate|}(CreateRow) : {|#1:new(PeoplePage.CreateRow)|});",
 		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(_ => isCompact, CreateRow)\n\t\t\t.Default(PeoplePage.CreateRow));")]
@@ -40,9 +55,6 @@ public class NewTemplatePerItemCodeFixTests
 		"people.ItemTemplate(new FuncDataTemplateSelector<Person>(person => person.IsOnline ? new {|#0:DataTemplate|}(() => new OnlineRow()) : new {|#1:DataTemplate|}(() => new OfflineRow())));",
 		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, () => new OnlineRow())\n\t\t\t.Default(() => new OfflineRow()));")]
 	[TestCase(
-		"DataTemplateSelector selector = new FuncDataTemplateSelector<Person>((Person person) => person.IsOnline ? storedTemplate : {|#0:new()|});",
-		null)]
-	[TestCase(
 		"var selector = /* kept */ new FuncDataTemplateSelector<Person>(person => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(() => new OfflineRow())); // and this",
 		"var selector = /* kept */ new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, storedTemplate)\n\t\t\t.Default(() => new OfflineRow()); // and this")]
 	[TestCase(
@@ -51,32 +63,50 @@ public class NewTemplatePerItemCodeFixTests
 	[TestCase(
 		"people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}() /* offline */);",
 		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, storedTemplate)\n\t\t\t.Default(new DataTemplate<OfflineRow>()) /* offline */);")]
-	public async Task Fix_ConditionalExpression_UsesTemplateSelector(string statement, string? fixedStatement)
+	// A template's own lambda has its own parameter, not the one of the selector lambda
+	[TestCase(
+		"people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(() => new Label().Bind(Label.TextProperty, static (Person person) => person.Name)));",
+		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, storedTemplate)\n\t\t\t.Default(() => new Label().Bind(Label.TextProperty, static (Person person) => person.Name)));")]
+	// The lines of a template move with it
+	[TestCase(
+		"people.ItemTemplateSelector((Person person) =>\n\t\t\tperson.IsOnline\n\t\t\t\t? new {|#0:DataTemplate|}(() => new OnlineRow\n\t\t\t\t{\n\t\t\t\t\tPadding = 4\n\t\t\t\t})\n\t\t\t\t: storedTemplate);",
+		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline, () => new OnlineRow\n\t\t\t{\n\t\t\t\tPadding = 4\n\t\t\t})\n\t\t\t.Default(storedTemplate));")]
+	// A lambda on its own line: the calls of the chain go one step deeper than its line
+	[TestCase(
+		"people.ItemTemplateSelector(\n\t\t\t(Person person) => person.IsOnline ? new {|#0:DataTemplate|}(() => new OnlineRow()) : new {|#1:DataTemplate|}(() => new OfflineRow()));",
+		"people.ItemTemplate(\n\t\t\tnew TemplateSelector<Person>()\n\t\t\t\t.When(person => person.IsOnline, () => new OnlineRow())\n\t\t\t\t.Default(() => new OfflineRow()));")]
+	[TestCase(
+		"ItemsViewExtensions.ItemTemplateSelector(\n\t\t\tpeople,\n\t\t\t(Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(() => new OfflineRow()));",
+		"ItemsViewExtensions.ItemTemplate(\n\t\t\tpeople,\n\t\t\tnew TemplateSelector<Person>()\n\t\t\t\t.When(person => person.IsOnline, storedTemplate)\n\t\t\t\t.Default(() => new OfflineRow()));")]
+	// A condition that starts its line keeps its other lines deeper than When
+	[TestCase(
+		"people.ItemTemplateSelector((Person person) =>\n\t\t\tperson.IsOnline\n\t\t\t&& person.Name is not null ? storedTemplate : new {|#0:DataTemplate|}(() => new OfflineRow()));",
+		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline\n\t\t\t\t&& person.Name is not null, storedTemplate)\n\t\t\t.Default(() => new OfflineRow()));")]
+	public async Task Fix_ConditionalExpression_UsesTemplateSelector(string statement, string fixedStatement)
 	{
 		// Arrange
 		var expected = CreateExpectedDiagnostic(statement);
 		var source = CreatePage(statement);
 
 		// Act & Assert
-		await VerifyCodeFixAsync(source, expected, fixedStatement is null ? source : CreatePage(fixedStatement));
+		await VerifyCodeFixAsync(source, expected, CreatePage(fixedStatement));
 	}
 
 	// What the lambda's parameter or a pattern variable holds is only there when an item is chosen
-	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? person.Template : new {|#0:DataTemplate|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? person.Template : new {|#0:DataTemplate<OfflineRow>|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(() => new Label().Text(person.Name)));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person is Admin admin ? new {|#0:DataTemplate|}(() => new Label().Text(admin.Title)) : storedTemplate);")]
-	[TestCase("people.ItemTemplateSelector((Person person) => person is not Admin admin ? storedTemplate : admin.Title is \"A\" ? sharedTemplate : new {|#0:DataTemplate|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person is not Admin admin ? storedTemplate : admin.Title is \"A\" ? sharedTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
 	// The next condition needs what the one before it checked
-	[TestCase("people.ItemTemplateSelector((Person person) => person.Name is null ? storedTemplate : person.Name.Length > 3 ? sharedTemplate : new {|#0:DataTemplate|}());")]
-	[TestCase("people.ItemTemplateSelector((Person person) => person switch { { IsOnline: true } => new {|#0:DataTemplate|}(), _ => storedTemplate });")]
-	[TestCase("people.ItemTemplateSelector((Person person) => { var online = person.IsOnline; return online ? storedTemplate : new {|#0:DataTemplate|}(); });")]
-	[TestCase("people.ItemTemplateSelector((Person person) => { if (person.IsOnline) { return new {|#0:DataTemplate|}(); } return storedTemplate; });")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.Name is null ? storedTemplate : person.Name.Length > 3 ? sharedTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person switch { { IsOnline: true } => new {|#0:DataTemplate<OnlineRow>|}(), _ => storedTemplate });")]
+	[TestCase("people.ItemTemplateSelector((Person person) => { Console.WriteLine(person.Name); return person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}(); });")]
+	[TestCase("people.ItemTemplateSelector((Person person) => { if (person.IsOnline) { return new {|#0:DataTemplate<OfflineRow>|}(); } return storedTemplate; });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => new {|#0:DataTemplate|}(() => new OnlineRow()));")]
-	[TestCase("people.ItemTemplateSelector(delegate (Person person) { return person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(); });")]
-	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}().Assign(out DataTemplate created));")]
-	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|} { LoadTemplate = () => new OfflineRow() });")]
+	[TestCase("people.ItemTemplateSelector(delegate (Person person) { return person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}(); });")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}() { LoadTemplate = () => new OfflineRow() });")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}());")]
-	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:RowTemplate|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:LoggedTemplate|}(() => new OfflineRow()));")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(CreateTemplate().LoadTemplate));")]
 	// Read once, these could give another template than when they are read for each item
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? changingTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
@@ -84,6 +114,18 @@ public class NewTemplatePerItemCodeFixTests
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? CreateTemplate() : new {|#0:DataTemplate<OfflineRow>|}());")]
 	[TestCase("var local = storedTemplate; people.ItemTemplateSelector((Person person) => person.IsOnline ? local : new {|#0:DataTemplate<OfflineRow>|}()); local = sharedTemplate;")]
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? lateTemplate : new {|#0:DataTemplate<OfflineRow>|}()); lateTemplate = new DataTemplate();")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? SettableTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? BodyTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
+	// A derived class or another implementation decides what these return, and it may not be set up yet
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? VirtualTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? rowSource.AbstractTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? derivedSource.AbstractTemplate : new {|#0:DataTemplate<OfflineRow>|}());")]
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? templateSource.Template : new {|#0:DataTemplate<OfflineRow>|}());")]
+	// The fix would leave out the #if
+	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate\n#if DEBUG\n: new DataTemplate<AwayRow>());\n#else\n: new {|#0:DataTemplate<OfflineRow>|}());\n#endif")]
+	// A method of an object that is read for each item, or a `new` without the name of its type
+	[TestCase("people.ItemTemplateSelector((Person _) => isCompact ? new {|#0:DataTemplate|}(CreateRow) : {|#1:new(rows.Create)|});")]
+	[TestCase("DataTemplateSelector selector = new FuncDataTemplateSelector<Person>((Person person) => person.IsOnline ? storedTemplate : {|#0:new()|});")]
 	// A comment would get lost
 	[TestCase("people.ItemTemplateSelector((Person person) => person.IsOnline ? storedTemplate /* online */ : new {|#0:DataTemplate<OfflineRow>|}());")]
 	[TestCase("people.ItemTemplateSelector((Person person) => { /* why */ return person.IsOnline ? storedTemplate : new {|#0:DataTemplate<OfflineRow>|}(); });")]
@@ -95,7 +137,7 @@ public class NewTemplatePerItemCodeFixTests
 	{
 		// Arrange
 		var expected = CreateExpectedDiagnostic(statement);
-		var source = CreatePage(statement, "readonly DataTemplate lateTemplate = null!;");
+		var source = CreatePage(statement, unfixableMembers);
 
 		// Act & Assert
 		await VerifyCodeFixAsync(source, expected, source);
@@ -139,6 +181,32 @@ public class NewTemplatePerItemCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_Title_NamesTheSelectorOfTheItemType()
+	{
+		// Arrange
+		var test = new CSharpCodeFixVerifier<NewTemplatePerItemAnalyzer, NewTemplatePerItemCodeFixProvider>.Test
+		{
+			TestCode = CreatePage(mistake),
+			FixedCode = CreatePage(fixedMistake),
+			CodeActionVerifier = static (action, _) => Assert.That(action.Title, Is.EqualTo("Use TemplateSelector<Person>"))
+		};
+		test.ExpectedDiagnostics.Add(CreateExpectedDiagnostic(mistake));
+
+		// Act & Assert
+		await test.RunAsync();
+	}
+
+	[Test]
+	public async Task Fix_WindowsLineEndingsAndSpaces_KeepsThem()
+	{
+		// Arrange
+		static string UseWindowsStyle(string code) => code.Replace("\t", "    ", StringComparison.Ordinal).ReplaceLineEndings("\r\n");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(UseWindowsStyle(CreatePage(mistake)), CreateExpectedDiagnostic(mistake), UseWindowsStyle(CreatePage(fixedMistake)));
+	}
+
+	[Test]
 	public async Task FixAll_SeveralLambdasInOneDocument_FixesEachOfThem()
 	{
 		// Arrange
@@ -152,6 +220,13 @@ public class NewTemplatePerItemCodeFixTests
 		};
 		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithLocation(1).WithArguments("Person"));
 		test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(2).WithArguments("Person"));
+
+		// Act
+		var fixAllProvider = new NewTemplatePerItemCodeFixProvider().GetFixAllProvider();
+
+		// Assert
+		// The test library skips Fix All for a provider that has none
+		Assert.That(fixAllProvider, Is.SameAs(WellKnownFixAllProviders.BatchFixer));
 
 		// Act & Assert
 		await test.RunAsync();

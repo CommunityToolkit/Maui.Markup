@@ -76,7 +76,9 @@ readonly record struct SelectorLambda(ExpressionSyntax Place, AnonymousFunctionE
 			&& !symbols.DerivesFrom(type, symbols.DataTemplateSelector)
 			// Another method can return a template that it keeps
 			&& (returned is not InvocationExpressionSyntax lastCall
-				|| FluentChain.FromCall(lastCall).Calls.All(call => semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && symbols.IsMarkupFluentMethod(method)));
+				|| FluentChain.FromCall(lastCall).Calls.All(call => semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && symbols.IsMarkupFluentMethod(method)
+					// Assign and Invoke can store the template
+					&& !SymbolEqualityComparer.Default.Equals(method.ContainingType, symbols.ObjectExtensions)));
 	}
 
 	static ExpressionSyntax GetRoot(ExpressionSyntax returned)

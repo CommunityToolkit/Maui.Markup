@@ -67,5 +67,5 @@ static class NewTemplatePerItemSources
 		{
 			public static DataTemplate Keep(this DataTemplate template) => template;
 		}
-		""";
+		""".ReplaceLineEndings("\n"); // Windows checkouts give the raw string CRLF, but the expected fixes use \n
 }

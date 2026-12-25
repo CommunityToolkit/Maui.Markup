@@ -250,7 +250,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Android and iOS reuse the rows of a list for items with the same DataTemplate object, and Windows keeps a row's view only while its template stays the same object.
+        ///   Looks up a localized string similar to A list uses a row's view again only for an item whose template is the same DataTemplate object. With a new DataTemplate each time, it creates the view of every row again, and on Android and iOS the old templates stay in memory. To fix it, create each template once, in a field or with TemplateSelector. A template that shows a value of the item binds to it, instead of using the lambda's parameter.
         /// </summary>
         internal static string NewTemplatePerItemDescription {
             get {
