@@ -28,14 +28,16 @@ public static class Gradients
 	public static LinearGradientBrush Vertical(params ReadOnlySpan<Color> colors) => Linear(new Point(0, 0), new Point(0, 1), colors);
 
 	/// <summary>Creates a gradient that runs outward from a point.</summary>
+	/// <remarks>In an area that isn't square, the platform decides whether the gradient is a circle or an ellipse.</remarks>
 	/// <param name="center">The position of the first color, where (0, 0) is the top left corner of the area and (1, 1) is its bottom right corner.</param>
-	/// <param name="radius">The distance from the center to the last color, where 1 is the size of the area.</param>
+	/// <param name="radius">The distance from the center to the last color, as a fraction of the size of the area: 0.5 reaches from the middle to the edges.</param>
 	/// <param name="colors">The colors, evenly spaced from the center outward. To pass a list, spread it: <c>[.. colors]</c>.</param>
 	/// <returns>A new brush.</returns>
 	/// <exception cref="ArgumentNullException">One of the colors is null.</exception>
 	public static RadialGradientBrush Radial(Point center, double radius, params ReadOnlySpan<Color> colors) => new(CreateGradientStops(colors), center, radius);
 
 	/// <summary>Creates a gradient that runs outward from the middle of the area to its edges.</summary>
+	/// <remarks>In an area that isn't square, the platform decides whether the gradient is a circle or an ellipse.</remarks>
 	/// <param name="colors">The colors, evenly spaced from the middle outward. To pass a list, spread it: <c>[.. colors]</c>.</param>
 	/// <returns>A new brush.</returns>
 	/// <exception cref="ArgumentNullException">One of the colors is null.</exception>

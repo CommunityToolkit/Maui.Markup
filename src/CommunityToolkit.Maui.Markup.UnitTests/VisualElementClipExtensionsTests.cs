@@ -78,21 +78,30 @@ class VisualElementClipExtensionsTests<TControl> : BaseMarkupTestFixture<TContro
 	}
 
 	[Test]
+	public void ClipToEllipse_WideElement_TouchesTheMiddleOfEachEdge()
+	{
+		// Arrange
+		Arrange(100, 50);
+
+		// Act
+		Bindable.ClipToEllipse();
+
+		// Assert
+		var points = GetPath().Points.ToList();
+		Assert.That(points, Is.SupersetOf(new[] { new PointF(50, 0), new PointF(100, 25), new PointF(50, 50), new PointF(0, 25) }).And.Not.Contain(new PointF(0, 0)));
+	}
+
+	[Test]
 	public void ClipToEllipse_NoSizeYet_HasAnEmptyPath()
 	{
 		// Arrange
 		Bindable.ClipToEllipse();
 
 		// Act
-		var appendedPath = GetPath();
-		var pathForEmptyBounds = GetPathForBounds(Rect.Zero);
+		var path = GetPathForBounds(Rect.Zero);
 
 		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(appendedPath.OperationCount, Is.Zero);
-			Assert.That(pathForEmptyBounds.OperationCount, Is.Zero);
-		}
+		Assert.That(path.OperationCount, Is.Zero);
 	}
 
 	[Test]
@@ -172,11 +181,11 @@ class VisualElementClipExtensionsTests<TControl> : BaseMarkupTestFixture<TContro
 	}
 
 	[Test]
-	public void ClipToEllipse_ClipIsKept_ElementIsCollected()
+	public void Clip_ClipIsKept_ElementIsCollected([Values] bool isEllipse)
 	{
 		// Arrange
 		// Act
-		var (element, clip) = CreateClippedElement();
+		var (element, clip) = CreateClippedElement(isEllipse);
 
 		GC.Collect();
 		GC.WaitForPendingFinalizers();
@@ -188,9 +197,9 @@ class VisualElementClipExtensionsTests<TControl> : BaseMarkupTestFixture<TContro
 
 		// In a method of its own, so that no local of the test keeps the element
 		[MethodImpl(MethodImplOptions.NoInlining)]
-		static (WeakReference Element, Geometry Clip) CreateClippedElement()
+		static (WeakReference Element, Geometry Clip) CreateClippedElement(bool isEllipse)
 		{
-			var element = new TControl().ClipToEllipse();
+			var element = isEllipse ? new TControl().ClipToEllipse() : new TControl().ClipToRoundRectangle(12);
 
 			return (new(element), element.Clip);
 		}
@@ -203,12 +212,8 @@ class VisualElementClipExtensionsTests<TControl> : BaseMarkupTestFixture<TContro
 
 	void Arrange(double width, double height) => ((IView)Bindable).Arrange(new Rect(0, 0, width, height));
 
-	PathF GetPath()
-	{
-		var path = new PathF();
-		Bindable.Clip.AppendPath(path);
-		return path;
-	}
+	// .NET MAUI gets a clip's path only through PathForBounds, on every platform
+	PathF GetPath() => GetPathForBounds(new Rect(0, 0, Bindable.Width, Bindable.Height));
 
 	PathF GetPathForBounds(Rect bounds) => ((IShape)Bindable.Clip).PathForBounds(bounds);
 }

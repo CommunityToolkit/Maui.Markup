@@ -6,7 +6,7 @@ namespace CommunityToolkit.Maui.Markup;
 public static class VisualElementClipExtensions
 {
 	/// <summary>Clips the element to an ellipse that always fills it, also after the element changes size. An element as wide as it is high becomes a circle.</summary>
-	/// <remarks>Sets <see cref="VisualElement.Clip"/>. To stop clipping, or to clip to something else, set <see cref="VisualElement.Clip"/> again. The clip doesn't cut the element's own background color on every platform: an <see cref="Image"/> with a <see cref="VisualElement.BackgroundColor"/> keeps its square corners. For a round background, put the element in a <see cref="Border"/> with <see cref="BorderExtensions.RoundRectangle{TBorder}(TBorder, CornerRadius)"/> and set the background there. Android draws nothing for a clipped <c>Frame</c>, which is obsolete: use a <see cref="Border"/>.</remarks>
+	/// <remarks>To change or remove the clip, set <see cref="VisualElement.Clip"/>. The element's own background color can keep its square corners. For a round background, put the element in a <see cref="Border"/> with <see cref="BorderExtensions.RoundRectangle{TBorder}(TBorder, CornerRadius)"/>, and set the background there.</remarks>
 	/// <typeparam name="TVisualElement">The type of the <paramref name="element"/>.</typeparam>
 	/// <param name="element">The element to clip.</param>
 	/// <returns>The same <paramref name="element"/>, so calls chain.</returns>
@@ -17,7 +17,7 @@ public static class VisualElementClipExtensions
 	}
 
 	/// <summary>Clips the element to a rectangle with rounded corners that always fills it, also after the element changes size.</summary>
-	/// <remarks>Sets <see cref="VisualElement.Clip"/>. To stop clipping, or to clip to something else, set <see cref="VisualElement.Clip"/> again. The clip doesn't cut the element's own background color on every platform: an <see cref="Image"/> with a <see cref="VisualElement.BackgroundColor"/> keeps its square corners. For a round background, put the element in a <see cref="Border"/> with <see cref="BorderExtensions.RoundRectangle{TBorder}(TBorder, CornerRadius)"/> and set the background there. Android draws nothing for a clipped <c>Frame</c>, which is obsolete: use a <see cref="Border"/>.</remarks>
+	/// <remarks><inheritdoc cref="ClipToEllipse{TVisualElement}(TVisualElement)" path="/remarks/node()"/></remarks>
 	/// <typeparam name="TVisualElement">The type of the <paramref name="element"/>.</typeparam>
 	/// <param name="element">The element to clip.</param>
 	/// <param name="cornerRadius">One radius for all corners, such as <c>12</c>, or a <see cref="CornerRadius"/> with a radius for each corner, in the order top left, top right, bottom left, bottom right: <c>new CornerRadius(12, 12, 0, 0)</c>. A radius larger than half of the element's width or height is drawn as that half.</param>
