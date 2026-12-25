@@ -54,6 +54,15 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 					CreateIconButton("Icon at the bottom")
 						.ContentLayout(ImagePosition.Bottom, 4),
 
+					CreateHeading("Styled text"),
+
+					new Button()
+						.Text("Bold and uppercase")
+						.Style(AppStyles.ButtonStyle)
+						.FontAttributes(FontAttributes.Bold)
+						.CharacterSpacing(2)
+						.TextTransform(TextTransform.Uppercase),
+
 					CreateHeading("A long caption that wraps"),
 
 					new Button()

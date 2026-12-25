@@ -42,6 +42,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	static IEnumerable<TestCaseData> GeneratedSetters => GetGeneratedSetters().Select(CreateTestCase);
 
+	static IEnumerable<TestCaseData> CommandsWithParameter => GetGeneratedSetters().Where(static setter => setter.GetParameters().Length is 3).Select(CreateTestCase);
+
 	static IEnumerable<TestCaseData> TextAlignmentMethods => GetTextAlignmentMethods().Select(CreateTestCase);
 
 	[Test]
@@ -211,19 +213,21 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		}
 	}
 
-	[Test]
-	public void RemainingItemsThresholdReachedCommand_SetsTheParameterFirst()
+	[TestCaseSource(nameof(CommandsWithParameter))]
+	public void EveryCommandWithItsParameter_SetsTheParameterFirst(MethodInfo setter)
 	{
 		// Arrange
-		var collectionView = new CollectionView();
+		var element = CreateElement(setter);
+		var commandName = setter.Name;
+		var parameterName = $"{commandName}Parameter";
 		var changedProperties = new List<string?>();
-		collectionView.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
+		element.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
 
 		// Act
-		collectionView.RemainingItemsThresholdReachedCommand(new Command(() => { }), "parameter");
+		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, new Command(() => { }), "parameter"]);
 
 		// Assert
-		Assert.That(changedProperties, Is.EqualTo(new[] { nameof(ItemsView.RemainingItemsThresholdReachedCommandParameter), nameof(ItemsView.RemainingItemsThresholdReachedCommand) }));
+		Assert.That(changedProperties.Where(name => name == commandName || name == parameterName), Is.EqualTo(new[] { parameterName, commandName }));
 	}
 
 	static TestCaseData CreateTestCase(MethodInfo method) => new TestCaseData(method).SetArgDisplayNames(

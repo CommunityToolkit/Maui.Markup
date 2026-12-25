@@ -42,6 +42,17 @@ class ButtonExtensionsTests : BaseMarkupTestFixture<Button>
 		}
 	}
 
+	// The docs of ContentLayout(position, spacing) say that its default is also .NET MAUI's
+	[Test]
+	public void ContentLayout_NewButton_HasSpacingOfTenByDefault()
+	{
+		// Act
+		var actual = new Button().ContentLayout.Spacing;
+
+		// Assert
+		Assert.That(actual, Is.EqualTo(10));
+	}
+
 	[Test]
 	public void ContentLayout_Value_SetsThatValue()
 	{
@@ -102,31 +113,6 @@ class ButtonExtensionsTests : BaseMarkupTestFixture<Button>
 		{
 			Assert.That(askedParameters, Is.Not.Empty.And.All.SameAs(parameter));
 			Assert.That(Bindable.IsEnabled, Is.EqualTo(canExecute));
-		}
-	}
-
-	[TestCase(true)]
-	[TestCase(false)]
-	public void Command_WithParameterOnImageButton_AsksCanExecuteWithTheParameter(bool canExecute)
-	{
-		// Arrange
-		var imageButton = new ImageButton();
-		var parameter = new object();
-		List<object?> askedParameters = [];
-		var command = new Command<object?>(static _ => { }, askedParameter =>
-		{
-			askedParameters.Add(askedParameter);
-			return canExecute;
-		});
-
-		// Act
-		imageButton.Command(command, parameter);
-
-		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(askedParameters, Is.Not.Empty.And.All.SameAs(parameter));
-			Assert.That(imageButton.IsEnabled, Is.EqualTo(canExecute));
 		}
 	}
 

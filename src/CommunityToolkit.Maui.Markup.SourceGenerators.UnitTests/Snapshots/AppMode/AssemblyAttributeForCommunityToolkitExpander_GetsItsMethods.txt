@@ -21,7 +21,7 @@ internal static partial class CommunityToolkit_Maui_Views_Expander_MarkupExtensi
 		return expander;
 	}
 
-	/// <summary>Sets <see cref="global::CommunityToolkit.Maui.Views.Expander.Command"/> and <see cref="global::CommunityToolkit.Maui.Views.Expander.CommandParameter"/>.</summary>
+	/// <summary>Sets <see cref="global::CommunityToolkit.Maui.Views.Expander.Command"/> and <see cref="global::CommunityToolkit.Maui.Views.Expander.CommandParameter"/>. The parameter is set first, so <c>CanExecute</c> never runs without it.</summary>
 	/// <typeparam name="TExpander">The type of the <paramref name="expander"/>.</typeparam>
 	/// <param name="expander">The <see cref="global::CommunityToolkit.Maui.Views.Expander"/> to change.</param>
 	/// <param name="command">The value for <see cref="global::CommunityToolkit.Maui.Views.Expander.Command"/>.</param>

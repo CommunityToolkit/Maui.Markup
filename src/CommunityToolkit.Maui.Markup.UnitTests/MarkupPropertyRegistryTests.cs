@@ -65,6 +65,21 @@ class MarkupPropertyRegistryTests : BaseMarkupTestFixture
 		}
 	}
 
+	// Source sets ImageSource on MAUI's own Button, but a subclass can declare a Source of its own
+	[Test]
+	public void ButtonWithItsOwnSource_Source_SetsIt()
+	{
+		// Act
+		var button = new ButtonWithSource().Source("icon.png");
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((button.Source as FileImageSource)?.File, Is.EqualTo("icon.png"));
+			Assert.That(button.ImageSource, Is.Null);
+		}
+	}
+
 	[Test]
 	public void ControlWithItsOwnPadding_PaddingAndPaddings_SetIt()
 	{
@@ -303,6 +318,18 @@ class ColoredToolbarItem : ToolbarItem
 	{
 		get => (Color)GetValue(TextColorProperty);
 		set => SetValue(TextColorProperty, value);
+	}
+}
+
+[GenerateMarkupExtensions]
+class ButtonWithSource : Button
+{
+	public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(ImageSource), typeof(ButtonWithSource));
+
+	public ImageSource? Source
+	{
+		get => (ImageSource?)GetValue(SourceProperty);
+		set => SetValue(SourceProperty, value);
 	}
 }
 
