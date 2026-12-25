@@ -103,7 +103,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var values = properties.Select(property => CreateNewValue(property.PropertyType, property.GetValue(element))).ToArray();
 
 		// Act
-		Close(setter, element).Invoke(null, [element, .. values]);
+		MakeCallableFor(setter, element).Invoke(null, [element, .. values]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -120,7 +120,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var element = CreateElement(generatedMethod);
-		var method = Close(generatedMethod, element);
+		var method = MakeCallableFor(generatedMethod, element);
 		var arguments = generatedMethod.GetParameters().Skip(1).Select(parameter => CreateNewValue(parameter.ParameterType, null));
 
 		// Act
@@ -253,7 +253,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	];
 
 	// The setters of a sealed type aren't generic
-	static MethodInfo Close(MethodInfo method, BindableObject element) => method.IsGenericMethodDefinition ? method.MakeGenericMethod(element.GetType()) : method;
+	static MethodInfo MakeCallableFor(MethodInfo method, BindableObject element) => method.IsGenericMethodDefinition ? method.MakeGenericMethod(element.GetType()) : method;
 
 	// A subclass of the constraint, to show that each method keeps the caller's type
 	static BindableObject CreateElement(MethodInfo method)

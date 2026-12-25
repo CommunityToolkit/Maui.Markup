@@ -100,7 +100,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets whether the size of the icon follows the text size setting of the operating system. The default value is <see langword=\"false\"/>. Windows ignores it.")]
 [assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.Color),
 	// MAUI's summary doesn't say what null does, and a white icon on a white page is a common surprise
-	Description = "Gets or sets the color of the icon. With <see langword=\"null\"/>, the default, the icon is white on Android and Windows, and in an <see cref=\"global::Microsoft.Maui.Controls.Image\"/> on iOS and Mac Catalyst, unless the control tints it, as a tab bar does.")]
+	Description = "Gets or sets the color of the icon. With <see langword=\"null\"/>, the default, the icon is white, unless the control tints it, as a tab bar does.")]
 [assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.Uri),
 	// MAUI's summary doesn't say that a relative URI is ignored
 	Description = "Gets or sets the address of the image, as an absolute URI. .NET MAUI ignores a relative URI and only logs a warning.")]

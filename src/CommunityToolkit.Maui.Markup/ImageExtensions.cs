@@ -48,7 +48,7 @@ public static partial class ImageExtensions
 	/// <returns>The same <paramref name="image"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStream"/> is <see langword="null"/>.</exception>
 	/// <remarks>
-	/// <para>.NET MAUI calls <paramref name="openStream"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>() => new MemoryStream(bytes)</c>. A stream that was opened before the call works only once.</para>
+	/// <para>.NET MAUI calls <paramref name="openStream"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>() => new MemoryStream(bytes)</c>. A stream that was opened before the call works only once. If <paramref name="openStream"/> returns <see langword="null"/> or throws, no image is shown and your app gets no exception.</para>
 	/// <para><paramref name="openStream"/> runs on a background thread, so it can't touch controls.</para>
 	/// </remarks>
 	public static TImage SourceFromStream<TImage>(this TImage image, Func<Stream?> openStream) where TImage : Image
@@ -66,7 +66,8 @@ public static partial class ImageExtensions
 	/// <returns>The same <paramref name="image"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStreamAsync"/> is <see langword="null"/>.</exception>
 	/// <remarks>
-	/// <para>.NET MAUI calls <paramref name="openStreamAsync"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>_ => FileSystem.OpenAppPackageFileAsync("photo.png")</c>. A stream that was opened before the call works only once.</para>
+	/// <para>.NET MAUI calls <paramref name="openStreamAsync"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>_ => FileSystem.OpenAppPackageFileAsync("photo.png")</c>. A stream that was opened before the call works only once. If <paramref name="openStreamAsync"/> throws, no image is shown and your app gets no exception.</para>
+	/// <para><paramref name="openStreamAsync"/> starts on the thread that loads the image, normally the UI thread, so don't do slow work in it before its first <c>await</c>. For slow work that has nothing to await, such as drawing a bitmap, use the overload without a <see cref="CancellationToken"/>: it runs on a background thread.</para>
 	/// <para>The <see cref="CancellationToken"/> is canceled when the load is no longer needed, for example when <see cref="Image.Source"/> changes before the load finishes.</para>
 	/// </remarks>
 	public static TImage SourceFromStream<TImage>(this TImage image, Func<CancellationToken, Task<Stream>> openStreamAsync) where TImage : Image

@@ -29,7 +29,7 @@ class SourceFromStreamTests : BaseMarkupTestFixture
 		var source = setSourceFromStream(static () => new MemoryStream(imageBytes));
 
 		// Act
-		var loadedBytes = await ReadAndDispose(source);
+		var loadedBytes = await ReadAndDisposeAsync(source);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -51,8 +51,8 @@ class SourceFromStreamTests : BaseMarkupTestFixture
 		});
 
 		// Act
-		await ReadAndDispose(source);
-		var secondBytes = await ReadAndDispose(source);
+		await ReadAndDisposeAsync(source);
+		var secondBytes = await ReadAndDisposeAsync(source);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -157,7 +157,7 @@ class SourceFromStreamTests : BaseMarkupTestFixture
 	static TestCaseData CreateOverload(string name, Func<Func<Stream>, ImageSource?> setSourceFromStream) => new TestCaseData(setSourceFromStream).SetArgDisplayNames(name);
 
 	// MAUI disposes the stream after a load on Android and Windows
-	static async Task<byte[]> ReadAndDispose(ImageSource? source)
+	static async Task<byte[]> ReadAndDisposeAsync(ImageSource? source)
 	{
 		if (source is not IStreamImageSource streamImageSource)
 		{
