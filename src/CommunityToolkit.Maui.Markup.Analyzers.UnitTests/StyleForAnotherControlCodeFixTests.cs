@@ -328,7 +328,7 @@ public class StyleForAnotherControlCodeFixTests
 					var third = new Span().Style({{getStyleName("hint")}});
 				}
 			}
-			""";
+			""".ReplaceLineEndings();
 		var test = new Test
 		{
 			TestCode = Usings + CreateSource("", static name => $"[|{name}Style|]"),
