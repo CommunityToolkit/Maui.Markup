@@ -183,9 +183,9 @@ public class ObjectInitializerCodeFixTests
 				{
 					Content = [|new Grid|]
 					{
-						StyleId = "1",
+						Visual = VisualMarker.Default,
 
-						BindingContext = CreateContext(
+						Frame = CreateContext(
 							(Row.Title, 20),
 							(Row.Body, Star)),
 
@@ -208,7 +208,7 @@ public class ObjectInitializerCodeFixTests
 					};
 				}
 
-				static object CreateContext(params (Row Name, GridLength Height)[] rows) => rows;
+				static Microsoft.Maui.Graphics.Rect CreateContext(params (Row Name, GridLength Height)[] rows) => default;
 				enum Row { Title, Body }
 			}
 			""";
@@ -219,9 +219,9 @@ public class ObjectInitializerCodeFixTests
 				{
 					Content = new Grid
 					{
-						StyleId = "1",
+						Visual = VisualMarker.Default,
 
-						BindingContext = CreateContext(
+						Frame = CreateContext(
 							(Row.Title, 20),
 							(Row.Body, Star))
 					}
@@ -238,7 +238,7 @@ public class ObjectInitializerCodeFixTests
 							.Row(Row.Body));
 				}
 
-				static object CreateContext(params (Row Name, GridLength Height)[] rows) => rows;
+				static Microsoft.Maui.Graphics.Rect CreateContext(params (Row Name, GridLength Height)[] rows) => default;
 				enum Row { Title, Body }
 			}
 			""";
@@ -258,7 +258,7 @@ public class ObjectInitializerCodeFixTests
 				static Border Card(View content) => [|new()|] { Padding = 8, Content = content };
 				static Grid CreateGrid() => [|new()|]
 				{
-					StyleId = "1",
+					Visual = VisualMarker.Default,
 
 					Children =
 					{
@@ -281,7 +281,7 @@ public class ObjectInitializerCodeFixTests
 				static Border Card(View content) => new Border().Padding(8).Content(content);
 				static Grid CreateGrid() => new Grid()
 				{
-					StyleId = "1"
+					Visual = VisualMarker.Default
 				}
 				.Children(
 					new Label());
@@ -433,7 +433,7 @@ public class ObjectInitializerCodeFixTests
 										StrokeThickness = 1,
 										Content = [|new Grid|]
 										{
-											BindingContext = 2,
+											Visual = VisualMarker.Default,
 											Children =
 											{
 												[|new Label|] { Text = "b" }
@@ -468,7 +468,7 @@ public class ObjectInitializerCodeFixTests
 									}
 									.Content(new Grid
 									{
-										BindingContext = 2
+										Visual = VisualMarker.Default
 									}
 									.Children(
 										new Label().Text("b")
@@ -520,7 +520,7 @@ public class ObjectInitializerCodeFixTests
 
 				View D() => [|new Grid|]
 				{
-					StyleId = "4", // stays
+					Visual = VisualMarker.Default, // stays
 					// moves
 					Padding = 4, // also moves
 					Children =
@@ -561,7 +561,7 @@ public class ObjectInitializerCodeFixTests
 
 				View D() => new Grid
 				{
-					StyleId = "4" // stays
+					Visual = VisualMarker.Default // stays
 				}
 				// moves
 				.Padding(4) // also moves
@@ -586,7 +586,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => [|new Grid|]
 				{
-					StyleId = "1",
+					Visual = VisualMarker.Default,
 					Children =
 					{
 						[|new Label|]
@@ -611,7 +611,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => new Grid
 				{
-					StyleId = "1"
+					Visual = VisualMarker.Default
 				}
 				.Children(
 					new Label()
@@ -963,7 +963,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => [|new Grid|]
 				{
-					StyleId = "10", BindingContext = 10, Padding = 4, Margin = 3,
+					Visual = VisualMarker.Default, Frame = default, Padding = 4, Margin = 3,
 					Opacity = 1,
 					Children = { new Label() }
 				}
@@ -971,7 +971,7 @@ public class ObjectInitializerCodeFixTests
 
 				View B() => [|new Grid|]
 				{
-					StyleId = "10", /* inside */ Padding = 4, // both
+					Visual = VisualMarker.Default, /* inside */ Padding = 4, // both
 					Children = { new Label() }
 				};
 			}
@@ -981,7 +981,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => new Grid
 				{
-					StyleId = "10", BindingContext = 10
+					Visual = VisualMarker.Default, Frame = default
 				}
 				.Padding(4).Margin(3)
 				.Opacity(1)
@@ -990,7 +990,7 @@ public class ObjectInitializerCodeFixTests
 
 				View B() => new Grid
 				{
-					StyleId = "10"
+					Visual = VisualMarker.Default
 				}
 				/* inside */ .Padding(4) // both
 				.Children(new Label());
@@ -1008,12 +1008,12 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A() => [|new Grid|] { StyleId = "10",
+				View A() => [|new Grid|] { Visual = VisualMarker.Default,
 					Children = { new Label() } };
 
 				View B() => [|new Grid|]
 				{
-					StyleId = "10",
+					Visual = VisualMarker.Default,
 					Children = { new Label() } };
 
 				View C(View v) => [|new Border|] { StrokeThickness = 1,
@@ -1024,13 +1024,13 @@ public class ObjectInitializerCodeFixTests
 		const string after = """
 			class V
 			{
-				View A() => new Grid { StyleId = "10"
+				View A() => new Grid { Visual = VisualMarker.Default
 				}
 				.Children(new Label());
 
 				View B() => new Grid
 				{
-					StyleId = "10"
+					Visual = VisualMarker.Default
 				}
 				.Children(new Label());
 
@@ -1174,6 +1174,45 @@ public class ObjectInitializerCodeFixTests
 		await VerifyFixAsync(before, after);
 	}
 
+	// Start() isn't the property's method here, so the call names the property
+	[TestCase("public void Start() { }")]
+	[TestCase("public event EventHandler? Start;")]
+	[TestCase("public Action? Start { get; set; }")]
+	[TestCase("public Func<int>? Start;")]
+	public async Task Fix_MemberNamedLikeTheValueMethod_CallsThePropertyMethod(string member)
+	{
+		// Arrange
+		var before = $$"""
+			class Recorder : GraphicsView { {{member}} }
+			class V { object A() => [|new Recorder|] { HorizontalOptions = LayoutOptions.Start }; }
+			""";
+		var after = $$"""
+			class Recorder : GraphicsView { {{member}} }
+			class V { object A() => new Recorder().HorizontalOptions(LayoutOptions.Start); }
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	// Start() would set LayoutOptions.Start, and the app's Start is LayoutOptions.End
+	[Test]
+	public async Task Fix_AppConstantNamedLikeMauis_PassesTheConstant()
+	{
+		// Arrange
+		const string before = """
+			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
+			class V { object A() => [|new Label|] { HorizontalOptions = Theme.Start }; }
+			""";
+		const string after = """
+			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
+			class V { object A() => new Label().HorizontalOptions(Theme.Start); }
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
 	[Test]
 	public async Task Fix_ChildReadsNothingFromParent_CallsChildren()
 	{
@@ -1183,7 +1222,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				class ViewModel { public bool IsEnabled { get; set; } }
 				View A(ViewModel vm) => [|new Grid|] { Children = { new Label().Assign(out Label first), [|new Button|] { IsEnabled = vm.IsEnabled }.Invoke(b => b.IsEnabled = first.IsVisible), new Label().Invoke(l => l.Text = l.IsEnabled.ToString()) } };
-				View B() => [|new Grid|] { Children = { new Label().Assign(out Label first), new Button { BindingContext = this.BindingContext }, new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled) } };
+				View B() => [|new Grid|] { Children = { new Label().Assign(out Label first), [|new Button|] { BindingContext = this.BindingContext }, new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled) } };
 			}
 			""";
 		const string after = """
@@ -1191,7 +1230,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				class ViewModel { public bool IsEnabled { get; set; } }
 				View A(ViewModel vm) => new Grid().Children(new Label().Assign(out Label first), new Button().IsEnabled(vm.IsEnabled).Invoke(b => b.IsEnabled = first.IsVisible), new Label().Invoke(l => l.Text = l.IsEnabled.ToString()));
-				View B() => new Grid().Children(new Label().Assign(out Label first), new Button { BindingContext = this.BindingContext }, new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled));
+				View B() => new Grid().Children(new Label().Assign(out Label first), new Button().BindingContext(this.BindingContext), new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled));
 			}
 			""";
 

@@ -1,0 +1,160 @@
+using Microsoft.CodeAnalysis.Testing;
+using NUnit.Framework;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeCodeFixProvider>;
+using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
+
+namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
+
+// Markup's BindingContext() sets the context as an assignment does
+[TestFixture]
+public class TypedBindingContextTypeBindingContextCallTests
+{
+	const string companyLabel = "new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name)";
+
+	const string nameBehavior =
+		"""
+
+		class NameBehavior : Behavior<Entry>
+		{
+			public static readonly BindableProperty NameProperty = BindableProperty.Create("Name", typeof(string), typeof(NameBehavior));
+		}
+		""";
+
+	// The page's own context is a PersonViewModel, so each of these reports an error without the call
+	static IEnumerable<TestCaseData> CorrectCode()
+	{
+		yield return CreateCase("BindingContextBeforeBind", $"Content = new Label().BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BindingContextAfterBind", $"Content = {companyLabel}.BindingContext(company);");
+		yield return CreateCase("BindingContextOfParent", $"Content = new VerticalStackLayout {{ {companyLabel} }}.BindingContext(company);");
+		yield return CreateCase("BindingContextOfParentBeforeChildren", $"Content = new VerticalStackLayout().BindingContext(company).Children({companyLabel});");
+		yield return CreateCase("BindingContextOfGrandparent", $"Content = new Border {{ Content = new VerticalStackLayout {{ {companyLabel} }} }}.BindingContext(company);");
+		yield return CreateCase("ThisBindingContextReplacesTheAssignment", $"this.BindingContext(company); Content = {companyLabel};");
+		yield return CreateCase("ThisBindingContextInAChain", $"this.BindingContext(company).Padding(12); Content = {companyLabel};");
+		yield return CreateCase("BindingContextOfALocal", "var label = new Label(); label.BindingContext(company); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BindingContextAfterTheBindOfALocal", "var label = new Label(); label.BindingContext = BindingContext; label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).BindingContext(company);");
+		yield return CreateCase("BindingContextOfAnExistingView", "var label = new Label(); label.BindingContext = BindingContext; label.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BindingContextCalledInAMethod", $"SwapContext(company); Content = {companyLabel};", "void SwapContext(CompanyViewModel company) => this.BindingContext(company);");
+		yield return CreateCase("InitializerAndCall", $"Content = new Label {{ BindingContext = BindingContext }}.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("TwoCalls", "Content = new Label().BindingContext(BindingContext).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).BindingContext(company);");
+		yield return CreateCase("NullArgument", "Content = new Label().BindingContext(null).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BehaviorWithInheritedContext", "Content = new Entry().BindingContext(company).Behaviors(true, new NameBehavior().Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
+		yield return CreateCase("BehaviorWithoutInheritedContext", "Content = new Entry().Behaviors(false, new NameBehavior().Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
+		yield return CreateCase("BehaviorWithItsOwnContext", "Content = new Entry().Behaviors(new NameBehavior().BindingContext(company).Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
+	}
+
+	[TestCaseSource(nameof(CorrectCode))]
+	public async Task Bind_ContextSetWithBindingContextMethod_ReportsNothing(string statements, string members)
+	{
+		// Arrange
+		var code = CreatePage(statements, members);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[TestCase("Content = new Label().BindingContext({|#1:person|}).Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);", "set on this Label")]
+	[TestCase("Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name).BindingContext({|#1:person|});", "set on this Label")]
+	[TestCase("Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name) }.BindingContext({|#1:person|});", "inherited from the VerticalStackLayout")]
+	public async Task Bind_UnrelatedContextSetWithBindingContextMethod_ReportsError(string statement, string origin)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views : ContentPage
+			{
+				Views(PersonViewModel person)
+				{
+					{{statement}}
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", origin));
+	}
+
+	[Test]
+	public async Task Bind_ThisBindingContextInTheConstructor_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				Views(PersonViewModel person)
+				{
+					this.BindingContext({|#1:person|});
+					Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the Views constructor"));
+	}
+
+	[Test]
+	public async Task Bind_ThisBindingContextInTheBaseConstructor_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class BasePage : ContentPage
+			{
+				protected BasePage(object viewModel) => this.BindingContext(viewModel);
+			}
+
+			class Views : BasePage
+			{
+				Views(PersonViewModel person) : base({|#1:person|})
+				{
+					Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
+	}
+
+	[Test]
+	public async Task Bind_ThisBindingContextReplacesTheBaseConstructorsContext_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class BasePage : ContentPage
+			{
+				protected BasePage(object viewModel) => BindingContext = viewModel;
+			}
+
+			class Views : BasePage
+			{
+				Views(PersonViewModel person, CompanyViewModel company) : base(person)
+				{
+					this.BindingContext(company);
+					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	static TestCaseData CreateCase(string name, string statements, string members = "") => new TestCaseData(statements, members).SetArgDisplayNames(name);
+
+	static string CreatePage(string statements, string members) =>
+		$$"""
+		class Views : ContentPage
+		{
+			Views(PersonViewModel person, CompanyViewModel company)
+			{
+				BindingContext = person;
+				{{statements}}
+			}
+
+			{{members}}
+		}
+		""" + nameBehavior;
+}

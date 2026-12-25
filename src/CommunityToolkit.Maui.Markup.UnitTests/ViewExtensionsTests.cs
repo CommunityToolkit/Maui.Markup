@@ -90,6 +90,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		class DerivedFromView : BoxView { }
+
+		[Test]
+		public void MarginOfFourEdges()
+		{
+			// Act & Assert
+			TestPropertiesSet(view => view.Margin(1, 2, 3, 4), (View.MarginProperty, new Thickness(1, 2, 3, 4)));
+		}
+
+		[Test]
+		public void SupportDerivedFromView_MarginOfFourEdges()
+		{
+			// Act & Assert
+			Assert.That(new DerivedFromView().Margin(1, 2, 3, 4), Is.InstanceOf<DerivedFromView>());
+		}
 	}
 }
 

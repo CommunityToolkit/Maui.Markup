@@ -5,6 +5,42 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class PaddingElementExtensionsTests : BaseMarkupTestFixture
 {
+	[Test]
+	public void PaddingOfFourEdges_PaddingElement()
+	{
+		// Arrange
+		var border = new Border();
+
+		// Act & Assert
+		TestPropertiesSet(border, element => element.Padding(1, 2, 3, 4), (Border.PaddingProperty, new Thickness(1, 2, 3, 4)));
+	}
+
+	[Test]
+	public void PaddingOfFourEdges_Page()
+	{
+		// Arrange
+		var page = new Page();
+
+		// Act & Assert
+		TestPropertiesSet(page, element => element.Padding(1, 2, 3, 4), (Page.PaddingProperty, new Thickness(1, 2, 3, 4)));
+	}
+
+	[Test]
+	public void SupportDerivedFromBorder_PaddingOfFourEdges()
+	{
+		// Act & Assert
+		Assert.That(new DerivedFromBorder().Padding(1, 2, 3, 4), Is.InstanceOf<DerivedFromBorder>());
+	}
+
+	[Test]
+	public void SupportDerivedFromContentPage_PaddingOfFourEdges()
+	{
+		// Act & Assert
+		Assert.That(new ContentPage().Padding(1, 2, 3, 4), Is.InstanceOf<Page>());
+	}
+
+	class DerivedFromBorder : Border;
+
 	static readonly PaddingCase[] paddingCases =
 	[
 		new("Border", () => new Border(), Border.PaddingProperty, (bindable, padding) => ((Border)bindable).Padding(padding), (bindable, uniformSize) => ((Border)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Border)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Border)bindable).Paddings(left, top, right, bottom)),

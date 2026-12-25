@@ -61,6 +61,7 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 		{
 			AssignmentExpressionSyntax assignment => IsBindingContextWriteSyntax(assignment),
 			IdentifierNameSyntax { Identifier.ValueText: "BindingContextProperty" or "SetInheritedBindingContext" } => true,
+			InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "BindingContext" } or MemberBindingExpressionSyntax { Name.Identifier.ValueText: "BindingContext" } } => true,
 			_ => false
 		});
 
@@ -149,5 +150,6 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	/// <summary>What a constructor's syntax says about the statement that sets its BindingContext.</summary>
 	/// <param name="WritesBindingContextAtMostOnceInTopLevelStatement">False when the constructor writes the context in a way that can't be followed, for example twice or inside a nested block.</param>
 	/// <param name="BindingContextStatement">The top-level statement that sets the context, or null when the constructor sets none.</param>
-	public readonly record struct ConstructorBindingContextFacts(bool WritesBindingContextAtMostOnceInTopLevelStatement, ExpressionStatementSyntax? BindingContextStatement);
+	/// <param name="BindingContextValue">The context that the statement sets.</param>
+	public readonly record struct ConstructorBindingContextFacts(bool WritesBindingContextAtMostOnceInTopLevelStatement, ExpressionStatementSyntax? BindingContextStatement, ExpressionSyntax? BindingContextValue);
 }

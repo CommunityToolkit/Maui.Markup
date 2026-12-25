@@ -9,7 +9,7 @@ public static partial class VisualElementExtensions
 	/// <summary>
 	/// Sets the <see cref="Element"/>s AutomationId property for the supplied <paramref name="element"/>.
 	/// </summary>
-	/// <typeparam name="TVisualElement">The type of element being updated.</typeparam>
+	/// <typeparam name="TElement">The type of element being updated.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="automationId"/> to.</param>
 	/// <param name="automationId">The value that the automation framework can use to find and interact with.</param>
 	/// <returns>
@@ -17,10 +17,10 @@ public static partial class VisualElementExtensions
 	/// to the supplied <paramref name="automationId"/>.
 	/// </returns>
 	/// <exception cref="InvalidOperationException">The <paramref name="element"/> already has an AutomationId: .NET MAUI lets it be set only once.</exception>
-	public static TVisualElement AutomationId<TVisualElement>(
-		this TVisualElement element,
+	public static TElement AutomationId<TElement>(
+		this TElement element,
 		string automationId)
-		where TVisualElement : Element
+		where TElement : Element
 	{
 		element.AutomationId = automationId;
 		return element;
@@ -187,8 +187,8 @@ public static partial class VisualElementExtensions
 
 	/// <summary>
 	/// Adds <paramref name="behaviors"/> to the Behaviors collection of <paramref name="visualElement"/> and, when
-	/// <paramref name="inheritBindingContext"/> is <see langword="true"/>, binds each behavior's <see cref="BindableObject.BindingContext"/>
-	/// to the element's, so that the bindings on a behavior read from the same object as the element's, also after it changes.
+	/// <paramref name="inheritBindingContext"/> is <see langword="true"/>, gives each behavior the element's <see cref="BindableObject.BindingContext"/>,
+	/// so that the bindings on a behavior read from the same object as the element's, also after it changes.
 	/// </summary>
 	/// <typeparam name="TVisualElement">The type of the <paramref name="visualElement"/>.</typeparam>
 	/// <param name="visualElement">The <see cref="VisualElement"/> to add the behaviors to.</param>
@@ -204,16 +204,23 @@ public static partial class VisualElementExtensions
 				continue;
 			}
 
-			// Bound before it's added, so that OnAttachedTo already sees the context
+			// Set before it's added, so that OnAttachedTo already sees the context
 			if (inheritBindingContext)
 			{
-				behavior.Bind(BindableObject.BindingContextProperty, static (BindableObject host) => host.BindingContext, source: visualElement);
+				FollowBindingContext(behavior, visualElement);
 			}
 
 			visualElement.Behaviors.Add(behavior);
 		}
 
 		return visualElement;
+	}
+
+	// Not a binding: one with the element as its source would keep the element alive as long as the behavior
+	static void FollowBindingContext(Behavior behavior, VisualElement visualElement)
+	{
+		behavior.BindingContext = visualElement.BindingContext;
+		visualElement.BindingContextChanged += (sender, _) => behavior.BindingContext = (sender as BindableObject)?.BindingContext;
 	}
 
 	/// <summary>

@@ -27,8 +27,6 @@ class RealControlsTests
 		("Expander.Content: does not compile", "hides ContentView.Content with an IView, which Markup's Content() doesn't take"),
 		("Expander.HandleHeaderTapped: does not compile", "a delegate"),
 		("MultiValidationBehavior.Value: does not compile", "ValidationBehavior<T>, which another control opts in, declares Value again with another type"),
-		("Popup.HorizontalOptions: does not compile", "hides View.HorizontalOptions"),
-		("Popup.VerticalOptions: does not compile", "hides View.VerticalOptions"),
 		("PopupOptions.OnTappingOutsideOfPopup: does not compile", "a delegate"),
 		("RatingView.FillWhenTapped: does not compile", "obsolete"),
 		("ValidationBehavior.Value: does not compile", "ValidationBehavior<T>, which another control opts in, declares Value again with another type")
@@ -37,7 +35,9 @@ class RealControlsTests
 	// A call that reaches Markup's method without a registration or a diagnostic, and why that is right
 	static readonly (string Property, string Reason)[] expectedSilentCalls =
 	[
+		("Popup.HorizontalOptions", "hides View.HorizontalOptions, so it gets no method and MCTM003 warns at the call"),
 		("Popup.Margin", "hides View.Margin, so it gets no method and MCTM003 warns at the call"),
+		("Popup.VerticalOptions", "hides View.VerticalOptions, so it gets no method and MCTM003 warns at the call"),
 		("Popup.Padding", "has no bindable property of its own, so Markup sets the one it shares with its base type")
 	];
 

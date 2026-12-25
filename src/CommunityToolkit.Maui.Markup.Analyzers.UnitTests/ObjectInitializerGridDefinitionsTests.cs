@@ -274,7 +274,7 @@ public class ObjectInitializerGridDefinitionsTests
 			{
 				Grid Create() => [|new Grid|]
 				{
-					BindingContext = this,
+					Visual = VisualMarker.Default,
 					RowDefinitions =
 					{
 						// the form
@@ -291,7 +291,7 @@ public class ObjectInitializerGridDefinitionsTests
 			{
 				Grid Create() => new Grid
 				{
-					BindingContext = this
+					Visual = VisualMarker.Default
 				}
 				.RowDefinitions(
 					// the form

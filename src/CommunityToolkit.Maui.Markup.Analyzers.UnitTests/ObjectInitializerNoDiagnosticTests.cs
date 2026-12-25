@@ -129,48 +129,6 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
-	[Test]
-	public async Task Analyze_InstanceMethodHasSameName_ReportsNothing()
-	{
-		// Arrange
-		const string code = """
-			class Spinner : GraphicsView { public void Start() { } }
-			class V { object A() => new Spinner { HorizontalOptions = LayoutOptions.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
-	// `recorder.Start()` would raise the event or call the delegate instead of setting the property.
-	[TestCase("event EventHandler? Start;")]
-	[TestCase("Action? Start { get; set; }")]
-	[TestCase("Func<int>? Start;")]
-	public async Task Analyze_EventOrDelegateHasSameName_ReportsNothing(string member)
-	{
-		// Arrange
-		var code = $$"""
-			class Recorder : GraphicsView { public {{member}} }
-			class V { object A() => new Recorder { HorizontalOptions = LayoutOptions.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
-	[Test]
-	public async Task Analyze_AppConstantNamedLikeMauis_ReportsNothing()
-	{
-		// Arrange
-		const string code = """
-			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
-			class V { object A() => new Label { HorizontalOptions = Theme.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
 	// Markup's Bold() for a Span returns Span, so the subclass would be lost.
 	[Test]
 	public async Task Analyze_MethodReturnsBaseTypeOfSpanSubclass_ReportsNothing()

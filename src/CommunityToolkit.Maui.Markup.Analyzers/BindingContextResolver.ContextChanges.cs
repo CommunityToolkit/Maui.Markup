@@ -142,6 +142,7 @@ sealed partial class BindingContextResolver
 					&& CouldHandlerChangeContext(assignment.Right, search)),
 			AnonymousFunctionExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } } lambda => !symbols.DerivesFrom(semanticModel.GetTypeInfo(creation, cancellationToken).Type, symbols.DataTemplate) && CouldChangeContext(lambda, search),
 			InvocationExpressionSyntax call => (CanReachExistingView(call) && CouldCallChangeContext(call, search))
+				|| IsBindingContextCallOnExistingObject(call)
 				|| AddsHandlerThatCouldChangeContext(call, @event => !IsRaisedAfterPageIsBuilt(@event), search),
 			BaseObjectCreationExpressionSyntax creation => GetsExistingView(creation) && CouldNewObjectChangeContext(creation, search),
 			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, pageTypes, search),
@@ -238,6 +239,11 @@ sealed partial class BindingContextResolver
 
 		if (symbols.IsMarkupFluentMethod(method))
 		{
+			if (IsNamedBindingContext(call))
+			{
+				return IsBindingContextCallOnExistingObject(call);
+			}
+
 			return !IsHarmlessMarkupCall(call, method, search) || AddsHandlerThatCouldChangeContext(call, @event => CouldBeRaisedBeforePageIsBuilt(@event, search), search);
 		}
 
