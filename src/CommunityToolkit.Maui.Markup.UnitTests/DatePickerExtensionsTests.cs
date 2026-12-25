@@ -220,7 +220,7 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 	public void Range_BeforeATwoWayBinding_KeepsTheViewModelsDate()
 	{
 		// Arrange
-		var viewModel = new BookingViewModel { Arrival = new DateTime(2035, 5, 5) };
+		var viewModel = new BookingViewModel { Arrival = new DateTime(2025, 5, 5) };
 		Bindable.BindingContext = viewModel;
 
 		// Act
@@ -230,8 +230,27 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2035, 5, 5)));
-			Assert.That(viewModel.Arrival, Is.EqualTo(new DateTime(2035, 5, 5)));
+			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2030, 1, 1)));
+			Assert.That(viewModel.Arrival, Is.EqualTo(new DateTime(2025, 5, 5)));
+		}
+	}
+
+	[Test]
+	public void Range_AfterATwoWayBinding_WritesTheMovedDateToTheViewModel()
+	{
+		// Arrange
+		var viewModel = new BookingViewModel { Arrival = new DateTime(2025, 5, 5) };
+		Bindable.BindingContext = viewModel;
+		Bindable.Bind(DatePicker.DateProperty, static (BookingViewModel vm) => vm.Arrival, static (BookingViewModel vm, DateTime? date) => vm.Arrival = date);
+
+		// Act
+		Bindable.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2030, 1, 1)));
+			Assert.That(viewModel.Arrival, Is.EqualTo(new DateTime(2030, 1, 1)));
 		}
 	}
 
