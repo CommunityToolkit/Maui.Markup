@@ -32,6 +32,7 @@ public class TypedBindingContextTypeBindingContextCallTests
 		yield return CreateCase("ThisBindingContextInAChain", $"this.BindingContext(company).Padding(12); Content = {companyLabel};");
 		yield return CreateCase("BindingContextOfALocal", "var label = new Label(); label.BindingContext(company); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
 		yield return CreateCase("BindingContextAfterTheBindOfALocal", "var label = new Label(); label.BindingContext = BindingContext; label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).BindingContext(company);");
+		yield return CreateCase("BindingContextAfterTheBindOfAnUntouchedLocal", "var label = new Label(); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).BindingContext(company); Content = label;");
 		yield return CreateCase("BindingContextOfAnExistingView", "var label = new Label(); label.BindingContext = BindingContext; label.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
 		yield return CreateCase("BindingContextCalledInAMethod", $"SwapContext(company); Content = {companyLabel};", "void SwapContext(CompanyViewModel company) => this.BindingContext(company);");
 		yield return CreateCase("InitializerAndCall", $"Content = new Label {{ BindingContext = BindingContext }}.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");

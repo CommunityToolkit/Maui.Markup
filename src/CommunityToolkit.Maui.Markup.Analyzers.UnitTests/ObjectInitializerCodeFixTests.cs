@@ -1214,6 +1214,33 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_MethodsForEveryElement_Compiles()
+	{
+		// Arrange
+		const string before = """
+			class Digits : Behavior<Border>;
+
+			class V
+			{
+				View A() => [|new Border|] { Shadow = new Shadow { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
+				View B() => [|new Border|] { Shadow = {|CS8625:null|}, Behaviors = { new Digits() } };
+			}
+			""";
+		const string after = """
+			class Digits : Behavior<Border>;
+
+			class V
+			{
+				View A() => new Border().Shadow(new Shadow { Radius = 8 }).MaxWidth(480).CenterHorizontal();
+				View B() => new Border().Shadow(null).Behaviors(new Digits());
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_ChildReadsNothingFromParent_CallsChildren()
 	{
 		// Arrange

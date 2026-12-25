@@ -563,9 +563,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			|| declarationStatement.Parent is not BlockSyntax block
 			|| GetStatementRunningExpression(chain.Outermost) is not StatementSyntax useStatement
 			|| useStatement.Parent != block
-			|| !AreCallsSafe(chain.Calls.Take(bindingCallIndex))
-			// The binding follows a context that a later call sets
-			|| chain.Calls.Any(IsBindingContextCall))
+			|| !AreCallsSafe(chain.Calls.Take(bindingCallIndex)))
 		{
 			return false;
 		}
