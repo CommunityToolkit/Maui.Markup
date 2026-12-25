@@ -273,8 +273,9 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((choiceBeforeLoading, answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo(("b", "b", "b", 1)));
 	}
 
+	// iOS can give a row its next item without taking it off the page
 	[Test]
-	public void EmptyPageList_RowRecycledForAnotherItem_KeepsBothChoicesAndShowsTheNewOne([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values("b", null)] string? firstChoice)
+	public void EmptyPageList_RowRecycledForAnotherItem_KeepsBothChoicesAndShowsTheNewOne([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values("b", null)] string? firstChoice, [Values] bool isTakenOffThePage)
 	{
 		// Arrange
 		var page = new SurveyViewModel();
@@ -285,9 +286,18 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		_ = new SurveyPage { BindingContext = page, Content = rows };
 
 		// Act
-		rows.Remove(picker);
+		if (isTakenOffThePage)
+		{
+			rows.Remove(picker);
+		}
+
+		picker.BindingContext = null;
 		picker.BindingContext = second;
-		rows.Add(picker);
+		if (isTakenOffThePage)
+		{
+			rows.Add(picker);
+		}
+
 		LoadChoices(page, isFilledInPlace: false);
 
 		// Assert
