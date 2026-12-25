@@ -59,9 +59,10 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 						.Row(Row.Link).Column(Column.Label)
 						.CenterVertical(),
 
-					new Entry { Keyboard = Keyboard.Url }
+					new Entry()
 						.Row(Row.Link).Column(Column.Input)
 						.Placeholder("Paste a link")
+						.Keyboard(Keyboard.Url)
 						.ScreenReaderName("Link")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Url, static (vm, url) => vm.Url = url),
 
