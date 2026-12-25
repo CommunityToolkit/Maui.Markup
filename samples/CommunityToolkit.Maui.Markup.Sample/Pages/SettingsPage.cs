@@ -1,4 +1,5 @@
 ﻿using Microsoft.Maui.Layouts;
+using static CommunityToolkit.Maui.Markup.MarkupValues;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
@@ -16,12 +17,12 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 
 				new Label()
 					.Text("Top Stories To Fetch")
-					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 0, 1, 40)
 					.TextCenterHorizontal()
 					.TextBottom()
-					.Assign(out Label topNewsStoriesToFetchLabel),
+					.Assign(out var topNewsStoriesToFetchLabel),
 
 				new Entry
 				{
@@ -48,8 +49,8 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 90, 1, 40)
 					.TextCenter()
-					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
-					.Font(size: 12, italic: true)
+					.TextColor(light: StaticResource<Color>("Gray900"), dark: StaticResource<Color>("Gray100"))
+					.Font(size: OnPlatform(12.0, windows: 14), italic: true)
 					.SemanticHint($"The minimum and maximum possible values for the {topNewsStoriesToFetchLabel.Text} field above."),
 
 				new Label()
@@ -62,7 +63,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 135, 1, AbsoluteLayout.AutoSize)
 					.TextCenter()
-					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 					.Invoke(label => label.GestureRecognizers.Add(new LongPressGestureRecognizer()
 						.BindCommand(static (SettingsViewModel vm) => vm.ResetNumberOfTopStoriesToFetchCommand, mode: BindingMode.OneTime))));
 	}

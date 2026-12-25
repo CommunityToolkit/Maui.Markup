@@ -323,10 +323,23 @@ label.AutomationIsInAccessibleTree(true);
 
 // Other helpers
 label.Assign(out Label assigned);
+label.Assign(out var assigned);
+label.Assign(out View assigned);
+label.Assign(out _);
+label.Assign<Label, View>(out var assigned);
+"text".Assign(out string assigned);
+"text".Assign(out var assigned);
+5.Assign(out int assigned);
+5.Assign(out var assigned);
 label.Invoke(l => l.Text = "a");
 label.FormattedText(new Span());
 label.DynamicResource(Label.TextProperty, "a");
 label.DynamicResources((Label.TextProperty, "a"));
+label.StaticResource(Label.TextColorProperty, "Primary");
+span.StaticResource(Span.TextColorProperty, key: "Primary");
+resources.TryGetValue("Primary", out Color? color);
+resources.TryGetValue("BodySize", out double size);
+resources.TryGetValue<Color>("Primary", out var color);
 builder.UseMauiCommunityToolkitMarkup();
 DefaultBindableProperties.Register(Label.TextProperty);
 DefaultBindableProperties.RegisterForCommand((Button.CommandProperty, Button.CommandParameterProperty));
@@ -348,6 +361,7 @@ markupStyle.AddAppThemeBindings((Label.TextColorProperty, Colors.Black, Colors.W
 markupStyle.ApplyToDerivedTypes(true);
 markupStyle.BasedOn(mauiStyle);
 markupStyle.CanCascade(true);
+markupStyle.StaticResource(Label.TextColorProperty, "Primary");
 
 // BindableObjectExtensions
 label.AppThemeBinding(Label.TextProperty, "light", "dark");
@@ -537,3 +551,34 @@ picker.TextLeft();
 picker.TextRight();
 searchBar.TextLeft();
 searchBar.TextRight();
+
+[using static CommunityToolkit.Maui.Markup.MarkupValues;]
+// MarkupValues
+OnPlatform(15.0);
+OnPlatform(15.0, iOS: 14);
+OnPlatform(15, iOS: 14);
+OnPlatform(15.0, 14, 13, 12, 11);
+OnPlatform<double>(15, iOS: 14.5);
+OnPlatform("a");
+OnPlatform("a", iOS: "b");
+OnPlatform("a", iOS: null);
+OnPlatform<string?>(null, iOS: "b");
+OnPlatform<ImageSource?>(null, iOS: "a.png");
+OnPlatform<Brush>(Colors.White, android: Colors.Black);
+OnPlatform<View>(label, windows: button);
+OnPlatform(Colors.White, android: Colors.Black);
+OnPlatform(new Thickness(8), macCatalyst: 16);
+OnPlatform(TextAlignment.Start, windows: TextAlignment.End);
+OnPlatform(true, windows: false);
+OnPlatform(15.0, (DevicePlatform.Tizen, 14));
+OnPlatform("a", (DevicePlatform.Tizen, "b"), (DevicePlatform.Create("Web"), "c"));
+OnPlatform("a", (DevicePlatform.Android, null));
+OnIdiom(15.0);
+OnIdiom(15.0, tablet: 20);
+OnIdiom(new Thickness(8), tablet: new Thickness(24));
+OnIdiom("a");
+OnIdiom("a", desktop: "b");
+OnIdiom<string?>(null, desktop: "b");
+StaticResource<Color>("Primary");
+StaticResource<double>(key: "BodySize");
+MarkupValues.StaticResource<Style>("Headline");

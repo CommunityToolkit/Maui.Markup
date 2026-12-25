@@ -1,4 +1,5 @@
 ﻿using Microsoft.Maui.Layouts;
+using static CommunityToolkit.Maui.Markup.MarkupValues;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
@@ -12,7 +13,7 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 			.VerticalScrollBarVisibility(ScrollBarVisibility.Never)
 			.Content(new VerticalStackLayout()
 				.Spacing(16)
-				.Padding(16)
+				.Padding(OnIdiom(16, tablet: 32, desktop: 32))
 				.Children(
 					new Label().Text("One row that scrolls sideways").Bold(),
 

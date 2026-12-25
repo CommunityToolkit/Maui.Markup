@@ -14,9 +14,11 @@ public partial class AppStyles : ResourceDictionary
 
 	public AppStyles()
 	{
-		// all the colors and styles are being accessed directly except the below two
+		// Pages use the other colors and styles directly
 		Add(NavigationPageStyle);
 		Add(ShellStyle);
+		Add("Gray900", Color.FromArgb("212121"));
+		Add("Gray100", Color.FromArgb("E1E1E1"));
 	}
 
 	public static Color BlackColor { get; } = Color.FromArgb("#000000");

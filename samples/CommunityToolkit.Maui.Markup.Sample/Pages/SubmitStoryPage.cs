@@ -84,7 +84,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 
 	static Label CreateLabel(string text) => new Label()
 		.Text(text)
-		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
+		.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark);
 
 	static Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button { CommandParameter = titlePrefix }
 		.Row(0).Column(column)

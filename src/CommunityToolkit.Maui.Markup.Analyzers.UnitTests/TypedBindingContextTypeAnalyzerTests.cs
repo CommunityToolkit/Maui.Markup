@@ -1055,17 +1055,39 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	[Test]
-	public async Task Bind_ChildAssignedTheRightContextBetweenContentAndBindingContext_ReportsNothing()
+	[TestCase("out Label label")]
+	[TestCase("out var label")]
+	public async Task Bind_ChildAssignedToAVariable_ReportsError(string variable)
 	{
 		// Arrange
-		const string code =
-			"""
+		var code =
+			$$"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel viewModel)
+				{
+					BindingContext = {|#1:viewModel|};
+					Content = new Label().Assign({{variable}}).Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+	}
+
+	[TestCase("out Label label")]
+	[TestCase("out var label")]
+	public async Task Bind_ChildAssignedTheRightContextBetweenContentAndBindingContext_ReportsNothing(string variable)
+	{
+		// Arrange
+		var code =
+			$$"""
 			class PersonPage : ContentPage
 			{
 				public PersonPage(PersonViewModel viewModel, CompanyViewModel company)
 				{
-					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).Assign(out Label label);
+					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).Assign({{variable}});
 					label.BindingContext = company;
 					BindingContext = viewModel;
 				}
@@ -1172,6 +1194,7 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 	[TestCase(".Assign(out CollectionView collectionView)")]
+	[TestCase(".Assign(out var collectionView)")]
 	[TestCase(".ItemsSource(new List<CommentModel>())")]
 	[TestCase(".Bind(ItemsView.ItemsSourceProperty, static (PersonViewModel vm) => vm.Stories, convert: static (System.Collections.ObjectModel.ObservableCollection<StoryModel>? stories) => new List<CommentModel>())")]
 	[TestCase(".Invoke(collectionView => collectionView.ItemsSource = new List<CommentModel>())")]

@@ -96,6 +96,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Use AppThemeBinding.
+        /// </summary>
+        internal static string UseAppThemeBindingTitle {
+            get {
+                return ResourceManager.GetString("UseAppThemeBindingTitle", resourceCulture);
+            }
+        }
+        
         internal static string UseMarkupMethodsTitle {
             get {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);

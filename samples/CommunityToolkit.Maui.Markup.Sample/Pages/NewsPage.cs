@@ -27,7 +27,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 				.AutomationId("NewsCollectionView"))
 			.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
 			.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
-			.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
+			.AppThemeBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
 			.Assign(out refreshView);
 	}
 

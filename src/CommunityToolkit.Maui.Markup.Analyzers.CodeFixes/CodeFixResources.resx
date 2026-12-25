@@ -24,6 +24,9 @@
   <data name="RemoveAsyncTitle" xml:space="preserve">
     <value>Remove 'async'</value>
   </data>
+  <data name="UseAppThemeBindingTitle" xml:space="preserve">
+    <value>Use AppThemeBinding</value>
+  </data>
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
   </data>
