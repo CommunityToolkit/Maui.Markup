@@ -42,6 +42,11 @@ static class TemplateContentSources
 		class PersonCell : ViewCell { }
 		class PersonTemplate() : DataTemplate(typeof(PersonPage));
 
+		static class TemplateExtensions
+		{
+			public static DataTemplate ToViewTemplate(this DataTemplate cellTemplate) => new(() => ((ViewCell)cellTemplate.CreateContent()).View);
+		}
+
 		class PersonTemplateSelector : DataTemplateSelector
 		{
 			protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => new(() => new PersonRow());

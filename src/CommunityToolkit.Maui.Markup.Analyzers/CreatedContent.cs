@@ -26,7 +26,9 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 
 		var chain = template is InvocationExpressionSyntax lastCall ? FluentChain.FromCall(lastCall) : FluentChain.FromRoot(template);
 		if (chain.Root is not BaseObjectCreationExpressionSyntax { Initializer: null } creation
-			|| semanticModel.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol templateType)
+			|| semanticModel.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol templateType
+			// An app's own method can return another template than the one it gets
+			|| !chain.Calls.All(call => semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && (symbols.IsMarkupFluentMethod(method) || symbols.IsTemplateSelector(method.ContainingType))))
 		{
 			return [];
 		}

@@ -59,7 +59,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 	/// <summary>Whether this syntax places a new template as an ItemTemplate. It skips the many object creations that aren't templates before any semantic work.</summary>
 	public static bool IsItemTemplatePlacement(ObjectCreationExpressionSyntax creation)
-		=> FluentChain.GetContainingNode(creation, out _) is
+		=> FluentChain.GetContainingNode(FluentChain.FromRoot(creation).Outermost, out _) is
 			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "ItemTemplate" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } }
 			or ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ItemTemplate" } } };
 
@@ -735,12 +735,15 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	{
 		context = default;
 
-		if (FindFunctionReturning(template) is LambdaExpressionSyntax selectTemplate)
+		var templateChain = FluentChain.FromRoot(template);
+		var givenTemplate = AreCallsSafe(templateChain.Calls) ? templateChain.Outermost : template;
+
+		if (FindFunctionReturning(givenTemplate) is LambdaExpressionSyntax selectTemplate)
 		{
 			return TryGetContextOfSelectorFunctionItem(selectTemplate, out context);
 		}
 
-		switch (FluentChain.GetContainingNode(template, out var templateExpression))
+		switch (FluentChain.GetContainingNode(givenTemplate, out var templateExpression))
 		{
 			case ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax templateCall } when semanticModel.GetSymbolInfo(templateCall, cancellationToken).Symbol is IMethodSymbol method:
 				if (symbols.IsTemplateSelector(method.ContainingType))

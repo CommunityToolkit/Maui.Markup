@@ -28,6 +28,9 @@ public class TypedBindingContextTypeTemplateTests
 	[TestCase("new CollectionView().{|#1:ItemTemplateSelector|}((StoryModel story) => { if (isGrouped) { return new(() => new Label()); } return story.Title is \"A\" ? new DataTemplate(() => new Label()) : new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name)); })", "PersonViewModel", "StoryModel", "an item that ItemTemplateSelector matches")]
 	[TestCase("new CollectionView().ItemsSource(person.Stories).{|#1:ItemTemplateSelector|}((StoryModel story) => story.Title switch { \"a\" => new DataTemplate(() => new Label()), _ => (new(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name))) })", "PersonViewModel", "StoryModel", "an item that ItemTemplateSelector matches")]
 	[TestCase("new VerticalStackLayout().ItemsSource({|#1:person.Stories|}).ItemTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name))", "PersonViewModel", "StoryModel", "an item of the VerticalStackLayout's ItemsSource")]
+	[TestCase("new CollectionView().ItemsSource({|#1:person.Stories|}).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name)).Set(VisualElement.HeightRequestProperty, 40d))", "PersonViewModel", "StoryModel", "an item of the " + items)]
+	[TestCase("new CollectionView().ItemsSource({|#1:person.Stories|}).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name)).Set(VisualElement.HeightRequestProperty, 40d).Bind(SemanticProperties.DescriptionProperty, BindingBase.Create(static (StoryModel story) => story.Title)))", "PersonViewModel", "StoryModel", "an item of the " + items)]
+	[TestCase("new CollectionView().ItemTemplate(new TemplateSelector<object>().{|#1:Case<StoryModel>|}(new DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:CommentModel|} comment) => comment.Title)).Set(VisualElement.HeightRequestProperty, 40d)))", "CommentModel", "StoryModel", "an item that Case<StoryModel> matches")]
 	public async Task Bind_InTemplateWithOtherContext_ReportsError(string view, string getterType, string contextType, string origin)
 	{
 		// Act & Assert
@@ -115,10 +118,12 @@ public class TypedBindingContextTypeTemplateTests
 		await VerifyAnalyzerAsync(CreatePage(view));
 	}
 
-	// The template can give what it creates another BindingContext, so the item type proves nothing about a binding inside it
+	// A layout's empty view keeps a BindingContext that its template sets, and an app's own method can return another template
 	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)).Set(BindableObject.BindingContextProperty, person))")]
 	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)).Bind(BindableObject.BindingContextProperty, BindingBase.Create(static (StoryModel story) => story, source: new StoryModel())))")]
-	public async Task Bind_InTemplateThatSetsTheBindingContext_ReportsNothing(string view)
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)).Replaced())")]
+	[TestCase("new CollectionView().ItemsSource(person.Stories).ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)).Set(VisualElement.HeightRequestProperty, 40d).Replaced())")]
+	public async Task Bind_InTemplateThatCanHaveAnotherContext_ReportsNothing(string view)
 	{
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreatePage(view));
@@ -161,6 +166,8 @@ public class TypedBindingContextTypeTemplateTests
 
 		static class AppExtensions
 		{
+			public static DataTemplate Replaced(this DataTemplate template) => new(() => new Label());
+
 			public static TView BindingContextOf<TView>(this TView view, object? bindingContext) where TView : View
 			{
 				view.BindingContext = bindingContext;

@@ -157,6 +157,10 @@ public class TemplateContentAnalyzerTests
 	[TestCase("people.ItemTemplate(new TemplateSelector<Animal>().When(animal => animal is Cat, CreateObjectFactory()).Default(CreateViewFactory()));")]
 	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate(CreateObjectFactory()) }; _ = new ShellContent { ContentTemplate = new DataTemplate(CreateViewFactory()) };")]
 	[TestCase("stack.ItemTemplate(CreateViewFactory()).EmptyViewTemplate(CreateObjectFactory()); this.ControlTemplate(CreateViewFactory());")]
+	[TestCase("people.ItemTemplate(new DataTemplate(typeof(PersonCell)).ToViewTemplate());")]
+	[TestCase("people.ItemTemplate(new DataTemplate(typeof(PersonCell)).Set(VisualElement.HeightRequestProperty, 40d).ToViewTemplate());")]
+	[TestCase("people.ItemTemplate(new DataTemplate(typeof(PersonCell)).ToViewTemplate().Set(VisualElement.HeightRequestProperty, 40d));")]
+	[TestCase("people.ItemTemplate(new DataTemplate(typeof(PersonCell)).ToViewTemplate().Bind(SemanticProperties.DescriptionProperty, new Binding(\"Name\")));")]
 	public async Task Template_CreatesRightTypeOrUnknownType_ReportsNothing(string statement)
 	{
 		// Act & Assert
