@@ -13,10 +13,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		BindingContext.PullToRefreshFailed += HandlePullToRefreshFailed;
 		SettingsService.NumberOfTopStoriesToFetchChanged += HandleNumberOfTopStoriesToFetchChanged;
 
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSettingsPage) }.Text("Settings"));
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage), Order = ToolbarItemOrder.Secondary }.Text("Any Control"));
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToLayoutsPage), Order = ToolbarItemOrder.Secondary }.Text("Layouts"));
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSubmitStoryPage), Order = ToolbarItemOrder.Secondary }.Text("Submit"));
+		this.ToolbarItems(
+			new ToolbarItem().Text("Settings").Command(new AsyncRelayCommand(NavigateToSettingsPage)),
+			new ToolbarItem().Text("Any Control").Command(new AsyncRelayCommand(NavigateToAnyControlPage)).Order(ToolbarItemOrder.Secondary),
+			new ToolbarItem().Text("Layouts").Command(new AsyncRelayCommand(NavigateToLayoutsPage)).Order(ToolbarItemOrder.Secondary),
+			new ToolbarItem().Text("Desktop").Command(new AsyncRelayCommand(NavigateToDesktopPage)).Order(ToolbarItemOrder.Secondary),
+			new ToolbarItem().Text("Submit").Command(new AsyncRelayCommand(NavigateToSubmitStoryPage)).Order(ToolbarItemOrder.Secondary));
 
 		Content = new RefreshView()
 			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
@@ -92,6 +94,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToLayoutsPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<LayoutsPage, LayoutsViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToDesktopPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<DesktopPage, DesktopViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 

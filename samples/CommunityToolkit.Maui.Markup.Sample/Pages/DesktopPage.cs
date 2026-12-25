@@ -1,0 +1,170 @@
+﻿using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+
+namespace CommunityToolkit.Maui.Markup.Sample.Pages;
+
+sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
+{
+	// Menus, context menus and title bars exist only on Windows and Mac Catalyst
+	static readonly bool isDesktop = OperatingSystem.IsWindows() || OperatingSystem.IsMacCatalyst();
+
+	readonly Switch titleBarSwitch;
+	TitleBar? titleBar;
+
+	enum Row { TitleBarSwitch, Status, Notes }
+
+	enum Column { Label, Switch }
+
+	public DesktopPage(DesktopViewModel desktopViewModel) : base(desktopViewModel, "Desktop")
+	{
+		this.ToolbarItems(
+			new ToolbarItem()
+				.Text("New note")
+				.IconImageSource(CreateToolbarIcon("\uf067"))
+				.Command(desktopViewModel.CreateNoteCommand),
+			new ToolbarItem()
+				.Text("Notes")
+				// A picture file: on Windows, .NET MAUI cuts off the badge of a font icon and shows a text-only item's name twice
+				.IconImageSource("note.png")
+				.Command(new AsyncRelayCommand(ShowNoteCount))
+				.Bind(ToolbarItem.BadgeTextProperty,
+					static (DesktopViewModel vm) => vm.NoteCount,
+					// Windows shows a badge's number only when it can read it, so keep the digits invariant
+					convert: static (int noteCount) => noteCount.ToString(CultureInfo.InvariantCulture)));
+
+		if (isDesktop)
+		{
+			this.MenuBarItems(CreateFileMenu(), CreateViewMenu());
+		}
+
+		Content = new Grid()
+			.RowDefinitions(
+				(Row.TitleBarSwitch, Auto),
+				(Row.Status, Auto),
+				(Row.Notes, Star))
+			.ColumnDefinitions(
+				(Column.Label, Star),
+				(Column.Switch, Auto))
+			.RowSpacing(8)
+			.Padding(16)
+			.Children(
+				new Label()
+					.Text("Custom title bar")
+					.Row(Row.TitleBarSwitch).Column(Column.Label)
+					.CenterVertical()
+					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					.IsVisible(isDesktop),
+
+				new Switch()
+					.Row(Row.TitleBarSwitch).Column(Column.Switch)
+					.SemanticDescription("Custom title bar")
+					.IsVisible(isDesktop)
+					.OnToggled((_, e) => ShowTitleBar(e.Value))
+					.Assign(out titleBarSwitch),
+
+				new Label()
+					.Row(Row.Status).Column(Column.Label).ColumnSpan(2)
+					.AppThemeBinding(Label.TextColorProperty, AppStyles.SecondaryTextColorLight, AppStyles.SecondaryTextColorDark)
+					.Bind(Label.TextProperty, static (DesktopViewModel vm) => vm.StatusMessage),
+
+				new CollectionView()
+					.Row(Row.Notes).Column(Column.Label).ColumnSpan(2)
+					.ItemsSource(desktopViewModel.ShownNotes)
+					.ItemTemplate(new DataTemplate(() => CreateNoteView(desktopViewModel)))
+					.EmptyView("No notes"));
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+
+		// The title bar belongs to the window, so it would stay on the other pages
+		titleBarSwitch.IsToggled = false;
+	}
+
+	static FontImageSource CreateToolbarIcon(string glyph) => new FontImageSource { FontFamily = "FontAwesome", Glyph = glyph, Size = 20 }
+		.AppThemeBinding(FontImageSource.ColorProperty, AppStyles.BlackColor, Colors.White);
+
+	static Grid CreateNoteView(DesktopViewModel viewModel)
+	{
+		var noteView = new Grid()
+			.RowDefinitions(Rows.Define(Auto, Auto))
+			.Padding(8)
+			.BackgroundColor(Colors.Transparent)
+			.Children(
+				new Label()
+					.Row(0).Column(0)
+					.Bold()
+					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					.Bind(Label.TextProperty, static (Note note) => note.Title),
+				new Label()
+					.Row(1).Column(0)
+					.AppThemeBinding(Label.TextColorProperty, AppStyles.SecondaryTextColorLight, AppStyles.SecondaryTextColorDark)
+					.Bind(Label.TextProperty, static (Note note) => note.Body));
+
+		if (isDesktop)
+		{
+			noteView.ContextFlyout(new MenuFlyout().Items(
+				new MenuFlyoutItem()
+					.Text("Copy")
+					.Command(viewModel.CopyNoteCommand)
+					.Bind(MenuItem.CommandParameterProperty, static (Note note) => note),
+				new MenuFlyoutItem()
+					.Text("Delete")
+					.Command(viewModel.DeleteNoteCommand)
+					.Bind(MenuItem.CommandParameterProperty, static (Note note) => note)));
+		}
+
+		return noteView;
+	}
+
+	MenuBarItem CreateFileMenu() => new MenuBarItem()
+		.Text("File")
+		.Items(
+			new MenuFlyoutItem()
+				.Text("New note")
+				.KeyboardAccelerator(KeyboardAcceleratorModifiers.Ctrl, "N")
+				.Command(BindingContext.CreateNoteCommand),
+			new MenuFlyoutSubItem()
+				.Text("Recent")
+				.Items(
+					new MenuFlyoutItem().Text("Groceries").Command(BindingContext.OpenNoteCommand, "Groceries"),
+					new MenuFlyoutItem().Text("Weekend").Command(BindingContext.OpenNoteCommand, "Weekend")),
+			new MenuFlyoutSeparator(),
+			new MenuFlyoutItem()
+				.Text("Delete all notes")
+				.Command(BindingContext.DeleteAllNotesCommand));
+
+	MenuBarItem CreateViewMenu() => new MenuBarItem()
+		.Text("View")
+		.Items(
+			new MenuFlyoutSubItem()
+				.Text("Theme")
+				.Items(
+					new MenuFlyoutItem().Text("Light").Command(BindingContext.ChangeThemeCommand, AppTheme.Light),
+					new MenuFlyoutItem().Text("Dark").Command(BindingContext.ChangeThemeCommand, AppTheme.Dark),
+					new MenuFlyoutItem().Text("Same as the device").Command(BindingContext.ChangeThemeCommand, AppTheme.Unspecified)));
+
+	TitleBar CreateTitleBar()
+	{
+		var customTitleBar = new TitleBar { HeightRequest = 48 }
+			.Icon("dotnet_bot.png")
+			.Title("Notes")
+			.Content(new SearchBar { MaximumWidthRequest = 360 }
+				.Placeholder("Search notes")
+				.ScreenReaderName("Search notes")
+				.Bind(SearchBar.TextProperty,
+					static (DesktopViewModel vm) => vm.SearchText,
+					static (DesktopViewModel vm, string? searchText) => vm.SearchText = searchText))
+			.AppThemeBinding(TitleBar.ForegroundColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+			.Bind(TitleBar.SubtitleProperty, static (DesktopViewModel vm) => vm.NoteCountDescription);
+
+		// The window holds the title bar, so it doesn't inherit the page's view model
+		customTitleBar.BindingContext = BindingContext;
+
+		return customTitleBar;
+	}
+
+	void ShowTitleBar(bool isShown) => Window?.TitleBar(isShown ? titleBar ??= CreateTitleBar() : null);
+
+	Task ShowNoteCount() => DisplayAlertAsync("Notes", BindingContext.NoteCountDescription, "OK");
+}
