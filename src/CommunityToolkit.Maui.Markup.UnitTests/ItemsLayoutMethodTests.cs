@@ -54,6 +54,21 @@ class ItemsLayoutMethodTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void Grid_OneItemSpacing_SpacesRowsAndColumns()
+	{
+		// Act
+		var verticalGrid = (GridItemsLayout)new CollectionView().VerticalGrid(2, 8).ItemsLayout;
+		var horizontalGrid = (GridItemsLayout)new CollectionView().HorizontalGrid(3, itemSpacing: 4).ItemsLayout;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((verticalGrid.Span, verticalGrid.VerticalItemSpacing, verticalGrid.HorizontalItemSpacing), Is.EqualTo((2, 8d, 8d)));
+			Assert.That((horizontalGrid.Span, horizontalGrid.VerticalItemSpacing, horizontalGrid.HorizontalItemSpacing), Is.EqualTo((3, 4d, 4d)));
+		}
+	}
+
+	[Test]
 	public void ItemsLayout_ListAndCarousel_SetTheGivenLayout()
 	{
 		// Arrange

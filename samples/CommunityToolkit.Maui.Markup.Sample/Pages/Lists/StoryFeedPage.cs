@@ -5,7 +5,7 @@ sealed partial class StoryFeedPage : BaseContentPage<StoryFeedViewModel>
 	public StoryFeedPage(StoryFeedViewModel storyFeedViewModel) : base(storyFeedViewModel, "Story Feed")
 	{
 		Content = new CollectionView()
-			.VerticalGrid(span: 2, verticalItemSpacing: 8, horizontalItemSpacing: 8)
+			.VerticalGrid(span: 2, itemSpacing: 8)
 			.SelectionMode(SelectionMode.Single)
 			.Header(new Label().Text("Top Stories").Font(size: 20, bold: true).Margins(bottom: 8))
 			.EmptyView("There are no stories")
