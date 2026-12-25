@@ -35,6 +35,29 @@ class VisualElementClipExtensionsTests<TControl> : BaseMarkupTestFixture<TContro
 	}
 
 	[Test]
+	public void ClipToRoundRectangle_OneRadius_RoundsEveryCorner()
+	{
+		// Arrange
+		Arrange(100, 50);
+
+		// Act
+		var actual = Bindable.ClipToRoundRectangle(10);
+
+		// Assert
+		var points = GetPath().Points.ToList();
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(actual, Is.SameAs(Bindable));
+
+			// Where each rounded corner meets the two edges beside it
+			Assert.That(points, Does.Contain(new PointF(0, 10)).And.Contain(new PointF(10, 0)), "top left");
+			Assert.That(points, Does.Contain(new PointF(90, 0)).And.Contain(new PointF(100, 10)), "top right");
+			Assert.That(points, Does.Contain(new PointF(0, 40)).And.Contain(new PointF(10, 50)), "bottom left");
+			Assert.That(points, Does.Contain(new PointF(90, 50)).And.Contain(new PointF(100, 40)), "bottom right");
+		}
+	}
+
+	[Test]
 	public void ClipToRoundRectangle_FourRadii_RoundsEachCorner()
 	{
 		// Arrange
