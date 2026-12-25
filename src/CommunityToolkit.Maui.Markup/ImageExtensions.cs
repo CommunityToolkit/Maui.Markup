@@ -44,11 +44,12 @@ public static partial class ImageExtensions
 	/// <summary>Sets <see cref="Image.Source"/> to an image that is read from a stream.</summary>
 	/// <typeparam name="TImage">The type of the <paramref name="image"/>.</typeparam>
 	/// <param name="image">The <see cref="Image"/> to change.</param>
-	/// <param name="openStream">Opens a stream with the image data.</param>
+	/// <param name="openStream">Opens a new stream with the image data, each time the image loads.</param>
 	/// <returns>The same <paramref name="image"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStream"/> is <see langword="null"/>.</exception>
 	/// <remarks>
 	/// <para>.NET MAUI calls <paramref name="openStream"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>() => new MemoryStream(bytes)</c>. A stream that was opened before the call works only once. If <paramref name="openStream"/> returns <see langword="null"/> or throws, no image is shown and your app gets no exception.</para>
+	/// <para>On Windows, the stream must be able to seek: .NET MAUI 11.0.20 and earlier show no image for one that can't, such as a <c>GZipStream</c>.</para>
 	/// <para><paramref name="openStream"/> runs on a background thread, so it can't touch controls.</para>
 	/// </remarks>
 	public static TImage SourceFromStream<TImage>(this TImage image, Func<Stream?> openStream) where TImage : Image
@@ -62,13 +63,13 @@ public static partial class ImageExtensions
 	/// <summary>Sets <see cref="Image.Source"/> to an image that is read from a stream that is opened asynchronously.</summary>
 	/// <typeparam name="TImage">The type of the <paramref name="image"/>.</typeparam>
 	/// <param name="image">The <see cref="Image"/> to change.</param>
-	/// <param name="openStreamAsync">Opens a stream with the image data.</param>
+	/// <param name="openStreamAsync">Opens a new stream with the image data, each time the image loads. Its <see cref="CancellationToken"/> is canceled when the load is no longer needed, for example when <see cref="Image.Source"/> changes before the load finishes.</param>
 	/// <returns>The same <paramref name="image"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="openStreamAsync"/> is <see langword="null"/>.</exception>
 	/// <remarks>
 	/// <para>.NET MAUI calls <paramref name="openStreamAsync"/> each time it loads the image, and it can close the stream afterwards. Open a new stream in each call, for example <c>_ => FileSystem.OpenAppPackageFileAsync("photo.png")</c>. A stream that was opened before the call works only once. If <paramref name="openStreamAsync"/> throws, no image is shown and your app gets no exception.</para>
-	/// <para><paramref name="openStreamAsync"/> starts on the thread that loads the image, normally the UI thread, so don't do slow work in it before its first <c>await</c>. For slow work that has nothing to await, such as drawing a bitmap, use the overload without a <see cref="CancellationToken"/>: it runs on a background thread.</para>
-	/// <para>The <see cref="CancellationToken"/> is canceled when the load is no longer needed, for example when <see cref="Image.Source"/> changes before the load finishes.</para>
+	/// <para>On Windows, the stream must be able to seek: .NET MAUI 11.0.20 and earlier show no image for one that can't, such as the stream of <c>HttpClient.GetStreamAsync</c>. For a download, use <c>async token => new MemoryStream(await httpClient.GetByteArrayAsync(url, token))</c>.</para>
+	/// <para><paramref name="openStreamAsync"/> normally runs on the UI thread, also after an <c>await</c>. Put slow work, such as resizing a picture, into <c>Task.Run</c>, or use the overload without a <see cref="CancellationToken"/>: it runs on a background thread.</para>
 	/// </remarks>
 	public static TImage SourceFromStream<TImage>(this TImage image, Func<CancellationToken, Task<Stream>> openStreamAsync) where TImage : Image
 	{

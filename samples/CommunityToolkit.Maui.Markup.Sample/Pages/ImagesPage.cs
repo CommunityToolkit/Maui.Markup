@@ -41,7 +41,7 @@ sealed partial class ImagesPage : BaseContentPage<ImagesViewModel>
 					new Image()
 						.Source(new UriImageSource()
 							.Uri(new Uri("https://avatars.githubusercontent.com/u/41346473?s=200&v=4"))
-							// Downloads the image each time it loads, for an address whose image can change. Leave caching on for other images
+							// For an address whose image can change. Leave caching on for other images
 							.CachingEnabled(false))
 						.Size(96)
 						.SemanticDescription("CommunityToolkit logo"),

@@ -7,7 +7,6 @@ class SourceFromStreamTests : BaseMarkupTestFixture
 {
 	static readonly byte[] imageBytes = [1, 2, 3, 4];
 
-	// Each returns the source that a call to SourceFromStream sets
 	static IEnumerable<TestCaseData> Overloads =>
 	[
 		CreateOverload("Image, sync", static openStream => new Image().SourceFromStream(openStream).Source),
