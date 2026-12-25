@@ -55,7 +55,7 @@ class InputMethodTests : BaseMarkupTestFixture
 	public void Keyboard_Null_GivesTheDefaultKeyboard()
 	{
 		// Arrange
-		var entry = new Entry().Keyboard(Keyboard.Email);
+		var entry = new Entry { Keyboard = Keyboard.Email };
 
 		// Act
 		entry.Keyboard(null);
