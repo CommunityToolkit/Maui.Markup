@@ -17,7 +17,7 @@ public static class HyperlinkExtensions
 	/// <summary>Underlines the text and opens <paramref name="url"/> in the device's default app for it when the text is tapped.</summary>
 	/// <remarks>
 	/// <para>The text color stays as it is. On a <see cref="Label"/> the whole label is the link; use a <see cref="Span"/> to link part of a sentence. In .NET MAUI 11, a screen reader doesn't get a linked span as a link of its own, so put an important link in its own <see cref="Label"/>.</para>
-	/// <para>Calling it again changes the URL. The URL is fixed, so for a URL from a binding (in a <see cref="DataTemplate"/>, for example), or to react when a link can't open, use <c>Underline()</c> with <c>BindTapGesture(...)</c> or <c>TapGesture(...)</c>.</para>
+	/// <para>Calling it again changes the URL. The URL can't be bound, so for one from a view model (in a <see cref="DataTemplate"/>, for example), or to react when a link can't open, use <c>Underline()</c> with <c>BindTapGesture(...)</c>.</para>
 	/// <para>If the URL can't be opened, the tap does nothing and <see cref="System.Diagnostics.Trace"/> gets a message.</para>
 	/// <para>In .NET MAUI 11 on iOS and Mac Catalyst, a label with spans doesn't show its own underline, so link its spans instead. There, <see cref="Label.Padding"/> also moves the tap area of a linked span away from its text, so give the label a <see cref="View.Margin"/> instead.</para>
 	/// </remarks>

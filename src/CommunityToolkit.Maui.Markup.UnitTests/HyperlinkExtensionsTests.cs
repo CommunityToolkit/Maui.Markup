@@ -184,6 +184,21 @@ class HyperlinkExtensionsTests : BaseMarkupTestFixture<Label>
 	}
 
 	[Test]
+	public void Tapped_LauncherThrowsForAUrlWithAQuery_TracesTheUrlWithoutIt()
+	{
+		// Arrange
+		launcher.Open = static () => Task.FromException<bool>(new InvalidOperationException("No handler"));
+		Bindable.Hyperlink(new Uri("https://example.com/invoice.pdf?sig=secret"));
+		using var recorder = new TraceRecorder();
+
+		// Act
+		Tap(Bindable.GestureRecognizers);
+
+		// Assert
+		Assert.That(recorder.Events.Single().Message, Does.Contain(" https://example.com/invoice.pdf failed").And.Not.Contain("secret"));
+	}
+
+	[Test]
 	public void Hyperlink_NullUrl_ThrowsAndChangesNothing()
 	{
 		// Arrange

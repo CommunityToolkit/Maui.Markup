@@ -36,22 +36,10 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)",
-		"CommunityToolkit.Maui.Markup.ButtonExtensions.Uppercase<TButton>(TButton)",
-		"CommunityToolkit.Maui.Markup.ButtonExtensions.Lowercase<TButton>(TButton)",
-		"CommunityToolkit.Maui.Markup.InputViewExtensions.Uppercase<TInputView>(TInputView)",
-		"CommunityToolkit.Maui.Markup.InputViewExtensions.Lowercase<TInputView>(TInputView)",
-		"CommunityToolkit.Maui.Markup.RadioButtonExtensions.Uppercase<TRadioButton>(TRadioButton)",
-		"CommunityToolkit.Maui.Markup.RadioButtonExtensions.Lowercase<TRadioButton>(TRadioButton)",
-		"CommunityToolkit.Maui.Markup.SearchHandlerExtensions.Uppercase<TSearchHandler>(TSearchHandler)",
-		"CommunityToolkit.Maui.Markup.SearchHandlerExtensions.Lowercase<TSearchHandler>(TSearchHandler)",
 		"CommunityToolkit.Maui.Markup.LabelExtensions.Underline<TLabel>(TLabel)",
 		"CommunityToolkit.Maui.Markup.LabelExtensions.Strikethrough<TLabel>(TLabel)",
-		"CommunityToolkit.Maui.Markup.LabelExtensions.Uppercase<TLabel>(TLabel)",
-		"CommunityToolkit.Maui.Markup.LabelExtensions.Lowercase<TLabel>(TLabel)",
 		"CommunityToolkit.Maui.Markup.SpanExtensions.Underline<TSpan>(TSpan)",
 		"CommunityToolkit.Maui.Markup.SpanExtensions.Strikethrough<TSpan>(TSpan)",
-		"CommunityToolkit.Maui.Markup.SpanExtensions.Uppercase<TSpan>(TSpan)",
-		"CommunityToolkit.Maui.Markup.SpanExtensions.Lowercase<TSpan>(TSpan)",
 		"CommunityToolkit.Maui.Markup.LabelExtensions.AddSpans<TLabel>(TLabel, params System.ReadOnlySpan<Microsoft.Maui.Controls.Span?>)",
 		"CommunityToolkit.Maui.Markup.SpanExtensions.Style<TSpan>(TSpan, CommunityToolkit.Maui.Markup.Style<TSpan>)"
 	];
@@ -143,7 +131,9 @@ public class ObjectInitializerSameStateTests
 			.. layoutOptions.SelectMany(static value => new[] { ("HorizontalOptions", "LayoutOptions." + value), ("VerticalOptions", "LayoutOptions." + value) }),
 			.. textAlignments.SelectMany(static value => new[] { ("HorizontalTextAlignment", "TextAlignment." + value), ("VerticalTextAlignment", "TextAlignment." + value) }),
 			("FontAttributes", "FontAttributes.Bold"),
-			("FontAttributes", "FontAttributes.Italic")
+			("FontAttributes", "FontAttributes.Italic"),
+			("TextTransform", "TextTransform.Uppercase"),
+			("TextTransform", "TextTransform.Lowercase")
 		];
 		(string Property, string ElementType, string Element)[] lists =
 		[
