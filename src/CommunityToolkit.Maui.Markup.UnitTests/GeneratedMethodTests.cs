@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(180));
+			Assert.That(methods, Has.Count.EqualTo(179));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
 			// The one-value methods of every row and opted-in type, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(108));
+			Assert.That(setters, Has.Count.EqualTo(107));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));

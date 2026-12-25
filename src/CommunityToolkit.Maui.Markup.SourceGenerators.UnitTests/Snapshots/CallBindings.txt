@@ -320,7 +320,6 @@ Geometries.Figure(new Point(0, 0), PathSegments.Arc(new Point(10, 0), new Size(5
 PathSegments.Arc(new Point(10, 0), new Size(5, 5)); => CommunityToolkit.Maui.Markup.PathSegments.Arc(Microsoft.Maui.Graphics.Point point, Microsoft.Maui.Graphics.Size size, Microsoft.Maui.Controls.SweepDirection sweepDirection, bool isLargeArc, double rotationAngle)
 PathSegments.Arc(new Point(10, 0), new Size(5, 5), SweepDirection.Clockwise, isLargeArc: true, rotationAngle: 45); => CommunityToolkit.Maui.Markup.PathSegments.Arc(Microsoft.Maui.Graphics.Point point, Microsoft.Maui.Graphics.Size size, Microsoft.Maui.Controls.SweepDirection sweepDirection, bool isLargeArc, double rotationAngle)
 pathFigure.IsClosed(true); => CommunityToolkit.Maui.Markup.PathFigureExtensions.IsClosed(this Microsoft.Maui.Controls.Shapes.PathFigure pathFigure, bool isClosed)
-pathFigure.IsFilled(false); => CommunityToolkit.Maui.Markup.PathFigureExtensions.IsFilled(this Microsoft.Maui.Controls.Shapes.PathFigure pathFigure, bool isFilled)
 Transforms.Group(new RotateTransform(45), new ScaleTransform(2, 2)); => CommunityToolkit.Maui.Markup.Transforms.Group(params System.ReadOnlySpan<Microsoft.Maui.Controls.Shapes.Transform> children)
 Transforms.Group(); => CommunityToolkit.Maui.Markup.Transforms.Group(params System.ReadOnlySpan<Microsoft.Maui.Controls.Shapes.Transform> children)
 Transforms.Matrix(1, 0, 0, 1, 10, 10); => CommunityToolkit.Maui.Markup.Transforms.Matrix(double m11, double m12, double m21, double m22, double offsetX, double offsetY)

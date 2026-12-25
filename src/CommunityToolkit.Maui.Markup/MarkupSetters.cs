@@ -159,9 +159,6 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: MarkupSetter(typeof(RadialGradientBrush), nameof(RadialGradientBrush.Radius),
 	// MAUI's summary doesn't say that the radius is relative
 	Description = "Gets or sets the radius of the gradient, as a fraction of the size of the painted area. The default value is 0.5.")]
-[assembly: MarkupSetter(typeof(PathFigure), nameof(PathFigure.IsFilled),
-	// MAUI's summary promises an effect, but PathGeometry.AppendPath never reads the property
-	Description = "Gets or sets whether the inside of the figure is filled. .NET MAUI 11 ignores this value: <see cref=\"global::Microsoft.Maui.Controls.Shapes.Shape.Fill\"/> paints every figure of a path.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
@@ -173,6 +170,9 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 // Geometries.Figure takes both
 [assembly: MarkupSkip(typeof(PathFigure), nameof(PathFigure.StartPoint))]
 [assembly: MarkupSkip(typeof(PathFigure), nameof(PathFigure.Segments))]
+
+// .NET MAUI fills every figure of a path and never reads this, so the method would do nothing
+[assembly: MarkupSkip(typeof(PathFigure), nameof(PathFigure.IsFilled))]
 
 [assembly: GenerateMarkupExtensions(typeof(Layout))]
 [assembly: GenerateMarkupExtensions(typeof(StackBase))]

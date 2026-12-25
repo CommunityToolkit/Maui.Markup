@@ -355,7 +355,6 @@ Geometries.Figure(new Point(0, 0), PathSegments.Arc(new Point(10, 0), new Size(5
 PathSegments.Arc(new Point(10, 0), new Size(5, 5));
 PathSegments.Arc(new Point(10, 0), new Size(5, 5), SweepDirection.Clockwise, isLargeArc: true, rotationAngle: 45);
 pathFigure.IsClosed(true);
-pathFigure.IsFilled(false);
 
 // Transforms, CompositeTransformExtensions
 Transforms.Group(new RotateTransform(45), new ScaleTransform(2, 2));
