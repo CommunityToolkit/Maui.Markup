@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>One binding that a typed Bind, BindCommand or gesture call creates, and the type it expects its BindingContext to be.</summary>
-readonly record struct TypedBindingContextUse(string TypeParameterName, ITypeSymbol BindingContextType, Location TypeLocation, string GetterParameterName, string SourceParameterName, bool CanBeTheBoundObject, bool CanUseAncestorSource);
+readonly record struct TypedBindingContextUse(string TypeParameterName, ITypeSymbol BindingContextType, Location TypeLocation, string GetterParameterName, string SourceParameterName, bool CanBeTheBoundObject, bool CanUseAncestorSource, string BindingContextTypeCode);
 
 static class TypedBindingCall
 {
@@ -64,7 +64,7 @@ static class TypedBindingCall
 			}
 
 			var bindingContextType = method.TypeArguments[index];
-			uses.Add(new(typeParameterName, bindingContextType, GetTypeLocation(invocation, index, getterArgument), getterParameterName, sourceParameterName, CanBeTheBoundObject(method, bindingContextType, symbols), CanUseAncestorSource(method, symbols)));
+			uses.Add(new(typeParameterName, bindingContextType, GetTypeLocation(invocation, index, getterArgument), getterParameterName, sourceParameterName, CanBeTheBoundObject(method, bindingContextType, symbols), CanUseAncestorSource(method, symbols), bindingContextType.WithNullableAnnotation(NullableAnnotation.None).ToMinimalDisplayString(semanticModel, getterArgument.SpanStart)));
 		}
 
 		return uses;
@@ -75,7 +75,11 @@ static class TypedBindingCall
 		=> method.Name is "Bind" or "BindTwoWay" or "BindCommand"
 			&& bindingContextType is INamedTypeSymbol boundType
 			&& symbols.DerivesFrom(boundType, symbols.BindableObject)
-			&& symbols.DerivesFrom(method.TypeArguments[0], boundType);
+			&& IsBuiltInImplicitConversion(symbols.Compilation, method.TypeArguments[0], boundType);
+
+	// Relative.Self hands the getter the object itself, so an operator the type declares never runs
+	static bool IsBuiltInImplicitConversion(Compilation compilation, ITypeSymbol from, ITypeSymbol to)
+		=> compilation.ClassifyCommonConversion(from, to) is { IsImplicit: true, IsUserDefined: false };
 
 	// A relative source other than Relative.Self searches the parents of the bound object, which only an Element has
 	static bool CanUseAncestorSource(IMethodSymbol method, MarkupSymbols symbols)

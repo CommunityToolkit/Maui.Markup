@@ -75,6 +75,85 @@ public class TypedBindingContextTypeSourceCodeFixTests
 		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("PersonViewModel", "StoryModel", "an item of the CollectionView's ItemsSource", "BindCommand getter"), CreateSource(fixedCode), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()");
 	}
 
+	// Application is also a .NET MAUI type, Outer.Inner is nested and FarViewModel's namespace has no using directive
+	[TestCase("Models.Application", "Application", "namespace Sample.Models { public class Application { public System.Windows.Input.ICommand? Remove { get; set; } } }")]
+	[TestCase("Outer.Inner", "Inner", "namespace Sample { public class Outer { public class Inner { public System.Windows.Input.ICommand? Remove { get; set; } } } }")]
+	[TestCase("Other.Models.FarViewModel", "FarViewModel", "namespace Other.Models { public class FarViewModel { public System.Windows.Input.ICommand? Remove { get; set; } } }")]
+	public async Task PassSource_GetterTypeThatNeedsQualification_WritesTheQualifiedName(string typeCode, string typeName, string typeDeclaration)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = {|#1:person.Stories|},
+						ItemTemplate = new DataTemplate(static () => new Button()
+							.BindCommand(static ({|#0:{{typeCode}}|} outer) => outer.Remove!, parameterGetter: static (StoryModel story) => story))
+					}
+				};
+			}
+			""";
+
+		var source = $"Relative.AncestorBindingContext<{typeCode}>()";
+		var fixedCode = code
+			.Replace("{|#1:person.Stories|}", "person.Stories", StringComparison.Ordinal)
+			.Replace($$"""{|#0:{{typeCode}}|}""", typeCode, StringComparison.Ordinal)
+			.Replace("=> story)", $"=> story, source: {source})", StringComparison.Ordinal);
+
+		var test = new CSharpCodeFixVerifier<TypedBindingContextTypeAnalyzer, TypedBindingContextTypeCodeFixProvider>.Test
+		{
+			TestCode = CreateSource(code),
+			FixedCode = CreateSource(fixedCode),
+			CodeActionEquivalenceKey = $"PassSource_{source}"
+		};
+		test.TestState.Sources.Add("#nullable enable\n" + typeDeclaration);
+		test.FixedState.Sources.Add("#nullable enable\n" + typeDeclaration);
+		test.TestState.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("BindCommand getter", typeName, "StoryModel", "an item of the CollectionView's ItemsSource", "source", source));
+
+		// Act & Assert
+		await test.RunAsync();
+	}
+
+	[TestCase("new NumericEntry<int>()")]
+	[TestCase("new IntEntry()")]
+	public async Task PassSource_GetterOfAGenericControlsOwnType_AddsRelativeSelf(string control)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class NumericEntry<T> : Entry { public string? Unit { get; set; } }
+			class IntEntry : NumericEntry<int> { }
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = {|#1:person.Stories|},
+						ItemTemplate = new DataTemplate(static () => {{control}}
+							.Bind(Entry.PlaceholderProperty, static ({|#0:NumericEntry<int>|} entry) => entry.Unit))
+					}
+				};
+			}
+			""";
+
+		var fixedCode = code
+			.Replace("{|#1:person.Stories|}", "person.Stories", StringComparison.Ordinal)
+			.Replace("{|#0:NumericEntry<int>|}", "NumericEntry<int>", StringComparison.Ordinal)
+			.Replace("entry.Unit)", "entry.Unit, source: Relative.Self)", StringComparison.Ordinal);
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "NumericEntry<int>", "StoryModel", "an item of the CollectionView's ItemsSource", "source", "Relative.Self for the control itself, or Relative.Ancestor<NumericEntry<int>>()");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Self");
+	}
+
 	[Test]
 	public async Task PassSource_PageInAnItemTemplate_AddsRelativeAncestor()
 	{

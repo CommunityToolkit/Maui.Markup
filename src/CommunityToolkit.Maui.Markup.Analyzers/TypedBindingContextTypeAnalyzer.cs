@@ -214,7 +214,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 		// AncestorBindingContext<APage> would look for a BindingContext that is a page, find none, and show nothing without an error.
 		var relativeSourceMethod = symbols.DerivesFrom(use.BindingContextType, symbols.Element) ? "Ancestor" : "AncestorBindingContext";
-		var ancestorSource = $"Relative.{relativeSourceMethod}<{getterTypeName}>()";
+		var ancestorSource = $"Relative.{relativeSourceMethod}<{use.BindingContextTypeCode}>()";
 
 		// Outside an item template, nothing shows that a parent could have this type, so the light bulb would offer a source that finds nothing.
 		if (use.CanBeTheBoundObject || (isInItemTemplate && use.CanUseAncestorSource))
@@ -237,7 +237,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 				(true, true) => $"Relative.Self for the control itself, or {ancestorSource}",
 				(true, false) => "Relative.Self for the control itself, also",
 				(false, true) => ancestorSource,
-				(false, false) => "the object itself"
+				(false, false) => "a field or parameter that holds it, also"
 			});
 	}
 

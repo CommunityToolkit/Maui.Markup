@@ -450,7 +450,8 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		const string page = "class NewsPage : ContentPage { public NewsPage(List<Api.StoryModel> stories) { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }; } } static class Api { public class StoryModel; }";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page), CreateExpectedTemplateBindingDiagnostic("Sample.StoryModel", "Sample.Api.StoryModel", newsPageOrigin));
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page), new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2)
+			.WithArguments("Bind getter", "Sample.StoryModel", "Sample.Api.StoryModel", newsPageOrigin, "source", AdviseAncestorBindingContext("StoryModel")));
 	}
 
 	[Test]
@@ -561,6 +562,25 @@ public class TypedBindingContextTypeTemplateSubclassTests
 
 		// Act & Assert
 		await VerifyCompilationEndCodeFixAsync(CreateSource(commentTemplate), CreateOtherSource(newsPage), [CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin)], CreateSource(fixedTemplate));
+	}
+
+	[Test]
+	public async Task CodeFix_TemplateSubclassWithThePagesCommand_PassesTheRelativeSource()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate() : DataTemplate(CreateButton)
+			{
+				static Button CreateButton() => new Button().BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!, parameterGetter: static (StoryModel story) => story);
+			}
+			""";
+
+		var fixedTemplate = RemoveMarkers(template).Replace("=> story)", "=> story, source: Relative.AncestorBindingContext<PersonViewModel>())", StringComparison.Ordinal);
+		var expected = CreateExpectedTemplateBindingDiagnostic("PersonViewModel", "StoryModel", newsPageOrigin, "BindCommand getter");
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(newsPage), [expected], CreateSource(fixedTemplate));
 	}
 
 	[Test]

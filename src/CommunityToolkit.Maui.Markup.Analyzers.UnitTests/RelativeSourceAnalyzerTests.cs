@@ -132,6 +132,31 @@ public class RelativeSourceAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code), expected);
 	}
 
+	[Test]
+	public async Task Bind_GetterTypeTheControlOnlyConvertsToWithAnOperator_DoesNotAdviseSelf()
+	{
+		// Arrange
+		const string code =
+			"""
+			class UnitBox : BindableObject { public string? Unit { get; set; } }
+			class Gauge : Entry
+			{
+				public static implicit operator UnitBox(Gauge gauge) => new();
+			}
+			class Views
+			{
+				Gauge Create(PersonViewModel person) => new Gauge { BindingContext = {|#1:person|} }
+					.Bind(Entry.PlaceholderProperty, static ({|#0:UnitBox|} box) => box.Unit);
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "UnitBox", "PersonViewModel", "set on this Gauge", "source", "Relative.AncestorBindingContext<UnitBox>()");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), expected);
+	}
+
 	[TestCase("CompanyViewModel", "vm.Name", "Relative.AncestorBindingContext<CompanyViewModel>()")]
 	[TestCase("Entry", "vm.AutomationId", "Relative.Self for the control itself, or Relative.Ancestor<Entry>()")]
 	public async Task BindTwoWay_GetterTheBindingContextCanNeverBe_AdvisesARelativeSource(string getterType, string body, string advice)
@@ -155,7 +180,7 @@ public class RelativeSourceAnalyzerTests
 
 	// .NET MAUI's own relative sources throw on a SearchHandler, which isn't an Element
 	[TestCase("SearchHandler", "view.Query", "Relative.Self for the control itself, also")]
-	[TestCase("CompanyViewModel", "view.Name", "the object itself")]
+	[TestCase("CompanyViewModel", "view.Name", "a field or parameter that holds it, also")]
 	public async Task Bind_OnAnObjectThatIsNotAnElement_AdvisesOnlySourcesThatWorkThere(string getterType, string body, string advice)
 	{
 		// Arrange
