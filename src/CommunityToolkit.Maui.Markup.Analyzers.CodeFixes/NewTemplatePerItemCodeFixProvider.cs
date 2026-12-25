@@ -149,7 +149,7 @@ public sealed class NewTemplatePerItemCodeFixProvider : CodeFixProvider
 	static InvocationExpressionSyntax UseItemTemplate(InvocationExpressionSyntax call, ExpressionSyntax selector)
 	{
 		var argument = call.ArgumentList.Arguments.Last();
-		var renamed = call.WithArgumentList(call.ArgumentList.ReplaceNode(argument, argument.WithNameColon(null).WithExpression(selector.WithTriviaFrom(argument.Expression))));
+		var renamed = call.WithArgumentList(call.ArgumentList.ReplaceNode(argument, argument.WithNameColon(null).WithExpression(selector.WithTriviaFrom(argument))));
 		var name = (SimpleNameSyntax)GetName(renamed.Expression)!;
 
 		return renamed.WithExpression(renamed.Expression.ReplaceNode(name, SyntaxFactory.IdentifierName(itemTemplate).WithTriviaFrom(name)));

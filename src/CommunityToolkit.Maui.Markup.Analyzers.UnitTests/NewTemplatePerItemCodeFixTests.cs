@@ -82,6 +82,9 @@ public class NewTemplatePerItemCodeFixTests
 	[TestCase(
 		"people.ItemTemplateSelector((Person person) =>\n\t\t\tperson.IsOnline\n\t\t\t&& person.Name is not null ? storedTemplate : new {|#0:DataTemplate|}(() => new OfflineRow()));",
 		"people.ItemTemplate(new TemplateSelector<Person>()\n\t\t\t.When(person => person.IsOnline\n\t\t\t\t&& person.Name is not null, storedTemplate)\n\t\t\t.Default(() => new OfflineRow()));")]
+	[TestCase(
+		"people.ItemTemplateSelector(\n\t\t\tselectTemplate: (Person person) => person.IsOnline ? storedTemplate : new {|#0:DataTemplate|}(() => new OfflineRow()));",
+		"people.ItemTemplate(\n\t\t\tnew TemplateSelector<Person>()\n\t\t\t\t.When(person => person.IsOnline, storedTemplate)\n\t\t\t\t.Default(() => new OfflineRow()));")]
 	public async Task Fix_ConditionalExpression_UsesTemplateSelector(string statement, string fixedStatement)
 	{
 		// Arrange
@@ -178,6 +181,29 @@ public class NewTemplatePerItemCodeFixTests
 
 		// Act & Assert
 		await VerifyCodeFixAsync(CreatePage(statement), CreateExpectedDiagnostic(statement), CreatePage(fixedStatement));
+	}
+
+	// CS0168 is there before and after the fix, so it says nothing about the fix
+	[Test]
+	public async Task Fix_FileThatAlreadyHasAWarning_IsOffered()
+	{
+		// Arrange
+		const string unusedVariable = "int unused; ";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreatePage(unusedVariable + mistake), CreateExpectedDiagnostic(mistake), CreatePage(unusedVariable + fixedMistake));
+	}
+
+	// The field below the selector is still null when the fixed selector would read it
+	[Test]
+	public async Task Fix_TemplateInAStaticFieldBelowTheSelector_IsNotOffered()
+	{
+		// Arrange
+		const string members = "#nullable disable\n\tstatic readonly DataTemplateSelector selector = new FuncDataTemplateSelector<Person>(person => person.IsOnline ? lowerTemplate : new {|#0:DataTemplate<OfflineRow>|}());\n\tstatic readonly DataTemplate lowerTemplate = new(() => new OnlineRow());\n#nullable enable";
+		var source = CreatePage("", members);
+
+		// Act & Assert
+		await VerifyCodeFixAsync(source, Diagnostic().WithLocation(0).WithArguments("Person"), source);
 	}
 
 	[Test]
