@@ -91,6 +91,7 @@ static class BindablePropertyHelpers
 
 	public static BindableProperty GetImageSourceProperty(BindableObject bindable) => bindable switch
 	{
+		Button => Button.ImageSourceProperty,
 		Image => Image.SourceProperty,
 		ImageButton => ImageButton.SourceProperty,
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Source) ?? throw CreateUnsupportedException(bindable, "Source")

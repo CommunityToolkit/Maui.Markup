@@ -92,6 +92,19 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontFamily),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets the font family of the button's text.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontAutoScalingEnabled),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets whether the font of the button's text scales with the text size setting of the operating system. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. The default value, -1, keeps the platform's default border: Android draws a border 1 unit wide once <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> is set, iOS draws none and Windows keeps the border of its theme. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> and BorderWidth together for the same border on every platform.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. The default value, -1, keeps the platform's default border: Android draws a border 1 unit wide once <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> is set, iOS draws none and Windows keeps the border of its theme. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> and BorderWidth together for the same border on every platform.")]
+
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
 
@@ -105,3 +118,5 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(Button))]
+[assembly: GenerateMarkupExtensions(typeof(ImageButton))]
