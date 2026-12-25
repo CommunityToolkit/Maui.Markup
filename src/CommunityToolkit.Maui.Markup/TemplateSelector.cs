@@ -3,7 +3,9 @@ using System.Runtime.CompilerServices;
 namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>A <see cref="DataTemplateSelector"/> for a list with several kinds of rows. The first case that matches an item gives its template, and <c>Default</c> gives the template of every other item.</summary>
-/// <remarks>Add all cases before you give the selector to a list.</remarks>
+/// <remarks>Add all cases before you give the selector to a list.
+/// The list chooses a template when it creates or reuses a row, not when a property of the item changes. For a value that changes, bind inside one template.
+/// To choose with other code, such as by the position in the list, use <see cref="FuncDataTemplateSelector{TItem}"/>.</remarks>
 /// <typeparam name="TItem">The type of the items.</typeparam>
 /// <example>
 /// <code>

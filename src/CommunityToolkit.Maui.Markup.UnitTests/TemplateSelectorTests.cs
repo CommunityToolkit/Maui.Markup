@@ -82,6 +82,21 @@ class TemplateSelectorTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void Default_CalledTwice_UsesTheSecondTemplate()
+	{
+		// Arrange
+		var firstTemplate = new DataTemplate(() => new Label());
+		var secondTemplate = new DataTemplate(() => new Label());
+		var selector = new TemplateSelector<ChatMessage>().Default(firstTemplate).Default(secondTemplate);
+
+		// Act
+		var template = selector.SelectTemplate(new ChatMessage(false), new CollectionView());
+
+		// Assert
+		Assert.That(template, Is.SameAs(secondTemplate));
+	}
+
+	[Test]
 	public void TemplateSelector_CaseHoldsAnotherSelector_ThrowsFromMaui()
 	{
 		// Arrange

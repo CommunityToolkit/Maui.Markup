@@ -123,9 +123,27 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(TemplatedView), nameof(TemplatedView.CascadeInputTransparent),
 	// For both reasons of the ScrollView.CascadeInputTransparent row
 	Description = "Gets or sets whether the content is also input transparent when this view is. In .NET MAUI 11, an input-transparent <see cref=\"global::Microsoft.Maui.Controls.TemplatedView\"/>, such as a <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/>, also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(TemplatedView), nameof(TemplatedView.ControlTemplate),
+	// MAUI's summary doesn't say which templates get a binding context
+	Description = "Gets or sets the template that draws the view. Only a <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/> gives its binding context to what the template creates. For other views, bind it with <c>BindingBase.Create(static (MyView view) =&gt; view.Title, source: RelativeBindingSource.TemplatedParent)</c>. In a subclass, call <c>this.ControlTemplate(...)</c>.")]
+[assembly: MarkupSetter(typeof(TemplatedPage), nameof(TemplatedPage.ControlTemplate),
+	// MAUI's summary doesn't say that the template gets no binding context
+	Description = "Gets or sets the template that draws the page. What the template creates gets no binding context. Bind it with <c>BindingBase.Create(static (MyPage page) =&gt; page.Title, source: RelativeBindingSource.TemplatedParent)</c>. In a subclass, call <c>this.ControlTemplate(...)</c>.")]
 [assembly: MarkupSetter(typeof(ContentPresenter), nameof(ContentPresenter.CascadeInputTransparent),
 	// For both reasons of the ScrollView.CascadeInputTransparent row
 	Description = "Gets or sets whether the content is also input transparent when the content presenter is. In .NET MAUI 11, an input-transparent content presenter also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(LinearItemsLayout), nameof(LinearItemsLayout.ItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two items. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.VerticalItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two rows. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.HorizontalItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two columns. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.Span),
+	// MAUI's summary doesn't say what a value below 1 does
+	Description = "Gets or sets the number of columns of a vertical grid, or of rows of a horizontal one. .NET MAUI ignores a value below 1.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]

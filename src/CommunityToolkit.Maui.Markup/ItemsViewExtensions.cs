@@ -23,6 +23,7 @@ public static partial class ItemsViewExtensions
 	/// For a <see cref="DataTemplateSelector"/> object, such as your own selector class, use <c>ItemTemplate(selector)</c>.
 	/// Create the templates once, for example in fields, and return those. A new <see cref="DataTemplate"/> for each call keeps the list from reusing its rows.
 	/// To choose by the type of the item or by a condition, <see cref="TemplateSelector{TItem}"/> keeps one template for each case.
+	/// The list chooses a template when it creates or reuses a row, not when a property of the item changes. For a value that changes, bind inside one template.
 	/// </remarks>
 	/// <typeparam name="TItemsView">The type of the <paramref name="itemsView"/>.</typeparam>
 	/// <typeparam name="TItem">The type of the items.</typeparam>
@@ -33,7 +34,7 @@ public static partial class ItemsViewExtensions
 	/// <example>
 	/// <code>
 	/// new CollectionView()
-	///     .ItemTemplateSelector((Person person) => person.IsOnline ? onlineTemplate : offlineTemplate);
+	///     .ItemTemplateSelector((ChatMessage message) => message.IsSystem ? systemTemplate : userTemplate);
 	/// </code>
 	/// </example>
 	public static TItemsView ItemTemplateSelector<TItemsView, TItem>(this TItemsView itemsView, Func<TItem, DataTemplate> selectTemplate) where TItemsView : ItemsView =>

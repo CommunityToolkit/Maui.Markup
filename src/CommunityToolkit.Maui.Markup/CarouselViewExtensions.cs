@@ -33,7 +33,7 @@ public static partial class CarouselViewExtensions
 	public static TCarouselView HorizontalList<TCarouselView>(this TCarouselView carouselView, double itemSpacing = 0) where TCarouselView : CarouselView =>
 		carouselView.ItemsLayout(CreatePagedLayout(ItemsLayoutOrientation.Horizontal, itemSpacing));
 
-	/// <summary>Links <paramref name="indicatorView"/> to the carousel, like <see cref="CarouselView.IndicatorView"/>: it shows the carousel's items and position, and a tap on an indicator moves the carousel.</summary>
+	/// <summary>Links <paramref name="indicatorView"/> to the carousel, like <see cref="CarouselView.IndicatorView"/>: it shows the carousel's items and position, and a tap on an indicator moves the carousel. The carousel doesn't show the indicators itself: add <paramref name="indicatorView"/> to your layout too.</summary>
 	/// <typeparam name="TCarouselView">The type of the <paramref name="carouselView"/>.</typeparam>
 	/// <param name="carouselView">The <see cref="CarouselView"/> that the indicators follow.</param>
 	/// <param name="indicatorView">The <see cref="Microsoft.Maui.Controls.IndicatorView"/> to link.</param>

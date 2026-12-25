@@ -1,7 +1,9 @@
 namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>A <see cref="DataTemplateSelector"/> that chooses the template of each item with a function, so that a list needs no selector class of its own.</summary>
-/// <remarks>Keep the templates in fields and return the same ones each time. With a new <see cref="DataTemplate"/> for each call, .NET MAUI can't use the views of the list again.</remarks>
+/// <remarks>Keep the templates in fields and return the same ones each time. With a new <see cref="DataTemplate"/> for each call, .NET MAUI can't use the views of the list again.
+/// The list chooses a template when it creates or reuses a row, not when a property of the item changes. For a value that changes, bind inside one template.
+/// To choose by the type of the item or by a condition, <see cref="TemplateSelector{TItem}"/> keeps the templates for you.</remarks>
 /// <typeparam name="TItem">The type of the items.</typeparam>
 public sealed class FuncDataTemplateSelector<TItem> : DataTemplateSelector
 {
