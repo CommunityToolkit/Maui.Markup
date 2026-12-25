@@ -933,6 +933,250 @@ class RelativeSourceTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void Self_BindOnSearchHandler_TracksTheHandler()
+	{
+		// Arrange
+		var searchHandler = new SearchHandler { Query = "first" }
+			.Bind(SearchHandler.CommandParameterProperty, static (SearchHandler handler) => handler.Query, source: Relative.Self);
+		var firstParameter = searchHandler.CommandParameter;
+
+		// Act
+		searchHandler.Query = "second";
+
+		// Assert
+		Assert.That((firstParameter, searchHandler.CommandParameter), Is.EqualTo(((object?)"first", (object?)"second")));
+	}
+
+	[Test]
+	public void Self_BindTwoWayOnSearchHandler_WritesToTheHandler()
+	{
+		// Arrange
+		var searchHandler = new SearchHandler { Placeholder = "first" }
+			.BindTwoWay(SearchHandler.QueryProperty, static (SearchHandler handler) => handler.Placeholder, source: Relative.Self);
+		var firstQuery = searchHandler.Query;
+
+		// Act
+		searchHandler.Query = "typed";
+
+		// Assert
+		Assert.That((firstQuery, searchHandler.Placeholder), Is.EqualTo(("first", "typed")));
+	}
+
+	[Test]
+	public void Self_BindCommandParameterSourceOnSearchHandler_TracksTheHandler()
+	{
+		// Arrange
+		var viewModel = new NewsViewModel();
+		var searchHandler = new SearchHandler { Query = "first" }
+			.BindCommand(static (NewsViewModel vm) => vm.OpenCommand, source: viewModel, parameterGetter: static (SearchHandler handler) => handler.Query, parameterSource: Relative.Self);
+		var firstParameter = searchHandler.CommandParameter;
+
+		// Act
+		searchHandler.Query = "second";
+
+		// Assert
+		Assert.That((searchHandler.Command, firstParameter, searchHandler.CommandParameter), Is.EqualTo((viewModel.OpenCommand, (object?)"first", (object?)"second")));
+	}
+
+	[Test]
+	public void Self_MultiBindOnSearchHandler_TracksTheHandler()
+	{
+		// Arrange
+		var typedBinding = BindingBase.Create(static (SearchHandler handler) => handler.Query, source: Relative.Self);
+		var pathBinding = new Binding(nameof(SearchHandler.Placeholder), source: Relative.Self);
+		IList<BindingBase> bindings = [typedBinding, pathBinding];
+		var searchHandler = new SearchHandler { Query = "first", Placeholder = "hint" }
+			.Bind(SearchHandler.CommandParameterProperty, bindings, new FuncMultiConverter<string, string, string>(static values => $"{values.Item1} {values.Item2}"));
+		var firstParameter = searchHandler.CommandParameter;
+
+		// Act
+		searchHandler.Query = "second";
+		searchHandler.Placeholder = "clue";
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((firstParameter, searchHandler.CommandParameter), Is.EqualTo(((object?)"first hint", (object?)"second clue")));
+			Assert.That(bindings, Is.EqualTo(new BindingBase[] { typedBinding, pathBinding }));
+		}
+	}
+
+	[Test]
+	public void Self_TwoBindingMultiBindOnSearchHandler_TracksTheHandler()
+	{
+		// Arrange
+		var searchHandler = new SearchHandler { Query = "first", Placeholder = "hint" }
+			.Bind(
+				SearchHandler.CommandParameterProperty,
+				BindingBase.Create(static (SearchHandler handler) => handler.Query, source: Relative.Self),
+				new Binding(nameof(SearchHandler.Placeholder), source: Relative.Self),
+				convert: static ((string? Query, string? Placeholder) values) => $"{values.Query} {values.Placeholder}");
+		var firstParameter = searchHandler.CommandParameter;
+
+		// Act
+		searchHandler.Query = "second";
+
+		// Assert
+		Assert.That((firstParameter, searchHandler.CommandParameter), Is.EqualTo(((object?)"first hint", (object?)"second hint")));
+	}
+
+	[Test]
+	public void Self_BindingBaseOnSearchHandler_TracksTheHandler()
+	{
+		// Arrange
+		var searchHandler = new SearchHandler { Query = "first" }
+			.Bind(SearchHandler.CommandParameterProperty, BindingBase.Create(static (SearchHandler handler) => handler.Query, source: Relative.Self));
+		var firstParameter = searchHandler.CommandParameter;
+
+		// Act
+		searchHandler.Query = "second";
+
+		// Assert
+		Assert.That((firstParameter, searchHandler.CommandParameter), Is.EqualTo(((object?)"first", (object?)"second")));
+	}
+
+	[Test]
+	public void Self_StringPathBindsOnSearchHandler_TrackTheHandler()
+	{
+		// Arrange
+		var plain = new SearchHandler { Query = "a" }
+			.Bind(SearchHandler.CommandParameterProperty, nameof(SearchHandler.Query), source: Relative.Self);
+		var converted = new SearchHandler { Query = "a" }
+			.Bind(SearchHandler.CommandParameterProperty, nameof(SearchHandler.Query), convert: static (string? query) => $"{query}!", source: Relative.Self);
+		var convertedWithParameter = new SearchHandler { Query = "a" }
+			.Bind(SearchHandler.CommandParameterProperty, nameof(SearchHandler.Query), convert: static (string? query, string? suffix) => query + suffix, converterParameter: "?", source: Relative.Self);
+		SearchHandler[] searchHandlers = [plain, converted, convertedWithParameter];
+
+		// Act
+		foreach (var searchHandler in searchHandlers)
+		{
+			searchHandler.Query = "b";
+		}
+
+		// Assert
+		Assert.That(searchHandlers.Select(static handler => handler.CommandParameter), Is.EqualTo(new object[] { "b", "b!", "b?" }));
+	}
+
+	[Test]
+	public void Self_StringPathBindCommandOnSearchHandler_TracksTheHandler()
+	{
+		// Arrange
+		var command = new Command(static () => { });
+		var searchHandler = new SearchHandler { Query = "first", ClearPlaceholderCommand = command }
+			.BindCommand(nameof(SearchHandler.ClearPlaceholderCommand), source: Relative.Self, parameterPath: nameof(SearchHandler.Query), parameterSource: Relative.Self);
+
+		// Act
+		searchHandler.Query = "second";
+
+		// Assert
+		Assert.That((searchHandler.Command, searchHandler.CommandParameter), Is.EqualTo(((ICommand)command, (object?)"second")));
+	}
+
+	[TestCaseSource(nameof(BindableObjectsThatAreNotElements))]
+	public void Self_TargetThatIsNotAnElement_TracksTheTarget(Func<BindableObject> createTarget)
+	{
+		// Arrange
+		var target = createTarget();
+		target.SetValue(sourceNoteProperty, "first");
+		target.Bind(copiedNoteProperty, static (BindableObject bindable) => (string?)bindable.GetValue(sourceNoteProperty), [(static bindable => bindable, sourceNoteProperty.PropertyName)], source: Relative.Self);
+		var firstNote = target.GetValue(copiedNoteProperty);
+
+		// Act
+		target.SetValue(sourceNoteProperty, "second");
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(target, Is.Not.InstanceOf<Element>());
+			Assert.That((firstNote, target.GetValue(copiedNoteProperty)), Is.EqualTo(((object?)"first", (object?)"second")));
+		}
+	}
+
+	[Test]
+	public void Self_TargetThatIsAnElement_KeepsTheRelativeSource()
+	{
+		// Arrange
+		var childBinding = BindingBase.Create(static (Label label) => label.ClassId, source: Relative.Self);
+		var label = new Label { ClassId = "id" };
+
+		// Act
+		label.Bind(Label.TextProperty, static (Label label) => label.ClassId, source: Relative.Self)
+			.Bind(SemanticProperties.DescriptionProperty, [childBinding], new FuncMultiConverter<string, string>(static values => values[0]?.ToString() ?? string.Empty))
+			.Bind(SemanticProperties.HintProperty, nameof(Label.ClassId), source: Relative.Self);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(BindingHelpers.GetTypedBinding(label, Label.TextProperty)?.Source, Is.SameAs(Relative.Self));
+			Assert.That(((Microsoft.Maui.Controls.Internals.TypedBindingBase)childBinding).Source, Is.SameAs(Relative.Self));
+			Assert.That(BindingHelpers.GetBinding(label, SemanticProperties.HintProperty)?.Source, Is.SameAs(Relative.Self));
+		}
+	}
+
+	[Test]
+	public void Self_GetterOfAnotherTypeOnSearchHandler_ThrowsWithoutSuggestingAncestor()
+	{
+		// Arrange
+		var searchHandler = new SearchHandler();
+
+		// Act
+		var exception = Assert.Throws<ArgumentException>(() => searchHandler.Bind(SearchHandler.CommandParameterProperty, static (NewsViewModel vm) => vm.Filter, source: Relative.Self));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(exception?.ParamName, Is.EqualTo("source"));
+			Assert.That(exception?.Message, Does.Contain(nameof(SearchHandler)).And.Not.Contain("Relative.Ancestor"));
+		}
+	}
+
+	[TestCase(true, "Relative.Self")]
+	[TestCase(false, "such as the view model")]
+	public void WrongBindingContext_OnSearchHandler_AdvisesASourceThatWorksThere(bool isGetterOfTheHandler, string advice)
+	{
+		// Arrange
+		var searchHandler = new SearchHandler();
+		if (isGetterOfTheHandler)
+		{
+			searchHandler.Bind(SearchHandler.CommandParameterProperty, static (SearchHandler handler) => handler.Query);
+		}
+		else
+		{
+			searchHandler.Bind(SearchHandler.CommandParameterProperty, static (NewsViewModel vm) => vm.Filter);
+		}
+
+		// Act
+		var exception = Assert.Throws<InvalidOperationException>(() => searchHandler.BindingContext = new Story("one"));
+
+		// Assert
+		Assert.That(exception?.Message, Does.Contain(advice).And.Not.Contain("Relative.Ancestor"));
+	}
+
+	static readonly BindableProperty sourceNoteProperty = BindableProperty.CreateAttached("SourceNote", typeof(string), typeof(RelativeSourceTests), null);
+
+	static readonly BindableProperty copiedNoteProperty = BindableProperty.CreateAttached("CopiedNote", typeof(string), typeof(RelativeSourceTests), null);
+
+	static IEnumerable<TestCaseData> BindableObjectsThatAreNotElements()
+	{
+		yield return Case(nameof(SearchHandler), static () => new SearchHandler());
+		yield return Case(nameof(BackButtonBehavior), static () => new BackButtonBehavior());
+		yield return Case(nameof(LinearItemsLayout), static () => new LinearItemsLayout(ItemsLayoutOrientation.Vertical));
+		yield return Case(nameof(Behavior), static () => new NoteBehavior());
+		yield return Case(nameof(StateTrigger), static () => new StateTrigger());
+		yield return Case(nameof(KeyboardAccelerator), static () => new KeyboardAccelerator());
+		yield return Case(nameof(ColumnDefinition), static () => new ColumnDefinition());
+		yield return Case(nameof(RowDefinition), static () => new RowDefinition());
+		yield return Case(nameof(UrlWebViewSource), static () => new UrlWebViewSource());
+		yield return Case("Geometry", static () => new Microsoft.Maui.Controls.Shapes.LineGeometry());
+		yield return Case("Transform", static () => new Microsoft.Maui.Controls.Shapes.RotateTransform());
+		yield return Case(nameof(TableSection), static () => new TableSection());
+
+		static TestCaseData Case(string name, Func<BindableObject> createTarget) => new TestCaseData(createTarget).SetArgDisplayNames(name);
+	}
+
+	sealed class NoteBehavior : Behavior<View>;
+
+	[Test]
 	public void AncestorBindingContext_TargetThatIsNotAnElement_Throws()
 	{
 		// Arrange

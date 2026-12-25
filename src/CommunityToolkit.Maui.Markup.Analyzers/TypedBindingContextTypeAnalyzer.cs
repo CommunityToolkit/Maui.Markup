@@ -217,7 +217,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 		var ancestorSource = $"Relative.{relativeSourceMethod}<{getterTypeName}>()";
 
 		// Outside an item template, nothing shows that a parent could have this type, so the light bulb would offer a source that finds nothing.
-		if (use.CanBeTheBoundObject || isInItemTemplate)
+		if (use.CanBeTheBoundObject || (isInItemTemplate && use.CanUseAncestorSource))
 		{
 			properties = properties.Add(RelativeSourceProperty, use.CanBeTheBoundObject ? "Relative.Self" : ancestorSource);
 		}
@@ -232,7 +232,13 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			bindingContextTypeName,
 			origin,
 			use.SourceParameterName,
-			use.CanBeTheBoundObject ? $"Relative.Self for the control itself, or {ancestorSource}" : ancestorSource);
+			(use.CanBeTheBoundObject, use.CanUseAncestorSource) switch
+			{
+				(true, true) => $"Relative.Self for the control itself, or {ancestorSource}",
+				(true, false) => "Relative.Self for the control itself, also",
+				(false, true) => ancestorSource,
+				(false, false) => "the object itself"
+			});
 	}
 
 	static string DescribeGetter(string methodName, TypedBindingContextUse use) => string.Concat(methodName, " ", use.GetterParameterName);

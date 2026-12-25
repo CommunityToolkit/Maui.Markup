@@ -4,6 +4,7 @@
 public static class Relative
 {
 	/// <summary>The object that is bound (<c>{RelativeSource Self}</c>). On a gesture bind, that is the gesture recognizer; use <see cref="Ancestor{TElement}(int)"/> to reach the view.</summary>
+	/// <remarks>Markup's binding methods accept it on every bindable object, also on one that isn't an <see cref="Element"/>, such as a <see cref="SearchHandler"/> or a <see cref="Behavior"/>. The other relative sources need an <see cref="Element"/>.</remarks>
 	public static RelativeBindingSource Self => RelativeBindingSource.Self;
 
 	/// <summary>The control whose <see cref="ControlTemplate"/> contains the element (<c>{RelativeSource TemplatedParent}</c>). A getter for another control type shows the default value without an error.</summary>

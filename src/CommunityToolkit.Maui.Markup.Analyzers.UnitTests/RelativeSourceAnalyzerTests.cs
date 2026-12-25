@@ -153,6 +153,47 @@ public class RelativeSourceAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code), expected);
 	}
 
+	// .NET MAUI's own relative sources throw on a SearchHandler, which isn't an Element
+	[TestCase("SearchHandler", "view.Query", "Relative.Self for the control itself, also")]
+	[TestCase("CompanyViewModel", "view.Name", "the object itself")]
+	public async Task Bind_OnAnObjectThatIsNotAnElement_AdvisesOnlySourcesThatWorkThere(string getterType, string body, string advice)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views
+			{
+				SearchHandler Create(PersonViewModel person) => new SearchHandler { BindingContext = {|#1:person|} }
+					.Bind(SearchHandler.PlaceholderProperty, static ({|#0:{{getterType}}|} view) => {{body}});
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", getterType, "PersonViewModel", "set on this SearchHandler", "source", advice);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), expected);
+	}
+
+	[Test]
+	public async Task RelativeSelf_OnAnObjectThatIsNotAnElement_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				SearchHandler Create(PersonViewModel person) => new SearchHandler { BindingContext = person }
+					.Bind(SearchHandler.PlaceholderProperty, static (SearchHandler handler) => handler.Query, source: Relative.Self)
+					.BindTwoWay(SearchHandler.QueryProperty, static (SearchHandler handler) => handler.Placeholder, source: Relative.Self)
+					.BindCommand(static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static (SearchHandler handler) => handler.Query, parameterSource: Relative.Self);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
 	// Relative.Self would be the recognizer there
 	[Test]
 	public async Task BindTapGesture_GetterOfTheControlsOwnType_AdvisesAncestor()

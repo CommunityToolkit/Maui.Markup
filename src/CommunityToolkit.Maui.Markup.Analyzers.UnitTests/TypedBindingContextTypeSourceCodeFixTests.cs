@@ -117,6 +117,35 @@ public class TypedBindingContextTypeSourceCodeFixTests
 	}
 
 	[Test]
+	public async Task Bind_OnASearchHandler_PassesRelativeSelf()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				SearchHandler Create(PersonViewModel person) => new SearchHandler { BindingContext = {|#1:person|} }
+					.Bind(SearchHandler.PlaceholderProperty, static ({|#0:SearchHandler|} handler) => handler.Query);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				SearchHandler Create(PersonViewModel person) => new SearchHandler { BindingContext = person }
+					.Bind(SearchHandler.PlaceholderProperty, static (SearchHandler handler) => handler.Query, source: Relative.Self);
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "SearchHandler", "PersonViewModel", "set on this SearchHandler", "source", "Relative.Self for the control itself, also");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Self");
+	}
+
+	[Test]
 	public async Task PassSource_GetterOfTheControlsOwnType_AddsRelativeSelf()
 	{
 		// Arrange

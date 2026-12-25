@@ -60,6 +60,7 @@ public class TypedBindingWriteBackSourceTests
 	[TestCase("new Entry().BindTwoWay(static (WritableViewModel vm) => vm.Name, source: Relative.AncestorBindingContext<WritableViewModel>());")]
 	[TestCase("new Entry().BindTwoWay(Entry.TextProperty, static (ContentPage page) => page.Title, source: Relative.Ancestor<ContentPage>());")]
 	[TestCase("new Button().BindCommand(static (ReadOnlyViewModel vm) => vm.Command, source: Captured, parameterGetter: static (ReadOnlyViewModel vm) => vm.Name, parameterBindingMode: BindingMode.TwoWay, parameterSource: Captured);")]
+	[TestCase("new SearchHandler().BindTwoWay(SearchHandler.QueryProperty, static (SearchHandler handler) => handler.Placeholder, source: Relative.Self);")]
 	public async Task WritesBackThroughASource_OrIsACommand_ReportsNothing(string call)
 	{
 		// Arrange
