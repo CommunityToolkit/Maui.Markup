@@ -500,7 +500,11 @@ public static partial class TypedBindingExtensions
 		var sourceMember = ExpressionPathHelpers.GetGetterMember(getter).Member;
 		if (tracedBindings.TryAdd((targetProperty, sourceMember.DeclaringType, sourceMember.Name), true))
 		{
-			Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} writes back to its source by default, but its Bind has no setter, so a change in the control never reaches '{sourceMember.Name}'. Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay.");
+			var advice = ExpressionPathHelpers.CanBeSet(sourceMember)
+				? "Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay."
+				: $"'{sourceMember.Name}' can't be set, so only read with mode: BindingMode.OneWay.";
+
+			Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} writes back to its source by default, but its Bind has no setter, so a change in the control never reaches '{sourceMember.Name}'. {advice}");
 		}
 	}
 

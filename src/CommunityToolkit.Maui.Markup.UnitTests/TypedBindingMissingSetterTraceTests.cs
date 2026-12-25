@@ -177,6 +177,49 @@ class TypedBindingMissingSetterTraceTests : BaseMarkupTestFixture
 		public static readonly BindableProperty SourceOnlyProperty = BindableProperty.Create("SourceOnly", typeof(string), typeof(AppControl), null, BindingMode.OneWayToSource);
 	}
 
+	[TestCase(nameof(TraceViewModel.Computed))]
+	[TestCase(nameof(TraceViewModel.InitOnly))]
+	[TestCase(nameof(TraceViewModel.ReadOnlyField))]
+	public void Bind_SourceThatNothingCanSet_AdvisesOnlyOneWay(string member)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var control = new AppControl { BindingContext = new TraceViewModel() };
+
+		// Act
+		switch (member)
+		{
+			case nameof(TraceViewModel.Computed):
+				control.Bind(AppControl.TextProperty, static (TraceViewModel vm) => vm.Computed);
+				break;
+			case nameof(TraceViewModel.InitOnly):
+				control.Bind(AppControl.TextProperty, static (TraceViewModel vm) => vm.InitOnly);
+				break;
+			default:
+				control.Bind(AppControl.TextProperty, static (TraceViewModel vm) => vm.ReadOnlyField);
+				break;
+		}
+
+		// Assert
+		Assert.That(warnings.Messages, Is.EqualTo(new[]
+		{
+			$"{typeof(AppControl)}.Text writes back to its source by default, but its Bind has no setter, so a change in the control never reaches '{member}'. '{member}' can't be set, so only read with mode: BindingMode.OneWay."
+		}));
+	}
+
+	[Test]
+	public void Bind_SourceWithAPrivateSetter_StillAdvisesASetter()
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+
+		// Act
+		new AppControl().Bind(AppControl.TextProperty, static (TraceViewModel vm) => vm.PrivatelySet);
+
+		// Assert
+		Assert.That(warnings.Messages, Has.Exactly(1).EndsWith("Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay."));
+	}
+
 	internal sealed class TraceViewModel
 	{
 		public string Name { get; set; } = "name";
@@ -200,5 +243,13 @@ class TypedBindingMissingSetterTraceTests : BaseMarkupTestFixture
 		public string Converted { get; set; } = "converted";
 
 		public string Casted { get; set; } = "casted";
+
+		public string Computed => Casted;
+
+		public string InitOnly { get; init; } = "init only";
+
+		public readonly string ReadOnlyField = "read-only field";
+
+		public string PrivatelySet { get; private set; } = "privately set";
 	}
 }

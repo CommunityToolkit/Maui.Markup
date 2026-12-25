@@ -18,6 +18,7 @@ public static partial class TypedBindingExtensions
 	/// <param name="sourceProperty">Names the property or field to read and write, such as <c>static (MyViewModel vm) =&gt; vm.Name</c> or <c>static (MyViewModel vm) =&gt; vm.Address.Street</c>.</param>
 	/// <param name="source">The object to bind to. Without one, the control's <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns>The same control.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="sourceProperty"/> is <see langword="null"/>.</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="sourceProperty"/> doesn't name a property or field, or the <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <paramref name="source"/> is given.</exception>
 	public static TBindable BindTwoWay<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
@@ -45,7 +46,7 @@ public static partial class TypedBindingExtensions
 	/// <param name="convertBack">Converts the control's value to the source's value.</param>
 	/// <param name="source">The object to bind to. Without one, the control's <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns>The same control.</returns>
-	/// <exception cref="ArgumentNullException"><paramref name="convert"/> or <paramref name="convertBack"/> is <see langword="null"/>.</exception>
+	/// <exception cref="ArgumentNullException"><paramref name="sourceProperty"/>, <paramref name="convert"/> or <paramref name="convertBack"/> is <see langword="null"/>.</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="sourceProperty"/> doesn't name a property or field, or the <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <paramref name="source"/> is given.</exception>
 	public static TBindable BindTwoWay<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
@@ -77,6 +78,7 @@ public static partial class TypedBindingExtensions
 	/// <param name="sourceProperty">Names the property or field to read and write, such as <c>static (MyViewModel vm) =&gt; vm.Name</c> or <c>static (MyViewModel vm) =&gt; vm.Address.Street</c>.</param>
 	/// <param name="source">The object to bind to. Without one, the control's <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns>The same control.</returns>
+	/// <exception cref="ArgumentNullException"><paramref name="sourceProperty"/> is <see langword="null"/>.</exception>
 	/// <exception cref="ArgumentException">The control has no default property, or it takes a command and the source's property isn't one, as for <see cref="SearchBar"/> and <see cref="RefreshView"/>.</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="sourceProperty"/> doesn't name a property or field, or the <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <paramref name="source"/> is given.</exception>
 	public static TBindable BindTwoWay<TBindable, TBindingContext, TSource>(

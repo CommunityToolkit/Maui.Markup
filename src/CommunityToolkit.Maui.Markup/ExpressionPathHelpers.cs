@@ -211,6 +211,14 @@ static class ExpressionPathHelpers
 		_ => false
 	};
 
+	// Whether any setter could write it, also one that BindTwoWay can't use but that the developer's own setter can.
+	public static bool CanBeSet(MemberInfo member) => member switch
+	{
+		PropertyInfo { SetMethod: MethodInfo setMethod } => !IsInitOnly(setMethod),
+		FieldInfo field => !field.IsInitOnly && !field.IsLiteral,
+		_ => false
+	};
+
 	// A project below .NET 5 declares its own IsExternalInit, so the type itself wouldn't match.
 	static bool IsInitOnly(MethodInfo setMethod)
 		=> setMethod.ReturnParameter.GetRequiredCustomModifiers().Any(static modifier => modifier.FullName == typeof(IsExternalInit).FullName);

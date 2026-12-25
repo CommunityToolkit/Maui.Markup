@@ -159,6 +159,9 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property</summary>
 	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
 	/// <param name="getter">Reads the value to show</param>
@@ -194,6 +197,10 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
 	/// <param name="getter">Reads the value to show</param>
@@ -239,6 +246,10 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
 	/// <param name="getter">Reads the value to show</param>
@@ -281,6 +292,10 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
 	/// <param name="getter">Reads the value to show</param>
@@ -327,6 +342,11 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TParam">The type of <c>converterParameter</c></typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
 	/// <param name="getter">Reads the value to show</param>
@@ -384,6 +404,11 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>To bind the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, return it from the <c>getter</c>, for example <c>static (Story story) => story</c>. That binding only reads, also on a property that is two-way by default, such as <c>Entry.Text</c>. A <c>setter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TParam">The type of <c>converterParameter</c></typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
 	/// <param name="getter">Reads the value to show</param>
