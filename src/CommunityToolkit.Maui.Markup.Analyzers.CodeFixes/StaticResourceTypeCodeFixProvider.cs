@@ -98,10 +98,10 @@ public sealed class StaticResourceTypeCodeFixProvider : CodeFixProvider
 		}
 
 		// Parsed as one text, because nodes from SyntaxFactory would make the formatter indent the line again
-		var value = SyntaxFactory.ParseExpression($"({castType}){valuesCall}<{resourceType}>({keyArgument.Expression.WithoutTrivia()})").WithTriviaFrom(keyArgument.Expression);
+		var value = SyntaxFactory.ParseExpression($"({castType}){valuesCall}<{resourceType}>({keyArgument.Expression.WithoutTrivia()})").WithTriviaFrom(keyArgument);
 		var newName = SyntaxFactory.IdentifierName(SyntaxFactory.Identifier(methodName.GetLeadingTrivia(), setterName, methodName.GetTrailingTrivia()));
 
-		newCall = call.ReplaceNodes(new SyntaxNode[] { methodName, keyArgument }, (oldNode, _) => oldNode == methodName ? newName : keyArgument.WithExpression(value));
+		newCall = call.ReplaceNodes(new SyntaxNode[] { methodName, keyArgument }, (oldNode, _) => oldNode == methodName ? newName : keyArgument.WithNameColon(null).WithExpression(value));
 		return true;
 	}
 

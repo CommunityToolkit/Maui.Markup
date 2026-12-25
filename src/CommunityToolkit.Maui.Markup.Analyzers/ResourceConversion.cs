@@ -13,7 +13,6 @@ sealed class ResourceConversion
 	readonly INamedTypeSymbol? onIdiom;
 	readonly INamedTypeSymbol? mauiStyle;
 	readonly INamedTypeSymbol? bindingBase;
-	readonly INamedTypeSymbol? markupExtension;
 	readonly INamedTypeSymbol? dateOnly;
 	readonly INamedTypeSymbol? timeOnly;
 	readonly INamedTypeSymbol? timeSpan;
@@ -27,7 +26,6 @@ sealed class ResourceConversion
 		onIdiom = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.OnIdiom`1");
 		mauiStyle = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Style");
 		bindingBase = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindingBase");
-		markupExtension = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Xaml.IMarkupExtension");
 		dateOnly = compilation.GetTypeByMetadataName("System.DateOnly");
 		timeOnly = compilation.GetTypeByMetadataName("System.TimeOnly");
 		timeSpan = compilation.GetTypeByMetadataName("System.TimeSpan");
@@ -49,7 +47,7 @@ sealed class ResourceConversion
 
 		bool CanSetPropertyTo(ITypeSymbol type)
 		{
-			if (IsBinding(type) || HasUnknownTypeConverter(type) || HasUnknownTypeConverter(RemoveNullable(propertyType)))
+			if (symbols.DerivesFrom(type, bindingBase) || HasUnknownTypeConverter(type) || HasUnknownTypeConverter(RemoveNullable(propertyType)))
 			{
 				return true;
 			}
@@ -127,11 +125,6 @@ sealed class ResourceConversion
 	bool IsConvertedFromDateOrTimeOnly(ITypeSymbol valueType, ITypeSymbol propertyType)
 		=> (SymbolEqualityComparer.Default.Equals(valueType, dateOnly) && propertyType.SpecialType is SpecialType.System_DateTime)
 			|| (SymbolEqualityComparer.Default.Equals(valueType, timeOnly) && SymbolEqualityComparer.Default.Equals(propertyType, timeSpan));
-
-	// A binding or a markup extension provides another value
-	bool IsBinding(ITypeSymbol type)
-		=> symbols.DerivesFrom(type, bindingBase)
-			|| (markupExtension is not null && type.AllInterfaces.Contains(markupExtension, SymbolEqualityComparer.Default));
 
 	// What a converter of another library or of the app accepts can't be known
 	bool HasUnknownTypeConverter(ITypeSymbol type)

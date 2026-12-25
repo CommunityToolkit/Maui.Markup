@@ -20,8 +20,8 @@ static class CSharpResourceReader
 			switch (node)
 			{
 				case InvocationExpressionSyntax { ArgumentList.Arguments: { Count: 2 } arguments } call when GetMethodName(call) is "Add":
-					var valueFirst = arguments[0].NameColon?.Name.Identifier.ValueText is "value";
-					AddWrite(call, arguments[valueFirst ? 1 : 0].Expression, arguments[valueFirst ? 0 : 1].Expression);
+					var isValueFirst = arguments[0].NameColon?.Name.Identifier.ValueText is "value";
+					AddWrite(call, arguments[isValueFirst ? 1 : 0].Expression, arguments[isValueFirst ? 0 : 1].Expression);
 					break;
 
 				case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression):

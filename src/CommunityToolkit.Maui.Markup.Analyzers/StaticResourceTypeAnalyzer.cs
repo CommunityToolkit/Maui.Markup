@@ -274,10 +274,14 @@ public sealed class StaticResourceTypeAnalyzer : DiagnosticAnalyzer
 				.ThenBy(static other => other.Key, StringComparer.Ordinal)
 				.Where(other => definitions.Find(other.Key, cancellationToken) is var found
 					&& found.Any(static definition => definition.IsAppWide)
-					&& found.All(definition => definition.Type is not null && CanUse(definition.Type, target)))
+					&& found.All(definition => definition.Type is not null && CanUse(definition.Type, target) && !IsParsed(definition.Type, target)))
 				.Select(static other => other.Key)
 				.Take(maximumSimilarKeys)
 				.ToList();
+
+		// Whether .NET MAUI can parse a text, such as "Welcome" for a Color, isn't known until the app runs
+		bool IsParsed(ITypeSymbol resourceType, Target target)
+			=> Conversion.Unwrap(resourceType) is { SpecialType: SpecialType.System_String } text && !compilation.ClassifyConversion(text, target.Type).IsImplicit;
 
 		static bool ContainsIgnoringCase(string text, string part)
 			=> part.Length > 0 && text.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;

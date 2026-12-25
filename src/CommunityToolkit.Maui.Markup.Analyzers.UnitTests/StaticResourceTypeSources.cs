@@ -52,11 +52,11 @@ static class StaticResourceTypeSources
 		</{root}>
 		""";
 
-	public static DiagnosticResult Ignored(int location, string key, string resourceType, string propertyType, string property)
-		=> Report(location, key, resourceType, propertyType, $".NET MAUI ignores it and doesn't set '{property}'");
+	public static DiagnosticResult CreateExpectedIgnoredDiagnostic(int location, string key, string resourceType, string propertyType, string property)
+		=> CreateExpectedDiagnostic(location, key, resourceType, propertyType, $".NET MAUI ignores it and doesn't set '{property}'");
 
-	public static DiagnosticResult Throws(int location, string key, string resourceType, string requestedType)
-		=> Report(location, key, resourceType, requestedType, $"StaticResource<{requestedType}> throws an InvalidCastException");
+	public static DiagnosticResult CreateExpectedThrowsDiagnostic(int location, string key, string resourceType, string requestedType)
+		=> CreateExpectedDiagnostic(location, key, resourceType, requestedType, $"StaticResource<{requestedType}> throws an InvalidCastException");
 
 	public static async Task VerifyAsync(string source, IReadOnlyList<string> xamlFiles, params IReadOnlyList<DiagnosticResult> expected)
 	{
@@ -78,7 +78,7 @@ static class StaticResourceTypeSources
 		}
 	}
 
-	static DiagnosticResult Report(int location, string key, string resourceType, string targetType, string advice)
+	static DiagnosticResult CreateExpectedDiagnostic(int location, string key, string resourceType, string targetType, string advice)
 		=> new DiagnosticResult(StaticResourceTypeAnalyzer.DiagnosticId, DiagnosticSeverity.Error)
 			.WithLocation(location)
 			.WithArguments(key, resourceType, targetType, advice);

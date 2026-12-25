@@ -238,7 +238,7 @@ public class ResourceConversionTests
 		}
 	}
 
-	// What MCTM021 reports although .NET MAUI converts it, in one of its two modes. No app means to do either
+	// What MCTM021 reports although .NET MAUI converts it, in one of its two modes. No app means to do any of them
 	static string? FindAcceptedDifference(object value, Type propertyType, bool isImplicitOperatorSupported)
 	{
 		// LayoutOptions' type converter says that it converts to every type
@@ -253,7 +253,7 @@ public class ResourceConversionTests
 			return nameof(Microsoft.Maui.Layouts);
 		}
 
-		// Reflection passes an enum or a char to an operator that takes a number, which C# doesn't
+		// Reflection passes an enum to an operator that takes a number, which C# doesn't
 		Type[] structsMadeFromNumbers = [typeof(CornerRadius), typeof(GridLength), typeof(FlexBasis), typeof(float?), typeof(Thickness)];
 		return value is Enum && structsMadeFromNumbers.Contains(propertyType) && isImplicitOperatorSupported
 			? nameof(Enum)

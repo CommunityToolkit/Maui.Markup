@@ -12,7 +12,7 @@ public class StaticResourceTypeAnalyzerTests
 
 	const string textColor = """label.StaticResource(Label.TextColorProperty, {|#0:"Primary"|});""";
 
-	static DiagnosticResult BrushAsTextColor { get; } = Ignored(0, "Primary", "SolidColorBrush", "Color", "TextColor");
+	static DiagnosticResult BrushAsTextColor { get; } = CreateExpectedIgnoredDiagnostic(0, "Primary", "SolidColorBrush", "Color", "TextColor");
 
 	[TestCase("""label.StaticResource(Label.TextColorProperty, {|#0:"Primary"|});""")]
 	[TestCase("""label?.StaticResource(Label.TextColorProperty, {|#0:"Primary"|});""")]
@@ -32,8 +32,8 @@ public class StaticResourceTypeAnalyzerTests
 	public async Task StaticResourceOfT_ResourceIsAnotherType_ReportsItInCSharpAndXaml(string call)
 	{
 		// Act & Assert
-		await VerifyAsync(CreateSource(call, brushApp), [], Throws(0, "Primary", "SolidColorBrush", "Color"));
-		await VerifyAsync(CreateSource(call), [CreateDictionary(brush)], Throws(0, "Primary", "SolidColorBrush", "Color"));
+		await VerifyAsync(CreateSource(call, brushApp), [], CreateExpectedThrowsDiagnostic(0, "Primary", "SolidColorBrush", "Color"));
+		await VerifyAsync(CreateSource(call), [CreateDictionary(brush)], CreateExpectedThrowsDiagnostic(0, "Primary", "SolidColorBrush", "Color"));
 	}
 
 	[TestCase("""class App : Application { public App() => Resources.Add("Primary", new SolidColorBrush(Colors.Red)); }""")]
@@ -71,7 +71,7 @@ public class StaticResourceTypeAnalyzerTests
 			""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource($$"""label.StaticResource(Label.TextColorProperty, {|#0:{{usedKey}}|});""", members), [], Ignored(0, key, "SolidColorBrush", "Color", "TextColor"));
+		await VerifyAsync(CreateSource($$"""label.StaticResource(Label.TextColorProperty, {|#0:{{usedKey}}|});""", members), [], CreateExpectedIgnoredDiagnostic(0, key, "SolidColorBrush", "Color", "TextColor"));
 	}
 
 	[TestCase("Application")]
@@ -101,7 +101,7 @@ public class StaticResourceTypeAnalyzerTests
 		var call = $$"""label.StaticResource(Label.{{property}}Property, {|#0:"Primary"|});""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource(call), [CreateDictionary(resource)], Ignored(0, "Primary", resourceType, propertyType, property));
+		await VerifyAsync(CreateSource(call), [CreateDictionary(resource)], CreateExpectedIgnoredDiagnostic(0, "Primary", resourceType, propertyType, property));
 	}
 
 	[Test]
@@ -135,7 +135,7 @@ public class StaticResourceTypeAnalyzerTests
 				""", StringComparison.Ordinal);
 
 		// Act & Assert
-		await VerifyAsync(source, [CreateDictionary($"""<{element} x:Key="Primary" />""", xmlns)], Ignored(0, "Primary", "Accent", "Color", "TextColor"));
+		await VerifyAsync(source, [CreateDictionary($"""<{element} x:Key="Primary" />""", xmlns)], CreateExpectedIgnoredDiagnostic(0, "Primary", "Accent", "Color", "TextColor"));
 	}
 
 	[Test]
@@ -145,7 +145,7 @@ public class StaticResourceTypeAnalyzerTests
 		const string xmlns = """xmlns:markup="clr-namespace:CommunityToolkit.Maui.Markup;assembly=CommunityToolkit.Maui.Markup" """;
 
 		// Act & Assert
-		await VerifyAsync(CreateSource(textColor), [CreateDictionary("""<markup:GridRowsColumns x:Key="Primary" />""", xmlns)], Ignored(0, "Primary", "GridRowsColumns", "Color", "TextColor"));
+		await VerifyAsync(CreateSource(textColor), [CreateDictionary("""<markup:GridRowsColumns x:Key="Primary" />""", xmlns)], CreateExpectedIgnoredDiagnostic(0, "Primary", "GridRowsColumns", "Color", "TextColor"));
 	}
 
 	[TestCase("""Resources.Add("Primary", new OnPlatform<double>())""", "OnPlatform<double>")]
@@ -158,7 +158,7 @@ public class StaticResourceTypeAnalyzerTests
 		var members = $$"""class App : Application { public App() => {{definition}}; }""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource(textColor, members), [], Ignored(0, "Primary", resourceType, "Color", "TextColor"));
+		await VerifyAsync(CreateSource(textColor, members), [], CreateExpectedIgnoredDiagnostic(0, "Primary", resourceType, "Color", "TextColor"));
 	}
 
 	[TestCase("label", "Grid.RowProperty", "int", "Row")]
@@ -186,7 +186,7 @@ public class StaticResourceTypeAnalyzerTests
 		var call = $$"""{{receiver}}.StaticResource({{property}}, {|#0:"Primary"|});""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource(call, members), [], Ignored(0, "Primary", "SolidColorBrush", propertyType, name));
+		await VerifyAsync(CreateSource(call, members), [], CreateExpectedIgnoredDiagnostic(0, "Primary", "SolidColorBrush", propertyType, name));
 	}
 
 	// An element's resources are read only through that element, so the call can get another resource
@@ -372,7 +372,7 @@ public class StaticResourceTypeAnalyzerTests
 		const string members = """class App : Application { public App() => Resources.Add("Opens", "09:00"); }""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource("""new TimePicker().StaticResource(TimePicker.TimeProperty, {|#0:"Opens"|});""", members), [], Ignored(0, "Opens", "string", "TimeSpan?", "Time"));
+		await VerifyAsync(CreateSource("""new TimePicker().StaticResource(TimePicker.TimeProperty, {|#0:"Opens"|});""", members), [], CreateExpectedIgnoredDiagnostic(0, "Opens", "string", "TimeSpan?", "Time"));
 	}
 
 	[Test]
@@ -399,7 +399,7 @@ public class StaticResourceTypeAnalyzerTests
 		const string members = """class App : Application { public App() => Resources.Add("Primary", 1); }""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource(textColor, members), [CreateDictionary(brush)], Ignored(0, "Primary", "int", "Color", "TextColor"));
+		await VerifyAsync(CreateSource(textColor, members), [CreateDictionary(brush)], CreateExpectedIgnoredDiagnostic(0, "Primary", "int", "Color", "TextColor"));
 	}
 
 	[TestCase("""Resources.Add("Primary", Colors.Red)""")]
@@ -541,18 +541,54 @@ public class StaticResourceTypeAnalyzerTests
 		await VerifyAsync(CreateSource(textColor, members), [CreateDictionary(brush)], BrushAsTextColor);
 	}
 
-	[SetCulture("tr-TR")]
-	[SetUICulture("tr-TR")]
-	[TestCase("TITLE", "Title")]
-	[TestCase("title", "TITLE")]
-	public async Task StaticResource_TurkishCultureAndKeysThatDifferInCase_KeepsThemApart(string usedKey, string otherKey)
+	[TestCase("TITLE", "Title", "tr-TR")]
+	[TestCase("title", "TITLE", "tr-TR")]
+	[TestCase("TITLE", "Title", "az-Latn-AZ")]
+	[TestCase("title", "TITLE", "az-Latn-AZ")]
+	public async Task StaticResource_TurkishCultureAndKeysThatDifferInCase_KeepsThemApart(string usedKey, string otherKey, string culture)
 	{
 		// Arrange
+		using var _ = new TypedBindingContextTypeCultureTests.CultureScope(culture);
 		var members = $$"""class App : Application { public App() { Resources.Add("{{usedKey}}", 1); Resources.Add("{{otherKey}}", Colors.Red); } }""";
 		var call = $$"""label.StaticResource(Label.TextColorProperty, {|#0:"{{usedKey}}"|});""";
 
 		// Act & Assert
-		await VerifyAsync(CreateSource(call, members), [], Ignored(0, usedKey, "int", "Color", "TextColor"));
+		await VerifyAsync(CreateSource(call, members), [], CreateExpectedIgnoredDiagnostic(0, usedKey, "int", "Color", "TextColor"));
+	}
+
+	[TestCase("mscorlib")]
+	[TestCase("netstandard")]
+	public async Task StaticResource_XamlValueFromTheSystemNamespace_ReportsIt(string assembly)
+	{
+		// Arrange
+		var dictionary = CreateDictionary("""<sys:Int32 x:Key="Columns">2</sys:Int32>""", $"""xmlns:sys="clr-namespace:System;assembly={assembly}" """);
+
+		// Act & Assert
+		await VerifyAsync(CreateSource("""_ = StaticResource<double>({|#0:"Columns"|});"""), [dictionary], CreateExpectedThrowsDiagnostic(0, "Columns", "int", "double"));
+	}
+
+	[Test]
+	public async Task StaticResource_PropertyTypeWithItsOwnTypeConverter_ReportsNothing()
+	{
+		// Arrange
+		const string members = """
+			class App : Application { public App() => Resources.Add("Stars", 5); }
+
+			[System.ComponentModel.TypeConverter(typeof(RatingConverter))]
+			class Rating { }
+
+			class RatingConverter : System.ComponentModel.TypeConverter { }
+
+			class Card : ContentView
+			{
+				public static readonly BindableProperty RatingProperty = BindableProperty.Create(nameof(Rating), typeof(Rating), typeof(Card));
+
+				public Rating? Rating => (Rating?)GetValue(RatingProperty);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAsync(CreateSource("""new Card().StaticResource(Card.RatingProperty, "Stars");""", members), []);
 	}
 
 	// The benchmarks run this one

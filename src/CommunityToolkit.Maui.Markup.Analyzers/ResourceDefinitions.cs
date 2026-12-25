@@ -165,11 +165,7 @@ sealed class ResourceDefinitions
 			? semanticModel.GetCollectionInitializerSymbolInfo(expression, cancellationToken).Symbol
 			: semanticModel.GetSymbolInfo(member, cancellationToken).Symbol;
 
-		return symbol is not null
-			&& (symbols.DerivesFrom(symbol.ContainingType, resourceDictionary)
-				|| (member is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax memberAccess } && symbols.DerivesFrom(semanticModel.GetTypeInfo(memberAccess.Expression, cancellationToken).Type, resourceDictionary)))
-			? symbol
-			: null;
+		return symbol is not null && symbols.DerivesFrom(symbol.ContainingType, resourceDictionary) ? symbol : null;
 	}
 
 	/// <summary>Adds the writes of one file whose key is constant. Whether they write to a ResourceDictionary is checked later.</summary>

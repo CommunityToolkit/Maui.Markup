@@ -137,12 +137,6 @@ sealed class XamlTypeResolver
 				? assembly.GetTypeByMetadataName(fullName) ?? assembly.ResolveForwardedType(fullName)
 				: null;
 
-			// mscorlib and System.Private.CoreLib aren't always references, but the compilation has their types
-			if (type is null && (target is "System" || target.StartsWith("System.", StringComparison.Ordinal)))
-			{
-				type = compilation.GetTypeByMetadataName(fullName);
-			}
-
 			if (type is not null && type.TypeKind is not TypeKind.Error && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly) && !matches.Contains(type, SymbolEqualityComparer.Default))
 			{
 				matches.Add(type);
