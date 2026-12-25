@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+﻿using System.Collections;
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -16,7 +17,8 @@ public static partial class TypedBindingExtensions
 {
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, RelativeBindingSource>> ancestorSources = [];
-	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, PropertyChangedEventHandler>> skippedWriteHandlers = [];
+	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, PropertyChangedEventHandler>> showSourceAgainHandlers = [];
+	static readonly ConditionalWeakTable<BindableObject, BindableObject> pickersAboutToClearTheirChoice = [];
 	// Once per process, so that a DataTemplate doesn't repeat the warning for every item.
 	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
 
@@ -391,9 +393,7 @@ public static partial class TypedBindingExtensions
 
 		TypedBinding<TBindingContext, TSource>? binding = null;
 		binding = new TypedBinding<TBindingContext, TSource>(
-			hasEveryNestedOwner is null
-				? bindingContext => (getter(bindingContext), true)
-				: bindingContext => hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false),
+			ReadSource,
 			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, CreateCanWriteToSourceOrNull(sourceObject, bindable, targetProperty, () => binding)),
 			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
 		{
@@ -423,6 +423,16 @@ public static partial class TypedBindingExtensions
 		}
 
 		return bindable;
+
+		(TSource, bool) ReadSource(TBindingContext bindingContext)
+		{
+			if (sourceSetter is not null && IsChoiceWaitingForItsList(bindable, targetProperty))
+			{
+				ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, () => binding);
+			}
+
+			return hasEveryNestedOwner is null || hasEveryNestedOwner(bindingContext) ? (getter(bindingContext), true) : (default!, false);
+		}
 	}
 
 	// MAUI reads each part getter while subscribing, without the null tolerance of its own getter; 9.0.0 treated a missing level as null.
@@ -605,15 +615,15 @@ public static partial class TypedBindingExtensions
 	// Only a binding on BindingContext itself needs no check: its source is the parent's context, which the control never holds.
 	static Func<object?, bool>? CreateCanWriteToSourceOrNull(object? source, BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding) => source switch
 	{
-		null when targetProperty != BindableObject.BindingContextProperty => sourceObject => ReferenceEquals(bindable.BindingContext, sourceObject) && !TrySkipWriteUntilAncestorsAreFound(bindable, targetProperty, getBinding),
-		RelativeBindingSource { Mode: RelativeBindingSourceMode.FindAncestor or RelativeBindingSourceMode.FindAncestorBindingContext } relativeSource => sourceObject => ReferenceEquals(FindAncestorSource(bindable, relativeSource), sourceObject) && !TrySkipWriteUntilAncestorsAreFound(bindable, targetProperty, getBinding),
+		null when targetProperty != BindableObject.BindingContextProperty => sourceObject => ReferenceEquals(bindable.BindingContext, sourceObject) && !TrySkipWrite(bindable, targetProperty, getBinding),
+		RelativeBindingSource { Mode: RelativeBindingSourceMode.FindAncestor or RelativeBindingSourceMode.FindAncestorBindingContext } relativeSource => sourceObject => ReferenceEquals(FindAncestorSource(bindable, relativeSource), sourceObject) && !TrySkipWrite(bindable, targetProperty, getBinding),
 		null => null,
-		_ => _ => !TrySkipWriteUntilAncestorsAreFound(bindable, targetProperty, getBinding)
+		_ => _ => !TrySkipWrite(bindable, targetProperty, getBinding)
 	};
 
 	static void RememberAncestorSource(BindableObject bindable, BindableProperty targetProperty, object? source)
 	{
-		ForgetSkippedWrite(bindable, targetProperty);
+		CancelShowingSourceAgain(bindable, targetProperty);
 
 		if (source is RelativeBindingSource { AncestorType: not null } ancestorSource)
 		{
@@ -632,21 +642,27 @@ public static partial class TypedBindingExtensions
 			&& !IsOnAPage(bindable)
 			&& sources.Values.Any(source => FindAncestorSource(bindable, source) is null);
 
-	static bool TrySkipWriteUntilAncestorsAreFound(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
+	static bool TrySkipWrite(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
 	{
-		if (!IsWaitingForAnAncestorSource(bindable))
+		if (IsWaitingForAnAncestorSource(bindable))
 		{
-			return false;
+			ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, getBinding);
+			return true;
 		}
 
-		ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, getBinding);
-		return true;
+		if (pickersAboutToClearTheirChoice.Remove(bindable) && bindable is Picker { SelectedItem: null })
+		{
+			ShowSourceAgain(bindable, targetProperty, getBinding);
+			return true;
+		}
+
+		return false;
 	}
 
 	// Android gives a recycled row its old item back without a BindingContext change, so nothing else shows the item's value again after the page's list or limit returns.
 	static void ShowSourceAgainOnceAncestorsAreFound(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
 	{
-		var handlers = skippedWriteHandlers.GetOrCreateValue(bindable);
+		var handlers = showSourceAgainHandlers.GetOrCreateValue(bindable);
 		if (handlers.ContainsKey(targetProperty))
 		{
 			return;
@@ -664,19 +680,39 @@ public static partial class TypedBindingExtensions
 				return;
 			}
 
-			ForgetSkippedWrite(bindable, targetProperty);
-			if (getBinding() is BindingBase binding)
+			CancelShowingSourceAgain(bindable, targetProperty);
+			ShowSourceAgain(bindable, targetProperty, getBinding);
+
+			if (e.PropertyName == nameof(Picker.ItemsSource) && WillClearItsChoice(bindable))
 			{
-				bindable.RemoveBinding(targetProperty);
-				bindable.SetBinding(targetProperty, binding);
+				pickersAboutToClearTheirChoice.TryAdd(bindable, bindable);
 			}
 		}
 	}
 
-	// A binding that was removed or replaced since its write was skipped must not come back.
-	static void ForgetSkippedWrite(BindableObject bindable, BindableProperty targetProperty)
+	static void ShowSourceAgain(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
 	{
-		if (skippedWriteHandlers.TryGetValue(bindable, out var handlers)
+		if (getBinding() is BindingBase binding)
+		{
+			bindable.RemoveBinding(targetProperty);
+			bindable.SetBinding(targetProperty, binding);
+		}
+	}
+
+	static bool IsChoiceWaitingForItsList(BindableObject bindable, BindableProperty targetProperty)
+		=> bindable is Picker { ItemsSource: null }
+			&& targetProperty == Picker.SelectedItemProperty
+			&& ancestorSources.TryGetValue(bindable, out var sources)
+			&& sources.ContainsKey(Picker.ItemsSourceProperty);
+
+	// The page's list can load later, or no longer hold an old choice. Right after PropertyChanged for ItemsSource, a Picker sets such a choice to null, and that is no edit.
+	static bool WillClearItsChoice(BindableObject bindable)
+		=> bindable is Picker { SelectedItem: object choice, ItemsSource: IList choices } && !choices.Contains(choice);
+
+	// A binding that was removed or replaced in the meantime must not come back.
+	static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
+	{
+		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
 			&& handlers.Remove(targetProperty, out var handler))
 		{
 			bindable.PropertyChanged -= handler;
