@@ -76,9 +76,9 @@ public class StyleForAnotherControlRuntimeTests
 
 	static IEnumerable<(string Name, Type Type, object? Property)> GetBindableProperties(Type type)
 		=> from field in GetBindablePropertyFields(type)
-			let property = type.GetProperties().FirstOrDefault(property => property.Name + "Property" == field.Name)
-			where property is not null
-			select (property.Name, property.PropertyType, field.GetValue(null));
+		   let property = type.GetProperties().FirstOrDefault(property => property.Name + "Property" == field.Name)
+		   where property is not null
+		   select (property.Name, property.PropertyType, field.GetValue(null));
 
 	static IEnumerable<FieldInfo> GetBindablePropertyFields(Type type)
 		=> type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy).Where(static field => field.FieldType == typeof(BindableProperty));
