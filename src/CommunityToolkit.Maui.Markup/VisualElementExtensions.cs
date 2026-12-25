@@ -199,17 +199,12 @@ public static partial class VisualElementExtensions
 	/// <param name="visualElement">The <see cref="VisualElement"/> to add the behaviors to.</param>
 	/// <param name="inheritBindingContext">Whether each behavior gets the element's binding context, unless it has one of its own. Without it, .NET MAUI gives a behavior none.
 	/// Use a new behavior for each element: a shared one takes the context of the element that changed last.</param>
-	/// <param name="behaviors">The <see cref="Behavior"/>s to add. A <see langword="null"/> one is left out.</param>
+	/// <param name="behaviors">The <see cref="Behavior"/>s to add. To add one only sometimes, pass a list: <c>isNumeric ? [new NumericValidationBehavior()] : []</c>.</param>
 	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
-	public static TVisualElement Behaviors<TVisualElement>(this TVisualElement visualElement, bool inheritBindingContext, params ReadOnlySpan<Behavior?> behaviors) where TVisualElement : VisualElement
+	public static TVisualElement Behaviors<TVisualElement>(this TVisualElement visualElement, bool inheritBindingContext, params ReadOnlySpan<Behavior> behaviors) where TVisualElement : VisualElement
 	{
 		foreach (var behavior in behaviors)
 		{
-			if (behavior is null)
-			{
-				continue;
-			}
-
 			// Set before it's added, so that OnAttachedTo already sees the context
 			if (inheritBindingContext)
 			{
