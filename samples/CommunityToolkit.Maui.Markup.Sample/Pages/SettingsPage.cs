@@ -36,6 +36,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					Flags = ValidationFlags.ValidateOnValueChanged,
 					MinimumValue = SettingsService.MinimumStoriesToFetch,
 					MaximumValue = SettingsService.MaximumStoriesToFetch,
+					MaximumDecimalPlaces = 0,
 					ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
 					InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
 				}
