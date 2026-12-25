@@ -76,6 +76,47 @@ class HyperlinkExtensionsTests : BaseMarkupTestFixture<Label>
 	}
 
 	[Test]
+	public void Hyperlink_CalledAgain_OpensOnlyTheNewUrlAndKeepsTheAppsGesture()
+	{
+		// Arrange
+		var newUrl = new Uri("https://example.com/new");
+		var appGesture = new TapGestureRecognizer();
+		Bindable.GestureRecognizers.Add(appGesture);
+
+		// Act
+		Bindable.Hyperlink(url).Hyperlink(newUrl);
+		foreach (var gestureRecognizer in Bindable.GestureRecognizers.OfType<TapGestureRecognizer>().ToArray())
+		{
+			gestureRecognizer.SendTapped(Bindable);
+		}
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(launcher.OpenedUrls, Is.EqualTo(new[] { newUrl }));
+			Assert.That(Bindable.GestureRecognizers, Has.Count.EqualTo(2).And.Contain(appGesture));
+		}
+	}
+
+	[Test]
+	public void Hyperlink_SpanCalledAgain_OpensOnlyTheNewUrl()
+	{
+		// Arrange
+		var newUrl = new Uri("https://example.com/new");
+		var span = new Span().Hyperlink(url);
+
+		// Act
+		span.Hyperlink(newUrl);
+		foreach (var gestureRecognizer in span.GestureRecognizers.OfType<TapGestureRecognizer>().ToArray())
+		{
+			gestureRecognizer.SendTapped(Bindable);
+		}
+
+		// Assert
+		Assert.That(launcher.OpenedUrls, Is.EqualTo(new[] { newUrl }));
+	}
+
+	[Test]
 	public void Tapped_Span_OpensTheUrl()
 	{
 		// Arrange
@@ -124,6 +165,24 @@ class HyperlinkExtensionsTests : BaseMarkupTestFixture<Label>
 			static traced => traced.Type is TraceEventType.Warning && traced.Message.Contains(url.ToString(), StringComparison.Ordinal)));
 	}
 
+	[TestCase("https://example.com/invoice.pdf?sig=secret#secret", "https://example.com/invoice.pdf")]
+	[TestCase("myapp://open/item?token=secret", "myapp://open/item")]
+	[TestCase("mailto:help@example.com?subject=secret", "mailto:help@example.com")]
+	[TestCase("terms", "terms")]
+	public void Tapped_UrlWithAQuery_TracesTheUrlWithoutIt(string address, string tracedAddress)
+	{
+		// Arrange
+		launcher.Open = static () => Task.FromResult(false);
+		Bindable.Hyperlink(new Uri(address, UriKind.RelativeOrAbsolute));
+		using var recorder = new TraceRecorder();
+
+		// Act
+		Tap(Bindable.GestureRecognizers);
+
+		// Assert
+		Assert.That(recorder.Events.Single().Message, Does.EndWith($" {tracedAddress}"));
+	}
+
 	[Test]
 	public void Hyperlink_NullUrl_ThrowsAndChangesNothing()
 	{
@@ -164,7 +223,7 @@ class HyperlinkExtensionsTests : BaseMarkupTestFixture<Label>
 	[Test]
 	public void Launcher_NotReplaced_IsMauisDefault()
 	{
-		// Assert
+		// Act & Assert
 		Assert.That(defaultLauncher, Is.SameAs(Microsoft.Maui.ApplicationModel.Launcher.Default));
 	}
 
