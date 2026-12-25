@@ -27,4 +27,16 @@
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
   </data>
+  <data name="ChangeStyleTitle" xml:space="preserve">
+    <value>Change the style to 'Style&lt;{0}&gt;'</value>
+  </data>
+  <data name="CreateStyleTitle" xml:space="preserve">
+    <value>Create '{0}' from '{1}'</value>
+  </data>
+  <data name="UseStyleTitle" xml:space="preserve">
+    <value>Use '{0}'</value>
+  </data>
+  <data name="WithoutPropertiesTitle" xml:space="preserve">
+    <value>{0} without {1}</value>
+  </data>
 </root>

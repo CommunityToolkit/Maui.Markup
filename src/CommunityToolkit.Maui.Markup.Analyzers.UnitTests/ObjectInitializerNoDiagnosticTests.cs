@@ -558,4 +558,23 @@ public class ObjectInitializerNoDiagnosticTests
 		// Act & Assert
 		await VerifyNoDiagnosticAsync(code);
 	}
+
+	// As a method call, the style would be an MCTM017 error
+	[Test]
+	public async Task Analyze_StyleForAnotherControl_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			class V
+			{
+				static Style TextStyle { get; } = new Style<Label>(Label.TextColorProperty, Colors.Red);
+				static Style TitleStyle { get; } = new Style<Label>(Label.MaxLinesProperty, 2);
+				object A() => new Span { Text = "a", Style = TextStyle };
+				object B() => new Button { Text = "a", Style = TitleStyle };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
 }

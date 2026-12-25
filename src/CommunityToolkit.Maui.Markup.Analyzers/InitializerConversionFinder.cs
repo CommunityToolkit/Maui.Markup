@@ -118,7 +118,9 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		// The name as written keeps the @ of a property whose name is a keyword.
 		var renamedMethodName = symbols.FindRenamedSetter(property.Name);
 		call = new(renamedMethodName ?? propertyName.Identifier.Text, MarkupCallArgument.Value);
-		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value);
+		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value)
+			// .NET MAUI accepts this style in the initializer, and in the method it is an MCTM017 error
+			&& !(property.Name is "Style" && new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).Find(value, createdType) is not null);
 	}
 
 	bool TryGetDefinitionsCall(INamedTypeSymbol createdType, IPropertySymbol property, ExpressionSyntax value, out MarkupCall call)

@@ -77,7 +77,8 @@ static class MarkupMethodProperties
 		return current;
 	}
 
-	static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
+	/// <summary>Finds the public property with this name on a type or its base types.</summary>
+	public static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
 	{
 		for (var current = type; current is not null; current = current.BaseType)
 		{
