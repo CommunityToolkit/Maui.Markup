@@ -80,11 +80,9 @@ class SourceFromStreamTests : BaseMarkupTestFixture
 		loadCancellationSource.Cancel();
 
 		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(token.IsCancellationRequested, Is.True);
-			Assert.That(async () => await loadTask, Throws.InstanceOf<OperationCanceledException>());
-		}
+		// Not in one scope: without the cancellation, awaiting the load would hang the test run
+		Assert.That(token.IsCancellationRequested, Is.True);
+		Assert.That(async () => await loadTask, Throws.InstanceOf<OperationCanceledException>());
 	}
 
 	[TestCaseSource(nameof(AsyncOverloads))]
@@ -104,11 +102,9 @@ class SourceFromStreamTests : BaseMarkupTestFixture
 		((BindableObject)control).SetValue(Image.SourceProperty, null);
 
 		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(token.IsCancellationRequested, Is.True);
-			Assert.That(async () => await loadTask, Throws.InstanceOf<OperationCanceledException>());
-		}
+		// Not in one scope: without the cancellation, awaiting the load would hang the test run
+		Assert.That(token.IsCancellationRequested, Is.True);
+		Assert.That(async () => await loadTask, Throws.InstanceOf<OperationCanceledException>());
 	}
 
 	[Test]
