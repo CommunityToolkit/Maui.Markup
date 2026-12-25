@@ -1,14 +1,11 @@
-﻿using static CommunityToolkit.Maui.Markup.GridRowsColumns;
-
-namespace CommunityToolkit.Maui.Markup.Sample.Pages;
+﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class TextPage : BaseContentPage<TextViewModel>
 {
 	const string longSentence = "C# Markup is a set of fluent helper methods that build a .NET MAUI user interface in code, without any XAML.";
 
-	enum Row { Coffee, Sandwich }
-
-	enum Column { Item, Price }
+	static readonly Color lightLinkColor = Colors.Blue;
+	static readonly Color darkLinkColor = Colors.LightSkyBlue;
 
 	public TextPage(TextViewModel textViewModel) : base(textViewModel, "Text")
 	{
@@ -21,7 +18,7 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 
 					new Label().Text("Bold and italic at once").FontAttributes(FontAttributes.Bold | FontAttributes.Italic),
 
-					new Label().Text("\uf35d").FontFamily("FontAwesome").FontSize(24),
+					new Label().Text("\uf35d").FontFamily("FontAwesome").FontSize(24).SemanticDescription("External link"),
 
 					new Label().Text("Ignores the text size setting of the device").FontAutoScalingEnabled(false),
 
@@ -41,19 +38,9 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 
 					CreateHeading("Alignment chosen by the value"),
 
-					new Grid()
-						.RowDefinitions(
-							(Row.Coffee, Auto),
-							(Row.Sandwich, Auto))
-						.ColumnDefinitions(
-							(Column.Item, Star),
-							(Column.Price, Star))
-						.RowSpacing(4)
-						.Children(
-							CreateCell("Coffee").Row(Row.Coffee).Column(Column.Item),
-							CreateCell(4.50m).Row(Row.Coffee).Column(Column.Price),
-							CreateCell("Sandwich").Row(Row.Sandwich).Column(Column.Item),
-							CreateCell(12.25m).Row(Row.Sandwich).Column(Column.Price)),
+					CreateMessage("Are we still on for lunch?", isMine: false),
+
+					CreateMessage("Yes, see you at noon", isMine: true),
 
 					CreateHeading("Rich text"),
 
@@ -63,10 +50,21 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 							new Span().Text("bold").FontAttributes(FontAttributes.Bold),
 							new Span().Text(", "),
 							new Span().Text("colored", Colors.OrangeRed),
+							new Span().Text(", "),
+							new Span().Text("underlined").Underline(),
 							new Span().Text(" or "),
 							new Span().Text("struck through").Strikethrough(),
-							new Span().Text(". "))
-						.AddSpans(new Span().Text("AddSpans keeps them and adds this one.").Underline()),
+							new Span().Text(".")),
+
+					CreateProduct("Espresso", isNew: false),
+
+					CreateProduct("Oat milk latte", isNew: true),
+
+					new Label()
+						.Text("<b>Bold</b> and <i>italic</i> written as HTML")
+						.TextType(TextType.Html)
+						// Without its own color, HTML text stays black in dark mode on iOS
+						.AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White),
 
 					CreateHeading("Upper and lower case"),
 
@@ -76,7 +74,7 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 
 					new Label()
 						.FontSize(14)
-						// Not a padding: on iOS, .NET MAUI would then place the links' tap areas above their text
+						// Not a padding, which moves the links' tap areas on iOS: https://github.com/dotnet/maui/issues/42422
 						.Margins(top: 16)
 						.TextCenterHorizontal()
 						.FormattedText(
@@ -84,16 +82,33 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 							CreateLink("Markup documentation", "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/markup"),
 							new Span().Text(" or the "),
 							CreateLink("source code on GitHub", "https://github.com/CommunityToolkit/Maui.Markup"),
-							new Span().Text("."))));
+							new Span().Text(".")),
+
+					new Label()
+						.Text("Get the NuGet package")
+						.FontSize(14)
+						.TextCenterHorizontal()
+						.Hyperlink(new Uri("https://www.nuget.org/packages/CommunityToolkit.Maui.Markup"))
+						.AppThemeColorBinding(Label.TextColorProperty, lightLinkColor, darkLinkColor)));
 	}
 
-	static Label CreateHeading(string text) => new Label().Text(text).FontSize(18).Bold().Paddings(top: 8);
+	static Label CreateHeading(string text) => new Label()
+		.Text(text)
+		.FontSize(18)
+		.Bold()
+		.Paddings(top: 8)
+		.SemanticHeadingLevel(SemanticHeadingLevel.Level2);
 
-	static Label CreateCell(object value) => new Label()
-		.Text(string.Format(CultureInfo.CurrentCulture, "{0:N2}", value))
-		.HorizontalTextAlignment(value is decimal ? TextAlignment.End : TextAlignment.Start);
+	static Label CreateMessage(string text, bool isMine) => new Label()
+		.Text(text)
+		.HorizontalTextAlignment(isMine ? TextAlignment.End : TextAlignment.Start);
+
+	static Label CreateProduct(string name, bool isNew) => new Label()
+		.FormattedText(new Span().Text(name))
+		.AddSpans(isNew ? new Span().Text(" NEW").FontAttributes(FontAttributes.Bold) : null);
 
 	static Span CreateLink(string text, string url) => new Span()
-		.Text(text, Colors.DodgerBlue)
+		.Text(text)
+		.AppThemeColorBinding(Span.TextColorProperty, lightLinkColor, darkLinkColor)
 		.Hyperlink(new Uri(url));
 }
