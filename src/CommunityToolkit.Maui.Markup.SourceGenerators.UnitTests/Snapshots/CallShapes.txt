@@ -83,6 +83,71 @@ label.Margins(left: 1, bottom: 2);
 label.Start();
 label.Top();
 
+// PickerExtensions
+picker.CharacterSpacing(1);
+picker.FontAttributes(FontAttributes.Bold);
+picker.FontAutoScalingEnabled(false);
+picker.FontFamily("font");
+picker.HorizontalTextAlignment(TextAlignment.Center);
+picker.IsOpen(true);
+picker.ItemsSource(list);
+picker.SelectedIndex(1);
+picker.SelectedItem("text");
+picker.Title("text");
+picker.TitleColor(Colors.Red);
+picker.VerticalTextAlignment(TextAlignment.Center);
+picker.ItemsSource(null);
+picker.ItemDisplayBinding(null);
+picker.ItemDisplayBinding(Binding.Create(static (string item) => item.Length));
+picker.ItemDisplayBinding(itemBinding);
+picker.ItemDisplayBinding(static (string item) => item.Length);
+picker.Items("a", "b");
+picker.Items([.. list]);
+picker.TextColor(Colors.Red);
+picker.FontSize(12);
+
+// DatePickerExtensions
+new DatePicker().CharacterSpacing(1);
+new DatePicker().FontAttributes(FontAttributes.Bold);
+new DatePicker().FontAutoScalingEnabled(false);
+new DatePicker().FontFamily("font");
+new DatePicker().Format("d");
+new DatePicker().IsOpen(true);
+new DatePicker().Date(null);
+new DatePicker().Date(default);
+new DatePicker().Date(new(2026, 1, 2));
+new DatePicker().Date(DateTime.Today);
+new DatePicker().Date(new DateOnly(2026, 1, 2));
+DateOnly? day = null; new DatePicker().Date(day);
+new DatePicker().MinimumDate(null);
+new DatePicker().MinimumDate(default);
+new DatePicker().MinimumDate(new(2026, 1, 2));
+new DatePicker().MinimumDate(DateTime.Today);
+new DatePicker().MinimumDate(new DateOnly(2026, 1, 2));
+DateOnly? day = null; new DatePicker().MinimumDate(day);
+new DatePicker().MaximumDate(null);
+new DatePicker().MaximumDate(default);
+new DatePicker().MaximumDate(new(2026, 1, 2));
+new DatePicker().MaximumDate(DateTime.Today);
+new DatePicker().MaximumDate(new DateOnly(2026, 1, 2));
+DateOnly? day = null; new DatePicker().MaximumDate(day);
+
+// TimePickerExtensions
+new TimePicker().CharacterSpacing(1);
+new TimePicker().FontAttributes(FontAttributes.Bold);
+new TimePicker().FontAutoScalingEnabled(false);
+new TimePicker().FontFamily("font");
+new TimePicker().Format("t");
+new TimePicker().IsOpen(true);
+new TimePicker().Time(null);
+new TimePicker().Time(default);
+new TimePicker().Time(new(7, 30, 0));
+new TimePicker().Time(TimeSpan.Zero);
+new TimePicker().Time(new TimeOnly(7, 30));
+TimeOnly? time = null; new TimePicker().Time(time);
+new TimePicker().Time(7, 30);
+new TimePicker().Time(hours: 7, minutes: 30);
+
 // ItemsViewExtensions
 collectionView.EmptyView("empty");
 collectionView.EmptyView(view: null!);

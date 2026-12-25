@@ -42,6 +42,7 @@ static partial class Calls
 	static readonly TabbedPage tabbedPage = new();
 	static readonly Shell shell = new();
 	static readonly Picker picker = new();
+	static readonly BindingBase itemBinding = Binding.Create(static (string item) => item.Length);
 	static readonly SearchBar searchBar = new();
 	static readonly Image image = new();
 	static readonly Grid grid = new();
