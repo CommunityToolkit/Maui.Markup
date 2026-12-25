@@ -38,6 +38,17 @@ class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 		Assert.That(Bindable.Items, Is.EqualTo(new[] { "a", "b" }));
 	}
 
+	[TestCase(true, new[] { "Small", "Large" })]
+	[TestCase(false, new[] { "Small" })]
+	public void Items_ListChosenByACondition_AddsTheTextsOfThatList(bool isLarge, string[] expected)
+	{
+		// Act
+		Bindable.Items(isLarge ? ["Small", "Large"] : ["Small"]);
+
+		// Assert
+		Assert.That(Bindable.Items, Is.EqualTo(expected));
+	}
+
 	[Test]
 	public void Items_CalledTwice_AddsBothTimes()
 	{
