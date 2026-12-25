@@ -91,7 +91,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 						.Row(Row.Quantity).Column(Column.Input)
 						.Range(1, 10)
 						.Increment(1)
-						.SemanticDescription("Quantity")
+						// No screen reader name: on iOS it would hide the stepper's two buttons from VoiceOver
 						.Bind(Stepper.ValueProperty, static (TogglesAndRangesViewModel vm) => vm.Quantity, static (vm, quantity) => vm.Quantity = quantity),
 
 					CreateLabel("Delivery")
@@ -99,7 +99,6 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 						.Font(bold: true)
 						.SemanticHeadingLevel(SemanticHeadingLevel.Level2),
 
-					// The radio buttons of a group need a layout of their own to hold its name and selected value
 					new VerticalStackLayout()
 						.Row(Row.Delivery).Column(Column.Label, Column.Input)
 						.RadioButtonGroupName("delivery")

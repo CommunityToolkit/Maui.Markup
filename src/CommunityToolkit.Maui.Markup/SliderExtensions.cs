@@ -5,7 +5,7 @@ public static partial class SliderExtensions
 {
 	/// <summary>Sets <see cref="Slider.Minimum"/> and <see cref="Slider.Maximum"/> together.</summary>
 	/// <remarks>
-	/// It sets both bounds in the order that never leaves them reversed. A value that was set before is kept, or moved to the nearest bound when it is outside the new range.
+	/// It sets both bounds in the order that never leaves them reversed. A value that was set before is kept, or moved to the nearest bound when it is outside the new range. Call it before a two-way binding of <see cref="Slider.Value"/>: a binding that already has its source writes the value that fits the old range, 0 to 1 by default, back to the view model.
 	/// </remarks>
 	/// <typeparam name="TSlider">The type of the <paramref name="slider"/>.</typeparam>
 	/// <param name="slider">The slider to change.</param>
@@ -18,7 +18,7 @@ public static partial class SliderExtensions
 	{
 		ArgumentOutOfRangeException.ThrowIfGreaterThan(minimum, maximum);
 
-		// The bounds must not be reversed, not even between the two assignments
+		// Bounds that are reversed for a moment can first write a wrong value to a bound view model
 		if (maximum >= slider.Minimum)
 		{
 			slider.Maximum = maximum;

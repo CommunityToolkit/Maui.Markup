@@ -2,8 +2,6 @@
 
 sealed partial class TogglesAndRangesViewModel : BaseViewModel
 {
-	int termsChangeCount;
-
 	[ObservableProperty]
 	public partial bool AreNotificationsEnabled { get; set; } = true;
 
@@ -11,7 +9,7 @@ sealed partial class TogglesAndRangesViewModel : BaseViewModel
 	public partial bool AreTermsAccepted { get; set; }
 
 	[ObservableProperty]
-	public partial string TermsChangeMessage { get; set; } = "Check the box to run its command";
+	public partial string TermsChangeMessage { get; set; } = "Not accepted yet";
 
 	[ObservableProperty]
 	public partial double Volume { get; set; } = 40;
@@ -31,21 +29,26 @@ sealed partial class TogglesAndRangesViewModel : BaseViewModel
 	[RelayCommand]
 	void ReportTermsChange(string documentName)
 	{
-		termsChangeCount++;
-		TermsChangeMessage = string.Format(CultureInfo.CurrentCulture, "{0}: the command ran {1} time(s)", documentName, termsChangeCount);
+		TermsChangeMessage = AreTermsAccepted ? $"{documentName}: accepted" : $"{documentName}: not accepted";
 	}
 
 	[RelayCommand]
 	async Task Download(CancellationToken token)
 	{
 		IsDownloading = true;
+		DownloadProgress = 0;
 
-		for (var step = 1; step <= 10; step++)
+		try
 		{
-			await Task.Delay(TimeSpan.FromMilliseconds(500), token);
-			DownloadProgress = step / 10.0;
+			for (var step = 1; step <= 10; step++)
+			{
+				await Task.Delay(TimeSpan.FromMilliseconds(500), token);
+				DownloadProgress = step / 10.0;
+			}
 		}
-
-		IsDownloading = false;
+		finally
+		{
+			IsDownloading = false;
+		}
 	}
 }
