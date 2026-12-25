@@ -209,7 +209,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 	}
 
 	/// <summary>Verifies fixes for a warning the compiler itself reports, in one file or in several.</summary>
-	public static async Task VerifyCompilerWarningCodeFixAsync(string[] sources, IReadOnlyList<DiagnosticResult> expected, string[] fixedSources, IReadOnlyList<DiagnosticResult>? remaining = null)
+	public static async Task VerifyCompilerWarningCodeFixAsync(string[] sources, IReadOnlyList<DiagnosticResult> expected, string[] fixedSources, IReadOnlyList<DiagnosticResult>? remaining = null, bool treatsWarningsAsErrors = false)
 	{
 		var test = new Test
 		{
@@ -224,6 +224,13 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		foreach (var fixedSource in fixedSources)
 		{
 			test.FixedState.Sources.Add(fixedSource);
+		}
+
+		if (treatsWarningsAsErrors)
+		{
+			test.SolutionTransforms.Add(static (solution, projectId) => solution.GetProject(projectId)?.CompilationOptions is CompilationOptions compilationOptions
+				? solution.WithProjectCompilationOptions(projectId, compilationOptions.WithGeneralDiagnosticOption(ReportDiagnostic.Error))
+				: throw new ArgumentException("Invalid ProjectId"));
 		}
 
 		test.ExpectedDiagnostics.AddRange(expected);

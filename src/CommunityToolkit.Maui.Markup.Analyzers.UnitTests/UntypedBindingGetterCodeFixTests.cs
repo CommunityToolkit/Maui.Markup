@@ -132,7 +132,7 @@ public class UntypedBindingGetterCodeFixTests
 	}
 
 	[Test]
-	public async Task UntypedGetter_WhoseNewUsingWouldMakeAnotherNameAmbiguous_IsGivenTheQualifiedType()
+	public async Task UntypedGetter_WhoseNewUsingWouldMakeAnotherNameAmbiguous_IsGivenTheQualifiedType([Values] bool treatsWarningsAsErrors)
 	{
 		// Arrange
 		const string source =
@@ -148,7 +148,8 @@ public class UntypedBindingGetterCodeFixTests
 				public ProfileView(ProfileViewModel vm) => Content = new VerticalStackLayout
 				{
 					new Image(),
-					{|#0:new Label().Bind(Label.TextProperty, static person => person.Name, source: vm.Person)|}
+					{|#0:new Label().Bind(Label.TextProperty, static person => person.Name, source: vm.Person)|},
+					{|#1:new Entry().Bind(Entry.PlaceholderProperty, static person => person.Name, source: vm.Person)|}
 				};
 			}
 			""";
@@ -157,11 +158,12 @@ public class UntypedBindingGetterCodeFixTests
 
 		var fixedSource = source
 			.Replace("{|#0:", string.Empty, StringComparison.Ordinal)
+			.Replace("{|#1:", string.Empty, StringComparison.Ordinal)
 			.Replace("|}", string.Empty, StringComparison.Ordinal)
 			.Replace("static person =>", "static (Data.Person person) =>", StringComparison.Ordinal);
 
 		// Act & Assert
-		await VerifyCompilerWarningCodeFixAsync([source, viewModels, models], [new DiagnosticResult("MCTM104", DiagnosticSeverity.Warning).WithLocation(0)], [fixedSource, viewModels, models]);
+		await VerifyCompilerWarningCodeFixAsync([source, viewModels, models], [Obsolete(0, treatsWarningsAsErrors), Obsolete(1, treatsWarningsAsErrors)], [fixedSource, viewModels, models], treatsWarningsAsErrors: treatsWarningsAsErrors);
 	}
 
 	[Test]
@@ -219,7 +221,7 @@ public class UntypedBindingGetterCodeFixTests
 
 	// The type can infer a typed binding but writing it is an error, so the fix would leave a call that doesn't compile
 	[Test]
-	public async Task UntypedGetter_OfATypeThatIsAnErrorToName_HasNoFix()
+	public async Task UntypedGetter_OfATypeThatIsAnErrorToName_HasNoFix([Values] bool treatsWarningsAsErrors)
 	{
 		// Arrange
 		var source = CreateSource("""{|#0:new Label().Bind(Label.TextProperty, static x => x.Name, source: Previews.Current)|};""");
@@ -239,7 +241,7 @@ public class UntypedBindingGetterCodeFixTests
 			""";
 
 		// Act & Assert
-		await VerifyCompilerWarningCodeFixAsync([source, previews], [Obsolete(0)], [source, previews], [Obsolete(0)]);
+		await VerifyCompilerWarningCodeFixAsync([source, previews], [Obsolete(0, treatsWarningsAsErrors)], [source, previews], [Obsolete(0, treatsWarningsAsErrors)], treatsWarningsAsErrors);
 	}
 
 	// By position the typed call would pass "{0}" as converterParameter, so only the obsolete signature still takes it
@@ -254,10 +256,10 @@ public class UntypedBindingGetterCodeFixTests
 	}
 
 	static async Task VerifyFix(string source, int diagnostics, string fixedSource)
-		=> await VerifyCompilerWarningCodeFixAsync([source], [.. Enumerable.Range(0, diagnostics).Select(Obsolete)], [fixedSource]);
+		=> await VerifyCompilerWarningCodeFixAsync([source], [.. Enumerable.Range(0, diagnostics).Select(static location => Obsolete(location))], [fixedSource]);
 
-	static DiagnosticResult Obsolete(int location)
-		=> new DiagnosticResult("MCTM104", Microsoft.CodeAnalysis.DiagnosticSeverity.Warning).WithLocation(location);
+	static DiagnosticResult Obsolete(int location, bool isTreatedAsError = false)
+		=> new DiagnosticResult("MCTM104", isTreatedAsError ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning).WithLocation(location);
 
 	static string CreateSource(string expression) => usings +
 		$$"""

@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Editing;
 using Microsoft.CodeAnalysis.Simplification;
+using Microsoft.CodeAnalysis.Text;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
@@ -64,18 +65,20 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 				&& semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol method
 				&& FindUntypedGetters(invocation, method, generator).ToList() is { Count: > 0 } lambdas)
 			{
-				fixes.Add(new(invocation, lambdas, new SyntaxAnnotation(), CountErrors(semanticModel, invocation, cancellationToken)));
+				fixes.Add(new(invocation, lambdas, new SyntaxAnnotation(), CountErrors(semanticModel, invocation.Span, cancellationToken)));
 			}
 		}
 
 		while (fixes.Count > 0)
 		{
 			var changedDocument = await ApplyAsync(document, root, fixes, addsUsings: true, cancellationToken).ConfigureAwait(false);
+			var qualifiedDocument = await ApplyAsync(document, root, fixes, addsUsings: false, cancellationToken).ConfigureAwait(false);
 			if (await changedDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is SemanticModel importedModel
-				&& CountDocumentErrors(importedModel, cancellationToken) > CountDocumentErrors(semanticModel, cancellationToken))
+				&& await qualifiedDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is SemanticModel qualifiedModel
+				&& CountErrors(importedModel, span: null, cancellationToken) > CountErrors(qualifiedModel, span: null, cancellationToken))
 			{
 				// The new using directive made another name in the file ambiguous
-				changedDocument = await ApplyAsync(document, root, fixes, addsUsings: false, cancellationToken).ConfigureAwait(false);
+				changedDocument = qualifiedDocument;
 			}
 
 			var changedRoot = await changedDocument.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
@@ -124,13 +127,11 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 			&& changedModel.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol method
 			&& !IsUntypedGetterSignature(method)
 			// The chain up to this call can have errors of its own, such as a name that doesn't exist yet.
-			&& CountErrors(changedModel, invocation, cancellationToken) <= fix.ErrorCount;
+			&& CountErrors(changedModel, invocation.Span, cancellationToken) <= fix.ErrorCount;
 
-	static int CountDocumentErrors(SemanticModel semanticModel, CancellationToken cancellationToken)
-		=> semanticModel.GetDiagnostics(cancellationToken: cancellationToken).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error);
-
-	static int CountErrors(SemanticModel semanticModel, InvocationExpressionSyntax invocation, CancellationToken cancellationToken)
-		=> semanticModel.GetDiagnostics(invocation.Span, cancellationToken).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error);
+	// With TreatWarningsAsErrors, MCTM104 is an error too, and the one that a fix removes would hide a new error.
+	static int CountErrors(SemanticModel semanticModel, TextSpan? span, CancellationToken cancellationToken)
+		=> semanticModel.GetDiagnostics(span, cancellationToken).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error && diagnostic.Id is not DiagnosticId);
 
 	static bool IsUntypedGetterSignature(IMethodSymbol method)
 		=> method.OriginalDefinition.GetAttributes().Any(static attribute => attribute.NamedArguments.Any(static argument => argument.Key is "DiagnosticId" && argument.Value.Value is DiagnosticId));
