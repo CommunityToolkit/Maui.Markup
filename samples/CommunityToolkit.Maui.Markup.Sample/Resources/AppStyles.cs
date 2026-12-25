@@ -27,6 +27,10 @@ public partial class AppStyles : ResourceDictionary
 
 	public static Color SecondaryTextColorLight { get; } = Color.FromArgb("828282");
 
+	public static Color TitleBarBackgroundColorLight { get; } = Colors.White;
+
+	public static Color TitleBarBackgroundColorDark { get; } = Color.FromArgb("#333333");
+
 
 	public static Color PreferredControlColor { get; } = App.Current?.RequestedTheme is AppTheme.Dark
 															? browserNavigationBarTextColorDark

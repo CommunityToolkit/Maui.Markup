@@ -24,7 +24,7 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 			new ToolbarItem()
 				.Text("Notes")
 				// A picture file: on Windows, .NET MAUI cuts off the badge of a font icon and shows a text-only item's name twice
-				.IconImageSource("note.png")
+				.AppThemeBinding(MenuItem.IconImageSourceProperty, ImageSource.FromFile("note_black.png"), ImageSource.FromFile("note_white.png"))
 				.Command(new AsyncRelayCommand(ShowNoteCount))
 				.Bind(ToolbarItem.BadgeTextProperty,
 					static (DesktopViewModel vm) => vm.NoteCount,
@@ -146,16 +146,20 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 	TitleBar CreateTitleBar()
 	{
-		var customTitleBar = new TitleBar { HeightRequest = 48 }
+		var customTitleBar = new TitleBar { HeightRequest = 52 }
 			.Icon("dotnet_bot.png")
 			.Title("Notes")
 			.Content(new SearchBar { MaximumWidthRequest = 360 }
 				.Placeholder("Search notes")
 				.ScreenReaderName("Search notes")
+				.CenterVertical()
+				// The Mac paints a search bar's background in its own color
+				.AppThemeBinding(SearchBar.BackgroundColorProperty, AppStyles.TitleBarBackgroundColorLight, AppStyles.TitleBarBackgroundColorDark)
 				.Bind(SearchBar.TextProperty,
 					static (DesktopViewModel vm) => vm.SearchText,
 					static (DesktopViewModel vm, string? searchText) => vm.SearchText = searchText))
 			.AppThemeBinding(TitleBar.ForegroundColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+			.AppThemeBinding(TitleBar.BackgroundColorProperty, AppStyles.TitleBarBackgroundColorLight, AppStyles.TitleBarBackgroundColorDark)
 			.Bind(TitleBar.SubtitleProperty, static (DesktopViewModel vm) => vm.NoteCountDescription);
 
 		// The window holds the title bar, so it doesn't inherit the page's view model
@@ -164,7 +168,16 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 		return customTitleBar;
 	}
 
-	void ShowTitleBar(bool isShown) => Window?.TitleBar(isShown ? titleBar ??= CreateTitleBar() : null);
+	void ShowTitleBar(bool isShown)
+	{
+		if (!isShown)
+		{
+			// The search box leaves with the title bar, so nobody could clear its filter
+			BindingContext.SearchText = null;
+		}
+
+		Window?.TitleBar(isShown ? titleBar ??= CreateTitleBar() : null);
+	}
 
 	Task ShowNoteCount() => DisplayAlertAsync("Notes", BindingContext.NoteCountDescription, "OK");
 }
