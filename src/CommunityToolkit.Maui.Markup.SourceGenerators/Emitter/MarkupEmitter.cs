@@ -96,10 +96,18 @@ static class MarkupEmitter
 		source.Append($"\t/// <param name=\"{setter.ReceiverName}\">The <see cref=\"{setter.CrefTypeName}\"/> to change.</param>\n");
 		foreach (var value in setter.Values)
 		{
-			source.Append($"\t/// <param name=\"{value.ParameterName}\">The value for <see cref=\"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}\"/>.</param>\n");
+			var description = value.TemplateTypeName is null
+				? $"The value for <see cref=\"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}\"/>."
+				: "Creates the content of the template. .NET MAUI runs it each time it needs new content, so return a new object each time.";
+			source.Append($"\t/// <param name=\"{value.ParameterName}\">{description}</param>\n");
 		}
 
 		source.Append($"\t/// <returns>The same <paramref name=\"{setter.ReceiverName}\"/>, so calls chain.</returns>\n");
+		foreach (var value in setter.Values.Where(static value => value.TemplateTypeName is not null))
+		{
+			source.Append($"\t/// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"{value.ParameterName}\"/> is <see langword=\"null\"/>.</exception>\n");
+		}
+
 		foreach (var attribute in setter.CopiedAttributes)
 		{
 			source.Append('\t').Append(attribute).Append('\n');
@@ -170,8 +178,14 @@ static class MarkupEmitter
 		// The command parameter is set before its command, so that CanExecute sees it
 		foreach (var value in setter.Values.AsImmutableArray().Reverse())
 		{
-			var cast = value.CastTypeName is null ? "" : $"({value.CastTypeName})";
-			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {cast}{EscapeKeyword(value.ParameterName)};\n");
+			var parameter = EscapeKeyword(value.ParameterName);
+			var newValue = value switch
+			{
+				{ TemplateTypeName: string templateTypeName } => $"new {templateTypeName}({parameter})",
+				{ CastTypeName: string castTypeName } => $"({castTypeName}){parameter}",
+				_ => parameter
+			};
+			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {newValue};\n");
 		}
 	}
 }

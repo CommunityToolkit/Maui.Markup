@@ -300,6 +300,61 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ListsAndTemplates_UsesTheMethodNamedAfterEachProperty()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				readonly IndicatorView dots = new();
+				View A() => [|new CollectionView|]
+				{
+					ItemsLayout = [|new LinearItemsLayout|](ItemsLayoutOrientation.Vertical) { ItemSpacing = 4 },
+					IsGrouped = true,
+					// One row
+					ItemTemplate = new DataTemplate(() =>
+					{
+						var row = new Grid();
+						return row;
+					}),
+					GroupHeaderTemplate = new DataTemplate(CreateHeader),
+					HeaderTemplate = new DataTemplate(typeof(Label)),
+					FooterTemplate = new(() => new Label()),
+					EmptyView = "Nobody"
+				};
+				View B() => [|new ContentView|] { ControlTemplate = new ControlTemplate(() => new ContentPresenter()) };
+				View C() => [|new CarouselView|] { IndicatorView = dots, ItemsLayout = new(ItemsLayoutOrientation.Horizontal), Loop = false };
+				static object CreateHeader() => new Label();
+			}
+			""";
+		const string after = """
+			class V
+			{
+				readonly IndicatorView dots = new();
+				View A() => new CollectionView()
+					.ItemsLayout(new LinearItemsLayout(ItemsLayoutOrientation.Vertical).ItemSpacing(4))
+					.IsGrouped(true)
+					// One row
+					.ItemTemplate(() =>
+					{
+						var row = new Grid();
+						return row;
+					})
+					.GroupHeaderTemplate(new DataTemplate(CreateHeader))
+					.HeaderTemplate(new DataTemplate(typeof(Label)))
+					.FooterTemplate(() => new Label())
+					.EmptyView("Nobody");
+				View B() => new ContentView().ControlTemplate(() => new ContentPresenter());
+				View C() => new CarouselView().IndicatorView(dots).ItemsLayout(new(ItemsLayoutOrientation.Horizontal)).Loop(false);
+				static object CreateHeader() => new Label();
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_ObjectInAnyPosition_ConvertsIt()
 	{
 		// Arrange
@@ -328,9 +383,9 @@ public class ObjectInitializerCodeFixTests
 				View A() => new Stepper(1, 100, 5, 1).Margin(3);
 				View B(bool isAdmin, View x) => isAdmin ? new ScrollView().Content(x) : new Label().Text("user");
 				View T() => new CollectionView()
-					.ItemTemplate(new DataTemplate(() => new Label()
+					.ItemTemplate(() => new Label()
 						.Text("x")
-						.FontSize(5)));
+						.FontSize(5));
 				View D() => new Entry().Behaviors(new Digits()).Assign(out Entry _);
 				void E(ContentPage page) { page.Content = new Label().Text("a"); Take(new Label().Text("b")); }
 				void Take(View view) { }
@@ -1227,6 +1282,31 @@ public class ObjectInitializerCodeFixTests
 				}
 			}
 			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TemplateOfAppControl_PassesItsLambda()
+	{
+		// Arrange
+		const string before = """
+			class V { object A() => [|new CardList|] { CardTemplate = new DataTemplate(() => new Label()) }; }
+			class CardList : ContentView { public DataTemplate? CardTemplate { get; set; } }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class CardList_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCardList CardTemplate<TCardList>(this TCardList cardList, DataTemplate? cardTemplate) where TCardList : CardList { cardList.CardTemplate = cardTemplate; return cardList; }
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					[System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+					public static TCardList CardTemplate<TCardList>(this TCardList cardList, System.Func<object> loadTemplate) where TCardList : CardList { cardList.CardTemplate = new DataTemplate(loadTemplate); return cardList; }
+				}
+			}
+			""";
+		var after = before.Replace("[|new CardList|] { CardTemplate = new DataTemplate(() => new Label()) }", "new CardList().CardTemplate(() => new Label())", StringComparison.Ordinal);
 
 		// Act & Assert
 		await VerifyFixAsync(before, after);

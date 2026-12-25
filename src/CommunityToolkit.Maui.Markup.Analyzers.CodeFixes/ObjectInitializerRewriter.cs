@@ -210,7 +210,7 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			{
 				MarkupCallArgument.Elements => CreateElementArguments(assignment, originalMember),
 				MarkupCallArgument.Lengths => CreateLengthArguments(assignment, originalMember, call.Lengths!),
-				MarkupCallArgument.DefineArguments => MoveArguments(assignment, originalMember),
+				MarkupCallArgument.OwnArguments => MoveArguments(assignment, originalMember),
 				_ => CreateArguments(assignment, call.Argument)
 			};
 
@@ -339,12 +339,12 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			&& !list.Expressions.Any(element => element.Span.Contains(trivia.Span)))
 			|| value.GetLeadingTrivia().Any(IsComment);
 
-	/// <summary>Moves the arguments of <c>Rows.Define(...)</c> as they are.</summary>
+	/// <summary>Moves the arguments of <c>Rows.Define(...)</c> or <c>new DataTemplate(...)</c> as they are.</summary>
 	ArgumentListSyntax MoveArguments(AssignmentExpressionSyntax assignment, AssignmentExpressionSyntax originalMember)
 	{
 		// Only the arguments were one level deeper for standing after `Rows.Define(`. A comment in front of the call moves with the member.
 		var argumentList = AlignElements(originalMember.Right.GetFirstToken(), originalMember.GetFirstToken())
-			.MoveLinesOf(((InvocationExpressionSyntax)assignment.Right).ArgumentList);
+			.MoveLinesOf(assignment.Right is BaseObjectCreationExpressionSyntax creation ? creation.ArgumentList! : ((InvocationExpressionSyntax)assignment.Right).ArgumentList);
 		var arguments = argumentList.Arguments;
 		var beforeClose = argumentList.CloseParenToken.LeadingTrivia.InsertRange(0, arguments.Last().GetTrailingTrivia());
 		List<SyntaxTrivia> beforeValue = [.. GetTriviaBeforeValue(assignment), .. assignment.Right.GetLeadingTrivia()];

@@ -107,6 +107,18 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return true;
 		}
 
+		// The method makes a template of the lambda.
+		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax } createContent] }
+			&& symbols.IsDataTemplateOrControlTemplate(semanticModel.GetTypeInfo(value, cancellationToken).Type)
+			&& FindMarkupMethods(createdType, property.Name, value.SpanStart).Count > 0
+			&& BindCall(createdType, property.Name, value.SpanStart, [createContent]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
+			&& IsSameType(templateMethod.ReturnType, createdType)
+			&& SetsOnly(templateMethod, createdType, property))
+		{
+			call = new(property.Name, MarkupCallArgument.OwnArguments);
+			return true;
+		}
+
 		// The name as written keeps the @ of a property whose name is a keyword.
 		var renamedMethodName = symbols.FindRenamedSetter(property.Name);
 		call = new(renamedMethodName ?? propertyName.Identifier.Text, MarkupCallArgument.Value);
@@ -127,7 +139,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 		if (gridDefinitionsReader.TryGetDefineCall(value, out var defineCall, out var defineMethod))
 		{
-			call = new(property.Name, MarkupCallArgument.DefineArguments);
+			call = new(property.Name, MarkupCallArgument.OwnArguments);
 			return SetsDefinitionsFrom(defineCall.ArgumentList.Arguments, defineMethod.Parameters[0].Type);
 		}
 

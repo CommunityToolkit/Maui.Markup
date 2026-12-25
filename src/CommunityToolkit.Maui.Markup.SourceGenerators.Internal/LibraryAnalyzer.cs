@@ -345,7 +345,13 @@ sealed class LibraryAnalyzer
 			attributes,
 			member.ReceiverName);
 
-		setters.Add((className, type, setter with { UsesObsoleteMember = obsoleteMember is not null }));
+		setter = setter with { UsesObsoleteMember = obsoleteMember is not null };
+		setters.Add((className, type, setter));
+
+		if (values is [LibraryMember { Property: IPropertySymbol property }] && MarkupPropertyRules.IsTemplate(property))
+		{
+			setters.Add((className, type, MarkupPropertyRules.CreateTemplateLambdaSetter(setter, property)));
+		}
 	}
 
 	MarkupValueModel CreateValue(LibraryMember member)

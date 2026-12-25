@@ -221,6 +221,12 @@ sealed partial class AppControlAnalyzer
 				MarkupPropertyRules.GetPlatformAttributes(property, declaringType));
 
 			members[declaringType].Add(new(setter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
+
+			if (MarkupPropertyRules.IsTemplate(property))
+			{
+				var lambdaSetter = MarkupPropertyRules.CreateTemplateLambdaSetter(setter, property);
+				members[declaringType].Add(new(lambdaSetter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
+			}
 		}
 	}
 

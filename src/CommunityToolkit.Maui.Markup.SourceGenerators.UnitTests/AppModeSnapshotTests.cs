@@ -425,6 +425,35 @@ class AppModeSnapshotTests
 			("new CommunityToolkit.Maui.Views.Expander().HandleHeaderTapped(default(Action<TappedEventArgs>))", null));
 	}
 
+	[Test]
+	public void TemplateProperty_AlsoTakesALambda()
+	{
+		// Arrange
+		var source = AppModeHost.App(
+			"""
+			[GenerateMarkupExtensions]
+			public class CardList : ContentView
+			{
+				public DataTemplate? CardTemplate { get; set; }
+			}
+
+			[GenerateMarkupExtensions]
+			public class FancyCardList : CardList
+			{
+				public new DataTemplate? CardTemplate { get; set; }
+			}
+			""");
+
+		// Act & Assert
+		AssertSnapshot(source);
+		AppModeHost.AssertCalls(source,
+			("new CardList().CardTemplate(() => new Label())", "Demo_CardList_MarkupExtensions"),
+			("new CardList().CardTemplate(new DataTemplate(typeof(Label)))", "Demo_CardList_MarkupExtensions"),
+			("new CardList().CardTemplate(null)", "Demo_CardList_MarkupExtensions"),
+			("new FancyCardList().CardTemplate(() => new Label())", "Demo_CardList_MarkupExtensions"),
+			("new FancyCardList().CardTemplate(null)", "Demo_CardList_MarkupExtensions"));
+	}
+
 	static void AssertSnapshot(string source, DocumentationMode documentationMode = DocumentationMode.Parse, [System.Runtime.CompilerServices.CallerMemberName] string testName = "") =>
 		Snapshot.AssertMatches($"AppMode/{testName}.txt", AppModeHost.Generate(source, parseOptions: GeneratorTestHost.ParseOptions.WithDocumentationMode(documentationMode)));
 }

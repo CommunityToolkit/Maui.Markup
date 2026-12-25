@@ -8,7 +8,8 @@ sealed record MarkupSetterModel(string MethodName, string DeclaringTypeName, str
 // InheritanceDepth puts the most derived control first in the type tests
 sealed record HidingTypeModel(string TypeName, int InheritanceDepth);
 
-sealed record MarkupValueModel(string PropertyName, string ParameterName, string ParameterTypeName, string? CastTypeName);
+// TemplateTypeName is set when the parameter is a lambda that creates the content of a new template of that type
+sealed record MarkupValueModel(string PropertyName, string ParameterName, string ParameterTypeName, string? CastTypeName, string? TemplateTypeName = null);
 
 sealed record TextAlignmentTypeModel(string TypeName, string FullTypeName, string CrefTypeName, bool IsSealed, string HorizontalCrefTypeName, string VerticalCrefTypeName, bool NeedsClassDocumentation, EquatableArray<string> CopiedAttributes);
 
