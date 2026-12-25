@@ -108,9 +108,31 @@ In addition, we would want a new feature or change to be as clear as possible fo
 
 Every PR that changes public API or behavior has a docs PR in [MicrosoftDocs/CommunityToolkit](https://github.com/MicrosoftDocs/CommunityToolkit), under `docs/maui/markup/`.
 
+* **The docs are organized by what developers look for:** one page per control, layout and page type, plus general pages for topics such as bindings, events and styles. Never add a page for a class that only holds extension methods, such as `LabelExtensions`.
+* **Say it in both places.** A method that many controls have goes on its general page and on the page of each control where developers look for it.
+* **Follow the format.** Control pages use the same headings in the same order, and leave out the ones that don't apply. The page about [`Button`](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/controls/button) is the model.
+* **Compile and run every sample** in the docs before you publish it, and check that it does what the text says.
 * Open the docs PR as a **draft** and leave it a draft until the release that ships the change is out.
 * Link the docs PR in the PR checklist of [the Pull Request template](.github/PULL_REQUEST_TEMPLATE.md).
 * When the API changes again, update the docs PR in the same round.
+* Reviewers, people and AI alike, review the docs PR together with the code PR.
+* Never use the null-forgiving operator (`!`) in documentation, except to show what not to do. This covers every code sample we publish: docs pages, XML docs, the wiki, READMEs and release notes. Developers copy our samples, and the operator hides a warning instead of handling `null`. Use the element's name, a type pattern or a null check:
+
+```csharp
+// Don't
+((Button)sender!).IsEnabled = false;
+
+// Do - use the name of the element
+SaveButton.IsEnabled = false;
+
+// Do - use a type pattern
+if (sender is Button button)
+{
+    button.IsEnabled = false;
+}
+```
+
+The full rules, with the list of pages, the sections of a page and the rules for samples and text, are in [.github/instructions/docs.instructions.md](.github/instructions/docs.instructions.md).
 
 #### Breaking changes and release notes
 
@@ -129,6 +151,10 @@ Both kinds of PR have a "Breaking changes and release notes" section in their de
 #### Link every issue the PR fixes
 
 List each open issue that your PR fixes in the PR description, one `- Fixes #N` line per issue. GitHub then links the issue and closes it when the PR merges. A partial fix gets `Related to #N`, without a closing keyword. An issue in another repository is `Fixes <owner>/<repo>#N`.
+
+#### Sample pages
+
+Every new or changed Sample page starts with a header: a first `Label` that says in one to three short sentences what the page demonstrates and how to use it. A page that only lists other pages describes that list. See [.github/instructions/sample-pages.instructions.md](.github/instructions/sample-pages.instructions.md).
 
 ## Where to make your changes?
 
