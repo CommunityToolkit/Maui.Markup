@@ -111,8 +111,9 @@ class SampleContentPage : ContentPage
                     .Text("Code:")
                     .Row(Row.TextEntry).Column(Column.Description),
 
-                new Entry { Keyboard = Keyboard.Numeric }
+                new Entry()
                     .Row(Row.TextEntry).Column(Column.Input)
+                    .Keyboard(Keyboard.Numeric)
                     .BackgroundColor(Colors.AliceBlue)
                     .FontSize(15)
                     .Placeholder("Enter number")
