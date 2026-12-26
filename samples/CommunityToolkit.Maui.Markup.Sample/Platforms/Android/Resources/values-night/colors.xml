@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android draws the picked radio button in the accent color, and the black one of light mode can't be seen on a dark page -->
+    <color name="colorAccent">#FF8A3D</color>
+</resources>

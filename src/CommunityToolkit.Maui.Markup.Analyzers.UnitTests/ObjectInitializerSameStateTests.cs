@@ -28,13 +28,18 @@ public class ObjectInitializerSameStateTests
 	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
+		"CommunityToolkit.Maui.Markup.DatePickerExtensions.Date<TDatePicker>(TDatePicker, System.DateOnly?)",
+		"CommunityToolkit.Maui.Markup.DatePickerExtensions.MaximumDate<TDatePicker>(TDatePicker, System.DateOnly?)",
+		"CommunityToolkit.Maui.Markup.DatePickerExtensions.MinimumDate<TDatePicker>(TDatePicker, System.DateOnly?)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid, TColumn>(TGrid, params System.ReadOnlySpan<(TColumn Name, Microsoft.Maui.GridLength Width)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.PickerExtensions.ItemDisplayBinding<TPicker, TItem, TProperty>(TPicker, System.Func<TItem, TProperty>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
+		"CommunityToolkit.Maui.Markup.TimePickerExtensions.Time<TTimePicker>(TTimePicker, System.TimeOnly?)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
 	];
 
@@ -132,7 +137,8 @@ public class ObjectInitializerSameStateTests
 			("Children", "IView", "new Label()"),
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
-			("Effects", "Effect", "new SampleEffect()")
+			("Effects", "Effect", "new SampleEffect()"),
+			("Items", "String", "\"a\"")
 		];
 
 		var rows = new List<Row>();
@@ -325,6 +331,7 @@ public class ObjectInitializerSameStateTests
 	{
 		(RowDefinitionCollection expectedRows, RowDefinitionCollection actualRows) => expectedRows.Select(static row => row.Height).SequenceEqual(actualRows.Select(static row => row.Height)),
 		(ColumnDefinitionCollection expectedColumns, ColumnDefinitionCollection actualColumns) => expectedColumns.Select(static column => column.Width).SequenceEqual(actualColumns.Select(static column => column.Width)),
+		(IList<string> expectedTexts, IList<string> actualTexts) => expectedTexts.SequenceEqual(actualTexts, StringComparer.Ordinal),
 		_ => Equals(expected, actual)
 			|| (expected is FormattedString expectedText && actual is FormattedString actualText && GetSpanValues(expectedText).SequenceEqual(GetSpanValues(actualText)))
 			|| (expected is not null && actual is not null && expected.GetType() == actual.GetType()

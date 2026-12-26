@@ -1551,6 +1551,76 @@ public class ObjectInitializerCodeFixTests
 
 
 	[Test]
+	public async Task Fix_PickerInitializers_CallsPickerMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				record City(string Name);
+
+				readonly List<City> cities = [];
+
+				View A() => [|new Picker|] { Title = "City", TitleColor = Colors.Gray, ItemsSource = cities, ItemDisplayBinding = Binding.Create(static (City city) => city.Name) };
+
+				View B() => [|new Picker|] { Title = "Size", SelectedIndex = 1, Items = { "Small", "Medium" } };
+
+				View C() => [|new Picker|] { SelectedItem = "Medium", Items = { "Small", "Medium" } };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				record City(string Name);
+
+				readonly List<City> cities = [];
+
+				View A() => new Picker().Title("City").TitleColor(Colors.Gray).ItemsSource(cities).ItemDisplayBinding(Binding.Create(static (City city) => city.Name));
+
+				View B() => new Picker().Title("Size").SelectedIndex(1).Items("Small", "Medium");
+
+				View C() => new Picker().SelectedItem("Medium").Items("Small", "Medium");
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_DateAndTimePickerInitializers_CallsMatchingMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new DatePicker|] { MinimumDate = DateTime.Today, MaximumDate = DateTime.Today.AddYears(1), Date = DateTime.Today.AddDays(7), Format = "dddd, d MMMM" };
+
+				View B() => [|new DatePicker|] { Date = new(2026, 1, 2) };
+
+				View C() => [|new DatePicker|] { Date = null };
+
+				View D() => [|new TimePicker|] { Time = new(7, 30, 0), Format = "HH:mm" };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new DatePicker().MinimumDate(DateTime.Today).MaximumDate(DateTime.Today.AddYears(1)).Date(DateTime.Today.AddDays(7)).Format("dddd, d MMMM");
+
+				View B() => new DatePicker().Date(new(2026, 1, 2));
+
+				View C() => new DatePicker().Date(null);
+
+				View D() => new TimePicker().Time(new(7, 30, 0)).Format("HH:mm");
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_OneResult_ConvertsInnerObjectsToo()
 	{
 		// Arrange

@@ -35,6 +35,30 @@ public class TypedBindingContextTypeNoDiagnosticTests
 	}
 
 	[Test]
+	public async Task Bind_ItemDisplayBindingOfAPickerUsesTheItemType_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				public Views()
+				{
+					BindingContext = new PersonViewModel();
+					Content = new VerticalStackLayout
+					{
+						new Picker().ItemDisplayBinding(static (StoryModel story) => story.Title),
+						new Picker().ItemDisplayBinding(Binding.Create(static (CommentModel comment) => comment.Text))
+					};
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
 	public async Task Bind_ItemsViewAssignedToAField_ReportsNothing()
 	{
 		// Arrange

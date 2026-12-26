@@ -180,6 +180,10 @@ public class MarkupMethodPropertiesTests
 				.Distinct(StringComparer.Ordinal)
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
+				// A DatePicker moves Date back into the range when a bound changes
+				.Where(name => bindable is not DatePicker || name is not nameof(DatePicker.Date) || method.Name is not (nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate) or nameof(DatePickerExtensions.Range)))
+				// A Picker writes its selection again when its items change
+				.Where(name => bindable is not Picker || name is not (nameof(Picker.SelectedIndex) or nameof(Picker.SelectedItem)) || method.Name is not (nameof(Picker.Items) or nameof(Picker.ItemsSource)))
 		];
 		return true;
 	}
@@ -214,6 +218,9 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(double) => 0.5,
 		var valueType when valueType == typeof(SafeAreaRegions) => SafeAreaRegions.SoftInput,
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
+		// Inside a DatePicker's default range, because .NET MAUI ignores a bound on the wrong side of the other one
+		var valueType when valueType == typeof(DateTime) => new DateTime(2000, 1, 1),
+		var valueType when valueType == typeof(DateOnly) => new DateOnly(2000, 1, 1),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
 		var valueType when valueType == typeof(RowDefinitionCollection) => new RowDefinitionCollection(),
@@ -222,7 +229,8 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
 		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),
 		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
-		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
+		var valueType when valueType == typeof(IEnumerable) || valueType == typeof(IList) => new[] { "text" },
+		var valueType when valueType == typeof(BindingBase) => Binding.Create(static (string item) => item.Length),
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Span) => new Span(),
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
