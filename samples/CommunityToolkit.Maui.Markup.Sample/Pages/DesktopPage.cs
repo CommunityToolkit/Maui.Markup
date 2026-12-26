@@ -9,7 +9,7 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 	readonly Switch titleBarSwitch;
 
-	enum Row { TitleBarSwitch, Status, Notes }
+	enum Row { Header, TitleBarSwitch, Status, Notes }
 
 	enum Column { Label, Switch }
 
@@ -37,6 +37,7 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 		Content = new Grid()
 			.RowDefinitions(
+				(Row.Header, Auto),
 				(Row.TitleBarSwitch, Auto),
 				(Row.Status, Auto),
 				(Row.Notes, Star))
@@ -46,6 +47,13 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 			.RowSpacing(8)
 			.Padding(16)
 			.Children(
+				new Label()
+					.Text(isDesktop
+						? "Shows a toolbar, a menu bar, context menus and a custom title bar. Create a note from the File menu, or right-click a note to copy or delete it. Switch on the title bar to search the notes."
+						: "Shows toolbar buttons with an icon and a badge. Tap the plus to create a note. On Windows and Mac, this page also has menus and a custom title bar.")
+					.Row(Row.Header).Column(Column.Label).ColumnSpan(2)
+					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark),
+
 				new Label()
 					.Text("Custom title bar")
 					.Row(Row.TitleBarSwitch).Column(Column.Label)
