@@ -49,7 +49,7 @@ new Entry()
     .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty);
 ```
 
-For further details on the possible options for the `Bind` method refer to the [`BindableObject` extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/bindable-object-extensions).
+For further details on the possible options for the `Bind` method refer to the [bindings documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/bindings).
 
 ### Sizing
 
@@ -59,7 +59,7 @@ Markup allows us to define the sizing fluently and therefore chain multiple meth
 new Entry().Size(200, 40);
 ```
 
-For further details on the possible options for the `Size` method refer to the [`VisualElement` extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/visual-element-extensions).
+For further details on the possible options for the `Size` method refer to the [size, margin and position documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/size-and-position).
 
 ### Events
 
@@ -71,7 +71,7 @@ new Button()
     .OnClicked(() => viewModel.RefreshAsync());
 ```
 
-For further details refer to the [event extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/events).
+For further details refer to the [events documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/events).
 
 ### In-depth example
 
