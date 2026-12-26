@@ -30,6 +30,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	public override void Build()
 	{
 		Content = new Grid()
+			.SafeAreaEdges(left: SafeAreaRegions.Container, top: SafeAreaRegions.Container, right: SafeAreaRegions.Container, bottom: SafeAreaRegions.None)
 			.RowDefinitions(
 				(Row.Header, Auto),
 				(Row.Stories, Star))
