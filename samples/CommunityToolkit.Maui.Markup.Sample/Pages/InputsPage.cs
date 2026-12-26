@@ -9,6 +9,8 @@ sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 				.Spacing(8)
 				.Padding(16)
 				.Children(
+					CreateLabel("This page shows the methods of Entry, Editor and SearchBar. Press the return key to sign in or to search. Leave the message box to save the draft."),
+
 					CreateHeading("Sign in"),
 
 					CreateLabel("Email"),
