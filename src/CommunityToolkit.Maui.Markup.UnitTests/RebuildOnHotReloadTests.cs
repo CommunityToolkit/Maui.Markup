@@ -167,6 +167,30 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 2 }));
 	}
 
+	[Test]
+	public async Task PageThatWasClosedBeforeTheFirstEdit_IsRebuiltWhenItOpensAgain()
+	{
+		// Arrange
+		var navigationPage = new NavigationPage(new ContentPage());
+		OpenWindow(navigationPage);
+		var page = new RebuildablePage();
+		await navigationPage.Navigation.PushAsync(page, false);
+		GiveSize(page);
+		await navigationPage.Navigation.PopAsync(false);
+		ApplyHotReload();
+		var buildCountWhileClosed = page.BuildCount;
+
+		// Act
+		await navigationPage.Navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhileClosed, Is.Zero);
+			Assert.That(page.BuildCount, Is.EqualTo(1));
+		});
+	}
+
 	// Shell raises Appearing as soon as the page has a parent, which is before .NET MAUI raises DescendantAdded
 	[Test]
 	public async Task PagePushedAgainInAShell_IsRebuiltRightAfterItAppears()
@@ -218,7 +242,33 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
-	public void PageCreatedAfterTheEdit_IsNotRebuilt()
+	public void CellThatWasPooledBeforeTheFirstEdit_IsRebuiltWhenItIsUsedAgain()
+	{
+		// Arrange
+		var list = new CollectionView();
+		OpenWindow(new ContentPage { Content = list });
+		var visibleCell = new RebuildableView();
+		var pooledCell = new RebuildableView();
+		list.AddLogicalChild(visibleCell);
+		list.AddLogicalChild(pooledCell);
+		GiveSize(visibleCell);
+		GiveSize(pooledCell);
+		list.RemoveLogicalChild(pooledCell);
+		ApplyHotReload();
+
+		// Act
+		list.AddLogicalChild(pooledCell);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(visibleCell.BuildCount, Is.EqualTo(1), "visible cell");
+			Assert.That(pooledCell.BuildCount, Is.EqualTo(1), "pooled cell");
+		});
+	}
+
+	[Test]
+	public void PageCreatedAfterTheEdit_IsNotRebuilt_AlsoNotWhenItOpensAgain()
 	{
 		// Arrange
 		var window = OpenWindow(new ContentPage());
@@ -227,9 +277,31 @@ class RebuildOnHotReloadTests : BaseTestFixture
 
 		// Act
 		window.Page = page;
+		GiveSize(page);
+		window.Page = new ContentPage();
+		window.Page = page;
 
 		// Assert
 		Assert.That(page.BuildCount, Is.Zero);
+	}
+
+	[Test]
+	public void ViewThatBuildCreates_IsNotBuiltAgain_WhenItsPageOpensAgain()
+	{
+		// Arrange
+		var newView = new RebuildableView();
+		var page = new RebuildablePage();
+		page.OnBuild = () => page.Content = newView;
+		var window = OpenWindow(page);
+		ApplyHotReload();
+		GiveSize(newView);
+		window.Page = new ContentPage();
+
+		// Act
+		window.Page = page;
+
+		// Assert
+		Assert.That(newView.BuildCount, Is.Zero);
 	}
 
 	[Test]
@@ -615,6 +687,9 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		page.Appearing += (_, _) => buildCounts.Add(page.BuildCount);
 		return buildCounts;
 	}
+
+	// A view gets its size when the platform shows it
+	static void GiveSize(IView view) => view.Arrange(new Rect(0, 0, 100, 100));
 
 	static Page? ShowTab(Shell shell, ShellContent tab)
 	{

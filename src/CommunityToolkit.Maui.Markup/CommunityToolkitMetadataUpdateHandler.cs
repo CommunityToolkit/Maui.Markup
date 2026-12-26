@@ -57,8 +57,8 @@ static class CommunityToolkitMetadataUpdateHandler
 	{
 		if (e.Element is IRebuildOnHotReload element)
 		{
-			// Without a version it is new, so its constructor already ran the edited code
-			buildVersions.TryAdd(element, new(currentVersion));
+			// Without a version it is new, so its constructor already ran the edited code. One that has a size was on screen before, so it still shows the old UI
+			buildVersions.TryAdd(element, new(element is VisualElement { Width: >= 0 } ? currentVersion - 1 : currentVersion));
 			BuildIfOutdated(element);
 		}
 	}
