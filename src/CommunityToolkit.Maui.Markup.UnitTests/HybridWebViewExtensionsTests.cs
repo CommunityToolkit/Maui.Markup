@@ -7,11 +7,17 @@ class HybridWebViewExtensionsTests : BaseMarkupTestFixture<HybridWebView>
 {
 	[Test]
 	public void DefaultFile_SetsTheProperty()
-		=> TestPropertiesSet(hybridWebView => hybridWebView.DefaultFile("app.html"), (HybridWebView.DefaultFileProperty, "app.html"));
+	{
+		// Act & Assert
+		TestPropertiesSet(hybridWebView => hybridWebView.DefaultFile("app.html"), (HybridWebView.DefaultFileProperty, "app.html"));
+	}
 
 	[Test]
 	public void HybridRoot_SetsTheProperty()
-		=> TestPropertiesSet(hybridWebView => hybridWebView.HybridRoot("web"), (HybridWebView.HybridRootProperty, "web"));
+	{
+		// Act & Assert
+		TestPropertiesSet(hybridWebView => hybridWebView.HybridRoot("web"), (HybridWebView.HybridRootProperty, "web"));
+	}
 
 	[Test]
 	public void SupportDerivedFromHybridWebView_KeepsTheTypeThroughTheChain()

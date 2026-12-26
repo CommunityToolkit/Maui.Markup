@@ -93,23 +93,23 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
 [assembly: MarkupSetter(typeof(WebView), nameof(WebView.Source),
-	// MAUI's summary doesn't say what to pass, or that null doesn't remove the page
-	Description = "Gets or sets the page to show: a web address or the name of a file in the app's Resources/Raw folder, as a <see langword=\"string\"/> or a <see cref=\"global::System.Uri\"/>, or HTML from an <see cref=\"global::Microsoft.Maui.Controls.HtmlWebViewSource\"/>. Setting <see langword=\"null\"/> later doesn't remove a page that is already on the screen.")]
+	// MAUI's summary doesn't say what to pass, or that null doesn't always remove the page
+	Description = "Gets or sets the page to show. Pass a web address (a <see langword=\"string\"/> or a <see cref=\"global::System.Uri\"/>), the name of a file in the app's Resources/Raw folder (only a <see langword=\"string\"/>), or an <see cref=\"global::Microsoft.Maui.Controls.HtmlWebViewSource\"/>. For HTML text, call <see cref=\"SourceFromHtml{TWebView}(TWebView, string, string)\"/>. <see langword=\"null\"/> doesn't always remove a page that is on the screen. To clear it, call <see cref=\"SourceFromHtml{TWebView}(TWebView, string, string)\"/> with an empty string.")]
 [assembly: MarkupSetter(typeof(WebView), nameof(WebView.UserAgent),
 	// MAUI's summary leaves out what null does
 	Description = "Gets or sets the user agent that the web view sends with each request. The default is the platform's own. .NET MAUI ignores <see langword=\"null\"/> and keeps the current value.")]
 [assembly: MarkupSetter(typeof(WebView), nameof(WebView.Cookies),
-	// MAUI's summary only says that this acts as a sync for cookies
-	Description = "Gets or sets the cookies that the app shares with the web view. .NET MAUI copies them to the web view when a page loads, so add them before you set the page. With <see langword=\"null\"/>, the default, the web view uses only its own cookies.")]
+	// MAUI's summary only says that this acts as a sync for cookies, and not what is lost on Android and Windows
+	Description = "Gets or sets the cookies that the app shares with the web view. Add them before the page loads. While this is set, Android and Windows delete the cookies that a server sets, and Windows sends the first request without the app's cookies. With <see langword=\"null\"/>, the default, the web view uses only its own cookies.")]
 [assembly: MarkupSetter(typeof(UrlWebViewSource), nameof(UrlWebViewSource.Url),
 	// MAUI's summary doesn't say that a file of the app works too
-	Description = "Gets or sets the address of the page: a web address, or the name of a file in the app's Resources/Raw folder.")]
+	Description = "Gets or sets the web address of the page, or the name of a file in the app's Resources/Raw folder. Without an address, Windows shows an error page.")]
 [assembly: MarkupSetter(typeof(HtmlWebViewSource), nameof(HtmlWebViewSource.Html),
 	// MAUI's summary isn't written as the generator expects
 	Description = "Gets or sets the HTML to show.")]
 [assembly: MarkupSetter(typeof(HtmlWebViewSource), nameof(HtmlWebViewSource.BaseUrl),
 	// MAUI's summary doesn't say what the address is for, or what null does
-	Description = "Gets or sets the address that relative links, images and scripts in the HTML start from, such as <c>https://example.com/</c>. With <see langword=\"null\"/>, the default, they start from the app's own files.")]
+	Description = "Gets or sets the address that relative links, images and scripts in the HTML start from, such as <c>https://example.com/</c>. End a folder's address with <c>/</c>, or its last part is dropped. With <see langword=\"null\"/>, the default, they start from the app's own files.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]

@@ -10,6 +10,7 @@ sealed partial class WebViewsViewModel : BaseViewModel
 			<meta charset="utf-8">
 			<meta name="viewport" content="width=device-width, initial-scale=1">
 			<meta name="color-scheme" content="light dark">
+			<title>Page details</title>
 			<style>
 				:root { --text: #000000; --background: #ffffff; }
 				@media (prefers-color-scheme: dark) { :root { --text: #fff2ea; --background: #1b1b1b; } }
