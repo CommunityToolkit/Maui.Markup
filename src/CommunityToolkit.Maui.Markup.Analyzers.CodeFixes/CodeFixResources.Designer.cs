@@ -96,6 +96,12 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        internal static string UseMenuFlyoutItemTitle {
+            get {
+                return ResourceManager.GetString("UseMenuFlyoutItemTitle", resourceCulture);
+            }
+        }
+        
         internal static string UseMarkupMethodsTitle {
             get {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);

@@ -6,6 +6,7 @@ public static partial class MenuElementExtensions
 	/// <summary>Adds the items to the end of the menu, in order.</summary>
 	/// <remarks>
 	/// Calling it again adds to the existing items; it never replaces them.
+	/// A menu can't show a <see cref="MenuItem"/>, <see cref="ToolbarItem"/> or <see cref="SwipeItem"/>: the app throws an exception when it builds the menu (MCTM023). An item class of your own can derive from <see cref="MenuFlyoutItem"/>. Any other <see cref="IMenuElement"/> of your own has to derive from <see cref="Element"/> and needs its own handler.
 	/// On Mac Catalyst, every item except a <see cref="MenuFlyoutSeparator"/> needs a <see cref="MenuItem.Text"/>, or the app throws an exception when it builds the menu: a <see cref="MenuFlyoutItem"/> needs one that isn't <see langword="null"/>, and a <see cref="MenuFlyoutSubItem"/> one that isn't blank.
 	/// </remarks>
 	/// <typeparam name="TMenu">The type of the <paramref name="menu"/>.</typeparam>

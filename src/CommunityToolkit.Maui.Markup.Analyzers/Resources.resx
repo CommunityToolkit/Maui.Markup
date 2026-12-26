@@ -87,4 +87,13 @@
   <data name="ObjectInitializerDescription" xml:space="preserve">
     <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
   </data>
+  <data name="UnsupportedMenuItemTitle" xml:space="preserve">
+    <value>Item that .NET MAUI can't show in a menu</value>
+  </data>
+  <data name="UnsupportedMenuItemMessageFormat" xml:space="preserve">
+    <value>'{0}' can't be shown in a menu: .NET MAUI throws an exception when it builds the menu. Use a 'MenuFlyoutItem'.</value>
+  </data>
+  <data name="UnsupportedMenuItemDescription" xml:space="preserve">
+    <value>A menu shows a MenuFlyoutItem, a MenuFlyoutSubItem or a MenuFlyoutSeparator. .NET MAUI's other items, such as MenuItem, ToolbarItem and SwipeItem, compile there, but the app throws an exception when it builds the menu. Your own IMenuElement works when it derives from Element and has its own handler.</value>
+  </data>
 </root>

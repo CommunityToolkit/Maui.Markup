@@ -284,5 +284,32 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A menu shows a MenuFlyoutItem, a MenuFlyoutSubItem or a MenuFlyoutSeparator. .NET MAUI&apos;s other items, such as MenuItem, ToolbarItem and SwipeItem, compile there, but the app throws an exception when it builds the menu. Your own IMenuElement works when it derives from Element and has its own handler.
+        /// </summary>
+        internal static string UnsupportedMenuItemDescription {
+            get {
+                return ResourceManager.GetString("UnsupportedMenuItemDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; can&apos;t be shown in a menu: .NET MAUI throws an exception when it builds the menu. Use a &apos;MenuFlyoutItem&apos;.
+        /// </summary>
+        internal static string UnsupportedMenuItemMessageFormat {
+            get {
+                return ResourceManager.GetString("UnsupportedMenuItemMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Item that .NET MAUI can&apos;t show in a menu.
+        /// </summary>
+        internal static string UnsupportedMenuItemTitle {
+            get {
+                return ResourceManager.GetString("UnsupportedMenuItemTitle", resourceCulture);
+            }
+        }
     }
 }

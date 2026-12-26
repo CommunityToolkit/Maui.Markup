@@ -186,6 +186,8 @@ MCTM007 is a suggestion (`Info`) to use Markup methods instead of an object init
 
 MCTM011 is an error for an async handler that is passed to an `On<Event>` method without async overloads, because .NET MAUI uses what the handler sets as soon as the handler returns. The analyzer has no list of events: the missing overloads tell it. `OnEventMethods_WithoutAsyncOverload_AreTheEventsThatNeedTheirAnswerAtOnce` keeps the list. The code fix removes `async` when the handler has nothing to await, or adds the handler with `Invoke` and `+=` when the code sets nothing below its first `await`. It goes by the order of the code, not by what runs after what, so it also offers nothing for two `if` branches that each set a value and await. It offers nothing either when the handler has `#if` code for another platform, because that can hide such a value.
 
+MCTM023 is an error for an item that .NET MAUI can't show in a menu, such as a `ToolbarItem` given to `Items` of a .NET MAUI menu, because the app throws when it builds the menu. It reports only the .NET MAUI types that the code shows are created: an app's own `IMenuElement` can have its own handler. `ControlsTypes_ThatAMenuCannotShow_AreMenuItemToolbarItemAndSwipeItem` keeps the list. The code fix creates a `MenuFlyoutItem` instead, only when the code still compiles and does the same.
+
 ### CommunityToolkit.Maui.Markup.UnitTests
 
 NUnit tests for the library and the source generators' output: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`. `EventMethodTests` finds the `On<Event>` methods in the DLL and runs each one, so it tests a new event too. `Mocks/RecordingSynchronizationContext` records what an async handler throws.
