@@ -55,6 +55,7 @@
 
     <!-- Images -->
     <MauiImage Include="Resources\Images\*" />
+    <MauiImage Update="Resources\Images\button_star.svg" BaseSize="20,20" />
     <MauiFont Include="Resources\Fonts\*" />
   </ItemGroup>
 

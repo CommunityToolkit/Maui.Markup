@@ -20,7 +20,7 @@ public static partial class LauncherExtensions
 		return element;
 	}
 
-	/// <summary>Sets <see cref="global::Demo.Launcher.FireCommand"/> and <see cref="global::Demo.Launcher.FireCommandParameter"/>.</summary>
+	/// <summary>Sets <see cref="global::Demo.Launcher.FireCommand"/> and <see cref="global::Demo.Launcher.FireCommandParameter"/>. The parameter is set first, so <c>CanExecute</c> never runs without it.</summary>
 	/// <typeparam name="TLauncher">The type of the <paramref name="element"/>.</typeparam>
 	/// <param name="element">The <see cref="global::Demo.Launcher"/> to change.</param>
 	/// <param name="command">The value for <see cref="global::Demo.Launcher.FireCommand"/>.</param>

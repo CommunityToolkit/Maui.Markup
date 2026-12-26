@@ -180,6 +180,8 @@ public class MarkupMethodPropertiesTests
 				.Distinct(StringComparer.Ordinal)
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
+				// MAUI works out IsEnabled again whenever a command or its parameter changes
+				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
 		];
 		return true;
 	}
@@ -221,6 +223,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
 		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),
+		var valueType when valueType == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
 		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),

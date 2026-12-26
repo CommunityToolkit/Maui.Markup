@@ -42,6 +42,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	static IEnumerable<TestCaseData> GeneratedSetters => GetGeneratedSetters().Select(CreateTestCase);
 
+	static IEnumerable<TestCaseData> CommandsWithParameter => GetGeneratedSetters().Where(static setter => setter.GetParameters().Length is 3).Select(CreateTestCase);
+
 	static IEnumerable<TestCaseData> TextAlignmentMethods => GetTextAlignmentMethods().Select(CreateTestCase);
 
 	[Test]
@@ -54,13 +56,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(126));
+			Assert.That(methods, Has.Count.EqualTo(145));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
-			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(54));
+			// 54 rows, 16 properties of the opted-in types that have no row, and 3 methods that set a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(73));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -74,6 +76,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ButtonExtensions)), Is.EqualTo(13));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ImageButtonExtensions)), Is.EqualTo(6));
 		}
 	}
 
@@ -209,19 +213,21 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		}
 	}
 
-	[Test]
-	public void RemainingItemsThresholdReachedCommand_SetsTheParameterFirst()
+	[TestCaseSource(nameof(CommandsWithParameter))]
+	public void EveryCommandWithItsParameter_SetsTheParameterFirst(MethodInfo setter)
 	{
 		// Arrange
-		var collectionView = new CollectionView();
+		var element = CreateElement(setter);
+		var commandName = setter.Name;
+		var parameterName = $"{commandName}Parameter";
 		var changedProperties = new List<string?>();
-		collectionView.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
+		element.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
 
 		// Act
-		collectionView.RemainingItemsThresholdReachedCommand(new Command(() => { }), "parameter");
+		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, new Command(() => { }), "parameter"]);
 
 		// Assert
-		Assert.That(changedProperties, Is.EqualTo(new[] { nameof(ItemsView.RemainingItemsThresholdReachedCommandParameter), nameof(ItemsView.RemainingItemsThresholdReachedCommand) }));
+		Assert.That(changedProperties.Where(name => name == commandName || name == parameterName), Is.EqualTo(new[] { parameterName, commandName }));
 	}
 
 	static TestCaseData CreateTestCase(MethodInfo method) => new TestCaseData(method).SetArgDisplayNames(
@@ -270,6 +276,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
+			nameof(Button) => new DerivedButton(),
+			nameof(ImageButton) => new DerivedImageButton(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
@@ -300,10 +308,16 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(object) => new object(),
+		_ when type == typeof(string) => "OpenSans",
+		_ when type == typeof(ImageSource) => ImageSource.FromFile("save.png"),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
 
 	sealed class DerivedLabel : Label;
+
+	sealed class DerivedButton : Button;
+
+	sealed class DerivedImageButton : ImageButton;
 
 	sealed class DerivedCollectionView : CollectionView;
 

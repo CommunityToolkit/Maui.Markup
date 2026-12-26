@@ -1,17 +1,18 @@
 ﻿namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>
-/// Extension methods for <see cref="Image"/> and <see cref="ImageButton"/>
+/// Extension methods for <see cref="Image"/>, <see cref="ImageButton"/> and <see cref="Button"/>
 /// </summary>
 public static class ImageExtensions
 {
 	/// <summary>
 	/// Sets the <see cref="IImageSourcePart.Source" /> property.
 	/// </summary>
+	/// <remarks>On a <see cref="Button"/>, this sets <see cref="Button.ImageSource"/>. Use <see cref="ButtonExtensions.ImageSource{TButton}(TButton, Microsoft.Maui.Controls.ImageSource)"/> there.</remarks>
 	/// <typeparam name="TBindable">The <see cref="BindableObject"/> type implementing <see cref="IImageSourcePart"/>.</typeparam>
 	/// <param name="bindable">The <see cref="BindableObject"/> on which to set the <see cref="IImageSourcePart.Source"/> property.</param>
 	/// <param name="imageSource">The <see cref="Microsoft.Maui.Controls.ImageSource"/> value</param>
-	/// <returns></returns>
+	/// <returns>The same <paramref name="bindable"/>, so calls chain.</returns>
 	public static TBindable Source<TBindable>(this TBindable bindable, ImageSource? imageSource) where TBindable : BindableObject, IImageSourcePart
 	{
 		return SetSource(bindable, imageSource);

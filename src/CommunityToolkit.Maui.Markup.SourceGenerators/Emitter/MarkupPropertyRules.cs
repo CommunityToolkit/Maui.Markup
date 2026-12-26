@@ -50,7 +50,7 @@ static class MarkupPropertyRules
 		property.Name.EndsWith(CommandSuffix, StringComparison.Ordinal) && property.Type.ToDisplayString() is "System.Windows.Input.ICommand" or "System.Windows.Input.ICommand?";
 
 	public static string CreatePairSummary(string crefTypeName, string commandName, string parameterName) =>
-		$"Sets <see cref=\"{crefTypeName}.{commandName}\"/> and <see cref=\"{crefTypeName}.{parameterName}\"/>.";
+		$"Sets <see cref=\"{crefTypeName}.{commandName}\"/> and <see cref=\"{crefTypeName}.{parameterName}\"/>. The parameter is set first, so <c>CanExecute</c> never runs without it.";
 
 	// `control.Name(value)` would call the type's own member
 	public static bool HasMethodOrEvent(INamedTypeSymbol type, string name)
