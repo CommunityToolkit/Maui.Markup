@@ -5,12 +5,12 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 {
-	enum Row { Header, Form }
-
 	public SettingsPage(SettingsViewModel settingsViewModel) : base(settingsViewModel, "Settings")
 	{
 		Build();
 	}
+
+	enum Row { Header, Form }
 
 	public override void Build()
 	{

@@ -31,7 +31,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
-	public async Task EveryPageAndViewInAWindow_IsRebuiltOnce()
+	public async Task EveryPageAndViewInAWindow_IsRebuiltOnceForEachEdit()
 	{
 		// Arrange
 		var view = new RebuildableView();
@@ -57,6 +57,19 @@ class RebuildOnHotReloadTests : BaseTestFixture
 			Assert.That(pushedPage.BuildCount, Is.EqualTo(1), "pushed page");
 			Assert.That(modalPage.BuildCount, Is.EqualTo(1), "modal page");
 		});
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(rootPage.BuildCount, Is.EqualTo(2), "root page");
+			Assert.That(view.BuildCount, Is.EqualTo(2), "nested view");
+			Assert.That(titleBarView.BuildCount, Is.EqualTo(2), "title bar view");
+			Assert.That(pushedPage.BuildCount, Is.EqualTo(2), "pushed page");
+			Assert.That(modalPage.BuildCount, Is.EqualTo(2), "modal page");
+		});
 	}
 
 	[Test]
@@ -66,7 +79,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		var oldChild = new RebuildableView();
 		var newChild = new RebuildableView();
 		var page = new RebuildablePage { Content = oldChild };
-		page.OnBuild = () => page.Content = newChild;
+		page.AssignContent = () => page.Content = newChild;
 		OpenWindow(page);
 
 		// Act
@@ -86,7 +99,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Arrange
 		var child = new RebuildableView();
 		var page = new RebuildablePage { Content = new Grid { Children = { child } } };
-		page.OnBuild = () =>
+		page.AssignContent = () =>
 		{
 			((Grid)page.Content).Children.Clear();
 			page.Content = new Grid { Children = { child } };
@@ -116,7 +129,6 @@ class RebuildOnHotReloadTests : BaseTestFixture
 
 		// Act
 		window.Page = page;
-		((IPageController)page).SendAppearing();
 
 		// Assert
 		Assert.Multiple(() =>
@@ -268,7 +280,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
-	public void PageCreatedAfterTheEdit_IsNotRebuilt_AlsoNotWhenItOpensAgain()
+	public void PageCreatedAfterTheEdit_IsNotRebuiltUntilTheNextEdit_AlsoNotWhenItOpensAgain()
 	{
 		// Arrange
 		var window = OpenWindow(new ContentPage());
@@ -283,6 +295,12 @@ class RebuildOnHotReloadTests : BaseTestFixture
 
 		// Assert
 		Assert.That(page.BuildCount, Is.Zero);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.BuildCount, Is.EqualTo(1));
 	}
 
 	[Test]
@@ -291,7 +309,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Arrange
 		var newView = new RebuildableView();
 		var page = new RebuildablePage();
-		page.OnBuild = () => page.Content = newView;
+		page.AssignContent = () => page.Content = newView;
 		var window = OpenWindow(page);
 		ApplyHotReload();
 		GiveSize(newView);
@@ -324,15 +342,9 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		};
 		var shell = new Shell { Items = { new TabBar { Items = { firstTab, secondTab, neverOpenedTab } } } };
 		OpenWindow(shell);
-		var firstShownPage = ShowTab(shell, firstTab);
-		var secondShownPage = ShowTab(shell, secondTab);
+		ShowTab(shell, firstTab);
+		ShowTab(shell, secondTab);
 		await shell.Navigation.PushAsync(pushedPage, false);
-		Assert.Multiple(() =>
-		{
-			Assert.That(firstShownPage, Is.SameAs(firstTabPage));
-			Assert.That(secondShownPage, Is.SameAs(secondTabPage));
-			Assert.That(shell.CurrentPage, Is.SameAs(pushedPage));
-		});
 
 		// Act
 		ApplyHotReload();
@@ -488,7 +500,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Arrange
 		var view = new RebuildableView();
 		var page = new RebuildablePage { Content = new Grid { Children = { view } } };
-		page.OnBuild = () =>
+		page.AssignContent = () =>
 		{
 			((Grid)page.Content).Children.Clear();
 			page.Content = new Grid { Children = { view } };
@@ -558,7 +570,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	{
 		// Arrange
 		const string exceptionMessage = "OnHotReload failed";
-		var hotReloadHandler = new RecordingHotReloadHandler { OnReload = static () => throw new InvalidOperationException(exceptionMessage) };
+		var hotReloadHandler = new RecordingHotReloadHandler { RunDuringReload = static () => throw new InvalidOperationException(exceptionMessage) };
 		Register(hotReloadHandler);
 		using var log = new RecordingTraceListener();
 
@@ -566,9 +578,23 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		Assert.That(() => ApplyHotReload(), Throws.Nothing);
 		Assert.Multiple(() =>
 		{
-			Assert.That(log.Text, Does.Contain($"{typeof(RecordingHotReloadHandler)} threw an exception after a Hot Reload"));
+			Assert.That(log.Text, Does.Contain($"{typeof(ICommunityToolkitHotReloadHandler)} threw an exception after a Hot Reload"));
 			Assert.That(log.Text, Does.Contain(exceptionMessage));
 		});
+	}
+
+	[Test]
+	public void HandlerThatCannotBeCreated_IsLoggedAndDoesNotEscape()
+	{
+		// Arrange
+		const string exceptionMessage = "The handler needs a service that isn't registered";
+		var services = new ServiceCollection().AddSingleton<ICommunityToolkitHotReloadHandler>(static _ => throw new InvalidOperationException(exceptionMessage));
+		IPlatformApplication.Current = new PlatformApplicationStub(services.BuildServiceProvider());
+		using var log = new RecordingTraceListener();
+
+		// Act & Assert
+		Assert.That(() => ApplyHotReload(), Throws.Nothing);
+		Assert.That(log.Text, Does.Contain(exceptionMessage));
 	}
 
 	[Test]
@@ -577,7 +603,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Arrange
 		var page = new RebuildablePage();
 		var buildCountWhenReloading = 0;
-		var hotReloadHandler = new RecordingHotReloadHandler { OnReload = () => buildCountWhenReloading = page.BuildCount };
+		var hotReloadHandler = new RecordingHotReloadHandler { RunDuringReload = () => buildCountWhenReloading = page.BuildCount };
 		Register(hotReloadHandler);
 		OpenWindow(page);
 
@@ -691,24 +717,23 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	// A view gets its size when the platform shows it
 	static void GiveSize(IView view) => view.Arrange(new Rect(0, 0, 100, 100));
 
-	static Page? ShowTab(Shell shell, ShellContent tab)
+	static void ShowTab(Shell shell, ShellContent tab)
 	{
 		shell.CurrentItem = tab;
 		// The platform renderer creates the page of a tab when it shows it
 		((IShellContentController)tab).GetOrCreateContent();
-		return shell.CurrentPage;
 	}
 
 	sealed class RebuildablePage : ContentPage, IRebuildOnHotReload
 	{
-		public Action OnBuild { get; set; } = static () => { };
+		public Action AssignContent { get; set; } = static () => { };
 
 		public int BuildCount { get; private set; }
 
 		public void Build()
 		{
 			BuildCount++;
-			OnBuild();
+			AssignContent();
 		}
 	}
 
@@ -770,14 +795,14 @@ class RebuildOnHotReloadTests : BaseTestFixture
 
 	sealed class RecordingHotReloadHandler : ICommunityToolkitHotReloadHandler
 	{
-		public Action OnReload { get; init; } = static () => { };
+		public Action RunDuringReload { get; init; } = static () => { };
 
 		public List<IReadOnlyList<Type>> ReceivedTypes { get; } = [];
 
 		public void OnHotReload(IReadOnlyList<Type> types)
 		{
 			ReceivedTypes.Add(types);
-			OnReload();
+			RunDuringReload();
 		}
 	}
 

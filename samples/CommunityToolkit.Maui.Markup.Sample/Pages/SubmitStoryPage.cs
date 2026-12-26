@@ -4,14 +4,14 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 {
-	enum Row { Introduction, Heading, Description, Title, TitlePrefix, Link, Text, Submit }
-
-	enum Column { Label, Input }
-
 	public SubmitStoryPage(SubmitStoryViewModel submitStoryViewModel) : base(submitStoryViewModel, "Submit")
 	{
 		Build();
 	}
+
+	enum Row { Introduction, Heading, Description, Title, TitlePrefix, Link, Text, Submit }
+
+	enum Column { Label, Input }
 
 	public override void Build()
 	{

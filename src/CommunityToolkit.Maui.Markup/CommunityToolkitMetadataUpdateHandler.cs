@@ -29,6 +29,7 @@ static class CommunityToolkitMetadataUpdateHandler
 		application.DescendantAdded += OnDescendantAdded;
 
 		var elements = GetElementsToRebuild(application);
+		// Before any Build() runs: a child that its parent's Build() removes and adds back could otherwise look new
 		foreach (var element in elements)
 		{
 			buildVersions.TryAdd(element, new(previousVersion));
@@ -43,10 +44,7 @@ static class CommunityToolkitMetadataUpdateHandler
 			}
 		}
 
-		if (IPlatformApplication.Current?.Services.GetService<ICommunityToolkitHotReloadHandler>() is ICommunityToolkitHotReloadHandler handler)
-		{
-			RunAndLogFailure(handler, () => handler.OnHotReload(types));
-		}
+		RunAndLogFailure(typeof(ICommunityToolkitHotReloadHandler), () => IPlatformApplication.Current?.Services.GetService<ICommunityToolkitHotReloadHandler>()?.OnHotReload(types));
 	}
 
 	static List<IRebuildOnHotReload> GetElementsToRebuild(Application application) =>
@@ -68,12 +66,12 @@ static class CommunityToolkitMetadataUpdateHandler
 		if (buildVersions.TryGetValue(element, out var version) && version.Value < currentVersion)
 		{
 			version.Value = currentVersion;
-			RunAndLogFailure(element, element.Build);
+			RunAndLogFailure(element.GetType(), element.Build);
 		}
 	}
 
 	// An edit that throws must not close the app: the next edit can fix it
-	static void RunAndLogFailure(object target, Action rebuildOrNotify)
+	static void RunAndLogFailure(Type type, Action rebuildOrNotify)
 	{
 		try
 		{
@@ -81,7 +79,7 @@ static class CommunityToolkitMetadataUpdateHandler
 		}
 		catch (Exception exception)
 		{
-			var message = $"{target.GetType()} threw an exception after a Hot Reload: {exception}";
+			var message = $"{type} threw an exception after a Hot Reload: {exception}";
 			Trace.TraceError(message);
 			// Without a debugger, dotnet watch shows the app's console output but not its Trace output
 			Console.Error.WriteLine(message);

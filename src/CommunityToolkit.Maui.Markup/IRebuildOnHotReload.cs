@@ -4,7 +4,7 @@ namespace CommunityToolkit.Maui.Markup;
 /// <remarks>
 /// After each edit, Markup calls <see cref="Build"/> on the main thread for every page and view in an open window, whichever class was edited.
 /// A page or view that was closed during an edit is rebuilt when it opens again.
-/// Only create and assign UI in <see cref="Build"/>. Anything else it does happens again each time: an event handler that it adds to a view model then runs twice.
+/// Only create and assign UI in <see cref="Build"/>. Anything else it does happens again each time: a toolbar item that it adds to the page then shows twice, and an event handler that it adds to a view model runs twice.
 /// A rebuild loses the scroll position and any text that isn't bound.
 /// </remarks>
 public interface IRebuildOnHotReload

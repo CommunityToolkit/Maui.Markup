@@ -5,8 +5,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 {
-	enum Row { Header, Stories }
-
 	readonly IDispatcher dispatcher;
 	RefreshView refreshView;
 
@@ -25,6 +23,8 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 
 		Build();
 	}
+
+	enum Row { Header, Stories }
 
 	[MemberNotNull(nameof(refreshView))]
 	public override void Build()
