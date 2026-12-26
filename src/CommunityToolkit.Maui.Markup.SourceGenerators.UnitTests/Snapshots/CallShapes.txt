@@ -263,6 +263,90 @@ new ScrollView().HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
 new ScrollView().VerticalScrollBarVisibility(ScrollBarVisibility.Never);
 new ScrollView().CascadeInputTransparent(false);
 
+// SwitchExtensions
+new Switch().IsToggled(true);
+new Switch().IsToggled(isToggled: true);
+new Switch().OnColor(Colors.Red);
+new Switch().OnColor(onColor: null);
+new Switch().OffColor(Colors.Red);
+new Switch().OffColor(null);
+new Switch().ThumbColor(Colors.Red);
+new Switch().ThumbColor(null);
+
+// CheckBoxExtensions
+new CheckBox().IsChecked(true);
+new CheckBox().Color(Colors.Red);
+new CheckBox().Color(null);
+new CheckBox().Command(command);
+new CheckBox().Command(null);
+new CheckBox().Command(command, "terms");
+new CheckBox().Command(command: command, commandParameter: "terms");
+new CheckBox().CommandParameter(1);
+new CheckBox().CommandParameter(commandParameter: null);
+
+// RadioButtonExtensions
+new RadioButton().IsChecked(true);
+new RadioButton().Content("Small");
+new RadioButton().Content(new Label());
+new RadioButton().Content(null);
+new RadioButton().Value(5);
+new RadioButton().Value(null);
+new RadioButton().GroupName("size");
+new RadioButton().GroupName(groupName: null);
+new RadioButton().FontFamily("a");
+new RadioButton().FontFamily(null);
+new RadioButton().FontAttributes(FontAttributes.Bold);
+new RadioButton().FontAutoScalingEnabled(false);
+new RadioButton().CharacterSpacing(1);
+new RadioButton().TextTransform(TextTransform.Uppercase);
+new RadioButton().BorderColor(Colors.Red);
+new RadioButton().BorderColor(null);
+new RadioButton().BorderWidth(1);
+new RadioButton().CornerRadius(1);
+new RadioButton().TextColor(Colors.Red);
+new RadioButton().FontSize(12);
+
+// SliderExtensions
+new Slider().Minimum(1);
+new Slider().Maximum(10);
+new Slider().Value(5);
+new Slider().Range(0, 100);
+new Slider().Range(minimum: 0, maximum: 100);
+new Slider().MinimumTrackColor(Colors.Red);
+new Slider().MinimumTrackColor(null);
+new Slider().MaximumTrackColor(Colors.Red);
+new Slider().MaximumTrackColor(null);
+new Slider().ThumbColor(Colors.Red);
+new Slider().ThumbColor(null);
+new Slider().ThumbImageSource("thumb.png");
+new Slider().ThumbImageSource(null);
+new Slider().DragStartedCommand(command);
+new Slider().DragStartedCommand(null);
+new Slider().DragCompletedCommand(command);
+new Slider().DragCompletedCommand(null);
+
+// StepperExtensions
+new Stepper().Minimum(1);
+new Stepper().Maximum(10);
+new Stepper().Value(5);
+new Stepper().Increment(1);
+new Stepper().Range(1, 10);
+new Stepper().Range(minimum: 1, maximum: 10);
+
+// ProgressBarExtensions, ActivityIndicatorExtensions
+new ProgressBar().Progress(0.5);
+new ProgressBar().ProgressColor(Colors.Red);
+new ProgressBar().ProgressColor(null);
+new ActivityIndicator().IsRunning(true);
+new ActivityIndicator().Color(Colors.Red);
+new ActivityIndicator().Color(null);
+
+// RadioButtonGroupExtensions
+stackLayout.RadioButtonGroupName("size");
+grid.RadioButtonGroupName(groupName: "size");
+stackLayout.RadioButtonGroupSelectedValue(5);
+grid.RadioButtonGroupSelectedValue(selectedValue: null);
+
 // SafeAreaElementMarkupExtensions
 grid.SafeAreaEdges(SafeAreaEdges.All);
 grid.SafeAreaEdges(SafeAreaRegions.All);

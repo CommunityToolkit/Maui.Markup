@@ -61,6 +61,85 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ToggleRangeAndProgressControls_CallsTheirMethodsInTheSameOrder()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Switch|] { IsToggled = true, OnColor = Colors.Green, OffColor = Colors.Gray, ThumbColor = Colors.White };
+				View B(System.Windows.Input.ICommand accept) => [|new CheckBox|] { Color = Colors.Orange, Command = accept, CommandParameter = "terms", IsChecked = true };
+				View C(System.Windows.Input.ICommand accept) => [|new CheckBox|] { IsChecked = true, Command = accept };
+				View D() => [|new Slider|] { Minimum = 0, Maximum = 100, MinimumTrackColor = Colors.Orange, ThumbColor = Colors.White };
+				View E() => [|new Stepper|] { Minimum = 1, Maximum = 10, Increment = 1, Value = 1 };
+				View F() => [|new RadioButton|] { Content = "Standard", Value = 1, IsChecked = true };
+				View G() => [|new ProgressBar|] { ProgressColor = Colors.Green, Progress = 0.25 };
+				View H() => [|new ActivityIndicator|] { Color = Colors.Orange, IsRunning = true };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Switch().IsToggled(true).OnColor(Colors.Green).OffColor(Colors.Gray).ThumbColor(Colors.White);
+				View B(System.Windows.Input.ICommand accept) => new CheckBox().Color(Colors.Orange).Command(accept).CommandParameter("terms").IsChecked(true);
+				View C(System.Windows.Input.ICommand accept) => new CheckBox().IsChecked(true).Command(accept);
+				View D() => new Slider().Minimum(0).Maximum(100).MinimumTrackColor(Colors.Orange).ThumbColor(Colors.White);
+				View E() => new Stepper().Minimum(1).Maximum(10).Increment(1).Value(1);
+				View F() => new RadioButton().Content("Standard").Value(1).IsChecked(true);
+				View G() => new ProgressBar().ProgressColor(Colors.Green).Progress(0.25);
+				View H() => new ActivityIndicator().Color(Colors.Orange).IsRunning(true);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_ViewInContentAndAPropertyThatStays_MovesTheView()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(ControlTemplate template) => [|new RadioButton|] { ControlTemplate = template, Content = [|new Label|] { Text = "Cat" }, Value = 1 };
+				View B(bool isWide) => [|new Border|] { StrokeThickness = 1, Content = isWide ? new Grid() : new Label() };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(ControlTemplate template) => new RadioButton { ControlTemplate = template }.Content(new Label().Text("Cat")).Value(1);
+				View B(bool isWide) => new Border { StrokeThickness = 1 }.Content(isWide ? new Grid() : new Label());
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_RangeSetsMaximumAgain_KeepsBothCalls()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View Create() => [|new Slider|] { Maximum = 100 }.Range(0, 200);
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View Create() => new Slider().Maximum(100).Range(0, 200);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_CallsFollowInitializer_LinesThemUpWithNewCalls()
 	{
 		// Arrange
