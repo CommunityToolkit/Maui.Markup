@@ -5,7 +5,10 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
-/// <summary>Reports a null given to a parameter of Markup that isn't nullable. The parameter's own type decides, so there is no list of methods.</summary>
+/// <summary>
+/// Reports a null given to a parameter of Markup that isn't nullable: the parameter's own type decides.
+/// Also reports a null <c>Color</c> for the two brush methods that <see cref="NullArgumentFinder"/> names, because it crashes the app.
+/// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class NullArgumentAnalyzer : DiagnosticAnalyzer
 {
