@@ -304,7 +304,9 @@ pwsh eng/format.ps1           # format every project
 pwsh eng/format.ps1 -Verify   # change nothing; fail if a file needs formatting or reordering
 ```
 
-Please use the script instead of a plain `dotnet format`. The script passes `--exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064`, which is required because, without it, `dotnet format` applies Roslyn's "Add `[Obsolete]`" code fix for these compiler warnings (see [dotnet/format#1230](https://github.com/dotnet/format/issues/1230)), adding the `[Obsolete]` attribute to every member that uses (CS0612, CS0618, CS1062, CS1064) or overrides (CS0672) an obsolete API. Excluding these diagnostics only affects `dotnet format`; the compiler still reports the warnings when building.
+Please use the script instead of a plain `dotnet format`. The script passes `--exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064 CA1416`. The CS exclusions are required because, without it, `dotnet format` applies Roslyn's "Add `[Obsolete]`" code fix for these compiler warnings (see [dotnet/format#1230](https://github.com/dotnet/format/issues/1230)), adding the `[Obsolete]` attribute to every member that uses (CS0612, CS0618, CS1062, CS1064) or overrides (CS0672) an obsolete API. CA1416 is excluded because `dotnet format` can't fix it, so `-Verify` could never pass. Excluding these diagnostics only affects `dotnet format`; builds still report the warnings.
+
+Build the solution before `-Verify`, or `dotnet format` reports errors for the code that the source generator hasn't written yet. `-Verify` also reports members that the code fix can't move, such as one next to a `#if` or `#pragma` line, until someone puts them in order by hand.
 
 For the member order, the script references `StyleCop.Analyzers` ([eng/member-order.props](eng/member-order.props)) for its own run only and restores the projects without it afterwards. No project references StyleCop, so builds, IDEs and pull request CI don't report its warnings.
 

@@ -17,7 +17,7 @@ This is the .NET MAUI Community Toolkit Markup library (a sibling of [CommunityT
 * Generator tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests`, and the same command under `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8`. CI runs all three test projects.
 * Analyzer and code fix tests: `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` (NUnit and `Microsoft.CodeAnalysis.Testing`; under Turkish, set `LANG` and `LC_ALL` as above). Run them when you change an analyzer, its code fix or the typed `Bind` overloads, and when you add or change a Markup method.
 * Code coverage: run the unit tests in Release with `--coverage --coverage-output-format cobertura --coverage-output "$PWD/artifacts/coverage/ut.cobertura.xml"`, and the generator and analyzer tests the same way with `--project src/CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests` and `ut-generators.cobertura.xml`, and `--project src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` and `ut-analyzers.cobertura.xml`, then `pwsh eng/coverage-report.ps1 -Report artifacts/coverage` writes `artifacts/coverage-report/summary.md` and `artifacts/coverage-report/report/index.html`. CI's `Code Coverage` job publishes the same report (job summary and the `code-coverage-report` artifact).
-* Format and member order: a nightly bot runs `eng/format.ps1` and opens a pull request with the result. Running `pwsh eng/format.ps1` yourself is optional.
+* Format and member order: a nightly bot runs `eng/format.ps1` and opens a pull request with the result. Running `pwsh eng/format.ps1` yourself is optional. Don't run plain `dotnet format`: it adds `[Obsolete]` attributes.
 
 ## Trimming and NativeAOT are required
 
