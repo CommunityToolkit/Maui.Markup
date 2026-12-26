@@ -50,8 +50,9 @@ Shared build files that count for the package: `Directory.Build.props`, `Directo
 ## Docs
 
 - Docs repo: `MicrosoftDocs/CommunityToolkit`, pages under `docs/maui/markup/`. URL rule: `https://learn.microsoft.com/dotnet/communitytoolkit/=docs/{path}.md`.
-- Join the combined docs PR when Markup ships together with the toolkit; patch releases usually need no docs change.
+- One combined docs PR per round: with the toolkit's docs when Markup ships together with the toolkit, otherwise for Markup alone. Drafts of the same release change the same sentences, so check the combined text against the code, also where Git reports no conflict. Patch releases usually need no docs change.
 - Draft until the release is created.
+- Pages are organized by control, layout and topic. Check each docs PR against `.github/instructions/docs.instructions.md`: the right pages, the format, samples that compile and run. Release notes link to those pages, never to the old `markup/extensions/...` addresses.
 
 ## Before release
 
