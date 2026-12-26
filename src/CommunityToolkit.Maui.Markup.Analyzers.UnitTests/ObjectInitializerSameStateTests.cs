@@ -34,6 +34,10 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.ImageButtonExtensions.SourceFromStream<TImageButton>(TImageButton, System.Func<System.IO.Stream?>)",
+		"CommunityToolkit.Maui.Markup.ImageButtonExtensions.SourceFromStream<TImageButton>(TImageButton, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream>>)",
+		"CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream<TImage>(TImage, System.Func<System.IO.Stream?>)",
+		"CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream<TImage>(TImage, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream>>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
 		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
 	];
@@ -351,6 +355,7 @@ public class ObjectInitializerSameStateTests
 			_ when type == typeof(Thickness) => new Thickness(1, 2, 3, 4),
 			_ when type == typeof(Style) => new Style(typeof(VisualElement)),
 			_ when type == typeof(ImageSource) => ImageSource.FromFile("a.png"),
+			_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
 			_ when type == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 			_ when type == typeof(View) => new Label(),
 			_ when type == typeof(Page) => new ContentPage(),

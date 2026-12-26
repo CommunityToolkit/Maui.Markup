@@ -44,6 +44,12 @@ static partial class Calls
 	static readonly Picker picker = new();
 	static readonly SearchBar searchBar = new();
 	static readonly Image image = new();
+	static readonly ImageButton imageButton = new();
+	static readonly FontImageSource fontImageSource = new();
+	static readonly UriImageSource uriImageSource = new();
+	static readonly FileImageSource fileImageSource = new();
+	static readonly System.IO.Stream stream = System.IO.Stream.Null;
+	static readonly Task<System.IO.Stream> streamTask = Task.FromResult(stream);
 	static readonly Grid grid = new();
 	static readonly FlexLayout flexLayout = new();
 	static readonly VerticalStackLayout stackLayout = new();
@@ -72,6 +78,8 @@ static partial class Calls
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
 
 	static Task LoadAsync() => Task.CompletedTask;
+	static System.IO.Stream? OpenStream() => stream;
+	static Task<System.IO.Stream> OpenStreamAsync(System.Threading.CancellationToken token) => streamTask;
 	static void HandleClicked(object? sender, EventArgs e) { }
 	static void HandleTextChanged(object? sender, TextChangedEventArgs e) { }
 	static void ShowContext(Label sender, string context) { }

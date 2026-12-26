@@ -54,13 +54,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(methods, Has.Count.EqualTo(126));
+			Assert.That(methods, Has.Count.EqualTo(136));
 
 			// 8 methods for each of 6 controls, and 2 for each direction
 			Assert.That(GetTextAlignmentMethods(), Has.Count.EqualTo(72));
 
-			// 47 rows, 6 properties of the opted-in types that have no row, and one method that sets a command with its parameter
-			Assert.That(setters, Has.Count.EqualTo(54));
+			// 53 rows, 10 properties of the opted-in types that have no row, and one method that sets a command with its parameter
+			Assert.That(setters, Has.Count.EqualTo(64));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(VisualElementExtensions)), Is.EqualTo(22));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ViewExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ItemsViewExtensions)), Is.EqualTo(11));
@@ -74,6 +74,10 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPageExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(BorderExtensions)), Is.EqualTo(1));
 			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ContentPresenterExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(ImageExtensions)), Is.EqualTo(1));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(FontImageSourceExtensions)), Is.EqualTo(5));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(UriImageSourceExtensions)), Is.EqualTo(3));
+			Assert.That(setters.Count(static method => method.DeclaringType == typeof(FileImageSourceExtensions)), Is.EqualTo(1));
 		}
 	}
 
@@ -99,7 +103,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var values = properties.Select(property => CreateNewValue(property.PropertyType, property.GetValue(element))).ToArray();
 
 		// Act
-		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, .. values]);
+		MakeCallableFor(setter, element).Invoke(null, [element, .. values]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -116,7 +120,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var element = CreateElement(generatedMethod);
-		var method = generatedMethod.MakeGenericMethod(element.GetType());
+		var method = MakeCallableFor(generatedMethod, element);
 		var arguments = generatedMethod.GetParameters().Skip(1).Select(parameter => CreateNewValue(parameter.ParameterType, null));
 
 		// Act
@@ -248,10 +252,15 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate)))) // EventMethodTests covers these
 	];
 
+	// The setters of a sealed type aren't generic
+	static MethodInfo MakeCallableFor(MethodInfo method, BindableObject element) => method.IsGenericMethodDefinition ? method.MakeGenericMethod(element.GetType()) : method;
+
 	// A subclass of the constraint, to show that each method keeps the caller's type
 	static BindableObject CreateElement(MethodInfo method)
 	{
-		var constraint = method.GetGenericArguments().Single().GetGenericParameterConstraints().Single();
+		var constraint = method.IsGenericMethodDefinition
+			? method.GetGenericArguments().Single().GetGenericParameterConstraints().Single()
+			: method.GetParameters()[0].ParameterType;
 
 		return constraint.Name switch
 		{
@@ -271,6 +280,9 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
+			nameof(Image) => new DerivedImage(),
+			nameof(FontImageSource) => new DerivedFontImageSource(),
+			_ when constraint.IsSealed => (BindableObject)Activator.CreateInstance(constraint)!,
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
 	}
@@ -300,6 +312,9 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(object) => new object(),
+		_ when type == typeof(string) => "new value",
+		_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
+		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
 
@@ -322,6 +337,10 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedFlexLayout : FlexLayout;
 
 	sealed class DerivedGrid : Grid;
+
+	sealed class DerivedImage : Image;
+
+	sealed class DerivedFontImageSource : FontImageSource;
 
 	sealed class DerivedScrollView : ScrollView;
 

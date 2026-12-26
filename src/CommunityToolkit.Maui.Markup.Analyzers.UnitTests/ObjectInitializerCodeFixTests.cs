@@ -1233,6 +1233,82 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ImageSourceWhenMarkupHasStreamMethods_CallsSource()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Image|] { Source = "a.png" };
+				View B() => [|new ImageButton|] { Source = "b.png" };
+				object C() => [|new Card|] { Source = "c" };
+			}
+			class Card : ContentView { public string? Source { get; set; } }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class Card_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCard Source<TCard>(this TCard card, string? source) where TCard : Card { card.Source = source; return card; }
+				}
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Image().Source("a.png");
+				View B() => new ImageButton().Source("b.png");
+				object C() => new Card().Source("c");
+			}
+			class Card : ContentView { public string? Source { get; set; } }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class Card_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCard Source<TCard>(this TCard card, string? source) where TCard : Card { card.Source = source; return card; }
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_ImageSources_CallsTheirMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(string url) => [|new Image|]
+				{
+					Aspect = Aspect.AspectFill,
+					Source = [|new UriImageSource|] { Uri = new Uri(url), CachingEnabled = false }
+				};
+				View B() => [|new ImageButton|]
+				{
+					Source = [|new FontImageSource|] { Glyph = "i", FontFamily = "Icons", Size = 24, Color = Colors.Red }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(string url) => new Image()
+					.Aspect(Aspect.AspectFill)
+					.Source(new UriImageSource().Uri(new Uri(url)).CachingEnabled(false));
+				View B() => new ImageButton()
+					.Source(new FontImageSource().Glyph("i").FontFamily("Icons").Size(24).Color(Colors.Red));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_TextAlignmentValues_CallsTextAlignmentMethods()
 	{
 		// Arrange

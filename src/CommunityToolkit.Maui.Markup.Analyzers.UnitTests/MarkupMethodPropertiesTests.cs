@@ -222,6 +222,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
 		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),
 		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
+		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/image.png"),
 		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Span) => new Span(),
