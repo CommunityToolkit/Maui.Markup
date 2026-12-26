@@ -25,7 +25,7 @@ partial class AppShell : Shell
 		return GetRoute(typeof(TPage));
 	}
 
-	public static string GetRoute(Type type)
+	static string GetRoute(Type type)
 	{
 		if (!pageRouteMappingDictionary.TryGetValue(type, out var route))
 		{

@@ -8,12 +8,19 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 
 	public LayoutsPage(LayoutsViewModel layoutsViewModel) : base(layoutsViewModel, "Layouts")
 	{
+		Build();
+	}
+
+	public override void Build()
+	{
 		Content = new ScrollView()
 			.VerticalScrollBarVisibility(ScrollBarVisibility.Never)
 			.Content(new VerticalStackLayout()
 				.Spacing(16)
 				.Padding(16)
 				.Children(
+					new Label().Text("This page shows the same topics in a ScrollView and in a FlexLayout. Swipe the first row sideways to see all of them."),
+
 					new Label().Text("One row that scrolls sideways").Bold(),
 
 					new ScrollView()

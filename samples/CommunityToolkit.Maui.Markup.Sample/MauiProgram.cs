@@ -41,9 +41,6 @@ public class MauiProgram
 		builder.Services.AddTransient<LayoutsPage, LayoutsViewModel>();
 		builder.Services.AddTransient<SubmitStoryPage, SubmitStoryViewModel>();
 
-		// C# Hot Reload Handler
-		builder.Services.AddSingleton<ICommunityToolkitHotReloadHandler, HotReloadHandler>();
-
 		return builder.Build();
 	}
 

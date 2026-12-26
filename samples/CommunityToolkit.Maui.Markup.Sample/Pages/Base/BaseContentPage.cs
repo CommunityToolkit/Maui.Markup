@@ -1,6 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages.Base;
 
-abstract class BaseContentPage<T> : ContentPage where T : BaseViewModel
+abstract class BaseContentPage<T> : ContentPage, IRebuildOnHotReload where T : BaseViewModel
 {
 	protected BaseContentPage(T viewModel, string pageTitle)
 	{
@@ -10,4 +10,6 @@ abstract class BaseContentPage<T> : ContentPage where T : BaseViewModel
 	}
 
 	protected new T BindingContext => (T)base.BindingContext;
+
+	public abstract void Build();
 }

@@ -12,9 +12,16 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 {
 	public AnyControlPage(AnyControlViewModel anyControlViewModel) : base(anyControlViewModel, "Any Control")
 	{
+		Build();
+	}
+
+	public override void Build()
+	{
 		Content = new VerticalStackLayout()
 			.Spacing(16)
 			.Children(
+				new Label().Text("This page uses Markup methods on controls from another library and from this app. Tap \"Order Details\" to close and open it."),
+
 				new Expander()
 					.IsExpanded(true)
 					.Header(new Label().Text("Order Details").Bold())

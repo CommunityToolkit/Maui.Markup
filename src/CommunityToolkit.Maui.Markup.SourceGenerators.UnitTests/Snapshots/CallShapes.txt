@@ -317,6 +317,7 @@ DefaultBindableProperties.RegisterForCommand((Button.CommandProperty, Button.Com
 DefaultBindableProperties.Register<Label>(Label.TextProperty);
 DefaultBindableProperties.RegisterForCommand<Button>(Button.CommandProperty, Button.CommandParameterProperty);
 hotReloadHandler.OnHotReload([]);
+rebuildOnHotReload.Build();
 new FuncConverter<string>().Convert(null, null, null, null);
 new FuncConverter<string>().ConvertBack(null, null, null, null);
 new FuncMultiConverter<string, object>(convert: static values => "").Convert([], typeof(string), null, null!);

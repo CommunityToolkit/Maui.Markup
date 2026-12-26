@@ -1,0 +1,862 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Text;
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
+using NUnit.Framework;
+
+namespace CommunityToolkit.Maui.Markup.UnitTests;
+
+[TestFixture]
+class RebuildOnHotReloadTests : BaseTestFixture
+{
+	Application? fixtureApplication;
+	IPlatformApplication? previousPlatformApplication;
+
+	[SetUp]
+	public override void Setup()
+	{
+		previousPlatformApplication = IPlatformApplication.Current;
+		base.Setup();
+		fixtureApplication = Application.Current;
+	}
+
+	[TearDown]
+	public override void TearDown()
+	{
+		Application.Current = fixtureApplication;
+		IPlatformApplication.Current = previousPlatformApplication;
+
+		base.TearDown();
+	}
+
+	[Test]
+	public async Task EveryPageAndViewInAWindow_IsRebuiltOnceForEachEdit()
+	{
+		// Arrange
+		var view = new RebuildableView();
+		var titleBarView = new RebuildableView();
+		var rootPage = new RebuildablePage { Content = new VerticalStackLayout { Children = { view } } };
+		var pushedPage = new RebuildablePage();
+		var modalPage = new RebuildablePage();
+		var navigationPage = new NavigationPage(rootPage);
+		var window = OpenWindow(navigationPage);
+		window.TitleBar = new TitleBar { Content = titleBarView };
+		await navigationPage.Navigation.PushAsync(pushedPage, false);
+		await window.Navigation.PushModalAsync(modalPage, false);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(rootPage.BuildCount, Is.EqualTo(1), "root page");
+			Assert.That(view.BuildCount, Is.EqualTo(1), "nested view");
+			Assert.That(titleBarView.BuildCount, Is.EqualTo(1), "title bar view");
+			Assert.That(pushedPage.BuildCount, Is.EqualTo(1), "pushed page");
+			Assert.That(modalPage.BuildCount, Is.EqualTo(1), "modal page");
+		});
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(rootPage.BuildCount, Is.EqualTo(2), "root page");
+			Assert.That(view.BuildCount, Is.EqualTo(2), "nested view");
+			Assert.That(titleBarView.BuildCount, Is.EqualTo(2), "title bar view");
+			Assert.That(pushedPage.BuildCount, Is.EqualTo(2), "pushed page");
+			Assert.That(modalPage.BuildCount, Is.EqualTo(2), "modal page");
+		});
+	}
+
+	[Test]
+	public void ChildThatBuildReplaces_IsNotRebuilt_AndItsReplacementIsNotBuiltAgain()
+	{
+		// Arrange
+		var oldChild = new RebuildableView();
+		var newChild = new RebuildableView();
+		var page = new RebuildablePage { Content = oldChild };
+		page.AssignContent = () => page.Content = newChild;
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(oldChild.BuildCount, Is.Zero, "old child");
+			Assert.That(newChild.BuildCount, Is.Zero, "new child");
+		});
+	}
+
+	[Test]
+	public void ChildThatBuildUsesAgain_IsRebuiltOnce()
+	{
+		// Arrange
+		var child = new RebuildableView();
+		var page = new RebuildablePage { Content = new Grid { Children = { child } } };
+		page.AssignContent = () =>
+		{
+			((Grid)page.Content).Children.Clear();
+			page.Content = new Grid { Children = { child } };
+		};
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(child.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void PageThatWasClosedDuringTheEdit_IsRebuiltBeforeItAppearsAgain()
+	{
+		// Arrange
+		var buildCountWhenAppearing = 0;
+		var page = new RebuildablePage();
+		page.Appearing += (_, _) => buildCountWhenAppearing = page.BuildCount;
+		var window = OpenWindow(new ContentPage());
+		window.Page = page;
+		ApplyHotReload();
+		window.Page = new ContentPage();
+		ApplyHotReload();
+		var buildCountWhileClosed = page.BuildCount;
+
+		// Act
+		window.Page = page;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhileClosed, Is.EqualTo(1));
+			Assert.That(page.BuildCount, Is.EqualTo(2));
+			Assert.That(buildCountWhenAppearing, Is.EqualTo(2));
+		});
+	}
+
+	[Test]
+	public async Task PagePushedAgainInANavigationPage_IsRebuiltBeforeItAppears()
+	{
+		// Arrange
+		var navigationPage = new NavigationPage(new ContentPage());
+		OpenWindow(navigationPage);
+		((IPageController)navigationPage).SendAppearing();
+		var page = new RebuildablePage();
+		await navigationPage.Navigation.PushAsync(page, false);
+		ApplyHotReload();
+		await navigationPage.Navigation.PopAsync(false);
+		ApplyHotReload();
+		var buildCountsWhenAppearing = RecordBuildCountWhenAppearing(page);
+
+		// Act
+		await navigationPage.Navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 2 }));
+	}
+
+	[Test]
+	public async Task ModalPagePushedAgain_IsRebuiltBeforeItAppears()
+	{
+		// Arrange
+		var window = OpenWindow(new ContentPage());
+		var page = new RebuildablePage();
+		await window.Navigation.PushModalAsync(page, false);
+		ApplyHotReload();
+		await window.Navigation.PopModalAsync(false);
+		ApplyHotReload();
+		var buildCountsWhenAppearing = RecordBuildCountWhenAppearing(page);
+
+		// Act
+		await window.Navigation.PushModalAsync(page, false);
+
+		// Assert
+		Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 2 }));
+	}
+
+	[Test]
+	public async Task PageThatWasClosedBeforeTheFirstEdit_IsRebuiltWhenItOpensAgain()
+	{
+		// Arrange
+		var navigationPage = new NavigationPage(new ContentPage());
+		OpenWindow(navigationPage);
+		var page = new RebuildablePage();
+		await navigationPage.Navigation.PushAsync(page, false);
+		GiveSize(page);
+		await navigationPage.Navigation.PopAsync(false);
+		ApplyHotReload();
+		var buildCountWhileClosed = page.BuildCount;
+
+		// Act
+		await navigationPage.Navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhileClosed, Is.Zero);
+			Assert.That(page.BuildCount, Is.EqualTo(1));
+		});
+	}
+
+	// Shell raises Appearing as soon as the page has a parent, which is before .NET MAUI raises DescendantAdded
+	[Test]
+	public async Task PagePushedAgainInAShell_IsRebuiltRightAfterItAppears()
+	{
+		// Arrange
+		var shell = new Shell { Items = { new ContentPage() } };
+		OpenWindow(shell);
+		var page = new RebuildablePage();
+		await shell.Navigation.PushAsync(page, false);
+		ApplyHotReload();
+		await shell.Navigation.PopAsync(false);
+		ApplyHotReload();
+		var buildCountsWhenAppearing = RecordBuildCountWhenAppearing(page);
+
+		// Act
+		await shell.Navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 1 }));
+			Assert.That(page.BuildCount, Is.EqualTo(2));
+		});
+	}
+
+	// Android and Windows remove a pooled cell from the logical tree and add it back to reuse it
+	[Test]
+	public void PooledCellThatWasVisibleDuringAnEarlierEdit_IsRebuiltWhenItIsUsedAgain()
+	{
+		// Arrange
+		var list = new CollectionView();
+		OpenWindow(new ContentPage { Content = list });
+		var cell = new RebuildableView();
+		list.AddLogicalChild(cell);
+		ApplyHotReload();
+		list.RemoveLogicalChild(cell);
+		ApplyHotReload();
+		var buildCountWhilePooled = cell.BuildCount;
+
+		// Act
+		list.AddLogicalChild(cell);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhilePooled, Is.EqualTo(1));
+			Assert.That(cell.BuildCount, Is.EqualTo(2));
+		});
+	}
+
+	[Test]
+	public void CellThatWasPooledBeforeTheFirstEdit_IsRebuiltWhenItIsUsedAgain()
+	{
+		// Arrange
+		var list = new CollectionView();
+		OpenWindow(new ContentPage { Content = list });
+		var visibleCell = new RebuildableView();
+		var pooledCell = new RebuildableView();
+		list.AddLogicalChild(visibleCell);
+		list.AddLogicalChild(pooledCell);
+		GiveSize(visibleCell);
+		GiveSize(pooledCell);
+		list.RemoveLogicalChild(pooledCell);
+		ApplyHotReload();
+
+		// Act
+		list.AddLogicalChild(pooledCell);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(visibleCell.BuildCount, Is.EqualTo(1), "visible cell");
+			Assert.That(pooledCell.BuildCount, Is.EqualTo(1), "pooled cell");
+		});
+	}
+
+	[Test]
+	public void PageCreatedAfterTheEdit_IsNotRebuiltUntilTheNextEdit_AlsoNotWhenItOpensAgain()
+	{
+		// Arrange
+		var window = OpenWindow(new ContentPage());
+		ApplyHotReload();
+		var page = new RebuildablePage();
+
+		// Act
+		window.Page = page;
+		GiveSize(page);
+		window.Page = new ContentPage();
+		window.Page = page;
+
+		// Assert
+		Assert.That(page.BuildCount, Is.Zero);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void ViewThatBuildCreates_IsNotBuiltAgain_WhenItsPageOpensAgain()
+	{
+		// Arrange
+		var newView = new RebuildableView();
+		var page = new RebuildablePage();
+		page.AssignContent = () => page.Content = newView;
+		var window = OpenWindow(page);
+		ApplyHotReload();
+		GiveSize(newView);
+		window.Page = new ContentPage();
+
+		// Act
+		window.Page = page;
+
+		// Assert
+		Assert.That(newView.BuildCount, Is.Zero);
+	}
+
+	[Test]
+	public async Task ShellPages_CurrentPushedAndOpenedTabs_AreRebuilt_AndATabNeverOpenedIsNotCreated()
+	{
+		// Arrange
+		var firstTabPage = new RebuildablePage();
+		var secondTabPage = new RebuildablePage();
+		var pushedPage = new RebuildablePage();
+		var neverOpenedPageCreationCount = 0;
+		var firstTab = new ShellContent { ContentTemplate = new DataTemplate(() => firstTabPage) };
+		var secondTab = new ShellContent { ContentTemplate = new DataTemplate(() => secondTabPage) };
+		var neverOpenedTab = new ShellContent
+		{
+			ContentTemplate = new DataTemplate(() =>
+			{
+				neverOpenedPageCreationCount++;
+				return new RebuildablePage();
+			})
+		};
+		var shell = new Shell { Items = { new TabBar { Items = { firstTab, secondTab, neverOpenedTab } } } };
+		OpenWindow(shell);
+		ShowTab(shell, firstTab);
+		ShowTab(shell, secondTab);
+		await shell.Navigation.PushAsync(pushedPage, false);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(pushedPage.BuildCount, Is.EqualTo(1), "pushed page");
+			Assert.That(secondTabPage.BuildCount, Is.EqualTo(1), "page under the pushed page");
+			Assert.That(firstTabPage.BuildCount, Is.EqualTo(1), "opened other tab");
+			Assert.That(neverOpenedPageCreationCount, Is.Zero, "tab never opened");
+		});
+	}
+
+	[Test]
+	public void EveryTabOfATabbedPage_IsRebuilt()
+	{
+		// Arrange
+		var currentTab = new RebuildablePage();
+		var otherTab = new RebuildablePage();
+		OpenWindow(new TabbedPage { Children = { currentTab, otherTab } });
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(currentTab.BuildCount, Is.EqualTo(1), "current tab");
+			Assert.That(otherTab.BuildCount, Is.EqualTo(1), "other tab");
+		});
+	}
+
+	[Test]
+	public void BothPagesOfAFlyoutPage_AreRebuilt()
+	{
+		// Arrange
+		var flyout = new RebuildablePage { Title = "Menu" };
+		var detail = new RebuildablePage();
+		OpenWindow(new FlyoutPage { Flyout = flyout, Detail = detail });
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(flyout.BuildCount, Is.EqualTo(1), "flyout");
+			Assert.That(detail.BuildCount, Is.EqualTo(1), "detail");
+		});
+	}
+
+	[Test]
+	public void PagesInTwoWindows_AreRebuilt()
+	{
+		// Arrange
+		var firstPage = new RebuildablePage();
+		var secondPage = new RebuildablePage();
+		OpenWindow(firstPage);
+		OpenWindow(secondPage);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstPage.BuildCount, Is.EqualTo(1), "first window");
+			Assert.That(secondPage.BuildCount, Is.EqualTo(1), "second window");
+		});
+	}
+
+	[Test]
+	public void PageThatDoesNotImplementTheInterface_KeepsItsContent_WhileItsViewIsRebuilt()
+	{
+		// Arrange
+		var view = new RebuildableView();
+		var content = new VerticalStackLayout { Children = { view } };
+		var page = new ContentPage { Content = content };
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.SameAs(content));
+			Assert.That(view.BuildCount, Is.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void WindowThatImplementsTheInterface_IsRebuilt()
+	{
+		// Arrange
+		var window = new RebuildableWindow(new ContentPage());
+		OpenWindow(window);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(window.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void ShellThatImplementsTheInterface_IsRebuilt()
+	{
+		// Arrange
+		var shell = new RebuildableShell();
+		shell.Items.Add(new ShellContent { Content = new ContentPage() });
+		OpenWindow(shell);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(shell.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void ApplicationThatImplementsTheInterface_IsRebuilt()
+	{
+		// Arrange
+		var application = new RebuildableApplication();
+		Application.Current = application;
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(application.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void ExplicitImplementationInAnAbstractBasePage_IsRebuilt()
+	{
+		// Arrange
+		var page = new ExplicitlyRebuildablePage();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void ViewThatAReturningPageUsesAgain_IsRebuiltOnce()
+	{
+		// Arrange
+		var view = new RebuildableView();
+		var page = new RebuildablePage { Content = new Grid { Children = { view } } };
+		page.AssignContent = () =>
+		{
+			((Grid)page.Content).Children.Clear();
+			page.Content = new Grid { Children = { view } };
+		};
+		var window = OpenWindow(page);
+		ApplyHotReload();
+		window.Page = new ContentPage();
+		ApplyHotReload();
+		var buildCountWhileClosed = view.BuildCount;
+
+		// Act
+		window.Page = page;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhileClosed, Is.EqualTo(1));
+			Assert.That(view.BuildCount, Is.EqualTo(2));
+		});
+	}
+
+	[Test]
+	public void PageThatIsClosedAndShownAgainWithoutAnEdit_IsNotRebuilt()
+	{
+		// Arrange
+		var page = new RebuildablePage();
+		var window = OpenWindow(page);
+		ApplyHotReload();
+		window.Page = new ContentPage();
+
+		// Act
+		window.Page = page;
+
+		// Assert
+		Assert.That(page.BuildCount, Is.EqualTo(1));
+	}
+
+	[Test]
+	public void BuildThatThrows_IsLoggedWithItsType_AndTheOthersAreStillRebuilt()
+	{
+		// Arrange
+		var throwingView = new ThrowingView();
+		var nextView = new RebuildableView();
+		var hotReloadHandler = new RecordingHotReloadHandler();
+		Register(hotReloadHandler);
+		OpenWindow(new ContentPage { Content = new VerticalStackLayout { Children = { throwingView, nextView } } });
+		using var log = new RecordingTraceListener();
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain($"{typeof(ThrowingView)} threw an exception after a Hot Reload"));
+			Assert.That(console.Text, Does.Contain(ThrowingView.ExceptionMessage));
+			Assert.That(nextView.BuildCount, Is.EqualTo(1));
+			Assert.That(hotReloadHandler.ReceivedTypes, Has.Count.EqualTo(1));
+			Assert.That(log.Text, Does.Contain($"{typeof(ThrowingView)} threw an exception after a Hot Reload"));
+			Assert.That(log.Text, Does.Contain(ThrowingView.ExceptionMessage));
+		});
+	}
+
+	[Test]
+	public void OnHotReloadThatThrows_IsLoggedAndDoesNotEscape()
+	{
+		// Arrange
+		const string exceptionMessage = "OnHotReload failed";
+		var hotReloadHandler = new RecordingHotReloadHandler { RunDuringReload = static () => throw new InvalidOperationException(exceptionMessage) };
+		Register(hotReloadHandler);
+		using var log = new RecordingTraceListener();
+
+		// Act & Assert
+		Assert.That(() => ApplyHotReload(), Throws.Nothing);
+		Assert.Multiple(() =>
+		{
+			Assert.That(log.Text, Does.Contain($"{typeof(ICommunityToolkitHotReloadHandler)} threw an exception after a Hot Reload"));
+			Assert.That(log.Text, Does.Contain(exceptionMessage));
+		});
+	}
+
+	[Test]
+	public void HandlerThatCannotBeCreated_IsLoggedAndDoesNotEscape()
+	{
+		// Arrange
+		const string exceptionMessage = "The handler needs a service that isn't registered";
+		var services = new ServiceCollection().AddSingleton<ICommunityToolkitHotReloadHandler>(static _ => throw new InvalidOperationException(exceptionMessage));
+		IPlatformApplication.Current = new PlatformApplicationStub(services.BuildServiceProvider());
+		using var log = new RecordingTraceListener();
+
+		// Act & Assert
+		Assert.That(() => ApplyHotReload(), Throws.Nothing);
+		Assert.That(log.Text, Does.Contain(exceptionMessage));
+	}
+
+	[Test]
+	public void OnHotReload_RunsAfterTheRebuilds_AndGetsTheChangedTypes()
+	{
+		// Arrange
+		var page = new RebuildablePage();
+		var buildCountWhenReloading = 0;
+		var hotReloadHandler = new RecordingHotReloadHandler { RunDuringReload = () => buildCountWhenReloading = page.BuildCount };
+		Register(hotReloadHandler);
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload(typeof(RebuildablePage), typeof(RebuildableView));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhenReloading, Is.EqualTo(1));
+			Assert.That(hotReloadHandler.ReceivedTypes, Has.Count.EqualTo(1));
+			Assert.That(hotReloadHandler.ReceivedTypes[0], Is.EqualTo(new[] { typeof(RebuildablePage), typeof(RebuildableView) }));
+		});
+	}
+
+	[Test]
+	public void OnHotReload_GetsAnEmptyList_WhenDotNetPassesNoTypes()
+	{
+		// Arrange
+		var hotReloadHandler = new RecordingHotReloadHandler();
+		Register(hotReloadHandler);
+
+		// Act
+		ApplyHotReload(null);
+
+		// Assert
+		Assert.That(hotReloadHandler.ReceivedTypes, Has.Count.EqualTo(1).And.All.Empty);
+	}
+
+	[Test]
+	public void EachEdit_DispatchesOnce_AndNothingRunsBeforeTheDispatcherRunsIt()
+	{
+		// Arrange
+		var dispatcher = new QueueingDispatcher();
+		DispatcherProvider.SetCurrent(dispatcher);
+		// An application keeps the dispatcher that was current when it was created
+		var application = new RebuildableApplication();
+		Application.Current = application;
+		var hotReloadHandler = new RecordingHotReloadHandler();
+		Register(hotReloadHandler);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(dispatcher.QueuedActions, Has.Count.EqualTo(1));
+			Assert.That(application.BuildCount, Is.Zero);
+			Assert.That(hotReloadHandler.ReceivedTypes, Is.Empty);
+		});
+
+		// Act
+		dispatcher.QueuedActions.Dequeue().Invoke();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(application.BuildCount, Is.EqualTo(1));
+			Assert.That(hotReloadHandler.ReceivedTypes, Has.Count.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void EditBeforeThereIsAnApplication_DoesNothing()
+	{
+		// Arrange
+		var hotReloadHandler = new RecordingHotReloadHandler();
+		Register(hotReloadHandler);
+		Application.Current = null;
+
+		// Act & Assert
+		Assert.That(() => ApplyHotReload(), Throws.Nothing);
+		Assert.That(hotReloadHandler.ReceivedTypes, Is.Empty);
+	}
+
+	static Window OpenWindow(Page page)
+	{
+		var window = new Window(page);
+		OpenWindow(window);
+		return window;
+	}
+
+	static void OpenWindow(Window window)
+	{
+		var application = Application.Current ?? throw new InvalidOperationException("The fixture creates the application");
+		application.OpenWindow(window);
+		// OpenWindow keeps only a weak reference, so a garbage collection could take the Window before it is in Application.Windows
+		GC.KeepAlive(window);
+	}
+
+	// Finds and calls the handler the same way as .NET does
+	static void ApplyHotReload(params Type[]? types)
+	{
+		var handlerType = typeof(IRebuildOnHotReload).Assembly.GetCustomAttribute<MetadataUpdateHandlerAttribute>()?.HandlerType;
+		var updateApplication = handlerType?.GetMethod("UpdateApplication", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, [typeof(Type[])]);
+		Assert.That(updateApplication, Is.Not.Null);
+		updateApplication?.Invoke(null, [types]);
+	}
+
+	static void Register(ICommunityToolkitHotReloadHandler hotReloadHandler) =>
+		IPlatformApplication.Current = new PlatformApplicationStub(new ServiceCollection().AddSingleton(hotReloadHandler).BuildServiceProvider());
+
+	static List<int> RecordBuildCountWhenAppearing(RebuildablePage page)
+	{
+		List<int> buildCounts = [];
+		page.Appearing += (_, _) => buildCounts.Add(page.BuildCount);
+		return buildCounts;
+	}
+
+	// A view gets its size when the platform shows it
+	static void GiveSize(IView view) => view.Arrange(new Rect(0, 0, 100, 100));
+
+	static void ShowTab(Shell shell, ShellContent tab)
+	{
+		shell.CurrentItem = tab;
+		// The platform renderer creates the page of a tab when it shows it
+		((IShellContentController)tab).GetOrCreateContent();
+	}
+
+	sealed class RebuildablePage : ContentPage, IRebuildOnHotReload
+	{
+		public Action AssignContent { get; set; } = static () => { };
+
+		public int BuildCount { get; private set; }
+
+		public void Build()
+		{
+			BuildCount++;
+			AssignContent();
+		}
+	}
+
+	sealed class RebuildableView : ContentView, IRebuildOnHotReload
+	{
+		public int BuildCount { get; private set; }
+
+		public void Build() => BuildCount++;
+	}
+
+	sealed class ThrowingView : ContentView, IRebuildOnHotReload
+	{
+		public const string ExceptionMessage = "Build failed";
+
+		public void Build() => throw new InvalidOperationException(ExceptionMessage);
+	}
+
+	sealed class RebuildableWindow(Page page) : Window(page), IRebuildOnHotReload
+	{
+		public int BuildCount { get; private set; }
+
+		public void Build() => BuildCount++;
+	}
+
+	sealed class RebuildableShell : Shell, IRebuildOnHotReload
+	{
+		public int BuildCount { get; private set; }
+
+		public void Build() => BuildCount++;
+	}
+
+	sealed class RebuildableApplication : Application, IRebuildOnHotReload
+	{
+		public int BuildCount { get; private set; }
+
+		public void Build() => BuildCount++;
+	}
+
+	abstract class ExplicitlyRebuildableBasePage : ContentPage, IRebuildOnHotReload
+	{
+		void IRebuildOnHotReload.Build() => CreateContent();
+
+		protected abstract void CreateContent();
+	}
+
+	sealed class ExplicitlyRebuildablePage : ExplicitlyRebuildableBasePage
+	{
+		public int BuildCount { get; private set; }
+
+		protected override void CreateContent() => BuildCount++;
+	}
+
+	sealed class PlatformApplicationStub(IServiceProvider services) : IPlatformApplication
+	{
+		public IServiceProvider Services => services;
+
+		public IApplication Application => throw new NotSupportedException();
+	}
+
+	sealed class RecordingHotReloadHandler : ICommunityToolkitHotReloadHandler
+	{
+		public Action RunDuringReload { get; init; } = static () => { };
+
+		public List<IReadOnlyList<Type>> ReceivedTypes { get; } = [];
+
+		public void OnHotReload(IReadOnlyList<Type> types)
+		{
+			ReceivedTypes.Add(types);
+			RunDuringReload();
+		}
+	}
+
+	sealed class RecordingTraceListener : TraceListener
+	{
+		readonly StringBuilder text = new();
+
+		public RecordingTraceListener() => Trace.Listeners.Add(this);
+
+		public string Text => text.ToString();
+
+		public override void Write(string? message) => text.Append(message);
+
+		public override void WriteLine(string? message) => text.AppendLine(message);
+
+		protected override void Dispose(bool disposing)
+		{
+			Trace.Listeners.Remove(this);
+			base.Dispose(disposing);
+		}
+	}
+
+	sealed class RecordingErrorConsole : IDisposable
+	{
+		readonly TextWriter previousError = Console.Error;
+		readonly StringWriter text = new();
+
+		public RecordingErrorConsole() => Console.SetError(text);
+
+		public string Text => text.ToString();
+
+		public void Dispose()
+		{
+			Console.SetError(previousError);
+			text.Dispose();
+		}
+	}
+
+	sealed class QueueingDispatcher : IDispatcherProvider, IDispatcher
+	{
+		public Queue<Action> QueuedActions { get; } = new();
+
+		public bool IsDispatchRequired => true;
+
+		public IDispatcher GetForCurrentThread() => this;
+
+		public bool Dispatch(Action action)
+		{
+			QueuedActions.Enqueue(action);
+			return true;
+		}
+
+		public bool DispatchDelayed(TimeSpan delay, Action action) => throw new NotSupportedException();
+
+		public IDispatcherTimer CreateTimer() => throw new NotSupportedException();
+	}
+}
