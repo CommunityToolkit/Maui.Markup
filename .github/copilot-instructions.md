@@ -42,6 +42,11 @@ This document provides guidelines for using GitHub Copilot to contribute to the 
 * Split every test method into three parts marked with the comments `// Arrange`, `// Act` and `// Assert`, in that order. A test with nothing to arrange still marks `// Act` and `// Assert`; when acting and asserting interleave, label each step (`// Act`, `// Assert`, `// Act`, `// Assert`). A step that needs its own setup starts with `// Arrange`. When the act runs inside the assertion, such as `Assert.Throws`, mark it `// Act & Assert`.
 * Follow the Naming Conventions section below, and the naming guidelines for enums and property names.
 * Code that reads or formats with **CurrentCulture** or takes a **CultureInfo** must be tested in Turkish (tr-TR, az-Latn-AZ) and the other notorious cultures; see `.github/instructions/culture.instructions.md`.
+* Every pattern that an analyzer reports, and every similar pattern that it must not report, needs a test, with `tr-TR` and `az-Latn-AZ` cases for what the analyzer and its code fixes emit.
+
+### Sample pages
+
+Every new or changed Sample page starts with a header: a first `Label` that says in one to three short sentences what the page demonstrates and how to use it. A page that only lists other pages describes that list.
 
 ### Mark OS-version limits with [SupportedOSPlatform]
 * Markup targets `net11.0` and has no platform-specific API today. If a feature ever needs a newer OS version than the library's minimum for that platform, mark every public way in with `[SupportedOSPlatform("<platform><version>")]` in lowercase, also name every other platform the API supports without a version (`ios`, `maccatalyst`, `windows`; a list makes the API unsupported on every platform it does not name), keep the runtime check and the documented failure, and state the minimum in the XML docs.
@@ -325,7 +330,10 @@ Read and follow our [Pull Request template](https://github.com/CommunityToolkit/
 * Every pull request that adds, changes or removes public API or behavior has a docs pull request in [MicrosoftDocs/CommunityToolkit](https://github.com/MicrosoftDocs/CommunityToolkit), under `docs/maui/markup/` (published at https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/markup).
 * Open the docs pull request as a **draft** and leave it a draft until the release ships. Link it in the PR template's checklist line ("Documentation created or updated").
 * Add or update the matching usage in the sample app (`samples/CommunityToolkit.Maui.Markup.Sample`) and tests for the change. If either is omitted, the description says why.
+* The docs are organized by what developers look for: one page per control, layout and page type (`controls/button.md`), plus general pages (`bindings.md`, `events.md`, `styles.md`). A method that many controls have is on its general page and on the pages of the controls where developers look for it. Never add a page for a class that only holds extension methods, such as `LabelExtensions`. The pages, their format and the rules for samples and text: [docs.instructions.md](instructions/docs.instructions.md).
+* Never use the null-forgiving operator (`!`) in documentation, except to show what not to do: docs pages, XML docs, the wiki, READMEs and release notes, code samples included. Developers copy our samples. Use the element's name (`SaveButton.IsEnabled = false`), a type pattern (`sender is Button button`) or a null check. When you review a pull request, flag it.
 * When reviewing, flag a change to public API or behavior that has no docs pull request link.
+* When reviewing, open the linked docs pull request and check it against [docs.instructions.md](instructions/docs.instructions.md): the right pages, the fixed order of the sections, samples that compile and do what the text says, signatures and defaults that match this pull request's code. If you can't read the docs pull request, say so in the review.
 
 ## Breaking Changes, Release Notes and Obsolete APIs
 * A pull request that breaks the public API gets the `breaking change` label. One that changes only behavior may need the label too: a maintainer decides, based on the impact on existing apps and on whether it is a bug fix that only affects apps that used the library incorrectly. When reviewing, point out the behavior change and leave the decision to the maintainer. Both kinds have a "Breaking changes and release notes" section in their description: what changed, who is affected and how to migrate.
