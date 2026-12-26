@@ -1,9 +1,12 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using static CommunityToolkit.Maui.Markup.GridRowsColumns;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 {
+	enum Row { Header, Stories }
+
 	readonly IDispatcher dispatcher;
 	RefreshView refreshView;
 
@@ -26,17 +29,29 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	[MemberNotNull(nameof(refreshView))]
 	public override void Build()
 	{
-		Content = new RefreshView()
-			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
-				.BackgroundColor(Colors.Transparent)
-				.ItemTemplate(new StoryDataTemplate())
-				.OnSelectionChanged(HandleSelectionChanged)
-				.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
-				.AutomationId("NewsCollectionView"))
-			.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
-			.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
-			.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
-			.Assign(out refreshView);
+		Content = new Grid()
+			.RowDefinitions(
+				(Row.Header, Auto),
+				(Row.Stories, Star))
+			.Children(
+				new Label()
+					.Text("This page binds a CollectionView to the top stories of Hacker News. Tap a story to read it, or pull down to refresh.")
+					.Row(Row.Header).Column(0)
+					.Padding(10)
+					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark),
+
+				new RefreshView()
+					.Row(Row.Stories).Column(0)
+					.Content(new CollectionView { SelectionMode = SelectionMode.Single }
+						.BackgroundColor(Colors.Transparent)
+						.ItemTemplate(new StoryDataTemplate())
+						.OnSelectionChanged(HandleSelectionChanged)
+						.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
+						.AutomationId("NewsCollectionView"))
+					.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
+					.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
+					.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
+					.Assign(out refreshView));
 	}
 
 	protected override void OnAppearing()

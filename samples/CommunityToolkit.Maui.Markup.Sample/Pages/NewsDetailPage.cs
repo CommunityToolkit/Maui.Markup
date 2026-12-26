@@ -19,6 +19,12 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 			// The background still fills the whole screen, only the children stay out of the home indicator's area
 			.SafeAreaEdges(SafeAreaRegions.Container)
 			.Children(
+				new Label()
+					.Text("This page shows the story in a WebView. Tap the button to open it in your browser.")
+					.AlignSelf(FlexAlignSelf.Stretch)
+					.Padding(16, 8)
+					.Style(AppStyles.LabelStyle),
+
 				new WebView()
 					// Without a basis, the web page's full height pushes the button and the score off a rotated screen
 					.Basis(0).Grow(1).AlignSelf(FlexAlignSelf.Stretch)
