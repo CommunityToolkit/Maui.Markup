@@ -7,7 +7,7 @@ public static partial class PickerExtensions
 {
 	/// <summary>Adds texts to the end of <see cref="Picker.Items"/>.</summary>
 	/// <remarks>
-	/// Calling it again adds more texts. A <see langword="null"/> text is skipped, although <c>Picker.Items.Add(null)</c> adds an empty row. For a text that's only there sometimes, choose the list: <c>.Items(isLarge ? ["Small", "Large"] : ["Small"])</c>. Pass a list with a spread: <c>.Items([.. names])</c>. For objects, or for a list that changes, set <see cref="Picker.ItemsSource"/> instead. Set <see cref="Picker.SelectedItem"/> after this method, because .NET MAUI loses a selected item that isn't in the list yet.
+	/// Calling it again adds more texts. A <see langword="null"/> text is skipped, although <c>Picker.Items.Add(null)</c> adds an empty row. For a text that's only there sometimes, choose the list: <c>.Items(isLarge ? ["Small", "Large"] : ["Small"])</c>. Pass a list with a spread: <c>.Items([.. names])</c>. For objects, or for a list that changes, set <see cref="Picker.ItemsSource"/> instead. Set or bind <see cref="Picker.SelectedItem"/> after this method, because .NET MAUI loses a selected item that isn't in the list yet.
 	/// </remarks>
 	/// <typeparam name="TPicker">The type of the <paramref name="picker"/>.</typeparam>
 	/// <param name="picker">The picker to change.</param>

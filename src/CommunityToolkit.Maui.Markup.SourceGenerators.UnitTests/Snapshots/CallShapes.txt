@@ -133,6 +133,7 @@ new DatePicker().MaximumDate(new DateOnly(2026, 1, 2));
 DateOnly? day = null; new DatePicker().MaximumDate(day);
 new DatePicker().Range(null, null);
 new DatePicker().Range(default, default);
+new DatePicker().Range(new(2026, 1, 1), new(2026, 12, 31));
 new DatePicker().Range(DateTime.Today, DateTime.Today);
 new DatePicker().Range(new DateOnly(2026, 1, 2), null);
 

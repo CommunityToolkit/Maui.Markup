@@ -124,6 +124,7 @@ new DatePicker().MaximumDate(new DateOnly(2026, 1, 2)); => CommunityToolkit.Maui
 DateOnly? day = null; new DatePicker().MaximumDate(day); => CommunityToolkit.Maui.Markup.DatePickerExtensions.MaximumDate<TDatePicker>(this TDatePicker datePicker, System.DateOnly? maximumDate)
 new DatePicker().Range(null, null); => CommunityToolkit.Maui.Markup.DatePickerExtensions.Range<TDatePicker>(this TDatePicker datePicker, System.DateTime? minimum, System.DateTime? maximum)
 new DatePicker().Range(default, default); => CommunityToolkit.Maui.Markup.DatePickerExtensions.Range<TDatePicker>(this TDatePicker datePicker, System.DateTime? minimum, System.DateTime? maximum)
+new DatePicker().Range(new(2026, 1, 1), new(2026, 12, 31)); => CommunityToolkit.Maui.Markup.DatePickerExtensions.Range<TDatePicker>(this TDatePicker datePicker, System.DateTime? minimum, System.DateTime? maximum)
 new DatePicker().Range(DateTime.Today, DateTime.Today); => CommunityToolkit.Maui.Markup.DatePickerExtensions.Range<TDatePicker>(this TDatePicker datePicker, System.DateTime? minimum, System.DateTime? maximum)
 new DatePicker().Range(new DateOnly(2026, 1, 2), null); => CommunityToolkit.Maui.Markup.DatePickerExtensions.Range<TDatePicker>(this TDatePicker datePicker, System.DateOnly? minimum, System.DateOnly? maximum)
 new TimePicker().CharacterSpacing(1); => CommunityToolkit.Maui.Markup.TimePickerExtensions.CharacterSpacing<TTimePicker>(this TTimePicker timePicker, double characterSpacing)

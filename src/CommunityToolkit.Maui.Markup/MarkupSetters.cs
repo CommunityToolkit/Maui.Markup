@@ -99,8 +99,8 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary speaks of a template, which a picker doesn't have
 	Description = "Gets or sets the list of items to choose from. It takes an <see cref=\"global::System.Collections.IList\"/>, such as a list or an array, so call <c>ToList()</c> on any other sequence. A picker has no item template: <see cref=\"global::Microsoft.Maui.Controls.Picker.ItemDisplayBinding\"/> chooses the text of each item. While a list is set, <see cref=\"global::Microsoft.Maui.Controls.Picker.Items\"/> can't be changed.")]
 [assembly: MarkupSetter(typeof(Picker), nameof(Picker.SelectedItem),
-	// MAUI's summary doesn't say what null means, or that an item set before its text is lost
-	Description = "Gets or sets the selected item, or <see langword=\"null\"/> when nothing is selected. Set it after the texts that <c>Items</c> adds.")]
+	// MAUI's summary doesn't say what null means, or that an item set before the list is loaded can be lost
+	Description = "Gets or sets the selected item, or <see langword=\"null\"/> when nothing is selected. Set or bind it after the texts that <c>Items</c> adds. In .NET MAUI 11, an empty <see cref=\"global::Microsoft.Maui.Controls.Picker.ItemsSource\"/> can clear the selected item, and a two-way binding then writes <see langword=\"null\"/> to the view model: for a list that loads later, set the item after the list has loaded.")]
 [assembly: MarkupSetter(typeof(Picker), nameof(Picker.FontAttributes),
 	// MAUI's summary says "gets" only and speaks of searchbar text
 	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default.")]
@@ -124,19 +124,19 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the font family for the date picker text. In .NET MAUI 11, Mac Catalyst ignores it.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.Format),
 	// MAUI's summary doesn't say what kind of format it is, or where it's ignored
-	Description = "Gets or sets how the date is shown, as a .NET date format string such as <c>yyyy-MM-dd</c>. The default value is <c>d</c>, the short date, which iOS writes as the device's region does, with that region's calendar. To get the default, pass <c>\"d\"</c>, not <see langword=\"null\"/>: with <see langword=\"null\"/>, Android also shows the time. In .NET MAUI 11, Mac Catalyst ignores it, and Windows understands only simple patterns of day, month and year.")]
+	Description = "Gets or sets how the date is shown, as a .NET date format string such as <c>yyyy-MM-dd</c>. The default value is <c>d</c>, the short date. To get the default, pass <c>\"d\"</c>, not <see langword=\"null\"/>: with <see langword=\"null\"/>, Android also shows the time. In .NET MAUI 11, Mac Catalyst ignores it, and Windows understands only simple patterns of day, month and year.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.Date),
-	// MAUI's summary doesn't say what happens outside the range, or to the time of day
-	Description = "Gets or sets the selected date, or <see langword=\"null\"/> for no date. A date outside <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/> to <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/> is moved to the nearest one, and the time of day is dropped.")]
+	// MAUI's summary doesn't say what happens outside the range or to the time of day, or which dates a platform shows or stores differently
+	Description = "Gets or sets the selected date, or <see langword=\"null\"/> for no date. A date outside <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/> to <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/> is moved to the nearest one, and the time of day is dropped. In .NET MAUI 11, Mac Catalyst shows today for <see langword=\"null\"/>, and when the page opens, Windows changes a date whose year is more than 100 years ago, even with an earlier <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/>.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.MinimumDate),
-	// MAUI's summary doesn't say that a date after MaximumDate is ignored
-	Description = "Gets or sets the earliest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years before today). The default value is January 1, 1900. .NET MAUI ignores a date after <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/>. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
+	// MAUI's summary doesn't say that a date after MaximumDate is ignored, or that it can move Date
+	Description = "Gets or sets the earliest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years before today). The default value is January 1, 1900. .NET MAUI ignores a date after <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MaximumDate\"/>. It moves an earlier <see cref=\"global::Microsoft.Maui.Controls.DatePicker.Date\"/> to the minimum, which stops a one-way binding, so set the minimum before binding the date. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.MaximumDate),
-	// MAUI's summary doesn't say that a date before MinimumDate is ignored
-	Description = "Gets or sets the latest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years after today). The default value is December 31, 2100. .NET MAUI ignores a date before <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/>. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
+	// MAUI's summary doesn't say that a date before MinimumDate is ignored, or that it can move Date
+	Description = "Gets or sets the latest date that the user can select, or <see langword=\"null\"/> for no limit (Windows then allows 100 years after today). The default value is December 31, 2100. .NET MAUI ignores a date before <see cref=\"global::Microsoft.Maui.Controls.DatePicker.MinimumDate\"/>. It moves a later <see cref=\"global::Microsoft.Maui.Controls.DatePicker.Date\"/> to the maximum, which stops a one-way binding, so set the maximum before binding the date. Use <see cref=\"global::CommunityToolkit.Maui.Markup.DatePickerExtensions.Range{TDatePicker}(TDatePicker, global::System.DateTime?, global::System.DateTime?)\"/> to set both.")]
 [assembly: MarkupSetter(typeof(DatePicker), nameof(DatePicker.IsOpen),
 	// MAUI's summary doesn't say that setting it opens the calendar, or where it doesn't work
-	Description = "Gets or sets whether the calendar is open. Set it to <see langword=\"true\"/> to open the calendar. A calendar set to open before the page is shown opens when the page appears. In .NET MAUI 11, Mac Catalyst doesn't open it.")]
+	Description = "Gets or sets whether the calendar is open. Set it to <see langword=\"true\"/> to open the calendar. A calendar set to open before the page is shown opens when the page appears. In .NET MAUI 11, setting it opens and closes nothing on Mac Catalyst.")]
 [assembly: MarkupSetter(typeof(TimePicker), nameof(TimePicker.FontAttributes),
 	// MAUI's summary leaves out that a text can be both, and that Mac Catalyst ignores it
 	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default. In .NET MAUI 11, Mac Catalyst ignores it.")]
@@ -153,11 +153,11 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary doesn't say what kind of format it is, or where it's ignored
 	Description = "Gets or sets how the time is shown, as a .NET date and time format string such as <c>HH:mm</c> (not a <see cref=\"global::System.TimeSpan\"/> format). The default value is <c>t</c>, the short time. In .NET MAUI 11, Mac Catalyst ignores it, and Windows only takes from it whether the clock has 24 hours (an H) or 12.")]
 [assembly: MarkupSetter(typeof(TimePicker), nameof(TimePicker.Time),
-	// MAUI's summary doesn't say which times are ignored
-	Description = "Gets or sets the selected time of day, or <see langword=\"null\"/> for no time. .NET MAUI ignores a negative time and one of 24 hours or more.")]
+	// MAUI's summary doesn't say which times are ignored, or what Mac Catalyst shows for null
+	Description = "Gets or sets the selected time of day, or <see langword=\"null\"/> for no time. .NET MAUI ignores a negative time and one of 24 hours or more. In .NET MAUI 11, Mac Catalyst shows midnight for <see langword=\"null\"/>.")]
 [assembly: MarkupSetter(typeof(TimePicker), nameof(TimePicker.IsOpen),
 	// MAUI's summary doesn't say that setting it opens the clock, or where it doesn't work
-	Description = "Gets or sets whether the clock is open. Set it to <see langword=\"true\"/> to open the clock. A clock set to open before the page is shown opens when the page appears. In .NET MAUI 11, Mac Catalyst doesn't open it, and on Windows it stays <see langword=\"true\"/> after the user closes the clock: set it to <see langword=\"false\"/> and then to <see langword=\"true\"/> to open the clock again.")]
+	Description = "Gets or sets whether the clock is open. Set it to <see langword=\"true\"/> to open the clock. A clock set to open before the page is shown opens when the page appears. In .NET MAUI 11, setting it opens nothing on Mac Catalyst, and on Windows it stays <see langword=\"true\"/> after the user closes the clock: set it to <see langword=\"false\"/> and then to <see langword=\"true\"/> to open the clock again.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]

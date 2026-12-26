@@ -8,6 +8,7 @@ public static partial class DatePickerExtensions
 	// The lower priority lets null, default and new(2026, 1, 2) pick the DateTime? method instead of being ambiguous
 
 	/// <summary>Sets <see cref="DatePicker.Date"/>.</summary>
+	/// <remarks>A date outside <see cref="DatePicker.MinimumDate"/> to <see cref="DatePicker.MaximumDate"/> is moved to the nearest one.</remarks>
 	/// <typeparam name="TDatePicker">The type of the <paramref name="datePicker"/>.</typeparam>
 	/// <param name="datePicker">The date picker to change.</param>
 	/// <param name="date">The selected date, or <see langword="null"/> for no date.</param>
@@ -18,7 +19,7 @@ public static partial class DatePickerExtensions
 		=> datePicker.Date(date?.ToDateTime(TimeOnly.MinValue));
 
 	/// <summary>Sets <see cref="DatePicker.MinimumDate"/>.</summary>
-	/// <remarks>.NET MAUI ignores a date after <see cref="DatePicker.MaximumDate"/>. Use <c>Range</c> to set both limits.</remarks>
+	/// <remarks>.NET MAUI ignores a date after <see cref="DatePicker.MaximumDate"/>. It moves an earlier <see cref="DatePicker.Date"/> to the minimum, which stops a one-way binding, so set the minimum before binding the date. Use <c>Range</c> to set both limits.</remarks>
 	/// <typeparam name="TDatePicker">The type of the <paramref name="datePicker"/>.</typeparam>
 	/// <param name="datePicker">The date picker to change.</param>
 	/// <param name="minimumDate">The earliest date that the user can select, or <see langword="null"/> for no limit.</param>
@@ -29,7 +30,7 @@ public static partial class DatePickerExtensions
 		=> datePicker.MinimumDate(minimumDate?.ToDateTime(TimeOnly.MinValue));
 
 	/// <summary>Sets <see cref="DatePicker.MaximumDate"/>.</summary>
-	/// <remarks>.NET MAUI ignores a date before <see cref="DatePicker.MinimumDate"/>. Use <c>Range</c> to set both limits.</remarks>
+	/// <remarks>.NET MAUI ignores a date before <see cref="DatePicker.MinimumDate"/>. It moves a later <see cref="DatePicker.Date"/> to the maximum, which stops a one-way binding, so set the maximum before binding the date. Use <c>Range</c> to set both limits.</remarks>
 	/// <typeparam name="TDatePicker">The type of the <paramref name="datePicker"/>.</typeparam>
 	/// <param name="datePicker">The date picker to change.</param>
 	/// <param name="maximumDate">The latest date that the user can select, or <see langword="null"/> for no limit.</param>
@@ -41,7 +42,7 @@ public static partial class DatePickerExtensions
 
 	/// <summary>Sets <see cref="DatePicker.MinimumDate"/> and <see cref="DatePicker.MaximumDate"/> together.</summary>
 	/// <remarks>
-	/// Use it rather than <c>.MinimumDate(new(2200, 1, 1)).MaximumDate(new(2300, 1, 1))</c>: .NET MAUI ignores a minimum that is after the current maximum, December 31, 2100 by default, so that chain leaves the minimum at January 1, 1900. A <see cref="DatePicker.Date"/> outside the new range is moved to the nearest end of it. Call it before binding <see cref="DatePicker.Date"/>, so that the binding keeps the view model's date. Called after a two-way binding, it writes a moved date to the view model. Called after a one-way binding, a date that it moves stops that binding from updating the date picker.
+	/// Separate calls can lose a limit: on a date picker limited to January 2027, <c>.MinimumDate(new(2027, 3, 1)).MaximumDate(new(2027, 3, 31))</c> leaves the minimum at January 1, because .NET MAUI ignores a minimum after the current maximum. A <see cref="DatePicker.Date"/> outside the new range is moved to the nearest end of it. Call it before binding <see cref="DatePicker.Date"/>: a moved date stops an earlier one-way binding, and an earlier two-way binding that already has its view model writes the moved date to it.
 	/// </remarks>
 	/// <typeparam name="TDatePicker">The type of the <paramref name="datePicker"/>.</typeparam>
 	/// <param name="datePicker">The date picker to change.</param>

@@ -82,9 +82,10 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.AppThemeBinding(TimePicker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 						.Bind(TimePicker.TimeProperty, static (PickersViewModel vm) => vm.WakeUpTime, static (vm, wakeUpTime) => vm.WakeUpTime = wakeUpTime, mode: BindingMode.OneWayToSource),
 
-					// .NET MAUI 11 doesn't open the calendar from code on Mac Catalyst
-					new Button { IsVisible = !OperatingSystem.IsMacCatalyst() }
+					new Button()
 						.Row(Row.ChooseDate).Column(Column.Label, Column.Input)
+						// .NET MAUI 11 doesn't open the calendar from code on Mac Catalyst
+						.IsVisible(!OperatingSystem.IsMacCatalyst())
 						.Text("Choose Date")
 						.Style(AppStyles.ButtonStyle)
 						.OnClicked((_, _) => arrivalDatePicker.IsOpen(true)),

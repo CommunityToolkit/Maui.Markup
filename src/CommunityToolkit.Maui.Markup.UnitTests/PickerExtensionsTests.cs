@@ -9,10 +9,10 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 {
-	enum Size { Small, Medium, Large }
-
 	static readonly Person ada = new("Ada", new Home("London"), 36);
 	static readonly Person nobody = new("Nobody", null, 7);
+
+	enum Size { Small, Medium, Large }
 
 	[Test]
 	public void Items_SeveralTexts_AddsThemInOrder()
@@ -94,6 +94,16 @@ class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 	}
 
 	[Test]
+	public void Items_AfterSelectedItem_LosesTheSelectedItem()
+	{
+		// Act
+		Bindable.SelectedItem("Medium").Items("Small", "Medium");
+
+		// Assert
+		Assert.That(Bindable.SelectedItem, Is.Null);
+	}
+
+	[Test]
 	public void ItemDisplayBinding_Getter_ShowsItsTextForEachItem()
 	{
 		// Act
@@ -152,6 +162,31 @@ class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 		Assert.That(GetTexts(Bindable), Is.EqualTo(new[] { "#1", "#2" }));
 	}
 
+	[TestCase("en-US", "1.5")]
+	[TestCase("tr-TR", "1,5")]
+	[TestCase("de-DE", "1,5")]
+	public void ItemDisplayBinding_GetterReturnsANumberOrADate_ShowsItInTheCurrentCulture(string cultureName, string expectedPrice)
+	{
+		// Arrange
+		Thread.CurrentThread.CurrentCulture = Thread.CurrentThread.CurrentUICulture = new CultureInfo(cultureName);
+		var arrival = new DateOnly(2026, 1, 2);
+
+		// Act
+		var doubles = new Picker().ItemsSource(new[] { ada }).ItemDisplayBinding(static (Person _) => 1.5);
+		var decimals = new Picker().ItemsSource(new[] { ada }).ItemDisplayBinding(static (Person _) => 1.5m);
+		var ages = new Picker().ItemsSource(new[] { ada }).ItemDisplayBinding(static (Person person) => person.Age);
+		var dates = new Picker().ItemsSource(new[] { arrival }).ItemDisplayBinding(static (DateOnly day) => day);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetTexts(doubles), Is.EqualTo(new[] { expectedPrice }));
+			Assert.That(GetTexts(decimals), Is.EqualTo(new[] { expectedPrice }));
+			Assert.That(GetTexts(ages), Is.EqualTo(new[] { "36" }));
+			Assert.That(GetTexts(dates), Is.EqualTo(new[] { arrival.ToString(CultureInfo.CurrentCulture) }));
+		}
+	}
+
 	[Test]
 	public void ItemDisplayBinding_NullItem_ShowsAnEmptyText()
 	{
@@ -161,6 +196,28 @@ class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 
 		// Assert
 		Assert.That(GetTexts(Bindable), Is.EqualTo(new[] { "Ada", "" }));
+	}
+
+	[Test]
+	public void ItemDisplayBinding_ItemOfAnotherType_ShowsAnEmptyText()
+	{
+		// Act
+		Bindable.ItemsSource(new object[] { ada, 7 })
+			.ItemDisplayBinding(static (Person person) => person.Name);
+
+		// Assert
+		Assert.That(GetTexts(Bindable), Is.EqualTo(new[] { "Ada", "" }));
+	}
+
+	[Test]
+	public void ItemDisplayBinding_GetterThatThrows_ShowsAnEmptyText()
+	{
+		// Act
+		Bindable.ItemsSource(new[] { ada, nobody })
+			.ItemDisplayBinding(static (Person person) => person.Home is null ? throw new InvalidOperationException() : person.Home.City);
+
+		// Assert
+		Assert.That(GetTexts(Bindable), Is.EqualTo(new[] { "London", "" }));
 	}
 
 	[Test]
@@ -279,6 +336,34 @@ class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 	}
 
 	[Test]
+	public void SelectedItem_BoundWhileItemsSourceIsEmpty_IsLostUntilItIsSetAfterTheListHasLoaded()
+	{
+		// Arrange
+		var viewModel = new TeamViewModel { Leader = ada };
+		var people = new ObservableCollection<Person>();
+		Bindable.BindingContext = viewModel;
+		Bindable.ItemsSource(people)
+			.Bind(Picker.SelectedItemProperty, static (TeamViewModel vm) => vm.Leader, static (TeamViewModel vm, Person? leader) => vm.Leader = leader);
+
+		// Act
+		Bindable.Handler = new ViewHandlerStub<Picker>();
+		var leaderWhileTheListIsEmpty = viewModel.Leader;
+		people.Add(nobody);
+		people.Add(ada);
+		var selectedItemAfterLoading = Bindable.SelectedItem;
+		viewModel.Leader = ada;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(leaderWhileTheListIsEmpty, Is.Null);
+			Assert.That(selectedItemAfterLoading, Is.Null);
+			Assert.That(Bindable.SelectedItem, Is.EqualTo(ada));
+			Assert.That(Bindable.SelectedIndex, Is.EqualTo(1));
+		}
+	}
+
+	[Test]
 	public void IsOpen_SetBeforeTheHandler_RaisesOpenedOnceWhenTheHandlerIsAttached()
 	{
 		// Arrange
@@ -325,6 +410,23 @@ class PickerExtensionsTests : BaseMarkupTestFixture<Picker>
 	internal record Home(string City);
 
 	internal record Person(string Name, Home? Home, int Age);
+
+	internal sealed class TeamViewModel : System.ComponentModel.INotifyPropertyChanged
+	{
+		Person? leader;
+
+		public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+		public Person? Leader
+		{
+			get => leader;
+			set
+			{
+				leader = value;
+				PropertyChanged?.Invoke(this, new(nameof(Leader)));
+			}
+		}
+	}
 
 	class DerivedPicker : Picker;
 }

@@ -331,6 +331,7 @@ public class ObjectInitializerSameStateTests
 	{
 		(RowDefinitionCollection expectedRows, RowDefinitionCollection actualRows) => expectedRows.Select(static row => row.Height).SequenceEqual(actualRows.Select(static row => row.Height)),
 		(ColumnDefinitionCollection expectedColumns, ColumnDefinitionCollection actualColumns) => expectedColumns.Select(static column => column.Width).SequenceEqual(actualColumns.Select(static column => column.Width)),
+		(IList<string> expectedTexts, IList<string> actualTexts) => expectedTexts.SequenceEqual(actualTexts, StringComparer.Ordinal),
 		_ => Equals(expected, actual)
 			|| (expected is FormattedString expectedText && actual is FormattedString actualText && GetSpanValues(expectedText).SequenceEqual(GetSpanValues(actualText)))
 			|| (expected is not null && actual is not null && expected.GetType() == actual.GetType()

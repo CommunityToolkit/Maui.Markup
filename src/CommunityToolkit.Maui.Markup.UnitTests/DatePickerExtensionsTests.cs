@@ -134,19 +134,22 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 	}
 
 	[Test]
-	public void Range_LimitsAfterTheDefaultMaximum_SetsBothUnlikeSeparateCalls()
+	public void Range_LimitsAfterTheCurrentOnes_SetsBothUnlikeSeparateCalls()
 	{
 		// Arrange
-		var separateCalls = new DatePicker().MinimumDate(new DateTime(2200, 1, 1)).MaximumDate(new DateTime(2300, 1, 1));
+		var separateCalls = new DatePicker().Range(new DateTime(2027, 1, 1), new DateTime(2027, 1, 31))
+			.MinimumDate(new DateTime(2027, 3, 1)).MaximumDate(new DateTime(2027, 3, 31));
+		Bindable.Range(new DateTime(2027, 1, 1), new DateTime(2027, 1, 31));
 
 		// Act
-		Bindable.Range(new DateTime(2200, 1, 1), new DateTime(2300, 1, 1));
+		Bindable.Range(new DateTime(2027, 3, 1), new DateTime(2027, 3, 31));
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(separateCalls.MinimumDate, Is.EqualTo(new DateTime(1900, 1, 1)));
-			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(2200, 1, 1)));
+			Assert.That(separateCalls.MinimumDate, Is.EqualTo(new DateTime(2027, 1, 1)));
+			Assert.That(Bindable.MinimumDate, Is.EqualTo(new DateTime(2027, 3, 1)));
+			Assert.That(Bindable.MaximumDate, Is.EqualTo(new DateTime(2027, 3, 31)));
 		}
 	}
 
@@ -251,6 +254,68 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 		{
 			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2030, 1, 1)));
 			Assert.That(viewModel.Arrival, Is.EqualTo(new DateTime(2030, 1, 1)));
+		}
+	}
+
+	[Test]
+	public void Range_AfterATwoWayBindingWithoutAViewModelYet_KeepsTheViewModelsDate()
+	{
+		// Arrange
+		var viewModel = new BookingViewModel { Arrival = new DateTime(2025, 5, 5) };
+		Bindable.Bind(DatePicker.DateProperty, static (BookingViewModel vm) => vm.Arrival, static (BookingViewModel vm, DateTime? date) => vm.Arrival = date)
+			.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1));
+
+		// Act
+		Bindable.BindingContext = viewModel;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Date, Is.EqualTo(new DateTime(2030, 1, 1)));
+			Assert.That(viewModel.Arrival, Is.EqualTo(new DateTime(2025, 5, 5)));
+		}
+	}
+
+	static IEnumerable<TestCaseData> LimitsThatMoveTheDate()
+	{
+		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1))), new DateTime(2030, 1, 1), new DateTime(2035, 5, 5)).SetArgDisplayNames("Range");
+		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.MinimumDate(new DateTime(2030, 1, 1))), new DateTime(2030, 1, 1), new DateTime(2035, 5, 5)).SetArgDisplayNames("MinimumDate");
+		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.MaximumDate(new DateTime(2020, 1, 1))), new DateTime(2020, 1, 1), new DateTime(2015, 5, 5)).SetArgDisplayNames("MaximumDate");
+	}
+
+	[TestCaseSource(nameof(LimitsThatMoveTheDate))]
+	public void Limits_SetAfterAOneWayBinding_StopItWhenTheyMoveTheDate(Func<DatePicker, DatePicker> setLimits, DateTime movedDate, DateTime dateInsideTheLimits)
+	{
+		// Arrange
+		var viewModel = new BookingViewModel { Arrival = new DateTime(2025, 5, 5) };
+		Bindable.BindingContext = viewModel;
+		Bindable.Bind(DatePicker.DateProperty, static (BookingViewModel vm) => vm.Arrival, mode: BindingMode.OneWay);
+
+		// Act
+		setLimits(Bindable);
+		viewModel.Arrival = dateInsideTheLimits;
+
+		// Assert
+		Assert.That(Bindable.Date, Is.EqualTo(movedDate));
+	}
+
+	[TestCaseSource(nameof(LimitsThatMoveTheDate))]
+	public void Limits_SetBeforeAOneWayBinding_KeepItWorking(Func<DatePicker, DatePicker> setLimits, DateTime movedDate, DateTime dateInsideTheLimits)
+	{
+		// Arrange
+		var viewModel = new BookingViewModel { Arrival = new DateTime(2025, 5, 5) };
+		Bindable.BindingContext = viewModel;
+
+		// Act
+		setLimits(Bindable).Bind(DatePicker.DateProperty, static (BookingViewModel vm) => vm.Arrival, mode: BindingMode.OneWay);
+		var firstDate = Bindable.Date;
+		viewModel.Arrival = dateInsideTheLimits;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(firstDate, Is.EqualTo(movedDate));
+			Assert.That(Bindable.Date, Is.EqualTo(dateInsideTheLimits));
 		}
 	}
 
