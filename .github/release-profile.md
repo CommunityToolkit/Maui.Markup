@@ -52,6 +52,7 @@ Shared build files that count for the package: `Directory.Build.props`, `Directo
 - Docs repo: `MicrosoftDocs/CommunityToolkit`, pages under `docs/maui/markup/`. URL rule: `https://learn.microsoft.com/dotnet/communitytoolkit/=docs/{path}.md`.
 - Join the combined docs PR when Markup ships together with the toolkit; patch releases usually need no docs change.
 - Draft until the release is created.
+- Pages are organized by control, layout and topic, in the format of `.github/instructions/docs.instructions.md`. Release notes link to those pages, never to the old `markup/extensions/...` addresses.
 
 ## Before release
 
