@@ -132,7 +132,11 @@ public class ObjectInitializerSameStateTests
 			("Children", "IView", "new Label()"),
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
-			("Effects", "Effect", "new SampleEffect()")
+			("Effects", "Effect", "new SampleEffect()"),
+			("KeyboardAccelerators", "KeyboardAccelerator", "new KeyboardAccelerator()"),
+			("MenuBarItems", "MenuBarItem", "new MenuBarItem()"),
+			("PassthroughElements", "IView", "new Label()"),
+			("ToolbarItems", "ToolbarItem", "new ToolbarItem()")
 		];
 
 		var rows = new List<Row>();

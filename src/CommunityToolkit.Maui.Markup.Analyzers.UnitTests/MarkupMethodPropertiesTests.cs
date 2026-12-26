@@ -178,6 +178,8 @@ public class MarkupMethodPropertiesTests
 				.Where((property, index) => !property.Read(bindable).Equals(statesBefore[index]))
 				.Select(static property => property.Name)
 				.Distinct(StringComparer.Ordinal)
+				// MAUI works out IsEnabled again whenever a command or its parameter changes
+				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
 		];
@@ -212,6 +214,9 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(string) || valueType == typeof(object) => "7",
 		var valueType when valueType == typeof(Thickness) => new Thickness(7),
 		var valueType when valueType == typeof(double) => 0.5,
+		var valueType when valueType == typeof(int) => 7,
+		var valueType when valueType == typeof(AppTheme) => AppTheme.Dark,
+		var valueType when valueType == typeof(ToolbarItemOrder) => ToolbarItemOrder.Primary,
 		var valueType when valueType == typeof(SafeAreaRegions) => SafeAreaRegions.SoftInput,
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
@@ -226,6 +231,11 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Span) => new Span(),
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
+		var valueType when valueType == typeof(Page) => new ContentPage(),
+		var valueType when valueType == typeof(ITitleBar) => new TitleBar(),
+		var valueType when valueType == typeof(FlyoutBase) => new MenuFlyout(),
+		var valueType when valueType == typeof(IMenuElement) => new MenuFlyoutItem(),
+		var valueType when valueType == typeof(MenuBarItem) || valueType == typeof(ToolbarItem) || valueType == typeof(KeyboardAccelerator) => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),
 		var valueType when valueType == typeof(DataTemplateSelector) => new LabelTemplateSelector(),
 		var valueType when valueType == typeof(Behavior) => new EmptyBehavior(),

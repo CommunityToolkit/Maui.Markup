@@ -27,6 +27,7 @@ sealed class MarkupSymbols
 		ItemsViewExtensions = GetType($"{markupNamespace}.ItemsViewExtensions");
 		BindableLayoutExtensions = GetType($"{markupNamespace}.BindableLayoutExtensions");
 		ObjectExtensions = GetType($"{markupNamespace}.ObjectExtensions");
+		MenuElementExtensions = GetType($"{markupNamespace}.MenuElementExtensions");
 
 		BindingContextProperty = bindableObject.GetMembers("BindingContextProperty").OfType<IFieldSymbol>().FirstOrDefault();
 		BindingContext = bindableObject.GetMembers("BindingContext").OfType<IPropertySymbol>().FirstOrDefault();
@@ -60,6 +61,12 @@ sealed class MarkupSymbols
 		GenericEnumerable = compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
 		Enumerable = compilation.GetSpecialType(SpecialType.System_Collections_IEnumerable);
 		GenericList = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1");
+		LinqEnumerable = compilation.GetTypeByMetadataName("System.Linq.Enumerable");
+
+		MenuElement = GetType("Microsoft.Maui.IMenuElement");
+		MenuFlyoutItemInterface = GetType("Microsoft.Maui.IMenuFlyoutItem");
+		MenuFlyoutItem = GetType($"{controlsNamespace}.MenuFlyoutItem");
+		MenuItem = GetType($"{controlsNamespace}.MenuItem");
 
 		registeredFieldNames = new(() => FindRegisteredFieldNames(compilation));
 		renamedSetters = new(FindRenamedSetters);
@@ -73,6 +80,7 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? ItemsViewExtensions { get; }
 	public INamedTypeSymbol? BindableLayoutExtensions { get; }
 	public INamedTypeSymbol? ObjectExtensions { get; }
+	public INamedTypeSymbol? MenuElementExtensions { get; }
 	public INamedTypeSymbol BindableObject { get; }
 	public IFieldSymbol? BindingContextProperty { get; }
 	public IPropertySymbol? BindingContext { get; }
@@ -102,6 +110,11 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol GenericEnumerable { get; }
 	public INamedTypeSymbol Enumerable { get; }
 	public INamedTypeSymbol? GenericList { get; }
+	public INamedTypeSymbol? LinqEnumerable { get; }
+	public INamedTypeSymbol? MenuElement { get; }
+	public INamedTypeSymbol? MenuFlyoutItemInterface { get; }
+	public INamedTypeSymbol? MenuFlyoutItem { get; }
+	public INamedTypeSymbol? MenuItem { get; }
 
 	public static bool TryCreate(Compilation compilation, [NotNullWhen(true)] out MarkupSymbols? symbols)
 	{

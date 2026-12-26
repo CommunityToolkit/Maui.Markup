@@ -26,6 +26,7 @@ public class MauiProgram
 		// Services
 		builder.Services.AddSingleton<App>();
 		builder.Services.AddSingleton(Browser.Default);
+		builder.Services.AddSingleton(Clipboard.Default);
 		builder.Services.AddSingleton<SettingsService>();
 		builder.Services.AddSingleton(Preferences.Default);
 		builder.Services.AddSingleton<HackerNewsAPIService>();
@@ -39,6 +40,7 @@ public class MauiProgram
 		builder.Services.AddTransient<NewsDetailPage, NewsDetailViewModel>();
 		builder.Services.AddTransient<AnyControlPage, AnyControlViewModel>();
 		builder.Services.AddTransient<LayoutsPage, LayoutsViewModel>();
+		builder.Services.AddTransient<DesktopPage, DesktopViewModel>();
 		builder.Services.AddTransient<SubmitStoryPage, SubmitStoryViewModel>();
 
 		// C# Hot Reload Handler

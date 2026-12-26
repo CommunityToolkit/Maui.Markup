@@ -105,3 +105,89 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+
+// Only this property: a typeof(Application) line would also emit Resources and the obsolete MainPage
+[assembly: MarkupSetter(typeof(Application), nameof(Application.UserAppTheme),
+	Description = "Gets or sets the theme that the app uses instead of the device's. <see cref=\"global::Microsoft.Maui.ApplicationModel.AppTheme.Unspecified\"/>, the default, follows the device. In a subclass, call <c>this.UserAppTheme(...)</c>.")]
+
+// Only the context actions of the obsolete ListView read it
+[assembly: MarkupSkip(typeof(MenuItem), nameof(MenuItem.IsDestructive))]
+
+// MAUI has no summary for them, or one that doesn't say where they work and what null does
+[assembly: MarkupSetter(typeof(Window), nameof(Window.Title),
+	Description = "Gets or sets the window's title. With <see langword=\"null\"/>, the default, the window uses the title of its <see cref=\"global::Microsoft.Maui.Controls.Shell\"/>, if it has one.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.FlowDirection),
+	Description = "Gets or sets whether the window's pages read from left to right or from right to left. The default follows the device's language.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.TitleBar),
+	Description = "Gets or sets the window's custom title bar, or <see langword=\"null\"/> for the system's own. It works on Windows and Mac Catalyst. .NET MAUI accepts only its <see cref=\"global::Microsoft.Maui.Controls.TitleBar\"/> control and ignores any other <see cref=\"global::Microsoft.Maui.ITitleBar\"/>.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.IsMinimizable),
+	Description = "Gets or sets whether the user can minimize the window. It works on Windows only. The default is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.IsMaximizable),
+	Description = "Gets or sets whether the user can maximize the window. It works on Windows only. The default is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.StatusBarTheme),
+	Description = "Gets or sets the status bar's theme on Android and iOS. <see cref=\"global::Microsoft.Maui.StatusBarTheme.Light\"/> shows dark icons for a light background, and <see cref=\"global::Microsoft.Maui.StatusBarTheme.Dark\"/> shows light icons for a dark one. The default follows the app's theme.")]
+
+// MAUI has no summary, and doesn't say that phones ignore them or that Mac Catalyst loses an early value
+[assembly: MarkupSetter(typeof(Window), nameof(Window.X),
+	Description = "Gets or sets the distance from the left edge of the main screen to the window, in device-independent units. It works on Windows and Mac Catalyst. On Mac Catalyst, set it when the window is created, for example in <c>OnCreated</c>: .NET MAUI loses a value that is set earlier.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.Y),
+	Description = "Gets or sets the distance from the top edge of the main screen to the window, in device-independent units. It works on Windows and Mac Catalyst. On Mac Catalyst, set it when the window is created, for example in <c>OnCreated</c>: .NET MAUI loses a value that is set earlier.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.Width),
+	Description = "Gets or sets the window's width, in device-independent units. It works on Windows and Mac Catalyst. On Mac Catalyst, set it when the window is created, for example in <c>OnCreated</c>: .NET MAUI loses a value that is set earlier.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.Height),
+	Description = "Gets or sets the window's height, in device-independent units. It works on Windows and Mac Catalyst. On Mac Catalyst, set it when the window is created, for example in <c>OnCreated</c>: .NET MAUI loses a value that is set earlier.")]
+
+// A row uses the property's name, so MethodName keeps the names that VisualElement's methods have
+[assembly: MarkupSetter(typeof(Window), nameof(Window.MinimumWidth), MethodName = "MinWidth",
+	Description = "Gets or sets the smallest width the user can give the window, in device-independent units. It works on Windows and Mac Catalyst.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.MinimumHeight), MethodName = "MinHeight",
+	Description = "Gets or sets the smallest height the user can give the window, in device-independent units. It works on Windows and Mac Catalyst.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.MaximumWidth), MethodName = "MaxWidth",
+	Description = "Gets or sets the largest width the user can give the window, in device-independent units. It works on Windows and Mac Catalyst.")]
+[assembly: MarkupSetter(typeof(Window), nameof(Window.MaximumHeight), MethodName = "MaxHeight",
+	Description = "Gets or sets the largest height the user can give the window, in device-independent units. It works on Windows and Mac Catalyst.")]
+
+// MAUI's summaries are wrong about where LeadingContent sits, or full of line breaks
+[assembly: MarkupSetter(typeof(TitleBar), nameof(TitleBar.LeadingContent),
+	Description = "Gets or sets the view at the start of the title bar, before the icon, or <see langword=\"null\"/> for none. The user can't drag the window by it.")]
+[assembly: MarkupSetter(typeof(TitleBar), nameof(TitleBar.Content),
+	Description = "Gets or sets the view in the middle of the title bar, or <see langword=\"null\"/> for none. The user can't drag the window by it.")]
+[assembly: MarkupSetter(typeof(TitleBar), nameof(TitleBar.TrailingContent),
+	Description = "Gets or sets the view at the end of the title bar, or <see langword=\"null\"/> for none. The user can't drag the window by it.")]
+
+// MAUI's summaries don't say which images work, or call IsEnabled internal
+[assembly: MarkupSetter(typeof(MenuItem), nameof(MenuItem.IconImageSource),
+	Description = "Gets or sets the item's icon, or <see langword=\"null\"/> for none. In a Mac Catalyst menu and in the overflow menu of an iOS toolbar, it must be a file or font image.")]
+[assembly: MarkupSetter(typeof(MenuItem), nameof(MenuItem.IsEnabled),
+	Description = "Gets or sets whether the user can choose the item. A <see cref=\"global::Microsoft.Maui.Controls.MenuItem.Command\"/> that can't execute also disables it. The default is <see langword=\"true\"/>.")]
+
+// MAUI's summaries don't say what the values do on each platform
+[assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.Order),
+	Description = "Gets or sets whether the item is on the toolbar (<see cref=\"global::Microsoft.Maui.Controls.ToolbarItemOrder.Primary\"/>, the default) or in its overflow menu (<see cref=\"global::Microsoft.Maui.Controls.ToolbarItemOrder.Secondary\"/>). On iOS and Mac Catalyst, an item in the overflow menu needs a <see cref=\"global::Microsoft.Maui.Controls.MenuItem.Text\"/>: without one, the app throws an exception. Set it before the page is shown.")]
+[assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.Priority),
+	Description = "Gets or sets the item's place on the toolbar. A lower number comes first. Set it before the page is shown. The default is 0.")]
+[assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.BadgeText),
+	Description = "Gets or sets the text of the item's badge. With <see langword=\"null\"/> there is no badge, and an empty text shows a dot. An item in the overflow menu shows no badge. Windows shows only numbers, and a dot for any other text. iOS and Mac Catalyst need version 26 or later.")]
+[assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.BadgeColor),
+	Description = "Gets or sets the background color of the item's badge, or <see langword=\"null\"/> for the platform's own color. iOS and Mac Catalyst need version 26 or later.")]
+[assembly: MarkupSetter(typeof(ToolbarItem), nameof(ToolbarItem.BadgeTextColor),
+	Description = "Gets or sets the text color of the item's badge, or <see langword=\"null\"/> for the platform's own color. iOS and Mac Catalyst need version 26 or later.")]
+
+// MAUI has no summary for them
+[assembly: MarkupSetter(typeof(MenuBarItem), nameof(MenuBarItem.IsEnabled),
+	Description = "Gets or sets whether the user can use the menu. The default is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(MenuBarItem), nameof(MenuBarItem.Priority),
+	Description = "Gets or sets the menu's place in the menu bar. A lower number comes first. Set it before the menu bar is shown. The default is 0.")]
+
+// MAUI's summaries don't say that the platforms name keys differently and drop each other's modifiers
+[assembly: MarkupSetter(typeof(KeyboardAccelerator), nameof(KeyboardAccelerator.Key),
+	Description = "Gets or sets the key of the shortcut, such as S, or <see langword=\"null\"/> for no shortcut. Special keys have a different name on each platform: F5 on Windows is UIKeyInputF5 on Mac Catalyst.")]
+[assembly: MarkupSetter(typeof(KeyboardAccelerator), nameof(KeyboardAccelerator.Modifiers),
+	Description = "Gets or sets the keys to hold down with <see cref=\"global::Microsoft.Maui.Controls.KeyboardAccelerator.Key\"/>, such as <see cref=\"global::Microsoft.Maui.KeyboardAcceleratorModifiers.Ctrl\"/>. Windows ignores <see cref=\"global::Microsoft.Maui.KeyboardAcceleratorModifiers.Cmd\"/> and Mac Catalyst ignores <see cref=\"global::Microsoft.Maui.KeyboardAcceleratorModifiers.Windows\"/>: there, the shortcut works without that key. The default is <see cref=\"global::Microsoft.Maui.KeyboardAcceleratorModifiers.None\"/>.")]
+
+[assembly: GenerateMarkupExtensions(typeof(Window))]
+[assembly: GenerateMarkupExtensions(typeof(TitleBar))]
+[assembly: GenerateMarkupExtensions(typeof(MenuItem))]
+[assembly: GenerateMarkupExtensions(typeof(ToolbarItem))]
+[assembly: GenerateMarkupExtensions(typeof(MenuBarItem))]
+[assembly: GenerateMarkupExtensions(typeof(KeyboardAccelerator))]

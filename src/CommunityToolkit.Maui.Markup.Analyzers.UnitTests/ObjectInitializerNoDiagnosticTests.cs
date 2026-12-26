@@ -84,7 +84,7 @@ public class ObjectInitializerNoDiagnosticTests
 		const string code = """
 			class V
 			{
-				object A() => new ToolbarItem { Order = ToolbarItemOrder.Primary };
+				object A() => new ToolbarItem { IsDestructive = true };
 			}
 			""";
 

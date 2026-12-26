@@ -19,7 +19,7 @@ The docs are organized by what a developer looks for, never by the library's cla
 | --- | --- |
 | `markup.md` | The overview. "Controls, layouts and pages" links every page, and "Find a method" lists the methods with their pages. |
 | `dotnet-hot-reload.md` | Hot Reload |
-| `controls/<control>.md`, `layouts/<layout>.md`, `pages/<page>.md` | One page per control, layout and page type, for example `controls/button.md`. It answers everything about that control. Types that belong together share a page: all shapes are on `controls/shapes.md`, `SwipeItem` is on `controls/swipeview.md`, `ToolbarItem` on `pages/contentpage.md`. |
+| `controls/<control>.md`, `layouts/<layout>.md`, `pages/<page>.md` | One page per control, layout and page type, for example `controls/button.md`. It answers everything about that control. Types that belong together share a page: all shapes are on `controls/shapes.md`, `SwipeItem` is on `controls/swipeview.md`, `ToolbarItem` is on `pages/toolbar.md`, and `MenuBarItem`, `MenuFlyoutItem` and `KeyboardAccelerator` are on `pages/menus.md`. |
 | `size-and-position.md`, `text-and-fonts.md`, `appearance.md`, `styles.md`, `theming.md`, `resources.md`, `accessibility.md` | Look and feel, for every control |
 | `bindings.md`, `commands.md`, `events.md`, `gestures.md`, `assign-and-invoke.md`, `converters/*.md` | Bindings, commands and events, for every control |
 | `custom-controls.md` | The app's own controls, and controls of other libraries that this library has no methods for |
