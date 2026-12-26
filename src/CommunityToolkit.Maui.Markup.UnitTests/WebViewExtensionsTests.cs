@@ -57,6 +57,20 @@ class WebViewExtensionsTests : BaseMarkupTestFixture<WebView>
 		}
 	}
 
+	[TestCase(null)]
+	[TestCase("")]
+	public void SourceFromHtml_NullOrEmptyHtml_SetsAnHtmlSourceWithThatHtml(string? nullOrEmptyHtml)
+	{
+		// Arrange
+		Bindable.SourceFromHtml(html);
+
+		// Act
+		Bindable.SourceFromHtml(nullOrEmptyHtml);
+
+		// Assert
+		Assert.That(Bindable.Source, Is.TypeOf<HtmlWebViewSource>().With.Property(nameof(HtmlWebViewSource.Html)).EqualTo(nullOrEmptyHtml));
+	}
+
 	[Test]
 	public void SupportDerivedFromWebView_KeepsTheTypeThroughTheChain()
 	{

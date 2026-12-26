@@ -20,24 +20,24 @@ sealed partial class WebViewsPage : BaseContentPage<WebViewsViewModel>
 			.Padding(16)
 			.Children(
 				new Label()
-					.Row(Row.Header)
+					.Row(Row.Header).Column(0)
 					.Text("The top web view shows HTML from C#. In the bottom one, type a temperature and press Convert to Fahrenheit, and C# answers.")
 					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark),
 
 				CreateHeading("HTML from C#")
-					.Row(Row.HtmlHeading),
+					.Row(Row.HtmlHeading).Column(0),
 
 				new WebView()
-					.Row(Row.Html)
+					.Row(Row.Html).Column(0)
 					.UserAgent("MarkupSample/1.0")
 					.SourceFromHtml(webViewsViewModel.PageDetailsHtml, baseUrl: "https://example.com/"),
 
 				CreateHeading("JavaScript calls C#")
-					.Row(Row.HybridHeading),
+					.Row(Row.HybridHeading).Column(0),
 
 				// The page is Resources/Raw/web/tools.html
 				new HybridWebView()
-					.Row(Row.Hybrid)
+					.Row(Row.Hybrid).Column(0)
 					.DefaultFile("tools.html")
 					.HybridRoot("web")
 					.Invoke(static hybridWebView => hybridWebView.SetInvokeJavaScriptTarget(new TemperatureConverter(CultureInfo.CurrentCulture), WebViewsJsonContext.Default)));
