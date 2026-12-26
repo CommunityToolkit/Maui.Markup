@@ -12,6 +12,11 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 {
 	public AnyControlPage(AnyControlViewModel anyControlViewModel) : base(anyControlViewModel, "Any Control")
 	{
+		Build();
+	}
+
+	public override void Build()
+	{
 		Content = new VerticalStackLayout()
 			.Spacing(16)
 			.Children(

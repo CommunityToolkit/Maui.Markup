@@ -7,6 +7,11 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 	{
 		this.Bind(TitleProperty, static (NewsDetailViewModel vm) => vm.Title);
 
+		Build();
+	}
+
+	public override void Build()
+	{
 		Content = new FlexLayout()
 			.Direction(FlexDirection.Column)
 			.AlignContent(FlexAlignContent.Center)

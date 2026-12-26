@@ -8,6 +8,11 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 
 	public LayoutsPage(LayoutsViewModel layoutsViewModel) : base(layoutsViewModel, "Layouts")
 	{
+		Build();
+	}
+
+	public override void Build()
+	{
 		Content = new ScrollView()
 			.VerticalScrollBarVisibility(ScrollBarVisibility.Never)
 			.Content(new VerticalStackLayout()
