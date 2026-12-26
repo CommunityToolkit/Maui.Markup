@@ -283,6 +283,35 @@ label.LayoutBounds(1, 2, new Size(3, 4));
 label.LayoutFlags(AbsoluteLayoutFlags.All);
 label.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.YProportional);
 
+// WebViewExtensions, HybridWebViewExtensions and the web view sources
+webView.Source("https://example.com");
+webView.Source(new Uri("https://example.com"));
+webView.Source(null);
+webView.Source(source: webViewSource);
+webView.UserAgent("App/1.0");
+webView.UserAgent(null);
+webView.UserAgent(userAgent: "App/1.0");
+webView.Cookies(new CookieContainer());
+webView.Cookies(null);
+webView.Cookies(cookies: null);
+webView.SourceFromHtml("<h1>Hi</h1>");
+webView.SourceFromHtml("<h1>Hi</h1>", "https://example.com/");
+webView.SourceFromHtml("<h1>Hi</h1>", baseUrl: "https://example.com/");
+webView.SourceFromHtml(null);
+webView.SourceFromHtml(html: "<h1>Hi</h1>");
+urlWebViewSource.Url("https://example.com");
+urlWebViewSource.Url(url: null);
+htmlWebViewSource.Html("<h1>Hi</h1>");
+htmlWebViewSource.Html(html: null);
+htmlWebViewSource.BaseUrl("https://example.com/");
+htmlWebViewSource.BaseUrl(baseUrl: null);
+htmlWebViewSource.Html("<h1>Hi</h1>").BaseUrl("https://example.com/");
+hybridWebView.DefaultFile("app.html");
+hybridWebView.DefaultFile(defaultFile: "app.html");
+hybridWebView.HybridRoot("web");
+hybridWebView.HybridRoot(hybridRoot: "web");
+hybridWebView.DefaultFile("app.html").HybridRoot("web");
+
 // ImageExtensions
 image.Aspect(Aspect.Center);
 image.IsOpaque(true);
