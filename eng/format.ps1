@@ -120,8 +120,7 @@ function Write-FileWarning([string] $Path, [string] $Message) {
     }
 }
 
-# Puts back the files in which a moved member could change behavior. The daily format workflow merges its own pull request,
-# so nothing but a test would notice a move like that.
+# Puts back the files in which a moved member could change behavior. Such a move compiles, so at most a test would notice it.
 function Restore-UnsafeMoves([hashtable] $OriginalContents, [hashtable] $ExpectedHashes, [string] $OriginalFolder) {
     $paths = @($OriginalContents.Keys | Sort-Object)
     if ($paths.Count -eq 0) {
