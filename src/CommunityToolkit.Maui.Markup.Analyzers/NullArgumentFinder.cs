@@ -24,7 +24,9 @@ static class NullArgumentFinder
 	public static IEnumerable<IOperation> FindNullColors(IOperation value) => value switch
 	{
 		IConversionOperation { OperatorMethod: null } conversion => FindNullColors(conversion.Operand),
-		IConversionOperation { OperatorMethod.Parameters: [{ Type: INamedTypeSymbol { Name: "Color" } color }] } conversion when IsInNamespace(color, "Microsoft.Maui.Graphics") => FindNulls(conversion.Operand),
+		// Not an app's own Brush, whose conversion can give a null brush for a null Color
+		IConversionOperation { OperatorMethod: { ContainingType: INamedTypeSymbol { Name: "Brush" } brush, Parameters: [{ Type: INamedTypeSymbol { Name: "Color" } color }] } } conversion
+			when IsInNamespace(brush, controlsNamespace) && IsInNamespace(color, "Microsoft.Maui.Graphics") => FindNulls(conversion.Operand),
 		_ => FindChoices(value).SelectMany(FindNullColors)
 	};
 

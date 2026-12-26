@@ -49,6 +49,7 @@ public class NullArgumentStandInTests
 	[TestCase("Color none = null; border.Stroke(none);")]
 	[TestCase("border.Stroke((SolidPaint)null);")]
 	[TestCase("border.Background(flag ? Colors.Red : null);")]
+	[TestCase("border.Stroke((GlowBrush)(flag ? Colors.Red : null));")]
 	[TestCase("shape.Stroke(flag ? Colors.Red : null);")]
 	[TestCase("shape.Background((SolidPaint)null);")]
 	[TestCase("shadow.Own(flag ? Colors.Red : null);")]
@@ -96,6 +97,8 @@ public class NullArgumentStandInTests
 	[TestCase("border.Stroke(flag\n\t? Colors.Red\n\t: [|null|]).ToString();", "border.Stroke(flag\n\t? Brush.Red\n\t: null).ToString();")]
 	[TestCase("border.Stroke(flag ? Colors.Red : [|null|], flag ? [|null|] : accent);", "border.Stroke(flag ? Brush.Red : null, flag ? null : new SolidColorBrush(accent));")]
 	[TestCase("StandInExtensions.Stroke(border, flag ? Colors.Red : [|null|]);", "StandInExtensions.Stroke(border, flag ? Brush.Red : null);")]
+	// The app's own Red can be another color than Brush.Red
+	[TestCase("border.Stroke(flag ? AppColors.Red : [|null|]);", "border.Stroke(flag ? new SolidColorBrush(AppColors.Red) : null);")]
 	[TestCase("shell.Items(flag ? new ShellContent() : [|null|]);", "shell.Items(flag ? [new ShellContent()] : []);")]
 	[TestCase("shell.Items(flag ? [|null|] : page);", "shell.Items(flag ? [] : [page]);")]
 	[TestCase("var same = shell.Items({|#0:(ShellContent)null|});", "var same = shell;")]
@@ -117,10 +120,24 @@ public class NullArgumentStandInTests
 		}
 	}
 
+	[Test]
+	public async Task FixAll_NullColorsInSeveralCalls_UsesBrushesInAll()
+	{
+		// Arrange
+		var test = await CreateTest(CreateSource("border.Stroke(flag ? Colors.Red : [|null|]);\n\t\tshadow.Brush(flag ? [|null|] : accent);", "disable"), "disable");
+		test.FixedCode = CreateSource("border.Stroke(flag ? Brush.Red : null);\n\t\tshadow.Brush(flag ? null : new SolidColorBrush(accent));", "disable");
+		test.CodeActionEquivalenceKey = NullArgumentCodeFixProvider.UseBrushEquivalenceKey;
+		test.NumberOfFixAllIterations = 1;
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	[TestCase("border.Stroke([|(Color)null|]);", TestName = "BareNull")]
 	[TestCase("Color? maybe = flag ? accent : null; border.Stroke(flag ? maybe : [|null|]);", TestName = "ColorThatCanBeNull")]
 	[TestCase("border.Stroke(kind switch { 1 => Colors.Red, _ => [|null|] });", TestName = "Switch")]
 	[TestCase("border.Stroke(flag ? kind > 1 ? accent : Colors.Red : [|null|]);", TestName = "NestedCondition")]
+	[TestCase("border.Stroke(flag ? kind > 1 ? accent : [|null|] : Colors.Red);", TestName = "NullInANestedCondition")]
 	[TestCase("border.Stroke(flag ? Colors.Red : /* no line */ [|null|]);", TestName = "Comment")]
 	public async Task Fix_Color_OffersNothing(string statement)
 	{
@@ -143,6 +160,30 @@ public class NullArgumentStandInTests
 
 		// Act & Assert
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task Fix_ColorNameWithI_WritesInvariantCodeAndMessage(string cultureName)
+	{
+		// Arrange
+		var (previousCulture, previousUICulture) = (System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture);
+		System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = new(cultureName);
+
+		try
+		{
+			var test = await CreateTest(CreateSource("border.Stroke(flag ? Colors.Indigo : {|#0:null|});", "disable"), "disable");
+			test.FixedCode = CreateSource("border.Stroke(flag ? Brush.Indigo : null);", "disable");
+			test.CodeActionVerifier = (action, verifier) => verifier.Equal("Use a brush instead of a Color", action.Title);
+			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(borderMessage));
+
+			// Act & Assert
+			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+		}
+		finally
+		{
+			(System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture) = (previousCulture, previousUICulture);
+		}
 	}
 
 	// The fix writes Brush.Name for Colors.Name, so both have to be the same color
@@ -234,6 +275,16 @@ public class NullArgumentStandInTests
 				{
 					{{statement}}
 				}
+			}
+
+			class GlowBrush : SolidColorBrush
+			{
+				public static implicit operator GlowBrush(Color color) => color is null ? null : new GlowBrush { Color = color };
+			}
+
+			static class AppColors
+			{
+				public static Color Red => Colors.Crimson;
 			}
 
 			static class AppExtensions
