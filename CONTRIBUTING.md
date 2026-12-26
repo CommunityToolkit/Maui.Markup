@@ -297,13 +297,24 @@ When a feature needs a newer OS version than the library's minimum for that plat
 
 ### Code Formatting
 
-`EnforceCodeStyleInBuild` is on, so style problems fail the build. To format your code, run [`dotnet format`](https://learn.microsoft.com/dotnet/core/tools/dotnet-format) on the sample solution (it contains the Sample and every `src` project) with these diagnostics excluded:
+`EnforceCodeStyleInBuild` is on, so style problems fail the build. A nightly bot runs `eng/format.ps1` and opens a pull request with the result, so you don't have to run it. To format your code yourself, run the script. It runs [`dotnet format`](https://learn.microsoft.com/dotnet/core/tools/dotnet-format) on the sample solution (it contains the Sample and every `src` project), and then puts members in order:
 
 ```bash
-dotnet format samples/CommunityToolkit.Maui.Markup.Sample.slnx --exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064
+pwsh eng/format.ps1           # format every project
+pwsh eng/format.ps1 -Verify   # change nothing; fail if a file needs formatting or reordering
 ```
 
-The exclusion is required because, without it, `dotnet format` applies Roslyn's "Add `[Obsolete]`" code fix for these compiler warnings (see [dotnet/format#1230](https://github.com/dotnet/format/issues/1230)), adding the `[Obsolete]` attribute to every member that uses (CS0612, CS0618, CS1062, CS1064) or overrides (CS0672) an obsolete API. Excluding these diagnostics only affects `dotnet format`; the compiler still reports the warnings when building.
+Please use the script instead of a plain `dotnet format`. The script passes `--exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064 CA1416`. The CS exclusions are required because, without them, `dotnet format` applies Roslyn's "Add `[Obsolete]`" code fix for these compiler warnings (see [dotnet/format#1230](https://github.com/dotnet/format/issues/1230)), adding the `[Obsolete]` attribute to every member that uses (CS0612, CS0618, CS1062, CS1064) or overrides (CS0672) an obsolete API. CA1416 is excluded because `dotnet format` can't fix it, so `-Verify` could never pass. Excluding these diagnostics only affects `dotnet format`; builds still report the warnings.
+
+Build the solution before `-Verify`, or `dotnet format` reports errors for the code that the source generator hasn't written yet. `-Verify` also reports members that the code fix can't move, such as one next to a `#if` or `#pragma` line, until someone puts them in order by hand.
+
+For the member order, the script references `StyleCop.Analyzers` ([eng/member-order.props](eng/member-order.props)) for its own run only and restores the projects without it afterwards. No project references StyleCop, so builds, IDEs and pull request CI don't report its warnings.
+
+### Member order
+
+Write members in order from the start: by kind (fields, constructors, finalizers, delegates, events, enums, interfaces, extension blocks, properties, indexers, conversion operators, operators, methods, nested types), then by access level, static before instance, readonly fields first. The full order, and how to keep members that must not move, are in [Element Positioning](.github/instructions/codestyle.instructions.md#element-positioning).
+
+In a review, don't comment on member order or formatting: the nightly bot fixes them, so they never block a pull request.
 
 ### Comments
 
