@@ -8,6 +8,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 class TitleBarExtensionsTests : BaseMarkupTestFixture<TitleBar>
 {
 	[Test]
+	public void IconAndForegroundColor_Values_SetThem()
+	{
+		// Act
+		Bindable.Icon("app.png").ForegroundColor(Colors.Red);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((Bindable.Icon as FileImageSource)?.File, Is.EqualTo("app.png"));
+			Assert.That(Bindable.ForegroundColor, Is.EqualTo(Colors.Red));
+		}
+	}
+
+	[Test]
 	public void Icon_NullAfterAValue_ClearsTheIcon()
 	{
 		// Arrange

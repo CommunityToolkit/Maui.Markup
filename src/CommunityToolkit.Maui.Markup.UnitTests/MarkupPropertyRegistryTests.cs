@@ -65,6 +65,21 @@ class MarkupPropertyRegistryTests : BaseMarkupTestFixture
 		}
 	}
 
+	// Source sets IconImageSource on MAUI's own ToolbarItem, but a subclass can declare a Source of its own
+	[Test]
+	public void ToolbarItemWithItsOwnSource_Source_SetsIt()
+	{
+		// Act
+		var toolbarItem = new ToolbarItemWithSource().Source("add.png");
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((toolbarItem.Source as FileImageSource)?.File, Is.EqualTo("add.png"));
+			Assert.That(toolbarItem.IconImageSource, Is.Null);
+		}
+	}
+
 	[Test]
 	public void ControlWithItsOwnPadding_PaddingAndPaddings_SetIt()
 	{
@@ -303,6 +318,18 @@ class ColoredToolbarItem : ToolbarItem
 	{
 		get => (Color)GetValue(TextColorProperty);
 		set => SetValue(TextColorProperty, value);
+	}
+}
+
+[GenerateMarkupExtensions]
+class ToolbarItemWithSource : ToolbarItem
+{
+	public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(ImageSource), typeof(ToolbarItemWithSource));
+
+	public ImageSource? Source
+	{
+		get => (ImageSource?)GetValue(SourceProperty);
+		set => SetValue(SourceProperty, value);
 	}
 }
 

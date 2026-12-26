@@ -8,7 +8,6 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 	static readonly bool isDesktop = OperatingSystem.IsWindows() || OperatingSystem.IsMacCatalyst();
 
 	readonly Switch titleBarSwitch;
-	TitleBar? titleBar;
 
 	enum Row { TitleBarSwitch, Status, Notes }
 
@@ -122,7 +121,7 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 		.Items(
 			new MenuFlyoutItem()
 				.Text("New note")
-				.KeyboardAccelerator(KeyboardAcceleratorModifiers.Ctrl, "N")
+				.KeyboardAccelerator(OperatingSystem.IsWindows() ? KeyboardAcceleratorModifiers.Ctrl : KeyboardAcceleratorModifiers.Cmd, "N")
 				.Command(BindingContext.CreateNoteCommand),
 			new MenuFlyoutSubItem()
 				.Text("Recent")
@@ -146,7 +145,8 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 	TitleBar CreateTitleBar()
 	{
-		var customTitleBar = new TitleBar { HeightRequest = 56 }
+		var customTitleBar = new TitleBar()
+			.Height(56)
 			.Icon("dotnet_bot.png")
 			.Title("Notes")
 			.Content(new SearchBar { MaximumWidthRequest = 360 }
@@ -176,7 +176,8 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 			BindingContext.SearchText = null;
 		}
 
-		Window?.TitleBar(isShown ? titleBar ??= CreateTitleBar() : null);
+		// A title bar that was removed from its window no longer dims with it, so each one is new
+		Window?.TitleBar(isShown ? CreateTitleBar() : null);
 	}
 
 	Task ShowNoteCount() => DisplayAlertAsync("Notes", BindingContext.NoteCountDescription, "OK");
