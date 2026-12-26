@@ -25,13 +25,25 @@ sealed partial class AnyControlPage : BaseContentPage<AnyControlViewModel>
 					.Amount(9.99)
 					.Currency("EUR")
 					.TextCenterHorizontal()
-					// Markup has no method for this attached property
-					.Set(ToolTipProperties.TextProperty, "Order total"),
+					.ToolTipText("Order total"),
+
+				new BoxView()
+					.Height(1)
+					.BackgroundColor(Colors.Grey)
+					.HideFromScreenReader(),
+
+				new Border()
+					.Content(new Label().Text("Thank you for your order").TextCenter())
+					.Padding(16, 12)
+					.MaxWidth(480)
+					// A shadow follows what the view draws, so without a background only the text casts one
+					.AppThemeColorBinding(VisualElement.BackgroundColorProperty, Colors.White, Colors.DarkSlateGray)
+					.Shadow(Colors.Black, offsetY: 4, radius: 8, opacity: 0.3),
 
 				new AvatarView()
 					.Text("AB")
 					.TextColor(Colors.White)
 					.BackgroundColor(Colors.DarkSlateBlue))
-			.Padding(16);
+			.Padding(16, 16, 16, 32);
 	}
 }

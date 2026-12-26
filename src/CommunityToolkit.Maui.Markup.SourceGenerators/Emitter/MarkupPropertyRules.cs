@@ -82,8 +82,10 @@ static class MarkupPropertyRules
 	// A cref can't name a constructed type: DataGridBase<string> is written DataGridBase{T}
 	public static string GetCref(INamedTypeSymbol type) => GetTypeName(type.OriginalDefinition).Replace('<', '{').Replace('>', '}');
 
-	public static ITypeSymbol GetParameterType(IPropertySymbol property, Compilation compilation) =>
-		property.Type.SpecialType is SpecialType.System_Single ? compilation.GetSpecialType(SpecialType.System_Double) : property.Type;
+	public static ITypeSymbol GetParameterType(IPropertySymbol property, Compilation compilation) => GetParameterType(property.Type, compilation);
+
+	static ITypeSymbol GetParameterType(ITypeSymbol valueType, Compilation compilation) =>
+		valueType.SpecialType is SpecialType.System_Single ? compilation.GetSpecialType(SpecialType.System_Double) : valueType;
 
 	// The summary of a property says what the property is, so the method's summary says that it sets it
 	public static string CreateSummary(string crefTypeName, string propertyName, string? propertyDescription)
@@ -107,21 +109,28 @@ static class MarkupPropertyRules
 		return $"Sets {target}. {description}";
 	}
 
-	public static MarkupValueModel CreateValue(IPropertySymbol property, Compilation compilation)
+	public static MarkupValueModel CreateValue(IPropertySymbol property, Compilation compilation) =>
+		CreateValue(property.Name, GetParameterName(property.Name), property.Type, AllowsNull(property), compilation);
+
+	/// <summary>The value of an attached property, from the value parameter of its Set method.</summary>
+	public static MarkupValueModel CreateValue(string propertyName, string parameterName, IParameterSymbol setMethodValue, Compilation compilation) =>
+		CreateValue(propertyName, parameterName, setMethodValue.Type, AllowsNull(setMethodValue.GetAttributes()), compilation);
+
+	static MarkupValueModel CreateValue(string propertyName, string parameterName, ITypeSymbol valueType, bool allowsNull, Compilation compilation)
 	{
-		var parameterType = GetParameterType(property, compilation);
+		var parameterType = GetParameterType(valueType, compilation);
 
 		// Code without nullable annotations doesn't say that null is rejected
-		if (parameterType.IsReferenceType && (parameterType.NullableAnnotation is NullableAnnotation.None || AllowsNull(property)))
+		if (parameterType.IsReferenceType && (parameterType.NullableAnnotation is NullableAnnotation.None || allowsNull))
 		{
 			parameterType = parameterType.WithNullableAnnotation(NullableAnnotation.Annotated);
 		}
 
 		return new(
-			property.Name,
-			GetParameterName(property.Name),
+			propertyName,
+			parameterName,
 			parameterType.ToDisplayString(annotatedTypeNameFormat),
-			property.Type.SpecialType is SpecialType.System_Single ? "float" : null);
+			valueType.SpecialType is SpecialType.System_Single ? "float" : null);
 	}
 
 	public static MarkupSetterModel CreateSetter(INamedTypeSymbol declaringType, string methodName, ImmutableArray<MarkupValueModel> values, string summary, ImmutableArray<string> copiedAttributes, string? shippedReceiverName = null)
@@ -165,8 +174,10 @@ static class MarkupPropertyRules
 		attribute.AttributeClass is INamedTypeSymbol attributeClass && attributeClass.Name == typeName && attributeClass.ContainingNamespace.ToDisplayString() == namespaceName;
 
 	// The compiler writes a property's [AllowNull] to its setter's parameter, so a control from a package has it only there
-	static bool AllowsNull(IPropertySymbol property) => property.GetAttributes().Concat(property.SetMethod?.Parameters.Last().GetAttributes() ?? [])
-		.Any(static attribute => IsAttribute(attribute, "System.Diagnostics.CodeAnalysis", "AllowNullAttribute"));
+	static bool AllowsNull(IPropertySymbol property) => AllowsNull(property.GetAttributes().Concat(property.SetMethod?.Parameters.Last().GetAttributes() ?? []));
+
+	static bool AllowsNull(IEnumerable<AttributeData> attributes) =>
+		attributes.Any(static attribute => IsAttribute(attribute, "System.Diagnostics.CodeAnalysis", "AllowNullAttribute"));
 
 	static bool IsMauiWindow(INamedTypeSymbol type) => type.Name is "Window" && type.ContainingNamespace.ToDisplayString() is "Microsoft.Maui.Controls";
 

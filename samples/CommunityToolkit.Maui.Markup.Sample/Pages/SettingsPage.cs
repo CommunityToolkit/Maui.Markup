@@ -12,7 +12,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.ClearLayoutFlags()
 					.LayoutFlags(AbsoluteLayoutFlags.SizeProportional | AbsoluteLayoutFlags.PositionProportional)
 					.LayoutBounds(0.5, 0.5, 0.5, 0.5)
-					.AutomationIsInAccessibleTree(false),
+					.HideFromScreenReader(),
 
 				new Label()
 					.Text("Top Stories To Fetch")
@@ -31,14 +31,16 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 				.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
 				.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
 				.LayoutBounds(0.5, 45, 0.8, 40)
-				.Behaviors(new NumericValidationBehavior
+				.Behaviors(inheritBindingContext: true, new NumericValidationBehavior
 				{
 					Flags = ValidationFlags.ValidateOnValueChanged,
 					MinimumValue = SettingsService.MinimumStoriesToFetch,
 					MaximumValue = SettingsService.MaximumStoriesToFetch,
+					MaximumDecimalPlaces = 0,
 					ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
 					InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
-				})
+				}
+				.Bind(ValidationBehavior.IsNotValidProperty, static (SettingsViewModel vm) => vm.IsStoryCountOutOfRange, static (vm, isOutOfRange) => vm.IsStoryCountOutOfRange = isOutOfRange))
 				.TextCenter()
 				.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
 				.Bind(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch, static (vm, text) => vm.NumberOfTopStoriesToFetch = text),
@@ -50,6 +52,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.TextCenter()
 					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 					.Font(size: 12, italic: true)
+					.Bind(Label.IsVisibleProperty, static (SettingsViewModel vm) => vm.IsStoryCountOutOfRange)
 					.SemanticHint($"The minimum and maximum possible values for the {topNewsStoriesToFetchLabel.Text} field above."),
 
 				new Label()

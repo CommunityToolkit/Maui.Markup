@@ -112,6 +112,43 @@ collectionView.ScrollBarVisibility(ScrollBarVisibility.Never);
 collectionView.VerticalScrollBarVisibility(ScrollBarVisibility.Never);
 collectionView.VerticalScrollBarVisibility(visibility: ScrollBarVisibility.Never);
 
+// Methods for every element
+label.BindingContext(viewModel);
+label.BindingContext(null);
+label.ClassId("id");
+label.StyleId("id");
+label.Resources(null);
+label.MaxWidth(1);
+label.MaxHeight(1);
+label.MaxSize(1);
+label.MaxSize(1, 2);
+label.Translation(1, 2);
+label.HorizontalOptions(LayoutOptions.Center);
+label.VerticalOptions(LayoutOptions.Center);
+label.HandlerDisconnectPolicy(HandlerDisconnectPolicy.Manual);
+button.AutomationId("id");
+new MenuItem().AutomationId("id");
+new ToolbarItem().AutomationId("id");
+label.Shadow(null);
+label.Shadow(Colors.Red);
+label.Shadow(Brush.Red);
+label.Shadow(new Shadow());
+label.Shadow(Colors.Red, 0, 4);
+label.Shadow(Colors.Red, radius: 8);
+label.Behaviors(true);
+label.Behaviors(true, new CommunityToolkit.Maui.Behaviors.TextValidationBehavior());
+label.Margin(10, 5);
+label.Margin(10, 0, 10, 5);
+page.Padding(10, 0, 10, 5);
+basePage.Padding(10, 0, 10, 5);
+border.Padding(10, 0, 10, 5);
+label.HideFromScreenReader();
+label.HideFromScreenReader(false);
+label.SemanticDescription(null);
+label.SemanticHint(null);
+label.ToolTipText("Open product");
+label.ToolTipText(null);
+
 // BindableLayoutExtensions
 grid.EmptyView("empty");
 grid.EmptyViewTemplate(dataTemplate);

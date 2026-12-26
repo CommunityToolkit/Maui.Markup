@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Maui.Markup.UnitTests.Base;
+﻿using System.Runtime.CompilerServices;
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.Shapes;
 using NUnit.Framework;
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -330,5 +331,399 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 	class BoxViewBehavior : Behavior<BoxView>
 	{
 
+	}
+
+	class ContextRecordingBehavior : Behavior<BoxView>
+	{
+		public object? ContextWhenAttached { get; private set; }
+
+		protected override void OnAttachedTo(BoxView bindable)
+		{
+			base.OnAttachedTo(bindable);
+			ContextWhenAttached = BindingContext;
+		}
+	}
+
+	[Test]
+	public void MaxSize_WidthAndHeight_SetsEachMaximum()
+	{
+		// Act & Assert
+		TestPropertiesSet(element => element.MaxSize(2, 3), (VisualElement.MaximumWidthRequestProperty, 2.0), (VisualElement.MaximumHeightRequestProperty, 3.0));
+	}
+
+	[Test]
+	public void MaxSize_OneSize_SetsBothMaximums()
+	{
+		// Act & Assert
+		TestPropertiesSet(element => element.MaxSize(2), (VisualElement.MaximumWidthRequestProperty, 2.0), (VisualElement.MaximumHeightRequestProperty, 2.0));
+	}
+
+	[Test]
+	public void Translation_SetsXAndY()
+	{
+		// Act & Assert
+		TestPropertiesSet(element => element.Translation(2, 3), (VisualElement.TranslationXProperty, 2.0), (VisualElement.TranslationYProperty, 3.0));
+	}
+
+	[Test]
+	public void Shadow_FromAShadow_SetsIt()
+	{
+		// Arrange
+		var shadow = new Shadow();
+
+		// Act & Assert
+		TestPropertiesSet(element => element.Shadow(shadow), (VisualElement.ShadowProperty, shadow));
+	}
+
+	[Test]
+	public void ShadowNull_RemovesTheShadow()
+	{
+		// Arrange
+		Bindable.Shadow = new Shadow();
+
+		// Act
+		var result = Bindable.Shadow(null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result, Is.SameAs(Bindable));
+			Assert.That(Bindable.GetValue(VisualElement.ShadowProperty), Is.Null);
+		}
+	}
+
+	[Test]
+	public void ShadowFromANullColor_RemovesTheShadow()
+	{
+		// Arrange
+		Color? noColor = null;
+		Bindable.Shadow = new Shadow();
+
+		// Act
+		Bindable.Shadow(noColor, offsetY: 4);
+
+		// Assert
+		Assert.That(Bindable.GetValue(VisualElement.ShadowProperty), Is.Null);
+	}
+
+	[Test]
+	public void ShadowFromANullBrush_RemovesTheShadow()
+	{
+		// Arrange
+		Brush? noBrush = null;
+		Bindable.Shadow = new Shadow();
+
+		// Act
+		Bindable.Shadow(noBrush, offsetY: 4);
+
+		// Assert
+		Assert.That(Bindable.GetValue(VisualElement.ShadowProperty), Is.Null);
+	}
+
+	[Test]
+	public void ShadowFromABrushWithoutAColorYet_SetsTheShadow()
+	{
+		// Arrange
+		var brush = new SolidColorBrush();
+
+		// Act
+		Bindable.Shadow(brush);
+
+		// Assert
+		Assert.That(Bindable.Shadow.Brush, Is.SameAs(brush));
+	}
+
+	[Test]
+	public void Shadow_FromArguments_SetsEachProperty()
+	{
+		// Arrange
+		var brush = new SolidColorBrush(Colors.Red);
+
+		// Act
+		var result = Bindable.Shadow(brush, 2, 3, 4, 0.5);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result, Is.SameAs(Bindable));
+			Assert.That(Bindable.Shadow.Brush, Is.SameAs(brush));
+			Assert.That(Bindable.Shadow.Offset, Is.EqualTo(new Point(2, 3)));
+			Assert.That(Bindable.Shadow.Radius, Is.EqualTo(4f));
+			Assert.That(Bindable.Shadow.Opacity, Is.EqualTo(0.5f));
+		}
+	}
+
+	[Test]
+	public void ShadowFromBrushAlone_HasMauisDefaults()
+	{
+		// Arrange
+		var mauiDefaults = new Shadow();
+
+		// Act
+		Bindable.Shadow(Colors.Black);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(((SolidColorBrush)Bindable.Shadow.Brush).Color, Is.EqualTo(Colors.Black));
+			Assert.That(Bindable.Shadow.Offset, Is.EqualTo(mauiDefaults.Offset));
+			Assert.That(Bindable.Shadow.Radius, Is.EqualTo(mauiDefaults.Radius));
+			Assert.That(Bindable.Shadow.Opacity, Is.EqualTo(mauiDefaults.Opacity));
+		}
+	}
+
+	[Test]
+	public void AutomationId_ElementThatIsNotAVisualElement_SetsIt()
+	{
+		// Arrange
+		var menuItem = new MenuItem();
+		var toolbarItem = new ToolbarItem();
+
+		// Act
+		var menuItemResult = menuItem.AutomationId("Delete");
+		var toolbarItemResult = toolbarItem.AutomationId("Add");
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(menuItemResult, Is.SameAs(menuItem));
+			Assert.That(menuItem.AutomationId, Is.EqualTo("Delete"));
+			Assert.That(toolbarItemResult, Is.SameAs(toolbarItem));
+			Assert.That(toolbarItem.AutomationId, Is.EqualTo("Add"));
+		}
+	}
+
+	[Test]
+	public void AutomationId_SetTwice_Throws()
+	{
+		// Arrange
+		var menuItem = new MenuItem().AutomationId("Delete");
+
+		// Act & Assert
+		Assert.That(() => menuItem.AutomationId("Remove"), Throws.InvalidOperationException);
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_FollowsTheElementsContext()
+	{
+		// Arrange
+		var behavior = new BoxViewBehavior();
+		var first = new object();
+		var second = new object();
+
+		// Act
+		var result = Bindable.Behaviors(true, behavior);
+		var contextBeforeItIsSet = behavior.BindingContext;
+		Bindable.BindingContext = first;
+		var contextAfterItIsSet = behavior.BindingContext;
+		Bindable.BindingContext = second;
+		var contextAfterTheFirstChange = behavior.BindingContext;
+		Bindable.BindingContext = null;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result, Is.SameAs(Bindable));
+			Assert.That(Bindable.Behaviors, Is.EqualTo(new[] { behavior }));
+			Assert.That(contextBeforeItIsSet, Is.Null);
+			Assert.That(contextAfterItIsSet, Is.SameAs(first));
+			Assert.That(contextAfterTheFirstChange, Is.SameAs(second));
+			Assert.That(behavior.BindingContext, Is.Null);
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_ContextSetBeforeTheCall_IsThereWhenTheBehaviorIsAttached()
+	{
+		// Arrange
+		var viewModel = new object();
+		Bindable.BindingContext = viewModel;
+		var behavior = new ContextRecordingBehavior();
+
+		// Act
+		Bindable.Behaviors(true, behavior);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(behavior.ContextWhenAttached, Is.SameAs(viewModel));
+			Assert.That(behavior.BindingContext, Is.SameAs(viewModel));
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_GetsTheContextOfTheParent()
+	{
+		// Arrange
+		var behavior = new BoxViewBehavior();
+		var viewModel = new object();
+		var layout = new VerticalStackLayout { Bindable.Behaviors(true, behavior) };
+
+		// Act
+		layout.BindingContext = viewModel;
+
+		// Assert
+		Assert.That(behavior.BindingContext, Is.SameAs(viewModel));
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_TwoBehaviors_BothGetTheContext()
+	{
+		// Arrange
+		var first = new BoxViewBehavior();
+		var second = new BoxViewBehavior();
+		var viewModel = new object();
+
+		// Act
+		Bindable.Behaviors(true, first, second);
+		Bindable.BindingContext = viewModel;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Behaviors, Is.EqualTo(new[] { first, second }));
+			Assert.That(first.BindingContext, Is.SameAs(viewModel));
+			Assert.That(second.BindingContext, Is.SameAs(viewModel));
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_KeepsTheBehaviorsOwnContext()
+	{
+		// Arrange
+		var ownContext = new object();
+		var behavior = new BoxViewBehavior { BindingContext = ownContext };
+		Bindable.BindingContext = new object();
+
+		// Act
+		Bindable.Behaviors(true, behavior);
+		var contextAfterAdding = behavior.BindingContext;
+		Bindable.BindingContext = new object();
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(contextAfterAdding, Is.SameAs(ownContext));
+			Assert.That(behavior.BindingContext, Is.SameAs(ownContext));
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_KeepsABindingOnTheBehaviorsContext()
+	{
+		// Arrange
+		var behavior = new BoxViewBehavior().Bind(BindableObject.BindingContextProperty, static (string text) => text.Length);
+		Bindable.BindingContext = "one";
+
+		// Act
+		Bindable.Behaviors(true, behavior);
+		var contextAfterAdding = behavior.BindingContext;
+		Bindable.BindingContext = "three";
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(contextAfterAdding, Is.EqualTo(3));
+			Assert.That(behavior.BindingContext, Is.EqualTo(5));
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_WorksInADataTemplate()
+	{
+		// Arrange
+		var template = new DataTemplate(static () => new BoxView().Behaviors(true, new BoxViewBehavior()));
+		var first = (BoxView)template.CreateContent();
+		var second = (BoxView)template.CreateContent();
+		var firstItem = new object();
+		var secondItem = new object();
+
+		// Act
+		first.BindingContext = firstItem;
+		second.BindingContext = secondItem;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(first.Behaviors.Single().BindingContext, Is.SameAs(firstItem));
+			Assert.That(second.Behaviors.Single().BindingContext, Is.SameAs(secondItem));
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithoutInheritedBindingContext_GetsNoContext()
+	{
+		// Arrange
+		var behavior = new BoxViewBehavior();
+
+		// Act
+		Bindable.Behaviors(false, behavior);
+		Bindable.BindingContext = new object();
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(Bindable.Behaviors, Is.EqualTo(new[] { behavior }));
+			Assert.That(behavior.BindingContext, Is.Null);
+		}
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_LeavesOutNull()
+	{
+		// Arrange
+		var behavior = new BoxViewBehavior();
+
+		// Act
+		Bindable.Behaviors(true, null, behavior, null);
+
+		// Assert
+		Assert.That(Bindable.Behaviors, Is.EqualTo(new[] { behavior }));
+	}
+
+	[Test]
+	public void BehaviorsWithInheritedBindingContext_DoesNotKeepTheElementAlive()
+	{
+		// Arrange
+		var behavior = new BoxViewBehavior();
+		var viewModel = new object();
+
+		// Act
+		var element = CreateElementWithBehavior(behavior, viewModel);
+		GC.Collect();
+		GC.WaitForPendingFinalizers();
+		GC.Collect();
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(element.IsAlive, Is.False);
+			GC.KeepAlive(behavior);
+			GC.KeepAlive(viewModel);
+		}
+	}
+
+	[Test]
+	public void SupportDerivedFromBoxView_EveryElementMethods()
+	{
+		// Act & Assert
+		Assert.That(new DerivedFromBoxView()
+			.MaxSize(1, 2)
+			.MaxSize(1)
+			.Translation(1, 2)
+			.Shadow(null)
+			.Shadow(Colors.Red)
+			.Behaviors(true)
+			.AutomationId("id"),
+			Is.InstanceOf<DerivedFromBoxView>());
+	}
+
+	// In a method of its own, so that no local of the test keeps the element alive
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static WeakReference CreateElementWithBehavior(Behavior behavior, object bindingContext)
+	{
+		var element = new BoxView().Behaviors(true, behavior);
+		element.BindingContext = bindingContext;
+		return new WeakReference(element);
 	}
 }

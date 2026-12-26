@@ -5,7 +5,7 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
 sealed record LibraryModel(EquatableArray<MarkupClassModel> Classes, EquatableArray<TextAlignmentTypeModel> TextAlignmentTypes, EquatableArray<EventTypeModel> EventTypes, EquatableArray<DiagnosticInfo> Diagnostics);
 
-sealed class LibraryAnalyzer
+sealed partial class LibraryAnalyzer
 {
 	const string markupNamespaceName = "CommunityToolkit.Maui.Markup";
 
@@ -35,7 +35,7 @@ sealed class LibraryAnalyzer
 		var analyzer = new LibraryAnalyzer(compilation, token);
 		var classes = ImmutableArray<MarkupClassModel>.Empty;
 
-		if (analyzer.rows.Count > 0 || analyzer.wholeTypes.Count > 0)
+		if (analyzer.rows.Count > 0 || analyzer.wholeTypes.Count > 0 || analyzer.attachedRows.Count > 0)
 		{
 			if (documentation is null)
 			{
@@ -84,6 +84,9 @@ sealed class LibraryAnalyzer
 
 			switch (attribute.AttributeClass.Name)
 			{
+				case "MarkupAttachedAttribute" when secondArgument is not null:
+					attachedRows.Add((type, secondArgument, attribute));
+					break;
 				case "MarkupSetterAttribute" when secondArgument is not null:
 					rows.Add((type, secondArgument, attribute));
 					break;
@@ -144,6 +147,8 @@ sealed class LibraryAnalyzer
 				AddSetter(setters, member, MarkupPropertyRules.CreatePairSummary(cref, member.Property.Name, parameter.Property.Name), member, parameter);
 			}
 		}
+
+		AddAttachedSetters(setters);
 
 		return
 		[

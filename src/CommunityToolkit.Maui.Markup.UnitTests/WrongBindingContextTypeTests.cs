@@ -403,6 +403,22 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 	}
 
 	[TestCaseSource(nameof(PageHosts))]
+	public void BehaviorInPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var behavior = new ProbeBehavior().Bind(ProbeBehavior.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		var page = new ContentPage { Content = new Label().Behaviors(inheritBindingContext: true, behavior) };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	sealed class ProbeBehavior : Behavior<Label>
+	{
+		public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ProbeBehavior));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
 	public void RowDefinitionOfGridInPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
 	{
 		// Arrange

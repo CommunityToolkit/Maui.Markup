@@ -142,6 +142,7 @@ sealed partial class BindingContextResolver
 					&& CouldHandlerChangeContext(assignment.Right, search)),
 			AnonymousFunctionExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } } lambda => !symbols.DerivesFrom(semanticModel.GetTypeInfo(creation, cancellationToken).Type, symbols.DataTemplate) && CouldChangeContext(lambda, search),
 			InvocationExpressionSyntax call => (CanReachExistingView(call) && CouldCallChangeContext(call, search))
+				|| IsBindingContextCallOnExistingObject(call)
 				|| AddsHandlerThatCouldChangeContext(call, @event => !IsRaisedAfterPageIsBuilt(@event), search),
 			BaseObjectCreationExpressionSyntax creation => GetsExistingView(creation) && CouldNewObjectChangeContext(creation, search),
 			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, pageTypes, search),
@@ -182,7 +183,7 @@ sealed partial class BindingContextResolver
 
 	// `.Assign(out saveButton)` and `.BindCommand(..., source: this)` don't give the new view another one.
 	static bool OnlyNamesView(InvocationExpressionSyntax call)
-		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" || TypedBindingCall.IsCandidateName(name));
+		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" or bindingContextMethodName || TypedBindingCall.IsCandidateName(name));
 
 	/// <summary>Whether an existing view is in this initializer, or in one inside it, such as <c>Panels = { companyPanel }</c>.</summary>
 	bool PlacesExistingView(InitializerExpressionSyntax initializer)
@@ -238,6 +239,11 @@ sealed partial class BindingContextResolver
 
 		if (symbols.IsMarkupFluentMethod(method))
 		{
+			if (IsNamedBindingContext(call))
+			{
+				return IsBindingContextCallOnExistingObject(call);
+			}
+
 			return !IsHarmlessMarkupCall(call, method, search) || AddsHandlerThatCouldChangeContext(call, @event => CouldBeRaisedBeforePageIsBuilt(@event, search), search);
 		}
 
