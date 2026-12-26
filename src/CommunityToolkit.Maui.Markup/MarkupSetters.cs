@@ -106,7 +106,7 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	Description = "Gets or sets the web address of the page, or the name of a file in the app's Resources/Raw folder. Without an address, Windows shows an error page.")]
 [assembly: MarkupSetter(typeof(HtmlWebViewSource), nameof(HtmlWebViewSource.Html),
 	// MAUI's summary isn't written as the generator expects, and doesn't say what null does
-	Description = "Gets or sets the HTML to show. An empty string clears the page; <see langword=\"null\"/> doesn't on every platform.")]
+	Description = "Gets or sets the HTML to show. An empty string clears the page; with <see langword=\"null\"/>, iOS and Mac Catalyst keep the old page.")]
 [assembly: MarkupSetter(typeof(HtmlWebViewSource), nameof(HtmlWebViewSource.BaseUrl),
 	// MAUI's summary doesn't say what the address is for, or what null does
 	Description = "Gets or sets the address that relative links, images and scripts in the HTML start from, such as <c>https://example.com/</c>. End a folder's address with <c>/</c>, or its last part is dropped. With <see langword=\"null\"/>, the default, they start from the app's own files.")]
