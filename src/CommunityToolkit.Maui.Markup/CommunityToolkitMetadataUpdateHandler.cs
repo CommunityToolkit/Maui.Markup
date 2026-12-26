@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Maui.Markup;
@@ -25,8 +25,8 @@ static class CommunityToolkitMetadataUpdateHandler
 	{
 		var previousVersion = currentVersion++;
 
-		application.DescendantAdded -= RebuildReturningElement;
-		application.DescendantAdded += RebuildReturningElement;
+		application.DescendantAdded -= OnDescendantAdded;
+		application.DescendantAdded += OnDescendantAdded;
 
 		var elements = GetElementsToRebuild(application);
 		foreach (var element in elements)
@@ -49,12 +49,11 @@ static class CommunityToolkitMetadataUpdateHandler
 		}
 	}
 
-	// Parents come before their children
 	static List<IRebuildOnHotReload> GetElementsToRebuild(Application application) =>
 		[.. application.GetVisualTreeDescendants().OfType<IRebuildOnHotReload>()];
 
 	// A page or view that wasn't in any window during the last Hot Reload, such as a singleton page that was closed
-	static void RebuildReturningElement(object? sender, ElementEventArgs e)
+	static void OnDescendantAdded(object? sender, ElementEventArgs e)
 	{
 		if (e.Element is IRebuildOnHotReload element)
 		{
@@ -74,15 +73,18 @@ static class CommunityToolkitMetadataUpdateHandler
 	}
 
 	// An edit that throws must not close the app: the next edit can fix it
-	static void RunAndLogFailure(object target, Action action)
+	static void RunAndLogFailure(object target, Action rebuildOrNotify)
 	{
 		try
 		{
-			action();
+			rebuildOrNotify();
 		}
 		catch (Exception exception)
 		{
-			Trace.TraceError($"{target.GetType()} threw an exception after a Hot Reload: {exception}");
+			var message = $"{target.GetType()} threw an exception after a Hot Reload: {exception}";
+			Trace.TraceError(message);
+			// Without a debugger, dotnet watch shows the app's console output but not its Trace output
+			Console.Error.WriteLine(message);
 		}
 	}
 }

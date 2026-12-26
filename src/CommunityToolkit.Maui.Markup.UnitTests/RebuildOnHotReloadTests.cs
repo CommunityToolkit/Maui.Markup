@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Text;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
-using CommunityToolkit.Maui.Markup.UnitTests.Mocks;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -11,8 +10,6 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class RebuildOnHotReloadTests : BaseTestFixture
 {
-	readonly List<MauiApp> mauiApps = [];
-
 	Application? fixtureApplication;
 	IPlatformApplication? previousPlatformApplication;
 
@@ -30,17 +27,11 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		Application.Current = fixtureApplication;
 		IPlatformApplication.Current = previousPlatformApplication;
 
-		foreach (var mauiApp in mauiApps)
-		{
-			mauiApp.Dispose();
-		}
-
-		mauiApps.Clear();
 		base.TearDown();
 	}
 
 	[Test]
-	public void EveryPageAndViewInAWindow_IsRebuiltOnce()
+	public async Task EveryPageAndViewInAWindow_IsRebuiltOnce()
 	{
 		// Arrange
 		var view = new RebuildableView();
@@ -51,8 +42,8 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		var navigationPage = new NavigationPage(rootPage);
 		var window = OpenWindow(navigationPage);
 		window.TitleBar = new TitleBar { Content = titleBarView };
-		navigationPage.Navigation.PushAsync(pushedPage, false);
-		window.Navigation.PushModalAsync(modalPage, false);
+		await navigationPage.Navigation.PushAsync(pushedPage, false);
+		await window.Navigation.PushModalAsync(modalPage, false);
 
 		// Act
 		ApplyHotReload();
@@ -137,6 +128,96 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public async Task PagePushedAgainInANavigationPage_IsRebuiltBeforeItAppears()
+	{
+		// Arrange
+		var navigationPage = new NavigationPage(new ContentPage());
+		OpenWindow(navigationPage);
+		((IPageController)navigationPage).SendAppearing();
+		var page = new RebuildablePage();
+		await navigationPage.Navigation.PushAsync(page, false);
+		ApplyHotReload();
+		await navigationPage.Navigation.PopAsync(false);
+		ApplyHotReload();
+		var buildCountsWhenAppearing = RecordBuildCountWhenAppearing(page);
+
+		// Act
+		await navigationPage.Navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 2 }));
+	}
+
+	[Test]
+	public async Task ModalPagePushedAgain_IsRebuiltBeforeItAppears()
+	{
+		// Arrange
+		var window = OpenWindow(new ContentPage());
+		var page = new RebuildablePage();
+		await window.Navigation.PushModalAsync(page, false);
+		ApplyHotReload();
+		await window.Navigation.PopModalAsync(false);
+		ApplyHotReload();
+		var buildCountsWhenAppearing = RecordBuildCountWhenAppearing(page);
+
+		// Act
+		await window.Navigation.PushModalAsync(page, false);
+
+		// Assert
+		Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 2 }));
+	}
+
+	// Shell raises Appearing as soon as the page has a parent, which is before .NET MAUI raises DescendantAdded
+	[Test]
+	public async Task PagePushedAgainInAShell_IsRebuiltRightAfterItAppears()
+	{
+		// Arrange
+		var shell = new Shell { Items = { new ContentPage() } };
+		OpenWindow(shell);
+		var page = new RebuildablePage();
+		await shell.Navigation.PushAsync(page, false);
+		ApplyHotReload();
+		await shell.Navigation.PopAsync(false);
+		ApplyHotReload();
+		var buildCountsWhenAppearing = RecordBuildCountWhenAppearing(page);
+
+		// Act
+		await shell.Navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountsWhenAppearing, Is.EqualTo(new[] { 1 }));
+			Assert.That(page.BuildCount, Is.EqualTo(2));
+		});
+	}
+
+	// Android and Windows remove a pooled cell from the logical tree and add it back to reuse it
+	[Test]
+	public void PooledCellThatWasVisibleDuringAnEarlierEdit_IsRebuiltWhenItIsUsedAgain()
+	{
+		// Arrange
+		var list = new CollectionView();
+		OpenWindow(new ContentPage { Content = list });
+		var cell = new RebuildableView();
+		list.AddLogicalChild(cell);
+		ApplyHotReload();
+		list.RemoveLogicalChild(cell);
+		ApplyHotReload();
+		var buildCountWhilePooled = cell.BuildCount;
+
+		// Act
+		list.AddLogicalChild(cell);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(buildCountWhilePooled, Is.EqualTo(1));
+			Assert.That(cell.BuildCount, Is.EqualTo(2));
+		});
+	}
+
+	[Test]
 	public void PageCreatedAfterTheEdit_IsNotRebuilt()
 	{
 		// Arrange
@@ -152,7 +233,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
-	public void ShellPages_CurrentPushedAndOpenedTabs_AreRebuilt_AndATabNeverOpenedIsNotCreated()
+	public async Task ShellPages_CurrentPushedAndOpenedTabs_AreRebuilt_AndATabNeverOpenedIsNotCreated()
 	{
 		// Arrange
 		var firstTabPage = new RebuildablePage();
@@ -173,10 +254,13 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		OpenWindow(shell);
 		var firstShownPage = ShowTab(shell, firstTab);
 		var secondShownPage = ShowTab(shell, secondTab);
-		shell.Navigation.PushAsync(pushedPage, false);
-		Assume.That(firstShownPage, Is.SameAs(firstTabPage));
-		Assume.That(secondShownPage, Is.SameAs(secondTabPage));
-		Assume.That(shell.CurrentPage, Is.SameAs(pushedPage));
+		await shell.Navigation.PushAsync(pushedPage, false);
+		Assert.Multiple(() =>
+		{
+			Assert.That(firstShownPage, Is.SameAs(firstTabPage));
+			Assert.That(secondShownPage, Is.SameAs(secondTabPage));
+			Assert.That(shell.CurrentPage, Is.SameAs(pushedPage));
+		});
 
 		// Act
 		ApplyHotReload();
@@ -377,9 +461,10 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		var throwingView = new ThrowingView();
 		var nextView = new RebuildableView();
 		var hotReloadHandler = new RecordingHotReloadHandler();
-		StartApplicationWith(hotReloadHandler);
+		Register(hotReloadHandler);
 		OpenWindow(new ContentPage { Content = new VerticalStackLayout { Children = { throwingView, nextView } } });
 		using var log = new RecordingTraceListener();
+		using var console = new RecordingErrorConsole();
 
 		// Act
 		ApplyHotReload();
@@ -387,6 +472,8 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Assert
 		Assert.Multiple(() =>
 		{
+			Assert.That(console.Text, Does.Contain($"{typeof(ThrowingView)} threw an exception after a Hot Reload"));
+			Assert.That(console.Text, Does.Contain(ThrowingView.ExceptionMessage));
 			Assert.That(nextView.BuildCount, Is.EqualTo(1));
 			Assert.That(hotReloadHandler.ReceivedTypes, Has.Count.EqualTo(1));
 			Assert.That(log.Text, Does.Contain($"{typeof(ThrowingView)} threw an exception after a Hot Reload"));
@@ -400,7 +487,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Arrange
 		const string exceptionMessage = "OnHotReload failed";
 		var hotReloadHandler = new RecordingHotReloadHandler { OnReload = static () => throw new InvalidOperationException(exceptionMessage) };
-		StartApplicationWith(hotReloadHandler);
+		Register(hotReloadHandler);
 		using var log = new RecordingTraceListener();
 
 		// Act & Assert
@@ -419,7 +506,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		var page = new RebuildablePage();
 		var buildCountWhenReloading = 0;
 		var hotReloadHandler = new RecordingHotReloadHandler { OnReload = () => buildCountWhenReloading = page.BuildCount };
-		StartApplicationWith(hotReloadHandler);
+		Register(hotReloadHandler);
 		OpenWindow(page);
 
 		// Act
@@ -439,7 +526,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	{
 		// Arrange
 		var hotReloadHandler = new RecordingHotReloadHandler();
-		StartApplicationWith(hotReloadHandler);
+		Register(hotReloadHandler);
 
 		// Act
 		ApplyHotReload(null);
@@ -454,12 +541,11 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Arrange
 		var dispatcher = new QueueingDispatcher();
 		DispatcherProvider.SetCurrent(dispatcher);
+		// An application keeps the dispatcher that was current when it was created
+		var application = new RebuildableApplication();
+		Application.Current = application;
 		var hotReloadHandler = new RecordingHotReloadHandler();
-		StartApplicationWith(hotReloadHandler);
-		var view = new RebuildableView();
-		var page = new RebuildablePage { Content = view };
-		OpenWindow(page);
-		dispatcher.QueuedActions.Clear();
+		Register(hotReloadHandler);
 
 		// Act
 		ApplyHotReload();
@@ -468,8 +554,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		Assert.Multiple(() =>
 		{
 			Assert.That(dispatcher.QueuedActions, Has.Count.EqualTo(1));
-			Assert.That(page.BuildCount, Is.Zero);
-			Assert.That(view.BuildCount, Is.Zero);
+			Assert.That(application.BuildCount, Is.Zero);
 			Assert.That(hotReloadHandler.ReceivedTypes, Is.Empty);
 		});
 
@@ -479,8 +564,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		// Assert
 		Assert.Multiple(() =>
 		{
-			Assert.That(page.BuildCount, Is.EqualTo(1));
-			Assert.That(view.BuildCount, Is.EqualTo(1));
+			Assert.That(application.BuildCount, Is.EqualTo(1));
 			Assert.That(hotReloadHandler.ReceivedTypes, Has.Count.EqualTo(1));
 		});
 	}
@@ -490,7 +574,7 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	{
 		// Arrange
 		var hotReloadHandler = new RecordingHotReloadHandler();
-		StartApplicationWith(hotReloadHandler);
+		Register(hotReloadHandler);
 		Application.Current = null;
 
 		// Act & Assert
@@ -518,27 +602,18 @@ class RebuildOnHotReloadTests : BaseTestFixture
 	{
 		var handlerType = typeof(IRebuildOnHotReload).Assembly.GetCustomAttribute<MetadataUpdateHandlerAttribute>()?.HandlerType;
 		var updateApplication = handlerType?.GetMethod("UpdateApplication", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public, [typeof(Type[])]);
-		Assume.That(updateApplication, Is.Not.Null);
+		Assert.That(updateApplication, Is.Not.Null);
 		updateApplication?.Invoke(null, [types]);
 	}
 
-	// The handler is resolved from the services of the running application, so the application is built again with it registered
-	void StartApplicationWith(ICommunityToolkitHotReloadHandler hotReloadHandler)
+	static void Register(ICommunityToolkitHotReloadHandler hotReloadHandler) =>
+		IPlatformApplication.Current = new PlatformApplicationStub(new ServiceCollection().AddSingleton(hotReloadHandler).BuildServiceProvider());
+
+	static List<int> RecordBuildCountWhenAppearing(RebuildablePage page)
 	{
-		var appBuilder = MauiApp.CreateBuilder()
-			.UseMauiCommunityToolkit()
-			.UseMauiApp<MockApplication>();
-		appBuilder.Services.AddSingleton(hotReloadHandler);
-
-		var mauiApp = appBuilder.Build();
-		mauiApps.Add(mauiApp);
-
-		var application = (MockApplication)mauiApp.Services.GetRequiredService<IApplication>();
-		var applicationHandler = new ApplicationHandlerStub();
-		application.Handler = applicationHandler;
-		applicationHandler.SetMauiContext(new HandlersContextStub(mauiApp.Services));
-
-		IPlatformApplication.Current = application;
+		List<int> buildCounts = [];
+		page.Appearing += (_, _) => buildCounts.Add(page.BuildCount);
+		return buildCounts;
 	}
 
 	static Page? ShowTab(Shell shell, ShellContent tab)
@@ -611,6 +686,13 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		protected override void CreateContent() => BuildCount++;
 	}
 
+	sealed class PlatformApplicationStub(IServiceProvider services) : IPlatformApplication
+	{
+		public IServiceProvider Services => services;
+
+		public IApplication Application => throw new NotSupportedException();
+	}
+
 	sealed class RecordingHotReloadHandler : ICommunityToolkitHotReloadHandler
 	{
 		public Action OnReload { get; init; } = static () => { };
@@ -640,6 +722,22 @@ class RebuildOnHotReloadTests : BaseTestFixture
 		{
 			Trace.Listeners.Remove(this);
 			base.Dispose(disposing);
+		}
+	}
+
+	sealed class RecordingErrorConsole : IDisposable
+	{
+		readonly TextWriter previousError = Console.Error;
+		readonly StringWriter text = new();
+
+		public RecordingErrorConsole() => Console.SetError(text);
+
+		public string Text => text.ToString();
+
+		public void Dispose()
+		{
+			Console.SetError(previousError);
+			text.Dispose();
 		}
 	}
 
