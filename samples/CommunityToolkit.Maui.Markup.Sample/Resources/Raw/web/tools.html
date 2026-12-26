@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Temperature converter</title>
+	<style>
+		:root { --text: #000000; --background: #ffffff; }
+		@media (prefers-color-scheme: dark) { :root { --text: #fff2ea; --background: #1b1b1b; } }
+		body { margin: 8px; font: 17px/1.4 system-ui, sans-serif; color: var(--text); background: var(--background); }
+		label { display: block; margin-bottom: 4px; }
+		input, button { font: inherit; padding: 6px 10px; }
+		input { width: 7em; }
+	</style>
+	<script src="_framework/hybridwebview.js"></script>
+</head>
+<body>
+	<form id="converter">
+		<label for="celsius">Degrees Celsius</label>
+		<input id="celsius" type="number" step="any" value="100" required>
+		<button>Convert to Fahrenheit</button>
+	</form>
+	<p><output id="answer" for="celsius"></output></p>
+	<script>
+		document.getElementById('converter').addEventListener('submit', async event => {
+			event.preventDefault();
+			const celsius = document.getElementById('celsius').valueAsNumber;
+			document.getElementById('answer').textContent = await window.HybridWebView.InvokeDotNet('DescribeInFahrenheit', [celsius]);
+		});
+	</script>
+</body>
+</html>

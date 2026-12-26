@@ -1,0 +1,44 @@
+﻿using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+
+namespace CommunityToolkit.Maui.Markup.Sample.Pages;
+
+sealed partial class WebViewsPage : BaseContentPage<WebViewsViewModel>
+{
+	enum Row { HtmlHeading, Html, HybridHeading, Hybrid }
+
+	public WebViewsPage(WebViewsViewModel webViewsViewModel) : base(webViewsViewModel, "Web Views")
+	{
+		// A web view has no size of its own, so each one gets a Star row
+		Content = new Grid()
+			.RowDefinitions(
+				(Row.HtmlHeading, Auto),
+				(Row.Html, Star),
+				(Row.HybridHeading, Auto),
+				(Row.Hybrid, Star))
+			.RowSpacing(8)
+			.Padding(16)
+			.Children(
+				CreateHeading("HTML from C#")
+					.Row(Row.HtmlHeading),
+
+				new WebView()
+					.Row(Row.Html)
+					.UserAgent("MarkupSample/1.0")
+					.SourceFromHtml(webViewsViewModel.PageDetailsHtml, baseUrl: "https://example.com/"),
+
+				CreateHeading("JavaScript calls C#")
+					.Row(Row.HybridHeading),
+
+				// The page is Resources/Raw/web/tools.html
+				new HybridWebView()
+					.Row(Row.Hybrid)
+					.DefaultFile("tools.html")
+					.HybridRoot("web")
+					.Invoke(static hybridWebView => hybridWebView.SetInvokeJavaScriptTarget(new TemperatureConverter(CultureInfo.CurrentCulture), WebViewsJsonContext.Default)));
+	}
+
+	static Label CreateHeading(string text) => new Label()
+		.Text(text)
+		.Bold()
+		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
+}
