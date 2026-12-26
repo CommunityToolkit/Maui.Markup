@@ -95,7 +95,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 	}
 
 	/// <summary>Verifies the analyzer on a project that references another one of its solution, as the editor shows it: by its source, not as an assembly.</summary>
-	public static async Task VerifyAnalyzerWithReferencedProjectAsync(string source, string referencedSource)
+	public static async Task VerifyAnalyzerWithReferencedProjectAsync(string source, string referencedSource, params IReadOnlyList<DiagnosticResult> expected)
 	{
 		var test = new Test
 		{
@@ -106,6 +106,7 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		referencedProject.Sources.Add(referencedSource);
 		referencedProject.AdditionalReferences.AddRange(test.TestState.AdditionalReferences);
 		test.TestState.AdditionalProjectReferences.Add("SharedPages");
+		test.ExpectedDiagnostics.AddRange(expected);
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
@@ -145,6 +146,48 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 			TestCode = source,
 			FixedCode = fixedSource,
 			CodeActionEquivalenceKey = codeActionEquivalenceKey
+		};
+
+		test.ExpectedDiagnostics.Add(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	public static async Task VerifyCodeFixAsync(string source, DiagnosticResult[] expected, string fixedSource, string codeActionEquivalenceKey)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource,
+			CodeActionEquivalenceKey = codeActionEquivalenceKey
+		};
+
+		test.ExpectedDiagnostics.AddRange(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	public static async Task VerifyCodeFixTitleAsync(string source, DiagnosticResult expected, string fixedSource, string codeActionEquivalenceKey, string title)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource,
+			CodeActionEquivalenceKey = codeActionEquivalenceKey,
+			CodeActionVerifier = (codeAction, _) => Assert.That(codeAction.Title, Is.EqualTo(title))
+		};
+
+		test.ExpectedDiagnostics.Add(expected);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	/// <summary>Verifies the title and the change of the fix at this place in the editor's menu.</summary>
+	public static async Task VerifyCodeFixAtIndexAsync(string source, DiagnosticResult expected, string fixedSource, int codeActionIndex, string title)
+	{
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource,
+			CodeActionIndex = codeActionIndex,
+			CodeActionVerifier = (codeAction, _) => Assert.That(codeAction.Title, Is.EqualTo(title))
 		};
 
 		test.ExpectedDiagnostics.Add(expected);

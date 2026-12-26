@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿#pragma warning disable MCTM008 // These tests run the bindings that the analyzer reports, to prove what they do at run time
+using System.ComponentModel;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
@@ -667,7 +668,33 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 	}
 
 	[Test]
-	public void BindGestureIdentityParameterGetterThatWritesBackThrowsAndAddsNoGesture()
+	public void BindGestureIdentityParameterGetterWithTwoWayModePassesTheBindingContext()
+	{
+		// Arrange
+		var bindingContext = new ViewModel();
+		var gestureElement = new TGestureElement { BindingContext = bindingContext };
+
+		// Act
+		gestureElement
+			.BindTapGesture(
+				static (ViewModel vm) => vm.SetGuidCommand,
+				parameterGetter: static (ViewModel vm) => vm,
+				parameterBindingMode: BindingMode.TwoWay)
+			.BindSwipeGesture(
+				static (ViewModel vm) => vm.SetGuidCommand,
+				parameterGetter: static (ViewModel vm) => vm,
+				parameterBindingMode: BindingMode.TwoWay);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(((TapGestureRecognizer)gestureElement.GestureRecognizers[0]).CommandParameter, Is.SameAs(bindingContext));
+			Assert.That(((SwipeGestureRecognizer)gestureElement.GestureRecognizers[1]).CommandParameter, Is.SameAs(bindingContext));
+		});
+	}
+
+	[Test]
+	public void BindGestureIdentityParameterGetterWithSetterThrowsAndAddsNoGesture()
 	{
 		// Arrange
 		var gestureElement = new TGestureElement();
@@ -678,7 +705,7 @@ class GesturesExtensionsTypedBindingsTests<TGestureElement> : BaseMarkupTestFixt
 			Assert.Throws<InvalidOperationException>(() => gestureElement.BindTapGesture(
 				static (ViewModel vm) => vm.SetGuidCommand,
 				parameterGetter: static (ViewModel vm) => vm,
-				parameterBindingMode: BindingMode.TwoWay));
+				parameterSetter: static (_, _) => { }));
 			Assert.Throws<InvalidOperationException>(() => gestureElement.BindSwipeGesture(
 				static (ViewModel vm) => vm.SetGuidCommand,
 				parameterGetter: static (ViewModel vm) => vm,

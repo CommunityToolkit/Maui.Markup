@@ -41,7 +41,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 				})
 				.TextCenter()
 				.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
-				.Bind(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch, static (vm, text) => vm.NumberOfTopStoriesToFetch = text),
+				.BindTwoWay(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch),
 
 				new Label()
 					.Text(string.Format(CultureInfo.CurrentUICulture, $"The number must be between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}."))
