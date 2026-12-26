@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Linq.Expressions;
+using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -227,6 +228,8 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Span) => new Span(),
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
 		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),
+		var valueType when valueType == typeof(WebViewSource) => new UrlWebViewSource { Url = "https://example.com" },
+		var valueType when valueType == typeof(CookieContainer) => new CookieContainer(),
 		var valueType when valueType == typeof(DataTemplateSelector) => new LabelTemplateSelector(),
 		var valueType when valueType == typeof(Behavior) => new EmptyBehavior(),
 		var valueType when valueType == typeof(Effect) => Effect.Resolve("Tests.Unknown"),

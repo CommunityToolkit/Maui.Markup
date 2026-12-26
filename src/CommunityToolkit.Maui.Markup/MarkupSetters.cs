@@ -92,6 +92,25 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+[assembly: MarkupSetter(typeof(WebView), nameof(WebView.Source),
+	// MAUI's summary doesn't say what to pass, or that null doesn't always remove the page
+	Description = "Gets or sets the page to show. Pass a web address (a <see langword=\"string\"/> or a <see cref=\"global::System.Uri\"/>) or the name of a file in the app's Resources/Raw folder (only a <see langword=\"string\"/>). For HTML text, call <see cref=\"SourceFromHtml{TWebView}(TWebView, string, string)\"/>. For HTML that changes, pass an <see cref=\"global::Microsoft.Maui.Controls.HtmlWebViewSource\"/> and bind its <c>Html</c>. To clear the page, call <c>SourceFromHtml(\"\")</c>: <see langword=\"null\"/> doesn't always remove it. For a <see langword=\"string\"/> variable that is <see langword=\"null\"/>, Windows shows an error page.")]
+[assembly: MarkupSetter(typeof(WebView), nameof(WebView.UserAgent),
+	// MAUI's summary leaves out what null does
+	Description = "Gets or sets the user agent that the web view sends with each request. The default is the platform's own. .NET MAUI ignores <see langword=\"null\"/> and keeps the current value.")]
+[assembly: MarkupSetter(typeof(WebView), nameof(WebView.Cookies),
+	// MAUI's summary only says that this acts as a sync for cookies, and not what is lost on Android and Windows
+	Description = "Gets or sets the cookies that the app shares with the web view. Add them before the page loads. With <see langword=\"null\"/>, the default, the web view uses only its own cookies. In .NET MAUI 11, while this is set, Android and Windows delete the cookies that the website sets, so a sign-in there doesn't last, and Windows sends the first request without the app's cookies.")]
+[assembly: MarkupSetter(typeof(UrlWebViewSource), nameof(UrlWebViewSource.Url),
+	// MAUI's summary doesn't say that a file of the app works too
+	Description = "Gets or sets the web address of the page, or the name of a file in the app's Resources/Raw folder. Without an address, Windows shows an error page.")]
+[assembly: MarkupSetter(typeof(HtmlWebViewSource), nameof(HtmlWebViewSource.Html),
+	// MAUI's summary isn't written as the generator expects, and doesn't say what null does
+	Description = "Gets or sets the HTML to show. An empty string clears the page; with <see langword=\"null\"/>, iOS and Mac Catalyst keep the old page.")]
+[assembly: MarkupSetter(typeof(HtmlWebViewSource), nameof(HtmlWebViewSource.BaseUrl),
+	// MAUI's summary doesn't say what the address is for, or what null does
+	Description = "Gets or sets the address that relative links, images and scripts in the HTML start from, such as <c>https://example.com/</c>. End a folder's address with <c>/</c>, or its last part is dropped. With <see langword=\"null\"/>, the default, they start from the app's own files.")]
+
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
 
@@ -105,3 +124,8 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(WebView))]
+[assembly: GenerateMarkupExtensions(typeof(UrlWebViewSource))]
+[assembly: GenerateMarkupExtensions(typeof(HtmlWebViewSource))]
+// Generates nothing yet: both setters are written by hand, in HybridWebViewExtensions.cs. A property that .NET MAUI adds later gets its method from this line
+[assembly: GenerateMarkupExtensions(typeof(HybridWebView))]

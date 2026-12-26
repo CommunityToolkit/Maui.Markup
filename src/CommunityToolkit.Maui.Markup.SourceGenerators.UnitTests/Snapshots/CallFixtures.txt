@@ -1,6 +1,7 @@
 // The members that the statements of CallShapes.txt use
 global using System;
 global using System.Collections.Generic;
+global using System.Net;
 global using System.Threading.Tasks;
 global using System.Windows.Input;
 global using CommunityToolkit.Maui.Markup;
@@ -38,6 +39,10 @@ static partial class Calls
 	static readonly EntryCell entryCell = new();
 #pragma warning restore CS0618
 	static readonly WebView webView = new();
+	static readonly WebViewSource webViewSource = new UrlWebViewSource();
+	static readonly UrlWebViewSource urlWebViewSource = new();
+	static readonly HtmlWebViewSource htmlWebViewSource = new();
+	static readonly HybridWebView hybridWebView = new();
 	static readonly RowDefinition rowDefinition = new();
 	static readonly TabbedPage tabbedPage = new();
 	static readonly Shell shell = new();
