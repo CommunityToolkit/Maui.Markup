@@ -74,7 +74,7 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 
 			var methods = result.InheritsRebuild
 				? GetRebuildContent("base.__RebuildContent(shouldRunOnDisappearing, shouldRunOnAppearing);", needsOnAppearing: false) + GetValueMembers([])
-				: GetOwnRebuildMethods(type, calls: "", needsOnAppearing: false) + GetValueMembers([]);
+				: GetOwnRebuildMethods(type, WriteMessageOfProblem(type), needsOnAppearing: false) + GetValueMembers([]);
 
 			ImmutableArray<RebuildCode> parts = result.UnusedCode.IsEmpty ? [new(context.TargetNode, [])] : result.UnusedCode;
 			var files = CreateFiles(type, parts, _ => methods, context.SemanticModel.Compilation);
@@ -183,7 +183,7 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 
 		// The first edit crashes dotnet watch in .NET SDK 11.0.100 when the copy loses a lambda with the same number as one of the constructor.
 		// So the last member, which every class has, always contains these. Another member can disappear with an edit, and then it must not have them without need.
-		// Remove them once the SDK has the fix: https://github.com/dotnet/roslyn/pull/86796
+		// Remove them in the .NET 12 upgrade, because apps can stay on SDK 11.0.1xx, which doesn't have the fix: https://github.com/dotnet/roslyn/pull/86796
 		if (suffix.Length is 0 || code.HasLambdas)
 		{
 			builder.Append("global::System.GC.KeepAlive(new global::System.Action[] { ").Append(string.Concat(Enumerable.Repeat("static () => { }, ", 100))).Append("});\n");
@@ -214,6 +214,13 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			}
 		}
 	}
+
+	// dotnet watch shows no analyzer warnings after an edit, so one that brings MCTM024 would look as if it did nothing
+	static string WriteMessageOfProblem(INamedTypeSymbol type) => $$"""
+		const string __message = "{{RebuildAnalysis.GetFullName(type)}} keeps its old UI after a Hot Reload, because Markup can't rebuild it. The build warning MCTM024 says why";
+		global::System.Diagnostics.Trace.TraceWarning(__message);
+		global::System.Console.Error.WriteLine(__message);
+		""";
 
 	static string GetRebuildMethods(INamedTypeSymbol type, RebuildCopy copy, ImmutableArray<KeptValue> values, List<string> suffixes)
 	{

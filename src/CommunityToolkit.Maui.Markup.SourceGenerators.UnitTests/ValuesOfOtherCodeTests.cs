@@ -1040,11 +1040,17 @@ class ValuesOfOtherCodeTests
 	static GeneratedPage Generate(string members, MetadataReference? library = null, Func<string, string>? edit = null)
 	{
 		var source = $"{usings}[RebuildOnHotReload]\npartial class Page : ContentPage{(members.Contains("IQueryAttributable", StringComparison.Ordinal) ? ", IQueryAttributable" : "")}\n{{\n{members}\n}}\n";
-		var (output, result) = GeneratorTestHost.Run(GeneratorTestHost.CreateCompilation("App", [GeneratorTestHost.Parse(edit?.Invoke(source) ?? source, "Page.cs", debugOptions)], library is null ? [] : [library]), debugOptions);
+		var app = GeneratorTestHost.CreateCompilation("App", [GeneratorTestHost.Parse(edit?.Invoke(source) ?? source, "Page.cs", debugOptions)], library is null ? [] : [library]);
+		var (output, result) = GeneratorTestHost.Run(app, debugOptions);
 		var generator = result.Results.Single(static generator => generator.Generator.GetGeneratorType() == typeof(RebuildOnHotReloadGenerator));
 		Assert.Multiple(() =>
 		{
-			Assert.That(generator.Exception, Is.Null);
+			// The generator catches its own exceptions, and then a page without values looks like one that has none
+			foreach (var type in app.GetSymbolsWithName(static _ => true, SymbolFilter.Type).OfType<INamedTypeSymbol>().Where(RebuildAnalysis.HasAttribute))
+			{
+				Assert.That(() => RebuildAnalysis.Analyze(type, app, CancellationToken.None).Copy?.FindValuesOfOtherCode(), Throws.Nothing);
+			}
+
 			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
 		});
 

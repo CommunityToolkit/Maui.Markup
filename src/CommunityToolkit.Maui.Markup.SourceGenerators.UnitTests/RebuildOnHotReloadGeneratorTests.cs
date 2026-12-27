@@ -91,6 +91,7 @@ class RebuildOnHotReloadGeneratorTests
 			Assert.That(result.Failure?.Reason, Is.EqualTo(expected));
 			Assert.That(errors, Is.Empty);
 			Assert.That(files.Select(static file => file.Text), Has.Some.Contains("Console.WriteLine(\"saved\")"));
+			Assert.That(files.Select(static file => file.Text), Has.Some.Contains("Demo.Page keeps its old UI after a Hot Reload").And.Contains("MCTM024"));
 			Assert.That(files.Select(static file => file.Text), Has.None.Contains(callOfTheCopy));
 		});
 	}
