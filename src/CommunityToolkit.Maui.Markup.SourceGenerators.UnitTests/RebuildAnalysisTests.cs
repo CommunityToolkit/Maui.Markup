@@ -763,10 +763,6 @@ class RebuildAnalysisTests
 			}
 			void CreateElements() { _label = new Label(); _vm.Load(); }
 			""");
-		yield return Failure("GetOnlyPropertyWithAnInitializer", RebuildFailureReason.GetOnlyPropertyAssigned, "Header", [], """
-			Label Header { get; } = new();
-			public Page() => Content = Header;
-			""");
 		yield return Failure("ConstructorsWithDifferentContent", RebuildFailureReason.DifferentContent, "Content = new Button();", [], """
 			public Page(int count) { var grid = new Label(); Content = grid; }
 			public Page(string name) { Content = new Button(); }

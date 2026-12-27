@@ -105,9 +105,6 @@
   <data name="RebuildSetBindingWithLambdaMessageFormat" xml:space="preserve">
     <value>'{0}' isn't rebuilt after a Hot Reload, because its UI calls .NET MAUI's SetBinding or Binding.Create with a lambda, which would throw when it runs again. Use Markup's Bind, or move the UI into a method.</value>
   </data>
-  <data name="RebuildGetOnlyPropertyAssignedMessageFormat" xml:space="preserve">
-    <value>'{0}' isn't rebuilt after a Hot Reload, because its UI assigns the get-only property '{1}', which only a constructor can do. Give '{1}' a private init accessor.</value>
-  </data>
   <data name="RebuildFileLocalTypeUsedMessageFormat" xml:space="preserve">
     <value>'{0}' isn't rebuilt after a Hot Reload, because its UI uses the file-local type '{1}', and the generated code is in another file. Remove 'file' from '{1}'.</value>
   </data>

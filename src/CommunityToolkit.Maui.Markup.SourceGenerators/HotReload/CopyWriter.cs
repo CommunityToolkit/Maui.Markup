@@ -10,6 +10,8 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 /// <param name="keptValues">The member access that replaces each constructor parameter and local that the copy can't reach</param>
 sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string> keptValues) : CSharpSyntaxWalker(SyntaxWalkerDepth.Token)
 {
+	const string hiddenClass = "CommunityToolkit.Maui.Markup.__GetOnlyProperty";
+
 	readonly StringBuilder text = new();
 
 	// Written once more code follows, because the copy of a statement doesn't end with its comments
@@ -55,8 +57,32 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	{
 		// Only a declaration can start an array with { a, b }
 		var creation = value is InitializerExpressionSyntax ? $"new {type} " : "";
+		var target = member.Parent is PropertyDeclarationSyntax declaration && symbols.GetDeclaredSymbol(declaration) is IPropertySymbol { SetMethod: null } property
+			? WriteGetOnlyProperty(property)
+			: $"this.{Escape(member.ValueText)}";
 
-		return $"this.{Escape(member.ValueText)} = {creation}{WriteCode(value)};";
+		return $"{target} = {creation}{WriteCode(value)};";
+	}
+
+	// C# assigns a get-only property in a constructor only, not in an init accessor
+	static string WriteGetOnlyProperty(IPropertySymbol property) =>
+		$"new global::{hiddenClass}<{property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>(this, typeof({property.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}), {SymbolDisplay.FormatLiteral(property.MetadataName, quote: true)}).Value";
+
+	string? FindAssignedGetOnlyProperty(IdentifierNameSyntax name) =>
+		KeptValues.IsWritten(name) && symbols.GetSymbol(name) is IPropertySymbol { SetMethod: null, RefKind: RefKind.None, IsStatic: false } property && symbols.IsOwnMember(property)
+			? WriteGetOnlyProperty(property)
+			: null;
+
+	public override void VisitMemberAccessExpression(MemberAccessExpressionSyntax node)
+	{
+		if (node is { Expression: ThisExpressionSyntax, Name: IdentifierNameSyntax name } && FindAssignedGetOnlyProperty(name) is string property)
+		{
+			WriteText(node.GetLeadingTrivia(), property, node.GetTrailingTrivia());
+		}
+		else
+		{
+			base.VisitMemberAccessExpression(node);
+		}
 	}
 
 	public override void VisitInvocationExpression(InvocationExpressionSyntax node)
@@ -141,6 +167,11 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		if (name is { Parent: not NameColonSyntax } && symbol is not null && keptValues.TryGetValue(symbol, out var member))
 		{
 			return member;
+		}
+
+		if (name is not null && FindAssignedGetOnlyProperty(name) is string property)
+		{
+			return property;
 		}
 
 		// The accessor has a parameter named value

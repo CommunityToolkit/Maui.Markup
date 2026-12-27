@@ -148,15 +148,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Add a private init accessor.
-        /// </summary>
-        internal static string AddPrivateInitTitle {
-            get {
-                return ResourceManager.GetString("AddPrivateInitTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Add [RebuildOnHotReload] to the base class.
         /// </summary>
         internal static string AddAttributeToBaseClassTitle {

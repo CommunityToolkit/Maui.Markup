@@ -192,7 +192,8 @@ sealed class KeptValues(CodeSymbols symbols)
 
 		return target.Parent switch
 		{
-			AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax } assignment => assignment.Left == target,
+			// new Label { Text = title } sets a property of the label, but new View[] { header = new Label() } assigns the field
+			AssignmentExpressionSyntax assignment => assignment.Left == target && !assignment.Parent.IsKind(SyntaxKind.ObjectInitializerExpression) && !assignment.Parent.IsKind(SyntaxKind.WithInitializerExpression),
 			PrefixUnaryExpressionSyntax prefix => prefix.IsKind(SyntaxKind.PreIncrementExpression) || prefix.IsKind(SyntaxKind.PreDecrementExpression),
 			PostfixUnaryExpressionSyntax postfix => postfix.IsKind(SyntaxKind.PostIncrementExpression) || postfix.IsKind(SyntaxKind.PostDecrementExpression),
 			ArgumentSyntax argument => argument.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) || argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword),

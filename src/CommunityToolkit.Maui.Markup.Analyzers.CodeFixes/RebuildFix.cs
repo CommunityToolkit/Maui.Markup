@@ -75,7 +75,6 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 			RebuildFailureReason.KeepInField when TryKeepInFields(type, compilation, failure, changes, cancellationToken) => (CodeFixResources.KeepInFieldTitle, RebuildOnHotReloadCodeFixProvider.KeepInFieldEquivalenceKey),
 			RebuildFailureReason.ViewInHandler when TryKeepViewInField(type, compilation, failure, changes, cancellationToken) => (CodeFixResources.KeepViewInFieldTitle, RebuildOnHotReloadCodeFixProvider.KeepViewInFieldEquivalenceKey),
 			RebuildFailureReason.SetBindingWithLambda when TryMoveIntoMethod(type, compilation, failure, changes, cancellationToken) => (CodeFixResources.MoveContentIntoMethodTitle, RebuildOnHotReloadCodeFixProvider.MoveIntoMethodEquivalenceKey),
-			RebuildFailureReason.GetOnlyPropertyAssigned when TryAddPrivateInit(type, failure.MessageArguments[1], changes, cancellationToken) => (CodeFixResources.AddPrivateInitTitle, RebuildOnHotReloadCodeFixProvider.AddPrivateInitEquivalenceKey),
 			RebuildFailureReason.BaseClassWithoutAttribute when failure.BaseClass is INamedTypeSymbol baseClass && TryAddAttribute(baseClass.OriginalDefinition, compilation, changes, cancellationToken) => (CodeFixResources.AddAttributeToBaseClassTitle, RebuildOnHotReloadCodeFixProvider.AddAttributeToBaseClassEquivalenceKey),
 			_ => ("", "")
 		};
@@ -217,21 +216,6 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 			}
 		}
 
-		return true;
-	}
-
-	static bool TryAddPrivateInit(INamedTypeSymbol type, string propertyName, SourceChanges changes, CancellationToken cancellationToken)
-	{
-		if (type.GetMembers(propertyName).FirstOrDefault() is not ISymbol member
-			|| member.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
-				is not PropertyDeclarationSyntax { AccessorList.Accessors: [AccessorDeclarationSyntax { Body: null, ExpressionBody: null } getter] } property)
-		{
-			return false;
-		}
-
-		// C# refuses a private accessor on a property that is private already
-		var init = member.DeclaredAccessibility is Accessibility.Private ? " init;" : " private init;";
-		changes.Add(property.SyntaxTree, new TextSpan(getter.Span.End, 0), init);
 		return true;
 	}
 

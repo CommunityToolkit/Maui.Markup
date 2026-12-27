@@ -18,7 +18,6 @@ public sealed class RebuildOnHotReloadCodeFixProvider : CodeFixProvider
 	public const string KeepViewInFieldEquivalenceKey = "KeepViewInField";
 	public const string AddAttributeToBaseClassEquivalenceKey = "AddAttributeToBaseClass";
 	public const string MoveIntoMethodEquivalenceKey = "MoveContentIntoMethod";
-	public const string AddPrivateInitEquivalenceKey = "AddPrivateInit";
 
 	static readonly FixAllProvider fixAllProvider = new RebuildFixAllProvider();
 

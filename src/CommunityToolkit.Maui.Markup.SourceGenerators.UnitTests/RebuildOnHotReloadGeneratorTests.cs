@@ -18,6 +18,7 @@ class RebuildOnHotReloadGeneratorTests
 	static readonly string usings =
 		"""
 		using System;
+		using System.Collections.Generic;
 		using System.Linq;
 		using CommunityToolkit.Maui.Markup;
 		using Microsoft.Maui.Controls;
@@ -73,10 +74,27 @@ class RebuildOnHotReloadGeneratorTests
 		yield return Shape("LambdasThatUseAFieldAndLinq", "partial class Page : ContentPage { int clicks; public Page() => Content = new VerticalStackLayout().Children([.. Enumerable.Range(0, 3).Select(index => new Button().Text($\"{index}\").OnClicked(() => clicks++))]); }", "OnClicked(() => clicks++)");
 		// _("Save") is a common name for a method that translates texts
 		yield return Shape("MethodNamedUnderscore", "partial class Page : ContentPage { public Page() => Content = new Label().Text(_(\"a\")); static string _(string text) => text; }", "Content = new Label().Text(_(\"a\"));");
+		// C# assigns a get-only property in a constructor only
+		yield return Shape("GetOnlyProperty", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header")} = new Label();");
+		yield return Shape("GetOnlyPropertyWithThis", "partial class Page : ContentPage { Label Header { get; } public Page() { this.Header = new(); Content = Header; } }", $"{GetOnlyProperty("Header")} = new();\nContent = Header;");
+		yield return Shape("GetOnlyPropertyWithAnInitializer", "partial class Page : ContentPage { Label Header { get; } = new(); public Page() => Content = this.Header; }", $"{GetOnlyProperty("Header")} = new();");
+		yield return Shape("GetOnlyPropertyWithTheFieldKeyword", "partial class Page : ContentPage { Label Header => field; public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header")} = new Label();");
+		yield return Shape("GetOnlyPropertyThatOverridesAnother", "abstract class BasePage : ContentPage { protected abstract IReadOnlyList<View> Buttons { get; } }\n[RebuildOnHotReload] partial class Page : BasePage { protected override IReadOnlyList<View> Buttons { get; } public Page() { var button = new Button(); Content = button; Buttons = [button]; } }", $"{GetOnlyProperty("Buttons", "global::System.Collections.Generic.IReadOnlyList<global::Microsoft.Maui.Controls.View>")} = [button];");
+		yield return Shape("GetOnlyPropertyOfAGenericPage", "partial class Page<T> : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header", type: "global::Demo.Page<T>")} = new Label();");
+		yield return Shape("GetOnlyPropertyInAnArray", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = new VerticalStackLayout().Children(new View[] { Header = new Label(), new Label().Text(Header.Text) }); }", $"new View[] {{ {GetOnlyProperty("Header")} = new Label(), new Label().Text(Header.Text) }}");
+		yield return Shape("GetOnlyPropertyInTheContent", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = new VerticalStackLayout { Children = { (Header = new Label()) } }; }", $"({GetOnlyProperty("Header")} = new Label())");
+		yield return Shape("GetOnlyPropertyWithAnArrayInitializer", "partial class Page : ContentPage { View[] Views { get; } = { new Label() }; public Page() => Content = Views[0]; }", $"{GetOnlyProperty("Views", "global::Microsoft.Maui.Controls.View[]")} = new View[] {{ new Label() }};");
+		yield return Shape("GetOnlyPropertyAssignedOnce", "partial class Page : ContentPage { Label? Header { get; } public Page() { Header ??= new Label(); Content = Header; } }", $"{GetOnlyProperty("Header")} ??= new Label();");
+		yield return Shape("GetOnlyPropertiesInADeconstruction", "partial class Page : ContentPage { Label Header { get; } Label Footer { get; } public Page() { (Header, this.Footer) = (new Label(), new Label()); Content = new VerticalStackLayout().Children(Header, Footer); } }", $"({GetOnlyProperty("Header")}, {GetOnlyProperty("Footer")}) = (new Label(), new Label());");
+		yield return Shape("GetOnlyPropertyWithAHandler", "partial class Page : ContentPage { int count; Action Refresh { get; } public Page() { var label = new Label(); Refresh = () => { count++; label.Text = \"a\"; }; Content = label; } }", $"{GetOnlyProperty("Refresh", "global::System.Action")} = () => {{ count++; label.Text = \"a\"; }};");
+		yield return Shape("PropertyThatReturnsAReference", "partial class Page : ContentPage { int size; ref int Size => ref size; public Page() { Content = new Label { FontSize = Size = 20 }; } }", "FontSize = Size = 20");
 		yield return Shape("BorderSubclass", "partial class Page : Border { public Page() => Content = new Label(); }", "Content = new Label();");
 
 		static TestCaseData Shape(string name, string declarations, string expected) =>
 			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), expected).SetArgDisplayNames(name);
+
+		static string GetOnlyProperty(string name, string typeOfProperty = "global::Microsoft.Maui.Controls.Label", string type = "global::Demo.Page") =>
+			$"new global::CommunityToolkit.Maui.Markup.__GetOnlyProperty<{typeOfProperty}>(this, typeof({type}), \"{name}\").Value";
 	}
 
 	[TestCaseSource(nameof(RebuiltShapes))]
@@ -110,7 +128,6 @@ class RebuildOnHotReloadGeneratorTests
 		yield return Failure("MemberOfAnotherType", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly object title; public Page(string title) { this.title = title; Content = new Label().Text(title); } }");
 		yield return Failure("SetBinding", RebuildFailureReason.SetBindingWithLambda, "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }");
 		yield return Failure("BindingCreate", RebuildFailureReason.SetBindingWithLambda, "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, Binding.Create(static (string text) => text))); }");
-		yield return Failure("GetOnlyPropertyAssigned", RebuildFailureReason.GetOnlyPropertyAssigned, "partial class Page : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }");
 		yield return Failure("FileLocalTypeUsed", RebuildFailureReason.FileLocalTypeUsed, "partial class Page : ContentPage { public Page() => Content = new Label { FontSize = Sizes.Title }; }\nfile static class Sizes { public const double Title = 20; }");
 		yield return Failure("TwoConstructors", RebuildFailureReason.DifferentContent, "partial class Page : ContentPage { public Page(int count) => Content = new Label(); public Page(string name) => Content = new Button(); }");
 		yield return Failure("NoContent", RebuildFailureReason.NoContent, "partial class Page : ContentPage { }");
@@ -159,7 +176,7 @@ class RebuildOnHotReloadGeneratorTests
 	[TestCase(RebuildFailureReason.ViewInHandler, "partial class Page : ContentPage { int count; public Page() { var label = new Label(); SizeChanged += (_, _) => { count++; label.Text = \"saved\"; Console.WriteLine(\"saved\"); }; Content = label; } }")]
 	[TestCase(RebuildFailureReason.DifferentContent, "partial class Page : ContentPage { public Page(int count) => Content = new Button().Invoke(static button => button.Clicked += static (_, _) => Console.WriteLine(\"saved\")); public Page(string name) => Content = new Label(); }")]
 	[TestCase(RebuildFailureReason.ViewInHandler, "partial class Page : ContentPage { int count; public Page() { var label = new Label(); SizeChanged += (_, _) => Update(); Content = new VerticalStackLayout().Children(label, new Button().Invoke(static button => button.Clicked += static (_, _) => Console.WriteLine(\"saved\"))); void Update() { count++; label.Text = \"a\"; } } }")]
-	[TestCase(RebuildFailureReason.GetOnlyPropertyAssigned, "partial class Page : ContentPage { int count; Action Refresh { get; } public Page() { var label = new Label(); Refresh = () => { count++; label.Text = \"a\"; }; Content = new VerticalStackLayout().Children(label, new Button().Invoke(static button => button.Clicked += static (_, _) => Console.WriteLine(\"saved\"))); } }")]
+	[TestCase(RebuildFailureReason.KeepInField, "partial class Page : ContentPage { int count; Action Refresh { get; } public Page(string text) { var label = new Label { Text = text }; Refresh = () => { count++; label.Text = \"a\"; }; Content = new VerticalStackLayout().Children(label, new Button().Invoke(static button => button.Clicked += static (_, _) => Console.WriteLine(\"saved\"))); } }")]
 	[TestCase(RebuildFailureReason.ViewInHandler, "partial class Page : ContentPage { int count; public Page() { const double wide = 600; var label = new Label(); SizeChanged += (_, _) => { count++; label.Text = Width is wide ? \"a\" : \"b\"; }; Content = new VerticalStackLayout().Children(label, new Button().Invoke(static button => button.Clicked += static (_, _) => Console.WriteLine(\"saved\"))); } }")]
 	// The base class reports its problem, so the class itself has none
 	[TestCase(null, "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Grid { ClassId = title }; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => ((Grid)Content).Add(new Button().Invoke(static button => button.Clicked += static (_, _) => Console.WriteLine(\"saved\"))); }")]

@@ -42,9 +42,6 @@
   <data name="MoveContentIntoMethodTitle" xml:space="preserve">
     <value>Move the UI into a method</value>
   </data>
-  <data name="AddPrivateInitTitle" xml:space="preserve">
-    <value>Add a private init accessor</value>
-  </data>
   <data name="AddAttributeToBaseClassTitle" xml:space="preserve">
     <value>Add [RebuildOnHotReload] to the base class</value>
   </data>

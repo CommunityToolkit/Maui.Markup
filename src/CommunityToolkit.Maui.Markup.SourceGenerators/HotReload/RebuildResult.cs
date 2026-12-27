@@ -12,8 +12,6 @@ enum RebuildFailureReason
 	KeepInField,
 	/// <summary>.NET MAUI replaces these calls when it builds the app, but not in generated code, where they throw</summary>
 	SetBindingWithLambda,
-	/// <summary>C# assigns a get-only property in a constructor only, so the copy wouldn't compile</summary>
-	GetOnlyPropertyAssigned,
 	/// <summary>The copy is in another file, where it can't use a <c>file</c> type</summary>
 	FileLocalTypeUsed,
 	/// <summary>This class only changes the Content that its base class sets</summary>

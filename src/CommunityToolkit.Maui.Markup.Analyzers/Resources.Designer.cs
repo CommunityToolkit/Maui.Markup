@@ -349,15 +349,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI assigns the get-only property '{1}', which only a constructor can do. Give '{1}' a private init accessor..
-        /// </summary>
-        internal static string RebuildGetOnlyPropertyAssignedMessageFormat {
-            get {
-                return ResourceManager.GetString("RebuildGetOnlyPropertyAssignedMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its base class '{1}' sets the Content and doesn't have [RebuildOnHotReload]. Add the attribute to '{1}'..
         /// </summary>
         internal static string RebuildBaseClassWithoutAttributeMessageFormat {

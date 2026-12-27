@@ -544,6 +544,49 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public void GetOnlyPropertiesThatTheUIAssigns_HoldTheViewsThatAreOnScreen()
+	{
+		// Arrange
+		var page = new GetOnlyPropertyPage<string>();
+		var (firstHeader, firstFooter) = (page.Header, page.Footer);
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Header, Is.Not.SameAs(firstHeader));
+			Assert.That(page.Footer, Is.Not.SameAs(firstFooter));
+			Assert.That(page.Content, Is.InstanceOf<VerticalStackLayout>().And.Property(nameof(VerticalStackLayout.Children)).EqualTo(new IView[] { page.Header, page.Footer }));
+			Assert.That(page.Buttons, Is.EqualTo(new View[] { page.Header, page.Footer }));
+			Assert.That(page.ButtonsOfBasePage, Is.SameAs(page.Buttons));
+			Assert.That(page.Hint, Is.EqualTo("hint"));
+		});
+	}
+
+	[Test]
+	public void GetOnlyPropertyOfABasePage_HoldsTheViewThatIsOnScreen()
+	{
+		// Arrange
+		var page = new DerivedPageOfGetOnlyPropertyPage();
+		var firstHeader = page.Header;
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Header, Is.Not.SameAs(firstHeader));
+			Assert.That(((VerticalStackLayout)page.Content).Children, Has.Some.SameAs(page.Header));
+			Assert.That(page.Header.Text, Is.EqualTo("derived"));
+		});
+	}
+
+	[Test]
 	public void EverythingThatBuildsTheUI_RunsAgain_AndTheRestOfTheConstructorDoesNot()
 	{
 		// Arrange
@@ -927,6 +970,39 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 		}
 
 		public Label TitleLabel => titleLabel;
+	}
+
+	abstract class PageWithButtons : ContentPage
+	{
+		public IReadOnlyList<View> ButtonsOfBasePage => Buttons;
+
+		public abstract IReadOnlyList<View> Buttons { get; }
+	}
+
+	[RebuildOnHotReload]
+	partial class GetOnlyPropertyPage<T> : PageWithButtons
+	{
+		public GetOnlyPropertyPage()
+		{
+			Content = new VerticalStackLayout { Children = { (Header = new()), (Footer = new()) } };
+			Hint ??= "hint";
+			Header.Text = Hint;
+			Buttons = [Header, Footer];
+		}
+
+		public Label Header { get; }
+
+		public Label Footer => field;
+
+		public string? Hint { get; }
+
+		public override IReadOnlyList<View> Buttons { get; }
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class DerivedPageOfGetOnlyPropertyPage : GetOnlyPropertyPage<string>
+	{
+		public DerivedPageOfGetOnlyPropertyPage() => Header.Text = "derived";
 	}
 
 	[RebuildOnHotReload]

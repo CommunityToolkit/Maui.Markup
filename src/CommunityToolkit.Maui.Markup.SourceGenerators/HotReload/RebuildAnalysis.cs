@@ -380,7 +380,6 @@ sealed class RebuildAnalysis
 
 	ImmutableArray<RebuildCode> WriteUnusedCode(UiStatements ui, RebuildChecks checks, bool hasBaseClass)
 	{
-		// ICommand Refresh { get; } can only be assigned in the constructor itself
 		var statements = ui.CopiedOrUsingCopiedView.Where(statement => checks.CanBeCopied(statement.Node)).ToList();
 		var kept = checks.GetKeptValues();
 		var missingValues = new HashSet<ISymbol>(statements.SelectMany(static statement => statement.UsedValues.Keys)

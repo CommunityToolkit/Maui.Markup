@@ -612,34 +612,6 @@ public class RebuildOnHotReloadCodeFixTests
 		await VerifyNoCodeFixAsync(Source($"[RebuildOnHotReload] partial class Page : ContentPage {{ {members} }}"), Expected("SetBindingWithLambda", 0, "Page"));
 	}
 
-	[TestCase("Label", "init;")]
-	[TestCase("public Label", "private init;")]
-	public async Task PrivateInitFix_AddsAnAccessorThatOnlyTheClassCanUse(string declaration, string setter)
-	{
-		// Arrange
-		var source = Source($$"""
-			[RebuildOnHotReload]
-			partial class Page : ContentPage
-			{
-				{{declaration}} Header { get; }
-
-				public Page() => Content = {|#0:Header|} = new Label();
-			}
-			""");
-		var fixedSource = Source($$"""
-			[RebuildOnHotReload]
-			partial class Page : ContentPage
-			{
-				{{declaration}} Header { get; {{setter}} }
-
-				public Page() => Content = Header = new Label();
-			}
-			""");
-
-		// Act & Assert
-		await VerifyFixAsync(source, fixedSource, Expected("GetOnlyPropertyAssigned", 0, "Page", "Header"));
-	}
-
 	[TestCase("OtherWork", "public Page() { if (Width > 0) { {|#0:Focus()|}; Content = new Label(); } }", "Focus()")]
 	[TestCase("DifferentContent", "public Page(int count) => Content = new Label(); public Page(string name) => {|#0:Content = new Button()|};", "")]
 	public async Task ReasonWithoutASafeFix_GetsNone(string reason, string members, string detail)

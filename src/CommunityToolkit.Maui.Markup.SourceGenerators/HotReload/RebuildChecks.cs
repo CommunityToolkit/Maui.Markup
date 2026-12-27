@@ -18,7 +18,6 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 		?? FindHandlerThatWouldKeepOldView()
 		?? FindBindingWithLambda()
 		?? FindValueWithoutField()
-		?? FindAssignedGetOnlyProperty()
 		?? FindUseOfFileLocalType();
 
 	/// <summary>The member that the copy uses for each parameter and local that it can't reach</summary>
@@ -141,7 +140,7 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 
 	/// <summary>Whether the code would compile in an init accessor of another file</summary>
 	public bool CanBeCopied(SyntaxNode node) => node is MethodDeclarationSyntax
-		|| !(IsGetOnlyPropertyWithInitializer(node) || node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Any(name => (name is IdentifierNameSyntax identifier && IsAssignedGetOnlyProperty(identifier)) || FindFileLocalType(name) is not null));
+		|| node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().All(name => FindFileLocalType(name) is null);
 
 	RebuildFailure? FindUseOfFileLocalType() => copiedNodes.Where(static node => node is not MethodDeclarationSyntax)
 		.SelectMany(static node => node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>())
@@ -162,29 +161,6 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 
 		return null;
 	}
-
-	bool IsGetOnlyPropertyWithInitializer(SyntaxNode node) => node is PropertyDeclarationSyntax declaration && symbols.GetDeclaredSymbol(declaration) is IPropertySymbol { SetMethod: null };
-
-	RebuildFailure? FindAssignedGetOnlyProperty()
-	{
-		foreach (var node in copiedNodes)
-		{
-			if (node is PropertyDeclarationSyntax declaration && IsGetOnlyPropertyWithInitializer(node))
-			{
-				return new(RebuildFailureReason.GetOnlyPropertyAssigned, declaration.Identifier.GetLocation(), [symbols.NameOfType, declaration.Identifier.ValueText]) { CopiedNodes = copiedNodes };
-			}
-
-			if (node is not MethodDeclarationSyntax && node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().FirstOrDefault(IsAssignedGetOnlyProperty) is IdentifierNameSyntax property)
-			{
-				return CreateFailure(RebuildFailureReason.GetOnlyPropertyAssigned, property, property.Identifier.ValueText);
-			}
-		}
-
-		return null;
-	}
-
-	bool IsAssignedGetOnlyProperty(IdentifierNameSyntax name) =>
-		KeptValues.IsWritten(name) && symbols.GetSymbol(name) is IPropertySymbol { SetMethod: null, IsStatic: false } property && symbols.IsOwnMember(property);
 
 	static string GetCodeForMessage(SyntaxNode site)
 	{
