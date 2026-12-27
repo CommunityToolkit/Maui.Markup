@@ -106,12 +106,13 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 	/// <summary>The layout that gets a child from <c>layout.Children.Add(view);</c> or <c>layout.Add(view);</c></summary>
 	public ExpressionSyntax? FindLayoutOfNewChild(InvocationExpressionSyntax call)
 	{
-		if (call.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Add" or "Insert" } method)
+		if (ObjectReferenceFinder.GetNameOfMember(call.Expression)?.Identifier.ValueText is not ("Add" or "Insert")
+			|| ObjectReferenceFinder.GetObjectOfMember(call.Expression) is not ExpressionSyntax target)
 		{
 			return null;
 		}
 
-		var layout = method.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Children" } children ? children.Expression : method.Expression;
+		var layout = ObjectReferenceFinder.GetNameOfMember(target)?.Identifier.ValueText is "Children" ? ObjectReferenceFinder.GetObjectOfMember(target) ?? target : target;
 
 		return IsOrDerivesFrom(FindType(layout), "Layout") ? layout : null;
 	}

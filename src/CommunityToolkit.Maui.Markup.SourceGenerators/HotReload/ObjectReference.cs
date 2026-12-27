@@ -44,6 +44,22 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 		_ => expression
 	};
 
+	/// <summary>What the member is of: <c>_label</c> for <c>_label.Text</c> and for <c>_label?.Text</c></summary>
+	public static ExpressionSyntax? GetObjectOfMember(ExpressionSyntax member) => member switch
+	{
+		MemberAccessExpressionSyntax access => access.Expression,
+		// In a?.b?.c, the object of c is b: the innermost ?. that has the binding after it
+		MemberBindingExpressionSyntax binding => binding.Ancestors().OfType<ConditionalAccessExpressionSyntax>().FirstOrDefault(access => access.WhenNotNull.Span.Contains(binding.Span))?.Expression,
+		_ => null
+	};
+
+	public static SimpleNameSyntax? GetNameOfMember(ExpressionSyntax member) => member switch
+	{
+		MemberAccessExpressionSyntax access => access.Name,
+		MemberBindingExpressionSyntax binding => binding.Name,
+		_ => null
+	};
+
 	public static bool IsNull(ExpressionSyntax expression) => GetInnerExpression(expression).IsKind(SyntaxKind.NullLiteralExpression);
 
 	/// <summary>The place of the local or parameter itself. Two locals of different methods can have the same name, so it has a number</summary>
@@ -69,6 +85,7 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 		ThisExpressionSyntax or BaseExpressionSyntax => ObjectReference.To(ObjectReference.Page),
 		SimpleNameSyntax name => FindName(name),
 		MemberAccessExpressionSyntax access => FindMember(access),
+		MemberBindingExpressionSyntax binding when GetObjectOfMember(binding) is ExpressionSyntax target => Find(target).GetMember(binding.Name.Identifier.ValueText),
 		ConditionalAccessExpressionSyntax access => Find(access.Expression),
 		ElementAccessExpressionSyntax access => Find(access.Expression),
 		InvocationExpressionSyntax call => FindResult(call),
@@ -92,7 +109,7 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 	{
 		MemberAccessExpressionSyntax access when !IsType(access.Expression) => Find(access.Expression),
 		// In label?.GetText()?.Trim(), GetText() is called on the label and Trim() on the text
-		MemberBindingExpressionSyntax when call.Ancestors().OfType<ConditionalAccessExpressionSyntax>().FirstOrDefault(access => access.WhenNotNull.Span.Contains(call.Span)) is ConditionalAccessExpressionSyntax access => Find(access.Expression),
+		MemberBindingExpressionSyntax binding when GetObjectOfMember(binding) is ExpressionSyntax target => Find(target),
 		SimpleNameSyntax name when symbols.GetSymbol(name) is null || (symbols.GetSymbol(name) is IMethodSymbol { IsStatic: false } method && symbols.IsOwnMember(method)) => ObjectReference.To(ObjectReference.Page),
 		SimpleNameSyntax name when symbols.GetSymbol(name) is ILocalSymbol or IParameterSymbol or IFieldSymbol or IPropertySymbol => Find(name),
 		_ => ObjectReference.Unknown

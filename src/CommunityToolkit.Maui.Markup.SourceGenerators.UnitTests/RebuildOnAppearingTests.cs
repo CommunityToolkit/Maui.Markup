@@ -498,6 +498,14 @@ class RebuildOnAppearingTests
 
 	static IEnumerable<TestCaseData> PagesThatRemoveTheirHandler()
 	{
+		yield return Page("BehindANullConditional", """
+			readonly Model? _model = new();
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override void OnAppearing() { _label.Text = "a"; _model!.Loaded += OnLoaded; }
+			protected override void OnDisappearing() => _model?.Loaded -= OnLoaded;
+			void OnLoaded(object? sender, EventArgs args) { }
+			""");
 		yield return Page("InAMethodThatOnDisappearingCalls", """
 			readonly Model _model = new();
 			readonly Label _label = new();

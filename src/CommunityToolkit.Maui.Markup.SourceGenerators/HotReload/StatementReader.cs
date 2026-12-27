@@ -120,7 +120,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	/// <summary>The names of the event and of its handler. The object can have another name in another method</summary>
 	public static string GetTextOfSubscription(AssignmentExpressionSyntax subscription) =>
-		$"{(subscription.Left as MemberAccessExpressionSyntax)?.Name ?? subscription.Left} {subscription.Right}";
+		$"{ObjectReferenceFinder.GetNameOfMember(subscription.Left) ?? subscription.Left} {subscription.Right}";
 
 	public override void VisitExpressionStatement(ExpressionStatementSyntax node) => ReadExpression(node.Expression);
 
@@ -728,9 +728,10 @@ sealed class StatementReader : CSharpSyntaxWalker
 				Visit(element.ArgumentList);
 				AddAssignment(target, references.Find(element.Expression), place: null, value, given, site);
 				break;
-			case MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } access when !references.IsType(access.Expression):
-				Visit(access.Expression);
-				AddAssignment(target, references.Find(access.Expression), references.Find(access).Places.FirstOrDefault(), value, given, site);
+			case MemberAccessExpressionSyntax or MemberBindingExpressionSyntax
+				when ObjectReferenceFinder.GetObjectOfMember(target) is ExpressionSyntax owningObject and not (ThisExpressionSyntax or BaseExpressionSyntax) && !references.IsType(owningObject):
+				Visit(owningObject);
+				AddAssignment(target, references.Find(owningObject), references.Find(target).Places.FirstOrDefault(), value, given, site);
 				break;
 			case SimpleNameSyntax when symbols.GetSymbol(target) is ILocalSymbol or IParameterSymbol:
 				AddAssignmentOfLocal(target, value);
@@ -815,13 +816,14 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	void ReadSubscription(AssignmentExpressionSyntax node)
 	{
-		var owner = node.Left is MemberAccessExpressionSyntax access && !references.IsType(access.Expression) ? references.Find(access.Expression)
-			: node.Left is MemberAccessExpressionSyntax ? ObjectReference.Unknown
-			: ObjectReference.To(ObjectReference.Page);
+		var owningObject = ObjectReferenceFinder.GetObjectOfMember(node.Left);
+		var owner = owningObject is null ? ObjectReference.To(ObjectReference.Page)
+			: references.IsType(owningObject) ? ObjectReference.Unknown
+			: references.Find(owningObject);
 
-		if (node.Left is MemberAccessExpressionSyntax eventOfObject)
+		if (owningObject is not null)
 		{
-			Visit(eventOfObject.Expression);
+			Visit(owningObject);
 		}
 
 		// Before the handler is read, because its own code can remove it

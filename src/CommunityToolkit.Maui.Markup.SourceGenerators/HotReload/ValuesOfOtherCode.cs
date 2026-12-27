@@ -124,6 +124,8 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 		// foreach (var button in new[] { _dayButton, _weekButton })
 		ForEachStatementSyntax { Expression: ImplicitArrayCreationExpressionSyntax array } => array.Initializer.Expressions,
 		ForEachStatementSyntax { Expression: ArrayCreationExpressionSyntax { Initializer: InitializerExpressionSyntax initializer } } => initializer.Expressions,
+		// if (_label is Label label)
+		SingleVariableDesignationSyntax { Parent: DeclarationPatternSyntax { Parent: IsPatternExpressionSyntax check } } => [check.Expression],
 		_ => []
 	};
 
@@ -205,13 +207,14 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 	{
 		switch (node)
 		{
-			case AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax access } assignment:
-				return FindViews(access.Expression).SelectMany(view => CreateWrites(view, [access.Name.Identifier.ValueText], ViewSettingKind.Sets, node, [assignment.Right]));
+			case AssignmentExpressionSyntax assignment when ObjectReferenceFinder.GetObjectOfMember(assignment.Left) is ExpressionSyntax target && ObjectReferenceFinder.GetNameOfMember(assignment.Left) is SimpleNameSyntax name:
+				return FindViews(target).SelectMany(view => CreateWrites(view, [name.Identifier.ValueText], ViewSettingKind.Sets, node, [assignment.Right]));
 			case InvocationExpressionSyntax call when symbols.FindLayoutOfNewChild(call) is ExpressionSyntax layout:
 				return FindViews(layout).Select(view => new Write(view, ViewSettings.Children, null, ViewSettingKind.Sets, node, GetArguments(call)));
 			// grid.RowDefinitions.Add(new RowDefinition());
-			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Add", Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: string property } definitions } } call when definitionsOfGrids.Contains(property):
-				return FindViews(definitions.Expression).SelectMany(view => CreateWrites(view, [property], ViewSettingKind.Sets, node, GetArguments(call)));
+			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Add", Expression: ExpressionSyntax definitions } } call
+				when ObjectReferenceFinder.GetNameOfMember(definitions)?.Identifier.ValueText is string property && definitionsOfGrids.Contains(property) && ObjectReferenceFinder.GetObjectOfMember(definitions) is ExpressionSyntax grid:
+				return FindViews(grid).SelectMany(view => CreateWrites(view, [property], ViewSettingKind.Sets, node, GetArguments(call)));
 			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call:
 				return FindViews(FindStartOfChain(access.Expression)).SelectMany(view => settings.ReadSettings(call)
 					.SelectMany(setting => CreateWrites(view, setting.Property is string property ? [property] : [], setting.Kind, node, GetArguments(call)))
@@ -244,10 +247,11 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 				return symbols.GetDeclarations<SyntaxNode>([local]).FirstOrDefault() is SyntaxNode declaration && !HasAwait(declaration) ? GetValuesOfLocal(declaration).SelectMany(FindPlaces) : [];
 			case SimpleNameSyntax name when symbols.GetSymbol(name) is ISymbol { IsStatic: false } member and (IFieldSymbol or IPropertySymbol):
 				return owners.Where(owner => IsOrDerivesFrom(owner.Type, member.ContainingType)).Take(1).Select(owner => $"{owner.Place}.{member.Name}");
-			case MemberAccessExpressionSyntax access when symbols.GetSymbol(access) is ISymbol { IsStatic: false } member and (IFieldSymbol or IPropertySymbol):
+			case var access and (MemberAccessExpressionSyntax or MemberBindingExpressionSyntax)
+				when symbols.GetSymbol(access) is ISymbol { IsStatic: false } member and (IFieldSymbol or IPropertySymbol) && ObjectReferenceFinder.GetObjectOfMember(access) is ExpressionSyntax target:
 				// ((Card)bindable)._label
-				var owner = owners.FirstOrDefault(owner => IsOrDerivesFrom(symbols.GetTypeOf(access.Expression), owner.Type)).Place;
-				return (owner is null ? FindPlaces(access.Expression) : [owner]).Select(place => $"{place}.{member.Name}");
+				var owner = owners.FirstOrDefault(owner => IsOrDerivesFrom(symbols.GetTypeOf(target), owner.Type)).Place;
+				return (owner is null ? FindPlaces(target) : [owner]).Select(place => $"{place}.{member.Name}");
 			default:
 				return [];
 		}

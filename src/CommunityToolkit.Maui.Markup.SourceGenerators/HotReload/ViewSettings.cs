@@ -277,11 +277,11 @@ sealed class ViewSettings
 	// _card.Shadow.Radius = 5; changes the shadow, and with it the card
 	void AddSettings(ExpressionSyntax changed, ViewSetting? setting, ImmutableArray<SyntaxNode> code)
 	{
-		for (var current = changed; current is not null; current = (current as MemberAccessExpressionSyntax)?.Expression ?? (current as ElementAccessExpressionSyntax)?.Expression)
+		for (var current = changed; current is not null; current = ObjectReferenceFinder.GetObjectOfMember(current) ?? (current as ElementAccessExpressionSyntax)?.Expression)
 		{
-			if (current is MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } access && !references.IsType(access.Expression) && symbols.IsBindableObject(access.Expression))
+			if (ObjectReferenceFinder.GetObjectOfMember(current) is ExpressionSyntax target and not (ThisExpressionSyntax or BaseExpressionSyntax) && !references.IsType(target) && symbols.IsBindableObject(target))
 			{
-				settings.Add((Resolve(access.Expression), setting ?? Set(access.Name.Identifier.ValueText, code)));
+				settings.Add((Resolve(target), setting ?? Set(ObjectReferenceFinder.GetNameOfMember(current)?.Identifier.ValueText, code)));
 			}
 		}
 	}

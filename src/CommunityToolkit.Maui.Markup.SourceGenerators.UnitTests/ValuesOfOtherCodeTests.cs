@@ -573,6 +573,31 @@ class ValuesOfOtherCodeTests
 			protected override async void OnAppearing() { base.OnAppearing(); await _logo.FadeToAsync(1); }
 			void Hide() => _logo.Opacity = 0.5;
 			""", "_logo.Opacity");
+		yield return Kept("AssignmentBehindANullConditional", """
+			Label? _label = new() { Text = "start" };
+			public Page() => Content = _label;
+			void Show() => _label?.Text = "a";
+			""", "_label.Text");
+		yield return Kept("CallbackThatReachesTheViewBehindANullConditional", """
+			Label _label = new() { Text = "start" };
+			public Page() => Content = _label;
+			static void OnNameChanged(BindableObject bindable, object oldValue, object newValue) => (bindable as Page)?._label.Text = (string)newValue;
+			""", "_label.Text");
+		yield return Kept("VariableOfAPattern", """
+			Label? _label = new() { Text = "start" };
+			public Page() => Content = _label;
+			void Show() { if (_label is Label label) { label.Text = "a"; } }
+			""", "_label.Text");
+		yield return Kept("ChildrenAddedBehindANullConditional", """
+			VerticalStackLayout? _stack = [];
+			public Page() => Content = _stack;
+			void Show() => _stack?.Children.Add(new Label());
+			""", "_stack.Children");
+		yield return Kept("ChildAddedToALayoutBehindANullConditional", """
+			VerticalStackLayout? _stack = [];
+			public Page() => Content = _stack;
+			void Show() => _stack?.Add(new Label());
+			""", "_stack.Children");
 
 		static TestCaseData Kept(string name, string members, params string[] expected) => new TestCaseData(members, expected).SetArgDisplayNames(name);
 	}
@@ -994,6 +1019,7 @@ class ValuesOfOtherCodeTests
 		yield return Edit("ControlThatGivesItselfToAMethodOfTheApp", "readonly Heading _label = new(); public Page() => Content = _label; class Heading : Label { public Heading() => Styles.Apply(this, \" start \"); } static class Styles { public static void Apply(Label label, string text) => label.Text = text; }", " start ", " edited ");
 		yield return Edit("PlainSetterOfTheAppsControl", "readonly Tag _label = new() { Kind = \" start \" }; public Page() => Content = _label; class Tag : Label { public string Kind { set => Text = value; } }", " start ", " edited ");
 		yield return Edit("CallbackOfTheAppsControl", "readonly Tag _label = new() { Kind = \"a\" }; public Page() => Content = _label; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(string), typeof(Tag), null, propertyChanged: (tag, _, kind) => ((Tag)tag).Text = $\" start {kind}\"); public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); } }", " start ", " edited ");
+		yield return Edit("StartValueSetBehindANullConditional", "Label? _label; public Page() => Build(); void Build() { _label = new(); _label?.Text = \"start\"; Content = _label; }", "\"start\"", "\"edited\"");
 
 		static TestCaseData Edit(string name, string members, string oldCode, string newCode) =>
 			new TestCaseData($"{members} void Show() => _label.Text = \"other\";", oldCode, newCode).SetArgDisplayNames(name);
