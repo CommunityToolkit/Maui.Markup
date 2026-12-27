@@ -58,7 +58,7 @@ sealed class KeptValues(CodeSymbols symbols)
 	}
 
 	/// <summary>Whether the copy can't use the parameter itself. A primary constructor's parameter works too, but the compiler warns when the first use after the constructor is in the copy, and a field or the base class keeps the parameter already</summary>
-	public bool NeedsMember(IParameterSymbol parameter) => GetConstructor(parameter) is not null || FindMember(parameter) is not null || IsOnlyKeptByBaseClass(parameter);
+	public bool NeedsMember(IParameterSymbol parameter) => GetConstructor(parameter) is not null || parameter.Name is "value" || FindMember(parameter) is not null || IsOnlyKeptByBaseClass(parameter);
 
 	/// <summary>Whether the field or property always has the value of its initializer</summary>
 	public bool IsOnlyInitialized(ISymbol member) =>

@@ -655,6 +655,8 @@ class RebuildOnHotReloadGeneratorTests
 		yield return Failure("NotPartial", RebuildFailureReason.NotPartial, "class Page : ContentPage { public Page() => Content = new Label(); }");
 		yield return Failure("ContainingClassNotPartial", RebuildFailureReason.NotPartial, "class Outer { [RebuildOnHotReload] public partial class Page : ContentPage { public Page() => Content = new Label(); } }");
 		yield return Failure("FileLocal", RebuildFailureReason.FileLocalClass, "file partial class Page : ContentPage { public Page() => Content = new Label(); }");
+		// value is the name of what a setter gets, so the copy can't use a parameter of that name
+		yield return Failure("PrimaryConstructorParameterNamedValue", RebuildFailureReason.KeepInField, "partial class Page(string value) : ContentView { readonly Label label = new() { Text = value }; void Build() => Content = label; protected override void OnParentSet() { base.OnParentSet(); Build(); } }");
 		yield return Failure("ParameterWithoutAMember", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new Label().Text(title); }");
 		yield return Failure("MemberAssignedTwice", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; this.title = \"a\"; Content = new Label().Text(title); } }");
 		yield return Failure("MemberAssignedByAChainingConstructor", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; Content = new Label().Text(title); } public Page() : this(\"a\") { title = \"b\"; } }");

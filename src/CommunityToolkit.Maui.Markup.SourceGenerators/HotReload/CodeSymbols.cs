@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -18,6 +19,9 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 	readonly Dictionary<SyntaxTree, SemanticModel> models = [];
 	readonly Dictionary<SyntaxTree, bool> generatedFiles = [];
 	readonly HashSet<ISymbol> localsBeingRead = new(SymbolEqualityComparer.Default);
+	readonly Dictionary<ISymbol, ImmutableArray<ISymbol>> implementations = new(SymbolEqualityComparer.Default);
+
+	ImmutableArray<INamedTypeSymbol>? classesOfProject;
 
 	public INamedTypeSymbol Type => type;
 
@@ -119,9 +123,9 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 			: null;
 
 	/// <summary>The public field for a property of a view, such as <c>Label.TextProperty</c></summary>
-	public ISymbol? FindBindableProperty(ITypeSymbol? type, string property) => GetTypeAndBaseTypes(type)
+	public ISymbol? FindBindableProperty(ITypeSymbol? view, string property) => GetTypeAndBaseTypes(view)
 		.SelectMany(current => current.GetMembers($"{property}{bindablePropertySuffix}"))
-		.FirstOrDefault(IsBindableProperty);
+		.FirstOrDefault(member => IsBindableProperty(member) && compilation.IsSymbolAccessibleWithin(member, type));
 
 	/// <summary>Whether the code of the symbol is in this project. An IDE also shows the code of the projects that this one references</summary>
 	public bool IsInThisProject(ISymbol symbol) => symbol.DeclaringSyntaxReferences.Any(IsInThisProject);
@@ -203,6 +207,66 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 	public IMethodSymbol GetImplementation(IMethodSymbol method) => GetTypeAndBaseTypes()
 		.SelectMany(current => current.GetMembers(method.Name).OfType<IMethodSymbol>())
 		.FirstOrDefault(candidate => GetOverriddenMethods(candidate).Contains(method.OriginalDefinition, SymbolEqualityComparer.Default)) ?? method;
+
+	/// <summary>The members that a call of an interface, abstract or virtual member of this project can run</summary>
+	public IEnumerable<ISymbol> GetImplementations(ISymbol member)
+	{
+		if (!(member.IsAbstract || member.IsVirtual || member.IsOverride) || member is not (IMethodSymbol or IPropertySymbol) || !IsInThisProject(member))
+		{
+			return [];
+		}
+
+		if (!implementations.TryGetValue(member, out var found))
+		{
+			classesOfProject ??= FindClasses(compilation.Assembly.GlobalNamespace);
+			implementations[member] = found =
+			[
+				.. classesOfProject.Value
+					.SelectMany(declared => FindImplementationsIn(declared, member))
+					.OfType<ISymbol>()
+					.Select(static implementation => implementation.OriginalDefinition)
+			];
+		}
+
+		return found;
+
+		static IEnumerable<ISymbol?> FindImplementationsIn(INamedTypeSymbol declared, ISymbol member) => member.ContainingType.TypeKind is TypeKind.Interface
+			? declared.AllInterfaces
+				.Where(contract => SymbolEqualityComparer.Default.Equals(contract.OriginalDefinition, member.ContainingType))
+				.SelectMany(contract => contract.GetMembers(member.Name))
+				.Where(other => SymbolEqualityComparer.Default.Equals(other.OriginalDefinition, member))
+				.Select(declared.FindImplementationForInterfaceMember)
+			: declared.GetMembers(member.Name).Where(other => Overrides(other, member));
+
+		static bool Overrides(ISymbol candidate, ISymbol member)
+		{
+			for (var current = candidate; current is not null; current = GetOverridden(current))
+			{
+				if (!ReferenceEquals(current, candidate) && SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, member))
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		static ISymbol? GetOverridden(ISymbol member) => member switch
+		{
+			IMethodSymbol method => method.OverriddenMethod,
+			IPropertySymbol property => property.OverriddenProperty,
+			_ => null
+		};
+
+		static ImmutableArray<INamedTypeSymbol> FindClasses(INamespaceOrTypeSymbol container) =>
+		[
+			.. container.GetMembers()
+				.OfType<INamespaceOrTypeSymbol>()
+				.SelectMany(member => member is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } declared
+					? FindClasses(declared).Insert(0, declared)
+					: FindClasses(member))
+		];
+	}
 
 	public bool IsGeneratedFile(SyntaxTree tree)
 	{

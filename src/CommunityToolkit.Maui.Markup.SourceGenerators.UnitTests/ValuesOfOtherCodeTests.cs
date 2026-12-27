@@ -883,6 +883,12 @@ class ValuesOfOtherCodeTests
 			void Build() { _details = Width > 1 ? Views.CreateRows() : new VerticalStackLayout(); Content = _details; }
 			public void Fill() => _details.Children.Add(new Label().Text("detail"));
 			""");
+		yield return LeftOut("PropertyWhoseBindablePropertyThePageCannotUse", """
+			readonly Header _header = new();
+			public Page() => Content = _header;
+			void Show() => _header.Caption = "a";
+			class Header : Label { static readonly BindableProperty CaptionProperty = BindableProperty.Create(nameof(Caption), typeof(string), typeof(Header)); public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); } }
+			""");
 
 		static TestCaseData LeftOut(string name, string members) => new TestCaseData(members).SetArgDisplayNames(name);
 	}
@@ -978,6 +984,16 @@ class ValuesOfOtherCodeTests
 		// The first brace closes Page, so that the next class can have a base class of the app
 		yield return Edit("ViewThatTheBaseClassCreatesInItsBuildMethod", "} [RebuildOnHotReload] partial class PageOfTheApp : PageWithBody { public PageOfTheApp() => Build(); protected override View CreateBody() => new Label();", "\"theme\"", "\"edited\"");
 		yield return Edit("ViewInALayoutOfTheBaseClass", "} [RebuildOnHotReload] partial class PageOfTheApp : PageWithHeader { public PageOfTheApp() => Build(); void Build() { var header = CreateHeader(); Theme.Apply(header); Content = header; }", "\"theme\"", "\"edited\"");
+		yield return Edit("PropertyOfAnInterface", "public interface ITexts { string Title { get; } } public class Texts : ITexts { public string Title => \" start \"; } readonly ITexts _texts; readonly Label _label; public Page(ITexts texts) { _texts = texts; _label = new() { Text = _texts.Title }; Content = _label; }", " start ", " edited ");
+		yield return Edit("PropertyOfAnAbstractClass", "public abstract class Texts { public abstract string Title { get; } } public class English : Texts { public override string Title => \" start \"; } readonly Texts _texts; readonly Label _label; public Page(Texts texts) { _texts = texts; _label = new() { Text = _texts.Title }; Content = _label; }", " start ", " edited ");
+		yield return Edit("MethodOfAnInterface", "public interface IStyles { void Apply(Label label); } public class Styles : IStyles { public void Apply(Label label) => label.Text = \" start \"; } readonly IStyles _styles; readonly Label _label = new(); public Page(IStyles styles) { _styles = styles; _styles.Apply(_label); Content = _label; }", " start ", " edited ");
+		yield return Edit("VirtualPropertyThatADerivedPageOverrides", "protected readonly Label _label = new(); protected virtual string Header => \"a\"; public Page() { _label.Text = Header; Content = _label; } void Show2() => _label.Text = \"b\"; } class DetailsPage : Page { protected override string Header => \" start \";", " start ", " edited ");
+		yield return Edit("OutVariable", "static readonly Dictionary<string, string> texts = []; readonly Label _label = new(); public Page() { texts.TryGetValue(\" start \", out var text); _label.Text = text; Content = _label; }", " start ", " edited ");
+		yield return Edit("OutVariableOfACondition", "Label _label = new(); public Page() { if (Application.Current!.Resources.TryGetValue(\" start \", out var text)) { _label.Text = (string)text; } Content = _label; }", " start ", " edited ");
+		yield return Edit("DeconstructedLocal", "readonly Label _label = new(); public Page() { var (title, hint) = (\" start \", \"b\"); _label.Text = title; _label.AutomationId = hint; Content = _label; }", " start ", " edited ");
+		yield return Edit("ControlThatGivesItselfToAMethodOfTheApp", "readonly Heading _label = new(); public Page() => Content = _label; class Heading : Label { public Heading() => Styles.Apply(this, \" start \"); } static class Styles { public static void Apply(Label label, string text) => label.Text = text; }", " start ", " edited ");
+		yield return Edit("PlainSetterOfTheAppsControl", "readonly Tag _label = new() { Kind = \" start \" }; public Page() => Content = _label; class Tag : Label { public string Kind { set => Text = value; } }", " start ", " edited ");
+		yield return Edit("CallbackOfTheAppsControl", "readonly Tag _label = new() { Kind = \"a\" }; public Page() => Content = _label; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(string), typeof(Tag), null, propertyChanged: (tag, _, kind) => ((Tag)tag).Text = $\" start {kind}\"); public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); } }", " start ", " edited ");
 
 		static TestCaseData Edit(string name, string members, string oldCode, string newCode) =>
 			new TestCaseData($"{members} void Show() => _label.Text = \"other\";", oldCode, newCode).SetArgDisplayNames(name);

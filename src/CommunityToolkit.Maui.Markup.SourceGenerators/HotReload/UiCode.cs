@@ -201,7 +201,10 @@ sealed class UiCode
 			// What the UI code gives to a parameter is one of its changes. void SetText(string text = "a")
 			IParameterSymbol => symbols.GetDeclarations<ParameterSyntax>([symbol]).Select(static parameter => parameter.Default?.Value).OfType<SyntaxNode>(),
 			INamedTypeSymbol created => symbols.GetDeclarations<SyntaxNode>(CodeSymbols.GetTypeAndBaseTypes(created).Select(static type => type.OriginalDefinition)),
-			IMethodSymbol method => symbols.GetDeclarations<SyntaxNode>([symbols.GetImplementation(method)]),
+			IMethodSymbol method => symbols.GetDeclarations<SyntaxNode>([symbols.GetImplementation(method), .. symbols.GetImplementations(method)]),
+			IPropertySymbol property => symbols.GetDeclarations<SyntaxNode>([property, .. symbols.GetImplementations(property)]),
+			// var (title, hint) = GetTexts(); and TryGetValue("Title", out var title); have the value next to the name
+			ILocalSymbol => symbols.GetDeclarations<SyntaxNode>([symbol]).Select(static declaration => declaration is SingleVariableDesignationSyntax ? declaration.FirstAncestorOrSelf<StatementSyntax>() ?? declaration : declaration),
 			_ => symbols.GetDeclarations<SyntaxNode>([symbol])
 		};
 

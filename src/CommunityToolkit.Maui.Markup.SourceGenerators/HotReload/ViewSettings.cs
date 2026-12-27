@@ -216,6 +216,7 @@ sealed class ViewSettings
 		if (assignment is { Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax creation }, Left: SimpleNameSyntax name })
 		{
 			settings.Add((creation, Set(name.Identifier.ValueText, assignment.Right)));
+			ReadSetter(name, assignment);
 			return;
 		}
 
@@ -234,12 +235,17 @@ sealed class ViewSettings
 			{
 				AddChange(target, assignment);
 				AddSettings(target, null, [assignment.Right]);
-				if (symbols.GetSymbol(target) is IPropertySymbol { SetMethod.Parameters: [.., IParameterSymbol value] } property && symbols.IsInThisProject(property))
-				{
-					Ui.AddCall(property, assignment);
-					Ui.AddChange(value, assignment.Right);
-				}
+				ReadSetter(target, assignment);
 			}
+		}
+	}
+
+	void ReadSetter(ExpressionSyntax target, AssignmentExpressionSyntax assignment)
+	{
+		if (symbols.GetSymbol(target) is IPropertySymbol { SetMethod.Parameters: [.., IParameterSymbol value] } property && symbols.IsInThisProject(property))
+		{
+			Ui.AddCall(property, assignment);
+			Ui.AddChange(value, assignment.Right);
 		}
 	}
 
@@ -297,13 +303,22 @@ sealed class ViewSettings
 			settingsOfControls[control.OriginalDefinition] = settingsOfControl =
 			[
 				.. from declaration in symbols.GetDeclarationsWithBaseTypes(control)
-				   from setting in declaration.DescendantNodes().SelectMany(ReadSettingOfThis)
+				   from setting in declaration.DescendantNodes().SelectMany(node => ReadSettingOfThis(node).Concat(ReadSettingThroughOtherCode(node, control)))
 				   select setting
 			];
 		}
 
 		return settingsOfControl;
 	}
+
+	// Theme.Apply(this) in the constructor, and ((Tag)bindable).Text = "a" in a propertyChanged callback
+	IEnumerable<ViewSetting> ReadSettingThroughOtherCode(SyntaxNode node, INamedTypeSymbol control) => node switch
+	{
+		InvocationExpressionSyntax call when IsCodeOfApp(call) && call.ArgumentList.Arguments.Any(static argument => argument.Expression is ThisExpressionSyntax) => [Set(null, GetCode(call))],
+		AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } access } assignment
+			when SymbolEqualityComparer.Default.Equals(symbols.GetTypeOf(access.Expression)?.OriginalDefinition, control.OriginalDefinition) => [Set(access.Name.Identifier.ValueText, assignment.Right)],
+		_ => []
+	};
 
 	IEnumerable<ViewSetting> ReadSettingOfThis(SyntaxNode node) => node switch
 	{
