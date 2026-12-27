@@ -61,9 +61,13 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 				? GetRebuildContent("base.__RebuildContent(shouldRunOnDisappearing, shouldRunOnAppearing);", needsOnAppearing: false)
 				: GetOwnRebuildMethods(type, calls: "", needsOnAppearing: false);
 
-			return result.UnusedCode.IsEmpty
-				? ImmutableArray.Create(new RebuildModel(GetHintName(type, ""), Emit(type, new(context.TargetNode, []), "", methods, context.SemanticModel)))
-				: CreateFiles(type, result.UnusedCode, _ => methods, context.SemanticModel.Compilation);
+			ImmutableArray<RebuildCode> parts = result.UnusedCode.IsEmpty ? [new(context.TargetNode, [])] : result.UnusedCode;
+			var files = CreateFiles(type, parts, _ => methods, context.SemanticModel.Compilation);
+
+			// The copy never runs, so one that doesn't compile is worth nothing, and the developer couldn't fix its error. Its members stay, because an edit that removes a member with lambdas can crash dotnet watch
+			return !result.UnusedCode.IsEmpty && HasNewError(files, type, context.SemanticModel.Compilation, options, token)
+				? CreateFiles(type, [.. parts.Select(static part => part with { Statements = [] })], _ => methods, context.SemanticModel.Compilation)
+				: files;
 		}
 		catch (Exception exception) when (exception is not OperationCanceledException)
 		{
@@ -76,6 +80,22 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 	static bool IsFirstAttributedDeclaration(INamedTypeSymbol type, SyntaxNode declaration, CancellationToken token) =>
 		type.GetAttributes().FirstOrDefault(static attribute => attribute.AttributeClass?.ToDisplayString() is RebuildAnalysis.AttributeName)?.ApplicationSyntaxReference?.GetSyntax(token) is SyntaxNode attribute
 		&& attribute.SyntaxTree == declaration.SyntaxTree && declaration.Span.Contains(attribute.Span);
+
+	// An error that the class's own code has too is the developer's, or it goes away with the code of another generator, which this one doesn't see
+	static bool HasNewError(ImmutableArray<RebuildModel> files, INamedTypeSymbol type, Compilation compilation, CSharpParseOptions options, CancellationToken token)
+	{
+		var trees = files.Select(file => CSharpSyntaxTree.ParseText(file.Source, options, cancellationToken: token)).ToList();
+		var errors = GetErrors(compilation.AddSyntaxTrees(trees), trees, token);
+
+		return errors.Count > 0 && !errors.IsSubsetOf(GetErrors(compilation, type.DeclaringSyntaxReferences.Select(static reference => reference.SyntaxTree).Distinct(), token));
+	}
+
+	static HashSet<(string Id, string Message)> GetErrors(Compilation compilation, IEnumerable<SyntaxTree> trees, CancellationToken token) =>
+	[
+		.. trees.SelectMany(tree => compilation.GetSemanticModel(tree).GetDiagnostics(cancellationToken: token))
+			.Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)
+			.Select(static diagnostic => (diagnostic.Id, diagnostic.GetMessage(CultureInfo.InvariantCulture)))
+	];
 
 	// Each part gets a file of its own, because the parts can come from files with different usings
 	static ImmutableArray<RebuildModel> CreateFiles(INamedTypeSymbol type, ImmutableArray<RebuildCode> parts, Func<List<string>, string> getRebuildMethods, Compilation compilation)

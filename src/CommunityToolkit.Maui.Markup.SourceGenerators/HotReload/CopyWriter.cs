@@ -29,30 +29,9 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	/// <summary>A method that sets Content runs again as a whole, and Resources.Add throws when the key is already there</summary>
 	public static string WriteRemovalOfResource(string key) => $"this.Resources.Remove({SymbolDisplay.FormatLiteral(key, quote: true)});";
 
-	/// <summary>Declares a parameter or local of the constructor for code that never runs. Null when that isn't possible</summary>
-	public static string? WriteDeclaration(ISymbol value)
-	{
-		var type = value switch
-		{
-			IParameterSymbol parameter => parameter.Type,
-			ILocalSymbol local => local.Type,
-			_ => null
-		};
-
-		// The accessor has a parameter named value
-		return type is null || !CanBeNamed(type) || value.Name is "value"
-			? null
-			: $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {Escape(value.Name)} = default;";
-	}
-
-	// Not List<anonymous type>, nor a type that only its own file knows
-	static bool CanBeNamed(ITypeSymbol type) => type switch
-	{
-		IArrayTypeSymbol array => CanBeNamed(array.ElementType),
-		INamedTypeSymbol named => named is { IsAnonymousType: false, IsFileLocal: false } and not IErrorTypeSymbol
-			&& named.TypeArguments.All(CanBeNamed) && (named.ContainingType is null || CanBeNamed(named.ContainingType)),
-		_ => true
-	};
+	/// <summary>Declares a parameter or local of the constructor for code that never runs. Null for a local function</summary>
+	public static string? WriteDeclaration(ISymbol value) =>
+		KeptValues.GetTypeOf(value) is ITypeSymbol type ? $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {Escape(value.Name)} = default;" : null;
 
 	/// <param name="node">A statement, the expression of an expression-bodied constructor, the declaration of a field or property, or a method to call</param>
 	public string Write(SyntaxNode node) => node switch

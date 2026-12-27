@@ -321,6 +321,7 @@ public class RebuildOnHotReloadCodeFixTests
 	[TestCase("static int _count; const string _name = \"a\";", "", "title")]
 	[TestCase("readonly string _name = string.Empty;", "int clicks;", "title")]
 	[TestCase("int clicks;", "int _clicks;", "_title")]
+	[TestCase("readonly string _name = string.Empty;", "protected int Clicks;", "_title")]
 	public async Task ParameterFix_NamesTheFieldLikeTheClassAndOtherwiseLikeTheProject(string fieldsOfOtherClass, string fieldsOfPage, string expectedName)
 	{
 		// Arrange
@@ -361,6 +362,58 @@ public class RebuildOnHotReloadCodeFixTests
 
 		// Act & Assert
 		await VerifyFixAsync(source, fixedSource, Expected("KeepInField", 0, "Page", "title"));
+	}
+
+	// .NET MAUI generates a private field for each x:Name in XAML
+	[Test]
+	public async Task ParameterFix_DoesNotNameTheFieldLikeThoseOfGeneratedFiles()
+	{
+		// Arrange
+		var source = Source("""
+			class Settings
+			{
+				int _count;
+			}
+
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page(string title)
+				{
+					Content = new Label().Text({|#0:title|});
+				}
+			}
+			""");
+		var fixedSource = Source("""
+			class Settings
+			{
+				int _count;
+			}
+
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				readonly string _title;
+
+				public Page(string title)
+				{
+					_title = title;
+					Content = new Label().Text(title);
+				}
+			}
+			""");
+		var generated = ("MainPage.xaml.sg.cs", "partial class MainPage { private object header; private object footer; }");
+		var test = new Test
+		{
+			TestCode = source,
+			FixedCode = fixedSource
+		};
+		test.TestState.Sources.Add(generated);
+		test.FixedState.Sources.Add(generated);
+		test.ExpectedDiagnostics.Add(Expected("KeepInField", 0, "Page", "title"));
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
 	[TestCase("class Card { readonly string _title = string.Empty; public override string ToString() => _title; }", "_title")]

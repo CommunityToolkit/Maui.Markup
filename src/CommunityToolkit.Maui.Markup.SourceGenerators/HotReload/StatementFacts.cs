@@ -70,7 +70,7 @@ sealed class StatementFacts(SyntaxNode node)
 	public ConstructorDeclarationSyntax? Constructor { get; } = node.FirstAncestorOrSelf<ConstructorDeclarationSyntax>();
 
 	/// <summary>The constructor's locals, local functions and parameters that the statement uses, also in lambdas, with their first use</summary>
-	public Dictionary<ISymbol, IdentifierNameSyntax> UsedValues { get; } = new(SymbolEqualityComparer.Default);
+	public Dictionary<ISymbol, SimpleNameSyntax> UsedValues { get; } = new(SymbolEqualityComparer.Default);
 
 	public HashSet<ISymbol> DeclaredLocals { get; } = new(SymbolEqualityComparer.Default);
 

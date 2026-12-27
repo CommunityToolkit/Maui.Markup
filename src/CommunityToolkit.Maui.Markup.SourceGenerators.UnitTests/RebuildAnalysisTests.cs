@@ -992,6 +992,8 @@ class RebuildAnalysisTests
 
 	// The compiler warns in the developer's file when only the generated code makes the class keep the parameter
 	[TestCase("sealed partial class Page(Model model) : ContentPage { readonly Model _model = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this._model.Name };", null)]
+	[TestCase("sealed partial class Page(Model model) : ContentPage { public Model Model { get; } = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this.Model.Name };", null)]
+	[TestCase("sealed partial class Page(Model model) : ContentPage { protected Model Model { get; private set; } = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this.Model.Name };", null)]
 	[TestCase("sealed partial class Page(Model model) : ContentPage { readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = model.Name };", null)]
 	[TestCase("sealed partial class Page(Model model) : BasePage(model) { readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }\nclass BasePage(Model model) : ContentPage { protected Model Model { get; } = model; }", null, "KeepInField")]
 	public void ParameterOfAPrimaryConstructor_CausesNoCompilerWarning(string declarations, string? expected, string? reason)

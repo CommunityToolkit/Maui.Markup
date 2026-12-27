@@ -101,6 +101,26 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 
 	public IEnumerable<ClassDeclarationSyntax> GetClassDeclarations() => GetDeclarations<ClassDeclarationSyntax>([type.OriginalDefinition]);
 
+	/// <summary>The fields and properties of the class that have an initializer</summary>
+	public IEnumerable<(SyntaxNode Declaration, ExpressionSyntax Value)> GetInitializers()
+	{
+		foreach (var member in GetClassDeclarations().SelectMany(static declaration => declaration.Members))
+		{
+			foreach (var variable in (member as FieldDeclarationSyntax)?.Declaration.Variables ?? default)
+			{
+				if (variable.Initializer is EqualsValueClauseSyntax { Value: ExpressionSyntax value })
+				{
+					yield return (variable, value);
+				}
+			}
+
+			if (member is PropertyDeclarationSyntax { Initializer.Value: ExpressionSyntax initialValue })
+			{
+				yield return (member, initialValue);
+			}
+		}
+	}
+
 	/// <summary>The method that a virtual call runs on an object of this class</summary>
 	public IMethodSymbol GetImplementation(IMethodSymbol method) => GetTypeAndBaseTypes()
 		.SelectMany(current => current.GetMembers(method.Name).OfType<IMethodSymbol>())
@@ -209,15 +229,14 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		return info.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault(method => method.Parameters.Length == argumentCount) ?? info.CandidateSymbols.FirstOrDefault();
 	}
 
-	/// <summary>Whether only generated files declare the symbol</summary>
-	public bool IsGenerated(ISymbol symbol)
+	bool IsGenerated(ISymbol symbol)
 	{
 		var definition = ((symbol as IMethodSymbol)?.ReducedFrom ?? symbol).OriginalDefinition;
 
 		return IsInThisProject(definition) && definition.DeclaringSyntaxReferences.All(reference => IsGeneratedFile(reference.SyntaxTree));
 	}
 
-	bool IsGeneratedFile(SyntaxTree tree)
+	public bool IsGeneratedFile(SyntaxTree tree)
 	{
 		if (!generatedFiles.TryGetValue(tree, out var isGenerated))
 		{

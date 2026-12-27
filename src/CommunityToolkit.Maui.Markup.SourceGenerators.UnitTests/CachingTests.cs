@@ -107,6 +107,12 @@ class CachingTests
 		}
 
 		[RebuildOnHotReload]
+		partial class PageWithAProblem : ContentPage
+		{
+			public PageWithAProblem(string title) => Content = new Label { Text = title };
+		}
+
+		[RebuildOnHotReload]
 		class PageWithoutContent : ContentPage;
 		""";
 
@@ -278,8 +284,8 @@ class CachingTests
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(GetReasons(result.TrackedSteps["Rebuilds"]), Has.Exactly(3).Items.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
-			Assert.That(GetReasons(result.TrackedSteps["RebuildFiles"]), Has.Exactly(3).Items.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+			Assert.That(GetReasons(result.TrackedSteps["Rebuilds"]), Has.Exactly(4).Items.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+			Assert.That(GetReasons(result.TrackedSteps["RebuildFiles"]), Has.Exactly(4).Items.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 			Assert.That(GetReasons(result.TrackedOutputSteps.SelectMany(static steps => steps.Value)), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 		}
 	}
@@ -294,7 +300,7 @@ class CachingTests
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]).Where(static reason => reason is IncrementalStepRunReason.Modified), Has.Exactly(1).Items);
-			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]).Where(static reason => reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged), Has.Exactly(2).Items);
+			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]).Where(static reason => reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged), Has.Exactly(3).Items);
 			Assert.That(result.GeneratedSources.Single(static source => source.HintName.Contains("SettingsPage", StringComparison.Ordinal)).SourceText.ToString(), Does.Contain("Options"));
 		}
 	}

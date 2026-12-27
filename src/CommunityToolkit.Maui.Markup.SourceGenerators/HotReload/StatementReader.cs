@@ -52,9 +52,11 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	static void AddUsedValues(StatementFacts facts, SyntaxNode code, CodeSymbols symbols)
 	{
-		foreach (var name in code.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+		// In new Card(title: "a"), title is a parameter of another constructor
+		foreach (var name in code.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Where(static name => name.Parent is not NameColonSyntax))
 		{
-			if (symbols.GetSymbol(name) is ISymbol symbol && IsValueOfConstructor(symbol) && !IsInsideNameOf(name) && !facts.UsedValues.ContainsKey(symbol))
+			// The symbol of a call to the local function T Card<T>(T view) is Card<Label>
+			if (symbols.GetSymbol(name)?.OriginalDefinition is ISymbol symbol && IsValueOfConstructor(symbol) && !IsInsideNameOf(name) && !facts.UsedValues.ContainsKey(symbol))
 			{
 				facts.UsedValues.Add(symbol, name);
 			}

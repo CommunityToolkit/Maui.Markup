@@ -46,15 +46,15 @@ sealed class UiStatements
 
 	public IEnumerable<StatementFacts> NotCopied => statements.Where(statement => !copied.Contains(statement));
 
-	/// <summary>Also the statements with a lambda that uses a local view of the copy: <c>SizeChanged += (_, _) => label.Text = GetText();</c>, and the local functions that these call</summary>
+	/// <summary>Also the statements with a lambda that uses a local view of the copy: <c>SizeChanged += (_, _) => label.Text = GetText();</c>, and the local functions and constants that these use</summary>
 	public IEnumerable<StatementFacts> CopiedOrUsingCopiedView
 	{
 		get
 		{
 			var found = new HashSet<StatementFacts>(statements.Where(statement => copied.Contains(statement) || statement.LaterCode.Any(code => FindCopiedLocalView(code) is not null)));
-			while (statements.FirstOrDefault(statement => !found.Contains(statement) && statement.DeclaredLocals.Any(local => local is IMethodSymbol && found.Any(user => user.UsedValues.ContainsKey(local)))) is StatementFacts localFunction)
+			while (statements.FirstOrDefault(statement => !found.Contains(statement) && statement.DeclaredLocals.Any(local => local is IMethodSymbol or ILocalSymbol { IsConst: true } && found.Any(user => user.UsedValues.ContainsKey(local)))) is StatementFacts declaration)
 			{
-				found.Add(localFunction);
+				found.Add(declaration);
 			}
 
 			return statements.Where(found.Contains);

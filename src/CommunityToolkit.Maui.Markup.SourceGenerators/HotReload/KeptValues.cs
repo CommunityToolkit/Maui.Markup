@@ -23,10 +23,10 @@ sealed class KeptValues(CodeSymbols symbols)
 	/// <summary>Whether the copy can't use the parameter itself. A primary constructor's parameter works too, but the compiler warns when the first use after the constructor is in the copy, and a field or the base class keeps the parameter already</summary>
 	public bool NeedsMember(IParameterSymbol parameter) => GetConstructor(parameter) is not null || FindMember(parameter) is not null || IsOnlyKeptByBaseClass(parameter);
 
-	/// <summary>Whether the field always has the value of its initializer</summary>
-	public bool IsOnlyInitialized(IFieldSymbol field) =>
-		(field.IsReadOnly || field.DeclaredAccessibility is Accessibility.Private)
-		&& !symbols.GetClassDeclarations().Any(declaration => FindWrites(declaration, field).Any());
+	/// <summary>Whether the field or property always has the value of its initializer</summary>
+	public bool IsOnlyInitialized(ISymbol member) =>
+		(member is { DeclaredAccessibility: Accessibility.Private } or IFieldSymbol { IsReadOnly: true } or IPropertySymbol { SetMethod: null or { DeclaredAccessibility: Accessibility.Private } })
+		&& !symbols.GetClassDeclarations().Any(declaration => FindWrites(declaration, member).Any());
 
 	/// <summary>Whether a lambda or a local function assigns the local</summary>
 	public bool IsChangedLater(ILocalSymbol local) => GetConstructor(local) is ConstructorDeclarationSyntax constructor && FindWrites(constructor, local).Any(IsInLaterCode);
@@ -34,7 +34,7 @@ sealed class KeptValues(CodeSymbols symbols)
 	public ConstructorDeclarationSyntax? GetConstructor(ISymbol value) =>
 		symbols.GetDeclarations<SyntaxNode>([value]).FirstOrDefault()?.FirstAncestorOrSelf<ConstructorDeclarationSyntax>();
 
-	// partial class Page(ViewModel vm) : ContentPage { readonly ViewModel _vm = vm; ... }
+	// partial class Page(ViewModel vm) : ContentPage { readonly ViewModel _vm = vm; ... }, also with a property ViewModel { get; } = vm;
 	ISymbol? FindInitializedMember(ISymbol value)
 	{
 		if (value is not IParameterSymbol parameter || symbols.GetClassDeclarations().Any(declaration => FindWrites(declaration, value).Any()))
@@ -42,13 +42,10 @@ sealed class KeptValues(CodeSymbols symbols)
 			return null;
 		}
 
-		return symbols.GetClassDeclarations()
-			.SelectMany(static declaration => declaration.Members.OfType<FieldDeclarationSyntax>())
-			.SelectMany(static field => field.Declaration.Variables)
-			.Where(variable => variable.Initializer?.Value is ExpressionSyntax initializer && SymbolEqualityComparer.Default.Equals(symbols.GetSymbol(GetCheckedValue(initializer)), value))
-			.Select(symbols.GetDeclaredSymbol)
-			.OfType<IFieldSymbol>()
-			.FirstOrDefault(field => !field.IsStatic && AreSameType(field.Type, parameter.Type) && IsOnlyInitialized(field));
+		return symbols.GetInitializers()
+			.Where(initializer => SymbolEqualityComparer.Default.Equals(symbols.GetSymbol(GetCheckedValue(initializer.Value)), value))
+			.Select(initializer => symbols.GetDeclaredSymbol(initializer.Declaration))
+			.FirstOrDefault(member => member is { IsStatic: false, CanBeReferencedByName: true } && GetTypeOf(member) is ITypeSymbol type && AreSameType(type, parameter.Type) && IsOnlyInitialized(member));
 	}
 
 	// partial class Page(ViewModel vm) : BasePage<ViewModel>(vm)
@@ -141,7 +138,7 @@ sealed class KeptValues(CodeSymbols symbols)
 			? member
 			: null;
 
-	static ITypeSymbol? GetTypeOf(ISymbol symbol) => symbol switch
+	public static ITypeSymbol? GetTypeOf(ISymbol symbol) => symbol switch
 	{
 		IFieldSymbol field => field.Type,
 		IPropertySymbol property => property.Type,

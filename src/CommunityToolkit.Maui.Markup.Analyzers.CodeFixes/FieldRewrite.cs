@@ -18,6 +18,9 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 	// The fields are declared next to the first constructor that needs one
 	ConstructorRewrite? first;
 
+	// Finding this out reads every field of the project
+	bool? usesUnderscore;
+
 	public ConstructorRewrite GetRewrite(ConstructorDeclarationSyntax constructor) =>
 		rewrites.TryGetValue(constructor, out var rewrite) ? rewrite : rewrites[constructor] = new(compilation, constructor, changes, cancellationToken);
 
@@ -237,10 +240,10 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 	string FindFreeName(string name)
 	{
 		var plain = name.TrimStart('_');
-		var usesUnderscore = UsesUnderscore();
-		var preferred = usesUnderscore ? $"_{plain}" : name;
+		var startsWithUnderscore = usesUnderscore ??= UsesUnderscore();
+		var preferred = startsWithUnderscore ? $"_{plain}" : name;
 
-		var candidate = usesUnderscore || IsFree(preferred) ? preferred : $"_{plain}";
+		var candidate = startsWithUnderscore || IsFree(preferred) ? preferred : $"_{plain}";
 		for (var number = 1; !IsFree(candidate); number++)
 		{
 			candidate = FormattableString.Invariant($"{preferred}{number}");
@@ -250,27 +253,29 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		return candidate;
 	}
 
-	// In many projects a field without the underscore is a build error (IDE1006), so a class without fields follows the rest of the project
+	// In many projects a private field without the underscore is a build error (IDE1006), so a class without private fields follows the rest of the project
 	bool UsesUnderscore()
 	{
-		var fieldsOfClass = type.GetMembers().OfType<IFieldSymbol>().Where(IsWrittenInstanceField).ToList();
+		var fieldsOfClass = GetNamesOfPrivateFields(symbols.GetClassDeclarations().SelectMany(static declaration => declaration.Members)).ToList();
 		if (fieldsOfClass.Count > 0)
 		{
 			return fieldsOfClass.Any(StartsWithUnderscore);
 		}
 
-		var fieldsOfProject = compilation.GetSymbolsWithName(static _ => true, SymbolFilter.Member, cancellationToken)
-			.OfType<IFieldSymbol>()
-			.Where(field => field.DeclaredAccessibility is Accessibility.Private && IsWrittenInstanceField(field))
-			.ToList();
+		// Fix All compiles the project again for each class, and reading the syntax is much faster than creating every symbol again
+		var fieldsOfProject = GetNamesOfPrivateFields(compilation.SyntaxTrees.Where(tree => !symbols.IsGeneratedFile(tree))
+			.SelectMany(tree => tree.GetRoot(cancellationToken).DescendantNodes(static node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax))).ToList();
 
 		return fieldsOfProject.Count(StartsWithUnderscore) > fieldsOfProject.Count / 2;
 	}
 
-	bool IsWrittenInstanceField(IFieldSymbol field) =>
-		field is { IsStatic: false, IsConst: false, IsImplicitlyDeclared: false } && !symbols.IsGenerated(field);
+	// Static and constant fields, and those that other classes see, often have a style of their own
+	static IEnumerable<string> GetNamesOfPrivateFields(IEnumerable<SyntaxNode> members) => members.OfType<FieldDeclarationSyntax>()
+		.Where(static field => !field.Modifiers.Any(static modifier => modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword or SyntaxKind.StaticKeyword or SyntaxKind.ConstKeyword))
+		.SelectMany(static field => field.Declaration.Variables)
+		.Select(static variable => variable.Identifier.ValueText);
 
-	static bool StartsWithUnderscore(IFieldSymbol field) => field.Name.StartsWith("_", StringComparison.Ordinal);
+	static bool StartsWithUnderscore(string name) => name.StartsWith("_", StringComparison.Ordinal);
 
 	// A new field must not hide a member or a type that the class means by this name
 	bool IsFree(string name)

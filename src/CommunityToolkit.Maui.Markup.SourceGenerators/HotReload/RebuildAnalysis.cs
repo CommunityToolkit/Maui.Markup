@@ -183,23 +183,11 @@ sealed class RebuildAnalysis
 		}
 	}
 
-	ImmutableArray<StatementFacts> ReadInitializers() =>
-	[
-		.. symbols.GetClassDeclarations()
-			.SelectMany(static declaration => declaration.Members)
-			.SelectMany(static member => member switch
-			{
-				FieldDeclarationSyntax field => field.Declaration.Variables.Select(static variable => ((SyntaxNode)variable, variable.Initializer?.Value)),
-				PropertyDeclarationSyntax property => [(property, property.Initializer?.Value)],
-				_ => []
-			})
-			.Select(ReadInitializer)
-			.OfType<StatementFacts>()
-	];
+	ImmutableArray<StatementFacts> ReadInitializers() => [.. symbols.GetInitializers().Select(ReadInitializer).OfType<StatementFacts>()];
 
-	StatementFacts? ReadInitializer((SyntaxNode Declaration, ExpressionSyntax? Value) initializer) =>
-		initializer.Value is ExpressionSyntax value && symbols.GetDeclaredSymbol(initializer.Declaration) is ISymbol { IsStatic: false } member
-			? StatementReader.ReadInitializer(initializer.Declaration, member, value, symbols, references)
+	StatementFacts? ReadInitializer((SyntaxNode Declaration, ExpressionSyntax Value) initializer) =>
+		symbols.GetDeclaredSymbol(initializer.Declaration) is ISymbol { IsStatic: false } member
+			? StatementReader.ReadInitializer(initializer.Declaration, member, initializer.Value, symbols, references)
 			: null;
 
 	// readonly Label title = new(); is never seen when the constructor always assigns title
@@ -392,13 +380,13 @@ sealed class RebuildAnalysis
 
 	ImmutableArray<RebuildCode> WriteUnusedCode(UiStatements ui, RebuildChecks checks, bool hasBaseClass)
 	{
-		// It has to compile, although it never runs. ICommand Refresh { get; } can only be assigned in the constructor itself
+		// ICommand Refresh { get; } can only be assigned in the constructor itself
 		var statements = ui.CopiedOrUsingCopiedView.Where(statement => checks.CanBeCopied(statement.Node)).ToList();
 		var kept = checks.GetKeptValues();
 		var missingValues = new HashSet<ISymbol>(statements.SelectMany(static statement => statement.UsedValues.Keys)
 			.Where(value => !kept.ContainsKey(value) && !statements.Any(statement => IsDeclaredIn(statement.Node, value))), SymbolEqualityComparer.Default);
 
-		return missingValues.Any(static value => CopyWriter.WriteDeclaration(value) is null) ? [] : WriteParts(statements, kept, hasBaseClass, [.. missingValues]);
+		return WriteParts(statements, kept, hasBaseClass, [.. missingValues]);
 	}
 
 	// Also in a lambda or a catch
@@ -413,6 +401,14 @@ sealed class RebuildAnalysis
 		foreach (var statement in statements)
 		{
 			var context = statement.Constructor ?? (statement.Node is MethodDeclarationSyntax ? parts.LastOrDefault()?.Context ?? GetAttributedDeclaration() : statement.Node);
+			var runsBeforeBaseClass = hasBaseClass && statement.Constructor is null && statement.Node is not MethodDeclarationSyntax;
+			if (parts.LastOrDefault() is not RebuildCode last || last.RunsBeforeBaseClass != runsBeforeBaseClass || !CanShareMember(last.Context, context))
+			{
+				last = new(context, [], runsBeforeBaseClass);
+				parts.Add(last);
+				declaredValues.Clear();
+			}
+
 			ImmutableArray<string> code =
 			[
 				// Before the first statement, because that one can call a local function which uses the value further down
@@ -422,16 +418,7 @@ sealed class RebuildAnalysis
 			];
 
 			var hasLambdas = statement.Node is not MethodDeclarationSyntax && statement.Node.DescendantNodesAndSelf().Any(static node => node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or QueryExpressionSyntax);
-			var runsBeforeBaseClass = hasBaseClass && statement.Constructor is null && statement.Node is not MethodDeclarationSyntax;
-
-			if (parts.LastOrDefault() is RebuildCode last && last.RunsBeforeBaseClass == runsBeforeBaseClass && CanShareMember(last.Context, context))
-			{
-				parts[parts.Count - 1] = new(context, last.Statements.AddRange(code), runsBeforeBaseClass, last.HasLambdas || hasLambdas);
-			}
-			else
-			{
-				parts.Add(new(context, code, runsBeforeBaseClass, hasLambdas));
-			}
+			parts[parts.Count - 1] = last with { Context = context, Statements = last.Statements.AddRange(code), HasLambdas = last.HasLambdas || hasLambdas };
 		}
 
 		return [.. parts];
