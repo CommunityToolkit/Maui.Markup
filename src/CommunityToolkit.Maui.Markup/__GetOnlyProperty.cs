@@ -21,7 +21,10 @@ public sealed class __GetOnlyProperty<T>
 	public __GetOnlyProperty(object instance, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicFields)] Type type, string name)
 	{
 		this.instance = instance;
-		backingField = type.GetField($"<{name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new MissingFieldException(type.FullName, name);
+
+		// .NET finds no field that Hot Reload added to a generic class
+		backingField = type.GetField($"<{name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+			?? throw new MissingFieldException($"Restart the app to use the new get-only property '{name}' of '{type}'");
 	}
 
 	/// <summary>The value of the property</summary>
