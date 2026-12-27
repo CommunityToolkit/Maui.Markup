@@ -342,7 +342,7 @@ public class RebuildOnHotReloadCodeFixTests
 					Content = new Label().Text({|#0:title|});
 				}
 			}
-			""");
+			""").ReplaceLineEndings();
 		var fixedSource = Source($$"""
 			class Settings
 			{
@@ -358,7 +358,7 @@ public class RebuildOnHotReloadCodeFixTests
 					Content = new Label().Text(title);
 				}
 			}
-			""");
+			""").ReplaceLineEndings();
 
 		// Act & Assert
 		await VerifyFixAsync(source, fixedSource, Expected("KeepInField", 0, "Page", "title"));
