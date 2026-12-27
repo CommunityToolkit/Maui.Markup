@@ -13,6 +13,7 @@ This document provides guidelines for using GitHub Copilot to contribute to the 
 ### General Guidelines
 * Use GitHub Copilot to assist with code completion, documentation, and generating boilerplate code.
 * Always review and test the code suggested by GitHub Copilot to ensure it meets the project's standards and requirements.
+* When reviewing a pull request, don't comment on member order or formatting: the nightly formatting bot fixes them. They never block a pull request or cost another review round.
 
 ### Specific to .NET MAUI
 * Ensure that any UI components or controls are compatible with .NET MAUI.
@@ -54,13 +55,9 @@ Every new or changed Sample page starts with a header: a first `Label` that says
 * Add no CA1416 warnings or suppressions. Full rules: CONTRIBUTING.md, "Mark OS-version limits with [SupportedOSPlatform]".
 
 ### Element Positioning
-Follow this member order. `StyleCop.Analyzers` isn't referenced yet, so the build doesn't check it (rules SA1201, SA1202, SA1204, SA1214 and SA1215). Always write new and modified C# code in this order:
-* **Within a type, members appear in this order:** fields → constructors → finalizers/destructors → delegates → events → enums → interfaces → properties → indexers → methods.
-* **Within each member kind, order by access level:** public → internal → protected internal → protected → private protected → private.
-* **Within the same member kind and access level:** static members before instance members; readonly fields before non-readonly fields.
-* **Within a file:** usings → namespace → delegates → enums → interfaces → structs → classes; static classes before non-static classes of the same access level.
-* To fix violations, reorder the members to comply with these rules, or use the IDE code fix (lightbulb). When a `BindableProperty`/`BindablePropertyKey` static initializer depends on another field, initialization order takes precedence; add a comment that says why.
+Write new and modified C# code in this order: by kind (fields, constructors, finalizers, delegates, events, enums, interfaces, extension blocks, properties, indexers, conversion operators, operators, methods, nested types), then by access level, static before instance, readonly fields first (StyleCop rules SA1201, SA1202, SA1204, SA1214 and SA1215). Full order, with the exceptions: [Element Positioning](instructions/codestyle.instructions.md#element-positioning).
 
+The nightly bot runs `eng/format.ps1`, which formats the code and puts members in order, and opens a pull request with the result. No project references StyleCop.
 
 ### Debug Logging
 * Always use `Trace.WriteLine()` instead of `Debug.WriteLine` for debug logging because `Debug.WriteLine` is removed by the compiler in Release builds
@@ -302,7 +299,7 @@ Follow the style used by the [.NET Foundation](https://github.com/dotnet/runtime
 Read and follow our [Pull Request template](https://github.com/CommunityToolkit/Maui.Markup/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
 
 ## Tests
-* Analyzer and code fix tests live in `src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` (NUnit and `Microsoft.CodeAnalysis.Testing`). Every pattern MCTM001, MCTM002, MCTM003, MCTM007 and MCTM011 report and every pattern they must not report needs a test, with `tr-TR` and `az-Latn-AZ` cases for what they emit. A new Markup method that isn't named after the one property it sets needs a line in `MarkupMethodProperties`, which MCTM003 and MCTM007 use (see CONTRIBUTING.md).
+* Analyzer and code fix tests live in `src/CommunityToolkit.Maui.Markup.Analyzers.UnitTests` (NUnit and `Microsoft.CodeAnalysis.Testing`). "Best Practices" above says which patterns need a test. A new Markup method that isn't named after the one property it sets needs a line in `MarkupMethodProperties`, which MCTM003 and MCTM007 use (see CONTRIBUTING.md).
 * Markup has no platform code, so there are no device tests. Everything else is covered by NUnit unit tests in `src/CommunityToolkit.Maui.Markup.UnitTests`, which derive from `BaseTestFixture` or `BaseMarkupTestFixture<TBindable>`.
 * Name test files after the class under test (`LabelExtensionsTests.cs`) and add right-to-left variants (`...RightToLeftTests.cs`) for layout-direction behavior.
 * Run them with `dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests` (`dotnet test` doesn't work here); also run them under Turkish: `LANG=tr_TR.UTF-8 LC_ALL=tr_TR.UTF-8 dotnet run -c Release --project src/CommunityToolkit.Maui.Markup.UnitTests`.
@@ -333,8 +330,8 @@ Read and follow our [Pull Request template](https://github.com/CommunityToolkit/
 * Add or update the matching usage in the sample app (`samples/CommunityToolkit.Maui.Markup.Sample`) and tests for the change. If either is omitted, the description says why.
 * The docs are organized by what developers look for: one page per control, layout and page type (`controls/button.md`), plus general pages (`bindings.md`, `events.md`, `styles.md`). A method that many controls have is on its general page and on the pages of the controls where developers look for it. Never add a page for a class that only holds extension methods, such as `LabelExtensions`. The pages, their format and the rules for samples and text: [docs.instructions.md](instructions/docs.instructions.md).
 * Never use the null-forgiving operator (`!`) in documentation, except to show what not to do: docs pages, XML docs, the wiki, READMEs and release notes, code samples included. Developers copy our samples. Use the element's name (`SaveButton.IsEnabled = false`), a type pattern (`sender is Button button`) or a null check. When you review a pull request, flag it.
-* When reviewing, flag a change to public API or behavior that has no docs pull request link.
-* When reviewing, open the linked docs pull request and check it against [docs.instructions.md](instructions/docs.instructions.md): the right pages, the fixed order of the sections, samples that compile and do what the text says, signatures and defaults that match this pull request's code. If you can't read the docs pull request, say so in the review.
+* When reviewing, flag a change to public API or behavior that has no docs pull request link, unless the PR checklist gives a correct reason why no page changes.
+* When reviewing, check the linked docs pull request too, by the list at the end of [docs.instructions.md](instructions/docs.instructions.md). It also says what to do when you can't read the docs pull request.
 
 ## Breaking Changes, Release Notes and Obsolete APIs
 * A pull request that breaks the public API gets the `breaking change` label. One that changes only behavior may need the label too: a maintainer decides, based on the impact on existing apps and on whether it is a bug fix that only affects apps that used the library incorrectly. When reviewing, point out the behavior change and leave the decision to the maintainer. Both kinds have a "Breaking changes and release notes" section in their description: what changed, who is affected and how to migrate.
