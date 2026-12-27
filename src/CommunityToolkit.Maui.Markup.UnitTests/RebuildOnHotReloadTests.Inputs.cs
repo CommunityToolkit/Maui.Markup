@@ -465,6 +465,7 @@ partial class RebuildOnHotReloadTests
 		};
 	}
 
+	[RebuildOnHotReload]
 	sealed partial class PlaceholderPage : ContentPage
 	{
 		public PlaceholderPage(OrderViewModel viewModel, bool usesMarkup)
