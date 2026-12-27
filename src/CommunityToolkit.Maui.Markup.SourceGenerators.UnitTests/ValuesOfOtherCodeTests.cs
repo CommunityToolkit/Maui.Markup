@@ -59,6 +59,14 @@ class ValuesOfOtherCodeTests
 
 		static class AppExtensions
 		{
+			static Label? last;
+			public static Border Framed(this View view) { var border = new Border(); if (view is Label label) { label.Text = "a"; } border.Content = view; return border; }
+			public static T Shown<T>(this T view) where T : View => view.Invoke(shown => shown.IsVisible = true);
+			public static Label Pick(Label first) => first;
+			public static T Alone<T>(this T view) where T : View { if (view.Parent is Layout parent) { parent.Clear(); } return view; }
+			public static T Noted<T>(this T view) where T : View { if (TryFindLast(out var found)) { found.Text = ""; } return view; }
+			static bool TryFindLast(out Label found) { found = last!; return true; }
+			public static T Registered<T>(this T view) where T : View { if (last is not null) { last.Text = ""; } return view; }
 			public static T Themed<T>(this T view, string theme) where T : View => view;
 			public static IObservable<T> Do<T>(this IObservable<T> source, Action<T> action) => source;
 			public static T OnLongPressed<T>(this T view, Action action) where T : View => view;
@@ -391,6 +399,21 @@ class ValuesOfOtherCodeTests
 			public Page() => Content = new VerticalStackLayout { Children = { new Entry().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
 			public void Fill() => _details.Children.Add(new Label().Text("detail"));
 			""", "_details.Children");
+		yield return Kept("ChildrenOnAPageWithTwoMethodsOfTheApp", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Entry().Themed("dark").Themed("light"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""", "_details.Children");
+		yield return Kept("ChildrenOnAPageWithMethodsOfTheAppThatWrapViews", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().Framed().Themed("dark").Shown().Themed("light"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""", "_details.Children");
+		yield return Kept("ChildrenOnAPageWithAControlOfTheApp", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new LabeledRow("Name", new Label()).Themed("dark").Themed("light"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""", "_details.Children");
 		yield return Kept("ContentFromAListOfThePage", """
 			readonly List<View> _tabs = [];
 			ContentView _host;
@@ -492,6 +515,21 @@ class ValuesOfOtherCodeTests
 
 	static IEnumerable<TestCaseData> ValuesThatStayWithTheOldView()
 	{
+		yield return LeftOut("ChildrenOfALayoutThatAStaticMemberOfTheAppCanHold", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().Registered().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatAMethodOfTheAppCanFindAsTheParent", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().Alone().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatAMethodOfTheAppCanFindElsewhere", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().Noted().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
 		yield return LeftOut("ViewOfTheConstructorOnly", """
 			readonly Label _title = new();
 			public Page(string title) { Content = new VerticalStackLayout { _title }; _title.Text = title; }
@@ -706,6 +744,7 @@ class ValuesOfOtherCodeTests
 		yield return Edit("Initializer", "readonly Label _label = new() { Text = \"start\" }; public Page() => Content = _label;", "\"start\"", "\"edited\"");
 		yield return Edit("NewStartValue", "readonly Label _label = new(); public Page() { Content = _label; }", "Content = _label;", "_label.Text = \"a\"; Content = _label;");
 		yield return Edit("FluentCall", "Label _label; public Page() => Content = new Label().Text(\"start\").Row(1).Assign(out _label);", "\"start\"", "\"edited\"");
+		yield return Edit("ViewThatAMethodOfTheAppReturns", "readonly Label _label = new(); public Page() { var picked = AppExtensions.Pick(_label); picked.Text = \"a\"; Content = _label; }", "\"a\"", "\"b\"");
 		yield return Edit("ExtensionMethodOfTheApp", "Label _label; public Page() => Content = _label = new Label().Themed(\"dark\");", "\"dark\"", "\"light\"");
 		yield return Edit("Invoke", "Label _label; public Page() => Content = _label = new Label().Invoke(label => label.Text = \"start\");", "\"start\"", "\"edited\"");
 		yield return Edit("FormattedTextThatReplacesTheText", "readonly Label _label = new() { Text = \"start\" }; public Page() => Content = _label;", "{ Text = \"start\" }", "{ Text = \"start\", FormattedText = \"edited\" }");

@@ -6,8 +6,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 [RebuildOnHotReload]
 sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 {
-	enum Row { Header, Form }
-
 	public SettingsPage(SettingsViewModel settingsViewModel) : base(settingsViewModel, "Settings")
 	{
 		Content = new Grid()
@@ -82,4 +80,6 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 							.Invoke(label => label.GestureRecognizers.Add(new LongPressGestureRecognizer()
 								.BindCommand(static (SettingsViewModel vm) => vm.ResetNumberOfTopStoriesToFetchCommand, mode: BindingMode.OneTime)))));
 	}
+
+	enum Row { Header, Form }
 }

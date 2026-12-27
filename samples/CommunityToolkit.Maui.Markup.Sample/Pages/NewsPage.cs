@@ -8,8 +8,6 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	readonly IDispatcher dispatcher;
 	readonly RefreshView refreshView;
 
-	enum Row { Header, Stories }
-
 	public NewsPage(IDispatcher dispatcher,
 					NewsViewModel newsViewModel) : base(newsViewModel, "Top Stories")
 	{
@@ -48,6 +46,8 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 					.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
 					.Assign(out refreshView));
 	}
+
+	enum Row { Header, Stories }
 
 	protected override void OnAppearing()
 	{

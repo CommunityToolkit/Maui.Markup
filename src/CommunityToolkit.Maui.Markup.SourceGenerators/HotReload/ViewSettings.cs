@@ -41,6 +41,7 @@ sealed class ViewSettings
 
 	HashSet<object> createdViews = [];
 	HashSet<object> unknownViews = [];
+	HashSet<object> viewsFromMethodsOfApp = [];
 	bool didReadUiCode;
 
 	public ViewSettings(IReadOnlyCollection<StatementFacts> statements, IEnumerable<string> viewsOfBaseClass, CodeSymbols symbols, ObjectReferenceFinder references)
@@ -67,7 +68,7 @@ sealed class ViewSettings
 		var view = FindView(place);
 
 		return IsKnown(view)
-			? [.. settings.Where(setting => FindView(setting.View) is var other && (Equals(other, view) || !IsKnown(other))).Select(static setting => setting.Setting)]
+			? [.. settings.Where(setting => FindView(setting.View) is var other && (Equals(other, view) || CanBeAnyView(other))).Select(static setting => setting.Setting)]
 			: null;
 	}
 
@@ -117,6 +118,8 @@ sealed class ViewSettings
 
 	bool IsKnown(object view) => createdViews.Contains(view) && !unknownViews.Contains(view);
 
+	bool CanBeAnyView(object view) => !IsKnown(view) && (unknownViews.Contains(view) || !viewsFromMethodsOfApp.Contains(view));
+
 	object FindView(object name)
 	{
 		while (sameViews.TryGetValue(name, out var other))
@@ -145,9 +148,19 @@ sealed class ViewSettings
 		}
 
 		settings.AddRange(viewsGivenToOtherCode.SelectMany(given => FindViewsIn(given.View).Select(view => (view, given.Setting))));
+		// var card = Theme.Style(_title); card.Text = "a"; can also change the title
+		foreach (var call in viewsFromMethodsOfApp.OfType<ExpressionSyntax>().ToList())
+		{
+			var settingsOfCall = settings.Where(setting => Equals(FindView(setting.View), FindView(call))).Select(static setting => setting.Setting).ToList();
+			if (settingsOfCall.Count > 0)
+			{
+				settings.AddRange([.. FindViewsIn(call).SelectMany(view => settingsOfCall.Select(setting => (view, setting)))]);
+			}
+		}
 
 		createdViews = [.. createdViews.Concat(viewsOfBaseClass).Select(FindView)];
 		unknownViews = [.. unknownViews.Select(FindView)];
+		viewsFromMethodsOfApp = [.. viewsFromMethodsOfApp.Select(FindView)];
 	}
 
 	void Read(SyntaxNode node)
@@ -410,7 +423,7 @@ sealed class ViewSettings
 
 	// The layout that Theme.Apply(layout) gets can contain any of the views in its code
 	IEnumerable<object> FindViewsIn(ExpressionSyntax given) =>
-		given is ThisExpressionSyntax ? [AddUnknownView(given)] : Ui.Follow([given]).SelectMany(followed => FindViewsInCode(followed.Node)).Distinct();
+		given is ThisExpressionSyntax ? [AddUnknownView(given)] : Ui.Follow([given]).Where(static followed => !followed.IsCondition).SelectMany(followed => FindViewsInCode(followed.Node)).Distinct();
 
 	ImmutableArray<object> FindViewsInCode(SyntaxNode code)
 	{
@@ -419,8 +432,10 @@ sealed class ViewSettings
 			viewsInCode[code] = views =
 			[
 				.. code.DescendantNodesAndSelf().OfType<ExpressionSyntax>()
-					.Where(expression => expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
-						&& (expression.Parent is not MemberAccessExpressionSyntax access || access.Name != expression) && !references.IsType(expression) && symbols.IsBindableObject(expression))
+					.Where(expression => expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax or InvocationExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
+						&& (expression.Parent is not MemberAccessExpressionSyntax access || access.Name != expression)
+						&& (expression.Parent is not InvocationExpressionSyntax call || call.Expression != expression)
+						&& !references.IsType(expression) && symbols.IsBindableObject(expression) && !AddsNoView(expression))
 					.Select(Resolve)
 					.Distinct()
 			];
@@ -428,6 +443,30 @@ sealed class ViewSettings
 
 		return views;
 	}
+
+	// new Label().Framed().Text("a") contains new Label(). And static Border Framed(this View view) => new() { Content = view }; creates its own border around it
+	bool AddsNoView(ExpressionSyntax expression) => expression switch
+	{
+		InvocationExpressionSyntax call when Ui.FindMethod(call) is null => IsCodeOfApp(call) || (GetReceiver(call) is ExpressionSyntax receiver && !references.IsType(receiver) && ReturnsReceiver(call, receiver)),
+		{ Parent: ArgumentSyntax { RefKindKeyword.RawKind: not 0 } } => false,
+		_ => Ui.IsCodeOfAnotherClass(expression) && IsOwnViewOfAnotherClass(expression)
+	};
+
+	bool IsOwnViewOfAnotherClass(ExpressionSyntax expression) => symbols.GetSymbol(expression) switch
+	{
+		_ when expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax => true,
+		{ IsStatic: true } or IPropertySymbol { Name: "Parent" } => false,
+		ISymbol variable and (IParameterSymbol or ILocalSymbol) => symbols.GetDeclarations<SyntaxNode>([variable]).All(HasValueFromCodeAround),
+		ISymbol member and (IFieldSymbol or IPropertySymbol) => expression is not MemberAccessExpressionSyntax { Expression: not ThisExpressionSyntax } access || (CodeSymbols.IsMauiSymbol(member) && IsOwnViewOfAnotherClass(access.Expression)),
+		_ => false
+	};
+
+	bool HasValueFromCodeAround(SyntaxNode variable) => variable switch
+	{
+		VariableDeclaratorSyntax or SingleVariableDesignationSyntax { Parent: DeclarationPatternSyntax } => true,
+		ParameterSyntax => variable.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault() is not AnonymousFunctionExpressionSyntax lambda || references.IsInvokedAtOnce(lambda, out _),
+		_ => false
+	};
 
 	ImmutableArray<SyntaxNode> GetCode(InvocationExpressionSyntax call) => [call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression, .. GetCode(call.ArgumentList)];
 
@@ -460,6 +499,9 @@ sealed class ViewSettings
 				return GetName(method);
 			case InvocationExpressionSyntax call when GetReceiver(call) is ExpressionSyntax receiver && !references.IsType(receiver) && ReturnsReceiver(call, receiver):
 				return Resolve(receiver);
+			case InvocationExpressionSyntax call when IsCodeOfApp(call):
+				viewsFromMethodsOfApp.Add(call);
+				return call;
 			case var other:
 				return AddUnknownView(other);
 		}
