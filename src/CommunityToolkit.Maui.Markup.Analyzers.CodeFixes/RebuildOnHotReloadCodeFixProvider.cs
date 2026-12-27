@@ -33,7 +33,7 @@ public sealed class RebuildOnHotReloadCodeFixProvider : CodeFixProvider
 			return;
 		}
 
-		if (await RebuildFix.TryCreateAsync(context.Document.Project, classId, cancellationToken).ConfigureAwait(false) is RebuildFix fix)
+		if (await RebuildFix.FindFixAsync(context.Document.Project, classId, cancellationToken).ConfigureAwait(false) is RebuildFix fix)
 		{
 			context.RegisterCodeFix(CodeAction.Create(fix.Title, _ => Task.FromResult(fix.ChangedSolution), fix.EquivalenceKey), context.Diagnostics);
 		}
@@ -73,7 +73,7 @@ public sealed class RebuildOnHotReloadCodeFixProvider : CodeFixProvider
 			foreach (var (projectId, classId) in classes.Distinct())
 			{
 				if (solution.GetProject(projectId) is Project project
-					&& await RebuildFix.TryCreateAsync(project, classId, cancellationToken).ConfigureAwait(false) is RebuildFix fix
+					&& await RebuildFix.FindFixAsync(project, classId, cancellationToken).ConfigureAwait(false) is RebuildFix fix
 					&& string.Equals(fix.EquivalenceKey, fixAllContext.CodeActionEquivalenceKey, StringComparison.Ordinal))
 				{
 					solution = fix.ChangedSolution;

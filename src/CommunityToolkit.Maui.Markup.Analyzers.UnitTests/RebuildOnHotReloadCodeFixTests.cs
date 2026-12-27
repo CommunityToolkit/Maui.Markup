@@ -510,11 +510,12 @@ public class RebuildOnHotReloadCodeFixTests
 		await VerifyFixAsync(source, fixedSource, Expected("SetBindingWithLambda", 0, "Page"));
 	}
 
-	[Test]
-	[SetCulture("tr-TR")]
-	public async Task MoveFix_TakesTheLocalsAndKeepsTheParameters()
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task MoveFix_TakesTheLocalsAndKeepsTheParameters(string cultureName)
 	{
 		// Arrange
+		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
 		var source = Source("""
 			[RebuildOnHotReload]
 			partial class Page : ContentPage
@@ -707,11 +708,12 @@ public class RebuildOnHotReloadCodeFixTests
 		await VerifyNoCodeFixAsync(Source("[RebuildOnHotReload] partial class {|#0:Page|} : ContentPage { }"), Expected("NoContent", 0, "Page"));
 	}
 
-	[Test]
-	[SetCulture("tr-TR")]
-	public async Task ParameterFix_InAClassWithUnderscoreFields_NamesTheFieldLikeThem()
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task ParameterFix_InAClassWithUnderscoreFields_NamesTheFieldLikeThem(string cultureName)
 	{
 		// Arrange
+		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
 		var source = Source("""
 			[RebuildOnHotReload]
 			partial class Page : ContentPage

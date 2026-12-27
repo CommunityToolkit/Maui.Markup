@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -38,9 +39,10 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		}
 	}
 
-	/// <summary>Stores each value in a field and returns how to use it, or null when a value can't be kept</summary>
-	public Dictionary<ISymbol, string>? TryKeep(IEnumerable<ISymbol> values)
+	/// <summary>Stores each value in a field and gets how to use it, or nothing when a value can't be kept</summary>
+	public bool TryKeep(IEnumerable<ISymbol> values, [NotNullWhen(true)] out Dictionary<ISymbol, string>? replacements)
 	{
+		replacements = null;
 		var members = new Dictionary<ISymbol, string>(SymbolEqualityComparer.Default);
 		var ordered = values.OrderBy(static value => value is IParameterSymbol parameter ? parameter.Ordinal : int.MaxValue)
 			.ThenBy(static value => value.Locations.FirstOrDefault()?.SourceSpan.Start)
@@ -50,20 +52,21 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		{
 			var member = value switch
 			{
-				IParameterSymbol parameter => TryKeepParameter(parameter),
-				ILocalSymbol local => TryKeepLocal(local),
+				IParameterSymbol parameter when TryKeepParameter(parameter, out var field) => field,
+				ILocalSymbol local when TryKeepLocal(local, out var field) => field,
 				_ => null
 			};
 
 			if (member is null)
 			{
-				return null;
+				return false;
 			}
 
 			members[value] = member;
 		}
 
-		return members;
+		replacements = members;
+		return true;
 	}
 
 	/// <summary>Turns the declaration of a local view into the assignment of a new field, so that handlers always find the newest view</summary>
@@ -143,11 +146,13 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 	};
 
 	// One field, which every constructor that doesn't call another one with this(...) assigns
-	string? TryKeepParameter(IParameterSymbol parameter)
+	bool TryKeepParameter(IParameterSymbol parameter, [NotNullWhen(true)] out string? field)
 	{
+		field = null;
+
 		if (!CanBeField(parameter.Type) || parameter.RefKind is RefKind.Ref or RefKind.Out)
 		{
-			return null;
+			return false;
 		}
 
 		var constructors = symbols.GetDeclarations<ConstructorDeclarationSyntax>(type.InstanceConstructors)
@@ -161,7 +166,7 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 
 		if (constructors.Count is 0 || parameters.Any(static pair => pair.Parameter is null))
 		{
-			return null;
+			return false;
 		}
 
 		var keptValues = new KeptValues(symbols);
@@ -174,7 +179,7 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 			{
 				if (IsAssigned(found, constructor))
 				{
-					return null;
+					return false;
 				}
 
 				AddAssignment(constructor, GetAssignment(name, parameter.Name));
@@ -189,12 +194,15 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 			fields.Add($"readonly {typeSyntax} {ConstructorRewrite.Escape(name)};");
 		}
 
-		return $"this.{ConstructorRewrite.Escape(name)}";
+		field = $"this.{ConstructorRewrite.Escape(name)}";
+		return true;
 	}
 
 	// The local stays, and the field gets its value right after the declaration
-	string? TryKeepLocal(ILocalSymbol local)
+	bool TryKeepLocal(ILocalSymbol local, [NotNullWhen(true)] out string? field)
 	{
+		field = null;
+
 		if (local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) is not SyntaxNode declaration
 			|| declaration.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not { Body: BlockSyntax body } constructor
 			|| declaration.FirstAncestorOrSelf<StatementSyntax>(statement => statement.Parent == body) is not StatementSyntax statement
@@ -202,7 +210,7 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 			|| !RunsForEveryObject(constructor)
 			|| IsAssigned(local, constructor))
 		{
-			return null;
+			return false;
 		}
 
 		var rewrite = GetRewrite(constructor);
@@ -211,7 +219,8 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		fields.Add($"readonly {GetTypeOfField(rewrite, local, declaration)} {ConstructorRewrite.Escape(name)};");
 		rewrite.AddStatementAfter(statement, GetAssignment(name, local.Name));
 
-		return $"this.{ConstructorRewrite.Escape(name)}";
+		field = $"this.{ConstructorRewrite.Escape(name)}";
+		return true;
 	}
 
 	// Another constructor that doesn't call this one would leave the field null

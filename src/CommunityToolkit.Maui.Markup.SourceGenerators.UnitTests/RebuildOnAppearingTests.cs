@@ -59,10 +59,14 @@ class RebuildOnAppearingTests
 	}
 
 	[TestCaseSource(nameof(PagesThatAddAHandlerForever))]
-	public void OnAppearingThatAddsAHandlerForever_DoesNotRunAgain(string declarations) => OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(declarations);
+	public void OnAppearingThatAddsAHandlerForever_DoesNotRunAgain(string declarations) =>
+		// Act & Assert
+		OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(declarations);
 
 	[TestCaseSource(nameof(PagesThatRemoveTheirHandler))]
-	public void OnAppearingThatAddsAHandlerThatOnDisappearingRemoves_RunsAgain(string declarations) => OnAppearingThatUsesARebuiltView_RunsAgain(declarations);
+	public void OnAppearingThatAddsAHandlerThatOnDisappearingRemoves_RunsAgain(string declarations) =>
+		// Act & Assert
+		OnAppearingThatUsesARebuiltView_RunsAgain(declarations);
 
 	[TestCase("CancellationTokenSource? _source;", "_source ??= new();")]
 	[TestCase("CancellationTokenSource? _source;", "if (_source is null) { _source = new(); }")]
@@ -71,12 +75,14 @@ class RebuildOnAppearingTests
 	[TestCase("readonly CancellationTokenSource _source = new();", "", "await _source.CancelAsync();")]
 	[TestCase("readonly CancellationTokenSource _source; public Page(int seconds) : this() => _source = new(seconds);", "")]
 	public void OnAppearingThatReusesACancelledTokenSource_DoesNotRunAgain(string field, string getSource, string onDisappearing = "_source?.Cancel();") =>
+		// Act & Assert
 		OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(GetPageWithTokenSource(field, getSource, onDisappearing));
 
 	[TestCase("_source = new();", "_source?.Cancel();")]
 	[TestCase("_source ??= new();", "_source?.Cancel(); _source = null;")]
 	[TestCase("if (_source is null || _source.IsCancellationRequested) { _source = new(); }", "_source?.Cancel();")]
 	public void OnAppearingThatCreatesATokenSourceEachTime_RunsAgain(string getSource, string onDisappearing) =>
+		// Act & Assert
 		OnAppearingThatUsesARebuiltView_RunsAgain(GetPageWithTokenSource("CancellationTokenSource? _source;", getSource, onDisappearing));
 
 	[TestCase("sealed ", """

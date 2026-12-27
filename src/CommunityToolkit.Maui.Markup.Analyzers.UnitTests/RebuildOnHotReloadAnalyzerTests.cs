@@ -39,11 +39,12 @@ public class RebuildOnHotReloadAnalyzerTests
 		await VerifyAnalyzerAsync(source);
 	}
 
-	[Test]
-	[SetCulture("tr-TR")]
-	public async Task Message_NamesTheClassTheReasonAndWhatToDo()
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task Message_NamesTheClassTheReasonAndWhatToDo(string cultureName)
 	{
 		// Arrange
+		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
 		var expected = Diagnostic().WithLocation(0).WithMessage("'INFO' isn't rebuilt after a Hot Reload, because 'INFO' isn't partial. Make 'INFO' partial.");
 
 		// Act & Assert

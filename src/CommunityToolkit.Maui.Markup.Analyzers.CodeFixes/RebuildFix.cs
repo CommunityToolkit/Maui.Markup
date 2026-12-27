@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Immutable;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
@@ -12,7 +13,7 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 {
 	const int maximumSteps = 20;
 
-	public static async Task<RebuildFix?> TryCreateAsync(Project project, string classId, CancellationToken cancellationToken)
+	public static async Task<RebuildFix?> FindFixAsync(Project project, string classId, CancellationToken cancellationToken)
 	{
 		if (await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false) is not Compilation compilation
 			|| DocumentationCommentId.GetFirstSymbolForDeclarationId(classId, compilation) is not INamedTypeSymbol type
@@ -30,8 +31,7 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 		for (var step = 0; step < maximumSteps; step++)
 		{
 			var changes = new SourceChanges();
-			(title, equivalenceKey) = TryCreateChanges(type, compilation, failure, changes, cancellationToken);
-			if (title.Length is 0
+			if (!TryCreateChanges(type, compilation, failure, changes, out title, out equivalenceKey, cancellationToken)
 				|| await changes.ApplyAsync(solution, cancellationToken).ConfigureAwait(false) is not Solution changedSolution
 				|| changedSolution.GetProject(project.Id) is not Project changedProject
 				|| await changedProject.GetCompilationAsync(cancellationToken).ConfigureAwait(false) is not Compilation changedCompilation
@@ -66,8 +66,9 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 		return null;
 	}
 
-	static (string Title, string EquivalenceKey) TryCreateChanges(INamedTypeSymbol type, Compilation compilation, RebuildFailure failure, SourceChanges changes, CancellationToken cancellationToken) =>
-		failure.Reason switch
+	static bool TryCreateChanges(INamedTypeSymbol type, Compilation compilation, RebuildFailure failure, SourceChanges changes, [NotNullWhen(true)] out string? title, [NotNullWhen(true)] out string? equivalenceKey, CancellationToken cancellationToken)
+	{
+		(title, equivalenceKey) = failure.Reason switch
 		{
 			RebuildFailureReason.NotPartial when TryAddPartial(type, changes, cancellationToken) => (CodeFixResources.AddPartialTitle, RebuildOnHotReloadCodeFixProvider.AddPartialEquivalenceKey),
 			RebuildFailureReason.FileLocalClass when TryRemoveFile(type, changes, cancellationToken) => (CodeFixResources.RemoveFileTitle, RebuildOnHotReloadCodeFixProvider.RemoveFileEquivalenceKey),
@@ -76,13 +77,16 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 			RebuildFailureReason.ViewInHandler when TryKeepViewInField(type, compilation, failure, changes, cancellationToken) => (CodeFixResources.KeepViewInFieldTitle, RebuildOnHotReloadCodeFixProvider.KeepViewInFieldEquivalenceKey),
 			RebuildFailureReason.SetBindingWithLambda when TryMoveIntoMethod(type, compilation, failure, changes, cancellationToken) => (CodeFixResources.MoveContentIntoMethodTitle, RebuildOnHotReloadCodeFixProvider.MoveIntoMethodEquivalenceKey),
 			RebuildFailureReason.BaseClassWithoutAttribute when failure.BaseClass is INamedTypeSymbol baseClass && TryAddAttribute(baseClass.OriginalDefinition, compilation, changes, cancellationToken) => (CodeFixResources.AddAttributeToBaseClassTitle, RebuildOnHotReloadCodeFixProvider.AddAttributeToBaseClassEquivalenceKey),
-			_ => ("", "")
+			_ => (null, null)
 		};
+
+		return title is not null && equivalenceKey is not null;
+	}
 
 	static bool TryKeepInFields(INamedTypeSymbol type, Compilation compilation, RebuildFailure failure, SourceChanges changes, CancellationToken cancellationToken)
 	{
 		var fields = new FieldRewrite(type, compilation, changes, cancellationToken);
-		if (fields.TryKeep(failure.Symbols) is null)
+		if (!fields.TryKeep(failure.Symbols, out _))
 		{
 			return false;
 		}
@@ -128,7 +132,7 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 		// A local whose declaration moves can't keep its value in the constructor
 		if (failure.Symbols.OfType<ILocalSymbol>().Any(local => local.DeclaringSyntaxReferences
 				.Any(reference => statements.Any(node => node.SyntaxTree == reference.SyntaxTree && node.Span.Contains(reference.Span))))
-			|| fields.TryKeep(failure.Symbols) is not Dictionary<ISymbol, string> replacements)
+			|| !fields.TryKeep(failure.Symbols, out var replacements))
 		{
 			return false;
 		}
