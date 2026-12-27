@@ -21,7 +21,7 @@ enum ViewSettingKind
 sealed record ViewSetting(ViewSettingKind Kind, string? Property, ImmutableArray<SyntaxNode> Code);
 
 /// <summary>Finds what the code that builds the UI does to each view, also through locals, fluent calls, <c>Invoke</c>, and the methods that create or get the view</summary>
-/// <remarks>What it can't follow counts for every view. So an edit can count for too many views, but never for too few. The known exception is a view that an object of the app remembers: <c>tabs.Add(_label); tabs.GetSelected().Text = "a";</c></remarks>
+/// <remarks>What it can't follow counts for every view. So an edit can count for too many views, but never for too few. The known exceptions are a view that an object of the app remembers (<c>tabs.Add(_label); tabs.GetSelected().Text = "a";</c>), a style in the <c>Resources</c> of a view other than the page, an argument of a lambda that a local holds, and <c>SetValue</c> in a method of the app.</remarks>
 sealed class ViewSettings
 {
 	/// <summary>The name of the setting for a layout whose children the UI code adds</summary>
