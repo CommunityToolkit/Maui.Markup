@@ -116,7 +116,7 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 	};
 
 	// label.Row(1).Margin(4)
-	static ExpressionSyntax FindStartOfChain(ExpressionSyntax expression) => expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } ? FindStartOfChain(access.Expression) : expression;
+	static ExpressionSyntax FindStartOfChain(ExpressionSyntax expression) => expression is InvocationExpressionSyntax call && ObjectReferenceFinder.GetObjectOfMember(call.Expression) is ExpressionSyntax target ? FindStartOfChain(target) : expression;
 
 	static IEnumerable<ExpressionSyntax> GetValuesOfLocal(SyntaxNode declaration) => declaration switch
 	{
@@ -137,7 +137,7 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 
 	static bool IsOverride(SyntaxNode function, string name) => function is MethodDeclarationSyntax method && string.Equals(method.Identifier.ValueText, name, StringComparison.Ordinal);
 
-	static bool IsNamed(MemberAccessExpressionSyntax access, string[] names) => names.Any(name => access.Name.Identifier.ValueText.EndsWith(name, StringComparison.Ordinal));
+	static bool IsNamed(ExpressionSyntax member, string[] names) => ObjectReferenceFinder.GetNameOfMember(member) is SimpleNameSyntax nameOfMember && names.Any(name => nameOfMember.Identifier.ValueText.EndsWith(name, StringComparison.Ordinal));
 
 	static SyntaxNode FindWholeCall(SyntaxNode part) => part.Parent is ArgumentListSyntax or ArgumentSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax ? FindWholeCall(part.Parent) : part;
 
@@ -176,10 +176,12 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 	// The Text of a Button is no input
 	bool IsInput(string property, string view) => inputProperties.Contains(property) || (property is "Text" && CodeSymbols.IsOrDerivesFrom(views[view], "InputView"));
 
-	bool ReadsInput(ExpressionSyntax expression) => expression is MemberAccessExpressionSyntax access && FindViews(access.Expression).Any(view => IsInput(access.Name.Identifier.ValueText, view));
+	bool ReadsInput(ExpressionSyntax expression) =>
+		ObjectReferenceFinder.GetObjectOfMember(expression) is ExpressionSyntax target && ObjectReferenceFinder.GetNameOfMember(expression) is SimpleNameSyntax name
+		&& FindViews(target).Any(view => IsInput(name.Identifier.ValueText, view));
 
 	/// <summary>Whether the copy changes what the expression reads: a counter that starts over, or a view when the whole value is a view</summary>
-	bool IsNewAfterTheCopy(ExpressionSyntax expression, ExpressionSyntax value) => expression is SimpleNameSyntax or MemberAccessExpressionSyntax
+	bool IsNewAfterTheCopy(ExpressionSyntax expression, ExpressionSyntax value) => expression is SimpleNameSyntax or MemberAccessExpressionSyntax or MemberBindingExpressionSyntax
 		&& (IsLocalThatStartsOver(expression)
 			|| (CodeSymbols.IsOrDerivesFrom(symbols.GetTypeOf(value), "VisualElement")
 				? FindPlaces(expression).Any(placesWithNewViews.Contains) && !IsPartOfNumber(expression)
@@ -215,10 +217,10 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Add", Expression: ExpressionSyntax definitions } } call
 				when ObjectReferenceFinder.GetNameOfMember(definitions)?.Identifier.ValueText is string property && definitionsOfGrids.Contains(property) && ObjectReferenceFinder.GetObjectOfMember(definitions) is ExpressionSyntax grid:
 				return FindViews(grid).SelectMany(view => CreateWrites(view, [property], ViewSettingKind.Sets, node, GetArguments(call)));
-			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call:
-				return FindViews(FindStartOfChain(access.Expression)).SelectMany(view => settings.ReadSettings(call)
+			case InvocationExpressionSyntax call when ObjectReferenceFinder.GetObjectOfMember(call.Expression) is ExpressionSyntax target:
+				return FindViews(FindStartOfChain(target)).SelectMany(view => settings.ReadSettings(call)
 					.SelectMany(setting => CreateWrites(view, setting.Property is string property ? [property] : [], setting.Kind, node, GetArguments(call)))
-					.Concat(CreateWrites(view, GetAnimatedProperties(access.Name.Identifier.ValueText), ViewSettingKind.Sets, node, GetArguments(call)).Select(static write => write with { IsAnimation = true })));
+					.Concat(CreateWrites(view, GetAnimatedProperties(StatementReader.GetNameOfMethod(call)), ViewSettingKind.Sets, node, GetArguments(call)).Select(static write => write with { IsAnimation = true })));
 			default:
 				return [];
 		}
@@ -298,9 +300,9 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 	bool HandlesInput(SyntaxNode handler) => handler.Parent switch
 	{
 		// slider.ValueChanged += OnValueChanged;
-		AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax subscribed } assignment when assignment.IsKind(SyntaxKind.AddAssignmentExpression) => IsEventOfView(subscribed) && !IsNamed(subscribed, eventsWithoutInput),
+		AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.AddAssignmentExpression) => IsEventOfView(assignment.Left) && !IsNamed(assignment.Left, eventsWithoutInput),
 		// entry.OnTextChanged(Search);
-		ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } called } } when name.StartsWith("On", StringComparison.Ordinal) => IsEventOfView(called) && !IsNamed(called, eventsWithoutInput),
+		ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } when StatementReader.GetNameOfMethod(call).StartsWith("On", StringComparison.Ordinal) => IsEventOfView(call.Expression) && !IsNamed(call.Expression, eventsWithoutInput),
 		// slider.Events().ValueChanged.Subscribe(ShowValue);
 		ArgumentSyntax argument => FindWholeCall(argument).DescendantNodesAndSelf(node => node != argument).OfType<MemberAccessExpressionSyntax>()
 			.Any(access => ReadsInput(access) || (access.Expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Events" } } && !IsNamed(access, eventsWithoutInput))),
@@ -311,12 +313,12 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 	bool RunsForNewView(SyntaxNode function) => function switch
 	{
 		MethodDeclarationSyntax => runsOnAppearing && IsOverride(function, "OnAppearing"),
-		{ Parent: AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax subscribed } } => IsEventOfView(subscribed) && IsNamed(subscribed, eventsOfEveryNewView),
-		{ Parent: ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax called } } } => IsEventOfView(called) && IsNamed(called, eventsOfEveryNewView),
+		{ Parent: AssignmentExpressionSyntax { Left: ExpressionSyntax subscribed } } => IsEventOfView(subscribed) && IsNamed(subscribed, eventsOfEveryNewView),
+		{ Parent: ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: ExpressionSyntax called } } } => IsEventOfView(called) && IsNamed(called, eventsOfEveryNewView),
 		_ => false
 	};
 
-	bool IsEventOfView(MemberAccessExpressionSyntax access) => symbols.IsBindableObject(access.Expression) && !symbols.IsOfThisClass(access.Expression);
+	bool IsEventOfView(ExpressionSyntax member) => ObjectReferenceFinder.GetObjectOfMember(member) is ExpressionSyntax target && symbols.IsBindableObject(target) && !symbols.IsOfThisClass(target);
 
 	/// <summary>A property that other code sets, or the children that it adds</summary>
 	/// <param name="BindableProperty">Null for children</param>

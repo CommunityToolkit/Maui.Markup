@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -15,13 +17,12 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 	const string bindablePropertySuffix = "Property";
 
 	static readonly string[] generatedFileEndings = [".g.cs", ".g.i.cs", ".sg.cs", ".generated.cs"];
+	static readonly ConditionalWeakTable<Compilation, ProjectClasses> projects = new();
 
 	readonly Dictionary<SyntaxTree, SemanticModel> models = [];
 	readonly Dictionary<SyntaxTree, bool> generatedFiles = [];
 	readonly HashSet<ISymbol> localsBeingRead = new(SymbolEqualityComparer.Default);
-	readonly Dictionary<ISymbol, ImmutableArray<ISymbol>> implementations = new(SymbolEqualityComparer.Default);
-
-	ImmutableArray<INamedTypeSymbol>? classesOfProject;
+	readonly ProjectClasses projectClasses = projects.GetValue(compilation, static compilation => new(compilation));
 
 	public INamedTypeSymbol Type => type;
 
@@ -217,19 +218,13 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 			return [];
 		}
 
-		if (!implementations.TryGetValue(member, out var found))
-		{
-			classesOfProject ??= FindClasses(compilation.Assembly.GlobalNamespace);
-			implementations[member] = found =
-			[
-				.. classesOfProject.Value
-					.SelectMany(declared => FindImplementationsIn(declared, member))
-					.OfType<ISymbol>()
-					.Select(static implementation => implementation.OriginalDefinition)
-			];
-		}
-
-		return found;
+		return projectClasses.Implementations.GetOrAdd(member, searched =>
+		[
+			.. projectClasses.All.Value
+				.SelectMany(declared => FindImplementationsIn(declared, searched))
+				.OfType<ISymbol>()
+				.Select(static implementation => implementation.OriginalDefinition)
+		]);
 
 		static IEnumerable<ISymbol?> FindImplementationsIn(INamedTypeSymbol declared, ISymbol member) => member.ContainingType.TypeKind is TypeKind.Interface
 			? declared.AllInterfaces
@@ -258,15 +253,6 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 			IPropertySymbol property => property.OverriddenProperty,
 			_ => null
 		};
-
-		static ImmutableArray<INamedTypeSymbol> FindClasses(INamespaceOrTypeSymbol container) =>
-		[
-			.. container.GetMembers()
-				.OfType<INamespaceOrTypeSymbol>()
-				.SelectMany(member => member is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } declared
-					? FindClasses(declared).Insert(0, declared)
-					: FindClasses(member))
-		];
 	}
 
 	public bool IsGeneratedFile(SyntaxTree tree)
@@ -396,5 +382,21 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		var definition = ((symbol as IMethodSymbol)?.ReducedFrom ?? symbol).OriginalDefinition;
 
 		return IsInThisProject(definition) && definition.DeclaringSyntaxReferences.All(reference => IsGeneratedFile(reference.SyntaxTree));
+	}
+
+	/// <summary>The classes of the project. Every page of a compilation shares them, because a search reads all of them</summary>
+	sealed class ProjectClasses(Compilation compilation)
+	{
+		public Lazy<ImmutableArray<INamedTypeSymbol>> All { get; } = new(() => FindClasses(compilation.Assembly.GlobalNamespace));
+
+		public ConcurrentDictionary<ISymbol, ImmutableArray<ISymbol>> Implementations { get; } = new(SymbolEqualityComparer.Default);
+
+		static ImmutableArray<INamedTypeSymbol> FindClasses(INamespaceOrTypeSymbol container) =>
+		[
+			.. (container is INamespaceSymbol ? container.GetMembers().OfType<INamespaceOrTypeSymbol>() : container.GetTypeMembers())
+				.SelectMany(static member => member is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } declared
+					? FindClasses(declared).Insert(0, declared)
+					: FindClasses(member))
+		];
 	}
 }

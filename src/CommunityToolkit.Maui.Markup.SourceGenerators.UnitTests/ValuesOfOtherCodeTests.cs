@@ -217,6 +217,31 @@ class ValuesOfOtherCodeTests
 		});
 	}
 
+	[TestCase("if (texts.TryGetValue(\"a\", out var text)) { _label.Text = text; _hint.Text = \"start\"; }")]
+	[TestCase("if (BindingContext is Card { Subtitle: var text }) { _label.Text = text; _hint.Text = \"start\"; }")]
+	public void EditOfAnotherViewInTheSameBlock_LeavesTheStartValue(string block)
+	{
+		// Arrange
+		var members = $$"""
+			static readonly Dictionary<string, string> texts = [];
+			readonly Label _label = new();
+			readonly Label _hint = new();
+			public Page() { {{block}} Content = new VerticalStackLayout { _label, _hint }; }
+			void Show() => _label.Text = "other";
+			""";
+
+		// Act
+		var before = Generate(members);
+		var after = Generate(members.Replace("\"start\"", "\"edited\"", StringComparison.Ordinal));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(before.KeptValues, Has.Length.EqualTo(1));
+			Assert.That(after.KeptValues, Is.EqualTo(before.KeptValues));
+		});
+	}
+
 	// Without the rows of the other code, its children would lie on top of each other
 	[Test]
 	public void EditOfTheRowsThatOtherCodeAddsTo_ChangesTheStartValueOfTheChildrenToo()
@@ -588,6 +613,16 @@ class ValuesOfOtherCodeTests
 			public Page() => Content = _label;
 			void Show() { if (_label is Label label) { label.Text = "a"; } }
 			""", "_label.Text");
+		yield return Kept("FluentCallBehindANullConditional", """
+			Label? _label = new() { Text = "start" };
+			public Page() => Content = _label;
+			void Show() => _label?.Text("a");
+			""", "_label.Text");
+		yield return Kept("AnimationBehindANullConditional", """
+			Label? _label = new();
+			public Page() => Content = _label;
+			void Hide() => _label?.FadeToAsync(0);
+			""", "_label.Opacity");
 		yield return Kept("ChildrenAddedBehindANullConditional", """
 			VerticalStackLayout? _stack = [];
 			public Page() => Content = _stack;
@@ -908,6 +943,30 @@ class ValuesOfOtherCodeTests
 			void Build() { _details = Width > 1 ? Views.CreateRows() : new VerticalStackLayout(); Content = _details; }
 			public void Fill() => _details.Children.Add(new Label().Text("detail"));
 			""");
+		yield return LeftOut("TextOfAnInputBehindANullConditional", """
+			Slider? _slider = new();
+			Label? _label = new();
+			public Page() => Content = new VerticalStackLayout { _slider, _label };
+			void Show() => _label?.Text = $"{_slider?.Value}";
+			""");
+		yield return LeftOut("TextFromTheEventOfAnInputBehindANullConditional", """
+			Slider? _slider = new();
+			Label? _label = new();
+			public Page() { _slider?.ValueChanged += OnValueChanged; Content = new VerticalStackLayout { _slider, _label }; }
+			void OnValueChanged(object? sender, ValueChangedEventArgs args) => _label?.Text = $"{args.NewValue}";
+			""");
+		yield return LeftOut("PropertyBoundBehindANullConditional", """
+			Label? _label;
+			public Page() => Build();
+			void Build() { _label = new(); _label?.Bind(Label.TextProperty, "Name"); Content = _label; }
+			void Show() => _label?.Text = "a";
+			""");
+		yield return LeftOut("PropertyThatOtherCodeBindsBehindANullConditional", """
+			Label? _label = new();
+			public Page() => Content = _label;
+			void Show() => _label?.Text = "a";
+			void ShowName() => _label?.Bind(Label.TextProperty, "Name");
+			""");
 		yield return LeftOut("PropertyWhoseBindablePropertyThePageCannotUse", """
 			readonly Header _header = new();
 			public Page() => Content = _header;
@@ -1018,6 +1077,11 @@ class ValuesOfOtherCodeTests
 		yield return Edit("ControlThatGivesItselfToAMethodOfTheApp", "readonly Heading _label = new(); public Page() => Content = _label; class Heading : Label { public Heading() => Styles.Apply(this, \" start \"); } static class Styles { public static void Apply(Label label, string text) => label.Text = text; }", " start ", " edited ");
 		yield return Edit("PlainSetterOfTheAppsControl", "readonly Tag _label = new() { Kind = \" start \" }; public Page() => Content = _label; class Tag : Label { public string Kind { set => Text = value; } }", " start ", " edited ");
 		yield return Edit("CallbackOfTheAppsControl", "readonly Tag _label = new() { Kind = \"a\" }; public Page() => Content = _label; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(string), typeof(Tag), null, propertyChanged: (tag, _, kind) => ((Tag)tag).Text = $\" start {kind}\"); public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); } }", " start ", " edited ");
+		yield return Edit("CallbackThatReachesTheAppsControlBehindANullConditional", "readonly Tag _label = new() { Kind = \"a\" }; public Page() => Content = _label; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(string), typeof(Tag), null, propertyChanged: (tag, _, kind) => (tag as Tag)?.Text = $\" start {kind}\"); public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); } }", " start ", " edited ");
+		yield return Edit("CallbackWithAFluentCallOnTheAppsControl", "readonly Tag _label = new() { Kind = \"a\" }; public Page() => Content = _label; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(string), typeof(Tag), null, propertyChanged: (tag, _, kind) => ((Tag)tag).Text($\" start {kind}\")); public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); } }", " start ", " edited ");
+		yield return Edit("CallbackOfTheAppsBaseControl", "readonly LargeTag _label = new() { Kind = \"a\" }; public Page() => Content = _label; class LargeTag : Tag; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(string), typeof(Tag), null, propertyChanged: (tag, _, kind) => ((Tag)tag).Text = $\" start {kind}\"); public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); } }", " start ", " edited ");
+		yield return Edit("FluentCallBehindANullConditional", "Label? _label; public Page() => Build(); void Build() { _label = new(); _label?.Text(\"start\"); Content = _label; }", "\"start\"", "\"edited\"");
+		yield return Edit("MethodOfTheAppBehindANullConditional", "Label? _label; public Page() => Build(); void Build() { _label = new(); _label?.Themed(\"dark\"); Content = _label; }", "\"dark\"", "\"light\"");
 		yield return Edit("StartValueSetBehindANullConditional", "Label? _label; public Page() => Build(); void Build() { _label = new(); _label?.Text = \"start\"; Content = _label; }", "\"start\"", "\"edited\"");
 
 		static TestCaseData Edit(string name, string members, string oldCode, string newCode) =>

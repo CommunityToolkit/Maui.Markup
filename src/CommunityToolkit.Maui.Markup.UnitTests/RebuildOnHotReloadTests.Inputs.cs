@@ -436,6 +436,9 @@ partial class RebuildOnHotReloadTests
 	[RebuildOnHotReload]
 	sealed partial class TabStripPage : ContentPage
 	{
+		readonly Picker strip;
+
+		readonly ContentView host;
 		CollectionView? sizesTab;
 
 		public TabStripPage(OrderViewModel viewModel)
@@ -448,9 +451,6 @@ partial class RebuildOnHotReloadTests
 			};
 			strip.SelectedIndexChanged += ShowTab;
 		}
-
-		readonly Picker strip;
-		readonly ContentView host;
 
 		public Picker Strip => strip;
 

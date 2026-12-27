@@ -192,6 +192,12 @@ sealed class UiCode
 		_ => false
 	};
 
+	// Not the block of if (TryGetValue("Title", out var title)) { ... }, because an edit of another view in it is no edit of the title
+	static SyntaxNode FindCodeOfVariable(SyntaxNode variable) =>
+		variable.Ancestors().TakeWhile(static ancestor => ancestor is not StatementSyntax).OfType<ExpressionSyntax>().LastOrDefault(static expression => expression is not DeclarationExpressionSyntax)
+		?? variable.FirstAncestorOrSelf<StatementSyntax>()
+		?? variable;
+
 	bool IsRead(SyntaxNode declaration) => declaration.AncestorsAndSelf().Any(code.Contains);
 
 	IEnumerable<SyntaxNode> FindCode(SyntaxNode use, ISymbol symbol)
@@ -204,7 +210,7 @@ sealed class UiCode
 			IMethodSymbol method => symbols.GetDeclarations<SyntaxNode>([symbols.GetImplementation(method), .. symbols.GetImplementations(method)]),
 			IPropertySymbol property => symbols.GetDeclarations<SyntaxNode>([property, .. symbols.GetImplementations(property)]),
 			// var (title, hint) = GetTexts(); and TryGetValue("Title", out var title); have the value next to the name
-			ILocalSymbol => symbols.GetDeclarations<SyntaxNode>([symbol]).Select(static declaration => declaration is SingleVariableDesignationSyntax ? declaration.FirstAncestorOrSelf<StatementSyntax>() ?? declaration : declaration),
+			ILocalSymbol => symbols.GetDeclarations<SyntaxNode>([symbol]).Select(static declaration => declaration is SingleVariableDesignationSyntax ? FindCodeOfVariable(declaration) : declaration),
 			_ => symbols.GetDeclarations<SyntaxNode>([symbol])
 		};
 

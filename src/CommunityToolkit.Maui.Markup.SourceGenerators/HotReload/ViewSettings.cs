@@ -106,7 +106,7 @@ sealed class ViewSettings
 	static ViewSetting Set(string? property, params ImmutableArray<SyntaxNode> code) =>
 		new(ViewSettingKind.Sets, property is "Style" or "StyleClass" or "Triggers" or "Behaviors" ? null : property, code);
 
-	static ExpressionSyntax? GetReceiver(InvocationExpressionSyntax call) => (call.Expression as MemberAccessExpressionSyntax)?.Expression;
+	static ExpressionSyntax? GetReceiver(InvocationExpressionSyntax call) => ObjectReferenceFinder.GetObjectOfMember(call.Expression);
 
 	static ParameterSyntax? GetFirstParameter(AnonymousFunctionExpressionSyntax lambda) => lambda switch
 	{
@@ -315,10 +315,16 @@ sealed class ViewSettings
 	IEnumerable<ViewSetting> ReadSettingThroughOtherCode(SyntaxNode node, INamedTypeSymbol control) => node switch
 	{
 		InvocationExpressionSyntax call when IsCodeOfApp(call) && call.ArgumentList.Arguments.Any(static argument => argument.Expression is ThisExpressionSyntax) => [Set(null, GetCode(call))],
-		AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } access } assignment
-			when SymbolEqualityComparer.Default.Equals(symbols.GetTypeOf(access.Expression)?.OriginalDefinition, control.OriginalDefinition) => [Set(access.Name.Identifier.ValueText, assignment.Right)],
+		AssignmentExpressionSyntax assignment when IsOtherNameOfControl(ObjectReferenceFinder.GetObjectOfMember(assignment.Left), control) => [Set(ObjectReferenceFinder.GetNameOfMember(assignment.Left)?.Identifier.ValueText, assignment.Right)],
+		InvocationExpressionSyntax call when IsOtherNameOfControl(GetReceiver(call), control) => ReadSettings(call),
 		_ => []
 	};
+
+	bool IsOtherNameOfControl(ExpressionSyntax? expression, INamedTypeSymbol control) =>
+		expression is not (null or ThisExpressionSyntax or BaseExpressionSyntax)
+		&& symbols.GetTypeOf(expression) is INamedTypeSymbol type
+		&& symbols.IsInThisProject(type)
+		&& CodeSymbols.GetTypeAndBaseTypes(control).Any(current => SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, type.OriginalDefinition));
 
 	IEnumerable<ViewSetting> ReadSettingOfThis(SyntaxNode node) => node switch
 	{
@@ -371,7 +377,7 @@ sealed class ViewSettings
 		{
 			settings.AddRange(ReadSettings(call).Select(setting => (Resolve(receiver), setting)));
 		}
-		else if (GetReceiver(call) is MemberAccessExpressionSyntax { Name.Identifier.ValueText: not Children } changed)
+		else if (GetReceiver(call) is ExpressionSyntax changed && ObjectReferenceFinder.GetNameOfMember(changed)?.Identifier.ValueText is not (null or Children))
 		{
 			AddSettings(changed, null, [.. call.ArgumentList.Arguments.Select(static argument => argument.Expression)]);
 		}
