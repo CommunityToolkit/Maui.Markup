@@ -286,7 +286,7 @@ sealed class RebuildAnalysis
 	}
 
 	bool HasContent() =>
-		ReadConstructors().Any(statements => SetsContent(statements) || new UiStatements(statements, [], [], symbols, references, keptValues).Copied.Any())
+		ReadConstructors().Any(statements => SetsContent(statements) || FindUi(statements).Copied.Any())
 		|| (HasAttribute(type) && FindMethodThatBuildsContent(baseClass: null) is not null);
 
 	RebuildResult AnalyzeChangesOfBaseContent(ImmutableArray<ImmutableArray<StatementFacts>> constructors, INamedTypeSymbol baseClass)
@@ -302,7 +302,7 @@ sealed class RebuildAnalysis
 		var baseAnalysis = isInThisProject ? new RebuildAnalysis(baseClass.OriginalDefinition, compilation, token) : null;
 		var placesOfBaseClass = baseAnalysis?.FindReplacedMembers() ?? [ObjectReference.Content];
 		var methodsOfBaseClass = baseAnalysis is null ? [] : ReadOverridesCalledBy(baseAnalysis);
-		var changing = constructors.Where(statements => new UiStatements(statements, placesOfBaseClass, methodsOfBaseClass, symbols, references, keptValues).Copied.Any()).ToImmutableArray();
+		var changing = constructors.Where(statements => FindUi(statements, placesOfBaseClass, methodsOfBaseClass).Copied.Any()).ToImmutableArray();
 
 		var baseCopy = baseAnalysis?.Analyze().Copy;
 		var hasBaseRebuild = baseAnalysis is null || baseCopy is not null;
@@ -322,7 +322,10 @@ sealed class RebuildAnalysis
 
 	ImmutableArray<string> FindReplacedMembers() => [.. ReadUi().SelectMany(static ui => ui.ReplacedMembers).Distinct()];
 
-	IEnumerable<UiStatements> ReadUi() => ReadConstructors().Select(statements => new UiStatements(statements, [], [], symbols, references, keptValues));
+	IEnumerable<UiStatements> ReadUi() => ReadConstructors().Select(statements => FindUi(statements));
+
+	UiStatements FindUi(IReadOnlyList<StatementFacts> statements, ImmutableArray<string>? placesOfBaseClass = null, ImmutableArray<StatementFacts>? methodsOfBaseClass = null) =>
+		new(statements, placesOfBaseClass ?? [], methodsOfBaseClass ?? [], ReadOnAppearing(methodsToSkip: []), symbols, references, keptValues);
 
 	// The base page has Content = CreateContent(); and this class overrides View CreateContent() => new VerticalStackLayout { title };
 	ImmutableArray<StatementFacts> ReadOverridesCalledBy(RebuildAnalysis baseAnalysis) =>
@@ -337,17 +340,16 @@ sealed class RebuildAnalysis
 	/// <summary>Whether OnAppearing uses a view that the copy creates again. Until it runs, the new view stays empty</summary>
 	bool NeedsOnAppearing(IEnumerable<string> replacedMembers, IEnumerable<IMethodSymbol> methodsOfCopy)
 	{
-		if (FindOnAppearing() is not IMethodSymbol onAppearing || FindDeclaration(onAppearing) is not MethodDeclarationSyntax declaration)
-		{
-			return false;
-		}
-
 		// OnAppearing() { Build(); } does nothing that the copy didn't do already
 		var methodsToSkip = methodsOfCopy.Where(static method => method is { Parameters.IsEmpty: true, ReturnsVoid: true });
-		var facts = StatementReader.ReadMethodWithLambdas(declaration, onAppearing, methodsToSkip, symbols, references);
 
-		return facts.SetsContent || facts.ReadPlaces.Overlaps(replacedMembers);
+		return ReadOnAppearing(methodsToSkip) is StatementFacts facts && (facts.SetsContent || facts.ReadPlaces.Overlaps(replacedMembers));
 	}
+
+	StatementFacts? ReadOnAppearing(IEnumerable<IMethodSymbol> methodsToSkip) =>
+		FindOnAppearing() is IMethodSymbol onAppearing && FindDeclaration(onAppearing) is MethodDeclarationSyntax declaration
+			? StatementReader.ReadMethodWithLambdas(declaration, onAppearing, methodsToSkip, symbols, references)
+			: null;
 
 	IMethodSymbol? FindOnAppearing() => symbols.GetTypeAndBaseTypes()
 		.SelectMany(static current => current.GetMembers("OnAppearing"))
@@ -359,7 +361,7 @@ sealed class RebuildAnalysis
 		RebuildCopy? copy = null;
 		foreach (var statements in constructors)
 		{
-			var ui = new UiStatements(statements, placesOfBaseClass, methodsOfBaseClass, symbols, references, keptValues);
+			var ui = FindUi(statements, placesOfBaseClass, methodsOfBaseClass);
 			var checks = new RebuildChecks(ui, symbols, keptValues);
 			if (checks.FindFailure() is RebuildFailure failure)
 			{

@@ -468,6 +468,32 @@ class RebuildAnalysisTests
 				Content = new Label();
 			}
 			""", "InitializeComponent();");
+		yield return Copied("ViewsThatOnAppearingAddsToTheContent", """
+			readonly Model _vm = new();
+			readonly Label _header, _footer, _help, _other;
+			readonly View[] _animated;
+			public Page()
+			{
+				Content = new VerticalStackLayout();
+				_header = new Label { Text = "a" };
+				_footer = new Label { Text = "b" };
+				_help = new Label { Text = "c" };
+				_other = new Label { Text = "d" };
+				_animated = [_footer];
+			}
+			protected override void OnAppearing()
+			{
+				base.OnAppearing();
+				if (Content is VerticalStackLayout layout && !layout.Contains(_footer))
+				{
+					layout.Children.Insert(0, _header);
+					layout.Add(_footer);
+					AddHelp();
+				}
+				_vm.Attach(_other);
+			}
+			void AddHelp() => ((VerticalStackLayout)Content).Children.Add(_help);
+			""", "Content = new VerticalStackLayout();", "_header = new Label { Text = \"a\" };", "_footer = new Label { Text = \"b\" };", "_help = new Label { Text = \"c\" };", "_animated = [_footer];");
 		yield return Copied("PageEventThatOnlyChangesCopiedViews", """
 			public DateTime Date { get; set; }
 			readonly Label _status = new();

@@ -224,6 +224,27 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
+	public void ViewThatOnlyOnAppearingAddsToTheContent_IsOnScreenOnceAndNewAfterTwoEdits()
+	{
+		// Arrange
+		var page = new PageThatAddsItsFooterWhenItAppears();
+		OpenWindow(page);
+		var firstFooter = page.Footer;
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Footer, Is.Not.SameAs(firstFooter));
+			Assert.That(((VerticalStackLayout)page.Content).Children, Has.Count.EqualTo(2).And.Exactly(1).SameAs(page.Footer));
+			Assert.That(firstFooter.Parent, Is.Not.SameAs(page.Content));
+		});
+	}
+
+	[Test]
 	public void OnDisappearingThatRemovesTheContent_RunsBeforeThePageGetsItsContentAgain()
 	{
 		// Arrange
@@ -389,6 +410,28 @@ partial class RebuildOnHotReloadTests
 
 	[RebuildOnHotReload(shouldRunOnDisappearing: false)]
 	sealed class PageWithoutOnDisappearing : StoriesPage;
+
+	[RebuildOnHotReload]
+	sealed partial class PageThatAddsItsFooterWhenItAppears : ContentPage
+	{
+		public PageThatAddsItsFooterWhenItAppears()
+		{
+			Content = new VerticalStackLayout { new Label() };
+			Footer = new Label { Text = "Footer" };
+		}
+
+		public Label Footer { get; private set; }
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+
+			if (Content is VerticalStackLayout layout && !layout.Contains(Footer))
+			{
+				layout.Add(Footer);
+			}
+		}
+	}
 
 	[RebuildOnHotReload(shouldRunOnAppearing: false)]
 	sealed class PageWithoutOnAppearing : StoriesPage;

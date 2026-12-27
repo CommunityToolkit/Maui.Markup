@@ -15,6 +15,7 @@ sealed class UiStatements
 	readonly KeptValues keptValues;
 	readonly OwnCollections collections;
 	readonly ImmutableArray<string> placesOfBaseClass;
+	readonly StatementFacts? onAppearing;
 
 	readonly HashSet<StatementFacts> copied = [];
 	readonly HashSet<ISymbol> usedValues = new(SymbolEqualityComparer.Default);
@@ -29,7 +30,8 @@ sealed class UiStatements
 	/// <param name="statements">What runs when the page is created, in this order</param>
 	/// <param name="placesOfBaseClass">The members that the rebuild of the base class creates again</param>
 	/// <param name="methodsOfBaseClass">The overrides in this class that the rebuild of the base class calls</param>
-	public UiStatements(IReadOnlyList<StatementFacts> statements, ImmutableArray<string> placesOfBaseClass, ImmutableArray<StatementFacts> methodsOfBaseClass, CodeSymbols symbols, ObjectReferenceFinder references, KeptValues keptValues)
+	/// <param name="onAppearing">What OnAppearing does. It runs again after the copy</param>
+	public UiStatements(IReadOnlyList<StatementFacts> statements, ImmutableArray<string> placesOfBaseClass, ImmutableArray<StatementFacts> methodsOfBaseClass, StatementFacts? onAppearing, CodeSymbols symbols, ObjectReferenceFinder references, KeptValues keptValues)
 	{
 		this.statements = statements;
 		this.symbols = symbols;
@@ -37,6 +39,7 @@ sealed class UiStatements
 		this.keptValues = keptValues;
 		collections = new(symbols, references);
 		this.placesOfBaseClass = placesOfBaseClass;
+		this.onAppearing = onAppearing;
 		copiedPlaces.UnionWith(placesOfBaseClass);
 		copiedViews.UnionWith(copiedPlaces);
 		readPlaces.UnionWith(methodsOfBaseClass.SelectMany(static method => method.ReadPlaces));
@@ -129,7 +132,25 @@ sealed class UiStatements
 				}
 			}
 		}
-		while (hasNewStatement || CopyStateThatOnlyTheUiUses());
+		while (hasNewStatement || ReadViewsThatOnAppearingAdds() || CopyStateThatOnlyTheUiUses());
+	}
+
+	// OnAppearing() { if (!grid.Contains(_footer)) { grid.Add(_footer); } } would add the old footer to the new grid
+	bool ReadViewsThatOnAppearingAdds()
+	{
+		if (onAppearing is null || copied.Count is 0)
+		{
+			return false;
+		}
+
+		var count = readPlaces.Count;
+		readPlaces.UnionWith(onAppearing.Changes
+			.Where(change => IsCopiedView(change.Target) || (change.AssignedPlace is string place && copiedViews.Contains(place)))
+			.SelectMany(static change => change.Given)
+			.SelectMany(static given => given.Places)
+			.Where(static place => place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal)));
+
+		return readPlaces.Count != count;
 	}
 
 	bool MustRunAgain(StatementFacts statement) =>
