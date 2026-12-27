@@ -1289,6 +1289,40 @@ public class RebuildOnHotReloadCodeFixTests
 		await VerifyFixAsync(source, fixedSource, Expected("KeepInField", 0, "Page", "names"));
 	}
 
+	[TestCase("for (var index = 0; index < 5; index++)")]
+	[TestCase("foreach (var name in new[] { \"a\", \"b\" })")]
+	public async Task ViewInHandlerFix_ForAViewThatALoopCreates_IsNotOffered(string loop)
+	{
+		// Arrange
+		var source = Source($$"""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page()
+				{
+					var stars = new VerticalStackLayout();
+					{{loop}}
+					{
+						var star = new Label();
+						SizeChanged += (_, _) => Update({|#0:star|});
+						stars.Add(star);
+					}
+
+					Content = stars;
+				}
+
+				void Update(Label star)
+				{
+					star.Text = "a";
+					Title = "rated";
+				}
+			}
+			""");
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(source, Expected("ViewInHandler", 0, "Page", "star"));
+	}
+
 	[Test]
 	public async Task ViewInHandlerFix_WhenAnotherConstructorWouldLeaveTheFieldNull_IsNotOffered()
 	{

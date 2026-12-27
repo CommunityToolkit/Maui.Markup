@@ -75,6 +75,8 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 			|| statement.UsingKeyword.IsKind(SyntaxKind.UsingKeyword)
 			|| declarator.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not ConstructorDeclarationSyntax constructor
 			|| !RunsForEveryObject(constructor)
+			// One field would keep only the last view of the loop
+			|| statement.Ancestors().TakeWhile(node => node != constructor).Any(static node => node is ForStatementSyntax or CommonForEachStatementSyntax or WhileStatementSyntax or DoStatementSyntax)
 			|| !CanBeField(local.Type))
 		{
 			return false;
