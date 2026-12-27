@@ -434,7 +434,6 @@ sealed class ViewSettings
 				.. code.DescendantNodesAndSelf().OfType<ExpressionSyntax>()
 					.Where(expression => expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax or InvocationExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
 						&& (expression.Parent is not MemberAccessExpressionSyntax access || access.Name != expression)
-						&& (expression.Parent is not InvocationExpressionSyntax call || call.Expression != expression)
 						&& !references.IsType(expression) && symbols.IsBindableObject(expression) && !AddsNoView(expression))
 					.Select(Resolve)
 					.Distinct()

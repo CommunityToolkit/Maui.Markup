@@ -41,6 +41,8 @@ class ValuesOfOtherCodeTests
 			public int Count { get => (int)GetValue(CountProperty); set => SetValue(CountProperty, value); }
 		}
 
+		class Link : Label { public Layout? Target { get; set; } }
+
 		class LabeledRow : HorizontalStackLayout
 		{
 			public LabeledRow(string name, Label value) { value.Text = "row"; Add(new Label { Text = name }); Add(value); }
@@ -64,8 +66,12 @@ class ValuesOfOtherCodeTests
 			public static T Shown<T>(this T view) where T : View => view.Invoke(shown => shown.IsVisible = true);
 			public static Label Pick(Label first) => first;
 			public static T Alone<T>(this T view) where T : View { if (view.Parent is Layout parent) { parent.Clear(); } return view; }
-			public static T Noted<T>(this T view) where T : View { if (TryFindLast(out var found)) { found.Text = ""; } return view; }
-			static bool TryFindLast(out Label found) { found = last!; return true; }
+			static readonly Dictionary<string, Layout> layouts = [];
+			public static T ClearFound<T>(this T view) where T : View { if (layouts.TryGetValue("a", out var found)) { found.Clear(); } return view; }
+			public static T ClearFoundLocal<T>(this T view) where T : View { Layout? found; if (layouts.TryGetValue("a", out found)) { found.Clear(); } return view; }
+			public static T ClearAll<T>(this T view) where T : View { foreach (var found in layouts.Values) { found.Clear(); } return view; }
+			public static T ClearEach<T>(this T view) where T : View { layouts.Values.ToList().ForEach(found => found.Clear()); return view; }
+			public static T ClearTarget<T>(this T view) where T : View { if (view is Link link) { link.Target?.Clear(); } return view; }
 			public static T Registered<T>(this T view) where T : View { if (last is not null) { last.Text = ""; } return view; }
 			public static T Themed<T>(this T view, string theme) where T : View => view;
 			public static IObservable<T> Do<T>(this IObservable<T> source, Action<T> action) => source;
@@ -525,9 +531,29 @@ class ValuesOfOtherCodeTests
 			public Page() => Content = new VerticalStackLayout { Children = { new Label().Alone().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
 			public void Fill() => _details.Children.Add(new Label().Text("detail"));
 			""");
-		yield return LeftOut("ChildrenOfALayoutThatAMethodOfTheAppCanFindElsewhere", """
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsInItsDictionary", """
 			readonly VerticalStackLayout _details;
-			public Page() => Content = new VerticalStackLayout { Children = { new Label().Noted().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearFound().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsInItsDictionaryWithALocal", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearFoundLocal().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsInALoop", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearAll().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsInALambda", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearEach().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatAControlOfTheAppHolds", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Link().ClearTarget().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
 			public void Fill() => _details.Children.Add(new Label().Text("detail"));
 			""");
 		yield return LeftOut("ViewOfTheConstructorOnly", """
