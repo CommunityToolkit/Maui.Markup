@@ -60,7 +60,8 @@ sealed class UiCode
 		return false;
 	}
 
-	public bool IsCodeOfAnotherClass(SyntaxNode node) => node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault() is TypeDeclarationSyntax declaration && !classDeclarations.Contains(declaration);
+	public bool IsCodeOfAnotherClass(SyntaxNode node) => node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault() is TypeDeclarationSyntax declaration
+		&& !symbols.GetTypeAndBaseTypes().Any(current => SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, symbols.GetDeclaredSymbol(declaration)));
 
 	/// <summary>The method of this class that the call runs, when its code is in <see cref="Nodes"/></summary>
 	public IMethodSymbol? FindMethod(InvocationExpressionSyntax call) =>

@@ -21,7 +21,7 @@ enum ViewSettingKind
 sealed record ViewSetting(ViewSettingKind Kind, string? Property, ImmutableArray<SyntaxNode> Code);
 
 /// <summary>Finds what the code that builds the UI does to each view, also through locals, fluent calls, <c>Invoke</c>, and the methods that create or get the view</summary>
-/// <remarks>What it can't follow counts for every view. So an edit can count for too many views, but never for too few</remarks>
+/// <remarks>What it can't follow counts for every view. So an edit can count for too many views, but never for too few. The known exception is a view that an object of the app remembers: <c>tabs.Add(_label); tabs.GetSelected().Text = "a";</c></remarks>
 sealed class ViewSettings
 {
 	/// <summary>The name of the setting for a layout whose children the UI code adds</summary>
@@ -116,7 +116,10 @@ sealed class ViewSettings
 		_ => null
 	};
 
-	bool IsKnown(object view) => createdViews.Contains(view) && !unknownViews.Contains(view);
+	// Theme.GetTitle(this) and this.GetTitle() can return any view of the page
+	static bool GetsPage(InvocationExpressionSyntax call) => GetReceiver(call) is ThisExpressionSyntax || call.ArgumentList.Arguments.Any(static argument => argument.Expression is ThisExpressionSyntax);
+
+	bool IsKnown(object view) => createdViews.Contains(view) && !unknownViews.Contains(view) && !viewsFromMethodsOfApp.Contains(view);
 
 	bool CanBeAnyView(object view) => !IsKnown(view) && (unknownViews.Contains(view) || !viewsFromMethodsOfApp.Contains(view));
 
@@ -154,7 +157,8 @@ sealed class ViewSettings
 			var settingsOfCall = settings.Where(setting => Equals(FindView(setting.View), FindView(call))).Select(static setting => setting.Setting).ToList();
 			if (settingsOfCall.Count > 0)
 			{
-				settings.AddRange([.. FindViewsIn(call).SelectMany(view => settingsOfCall.Select(setting => (view, setting)))]);
+				// Without Except, each of these calls could double the settings
+				settings.AddRange([.. FindViewsIn(call).SelectMany(view => settingsOfCall.Select(setting => (FindView(view), setting))).Except(settings)]);
 			}
 		}
 
@@ -326,6 +330,7 @@ sealed class ViewSettings
 			{
 				// new Label().Invoke(label => label.Text = "a")
 				Join(GetName(view), Resolve(invokedObject));
+				Ui.AddChange(view, invokedObject);
 			}
 			else if (symbols.GetKind(argument.Expression) is not ValueKind.View && (!argument.RefKindKeyword.IsKind(SyntaxKind.None) || IsCodeOfApp(call)))
 			{
@@ -378,10 +383,8 @@ sealed class ViewSettings
 			{
 				Join(GetName(parameter), Resolve(argument.Expression));
 			}
-			else
-			{
-				Ui.AddChange(parameter, argument.Expression);
-			}
+
+			Ui.AddChange(parameter, argument.Expression);
 		}
 
 		if (symbols.GetKind(call) is ValueKind.View)
@@ -432,7 +435,7 @@ sealed class ViewSettings
 			viewsInCode[code] = views =
 			[
 				.. code.DescendantNodesAndSelf().OfType<ExpressionSyntax>()
-					.Where(expression => expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax or InvocationExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
+					.Where(expression => expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax or InvocationExpressionSyntax or ElementAccessExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
 						&& (expression.Parent is not MemberAccessExpressionSyntax access || access.Name != expression)
 						&& !references.IsType(expression) && symbols.IsBindableObject(expression) && !AddsNoView(expression))
 					.Select(Resolve)
@@ -446,8 +449,8 @@ sealed class ViewSettings
 	// new Label().Framed().Text("a") contains new Label(). And static Border Framed(this View view) => new() { Content = view }; creates its own border around it
 	bool AddsNoView(ExpressionSyntax expression) => expression switch
 	{
-		InvocationExpressionSyntax call when Ui.FindMethod(call) is null => IsCodeOfApp(call) || (GetReceiver(call) is ExpressionSyntax receiver && !references.IsType(receiver) && ReturnsReceiver(call, receiver)),
-		{ Parent: ArgumentSyntax { RefKindKeyword.RawKind: not 0 } } => false,
+		InvocationExpressionSyntax call when Ui.FindMethod(call) is null => (IsCodeOfApp(call) && !GetsPage(call)) || (GetReceiver(call) is ExpressionSyntax receiver && !references.IsType(receiver) && ReturnsReceiver(call, receiver)),
+		ElementAccessExpressionSyntax or { Parent: ArgumentSyntax { RefKindKeyword.RawKind: not 0 } } => false,
 		_ => Ui.IsCodeOfAnotherClass(expression) && IsOwnViewOfAnotherClass(expression)
 	};
 
@@ -455,17 +458,24 @@ sealed class ViewSettings
 	{
 		_ when expression is BaseObjectCreationExpressionSyntax or CollectionExpressionSyntax => true,
 		{ IsStatic: true } or IPropertySymbol { Name: "Parent" } => false,
+		_ when expression.Parent is MemberBindingExpressionSyntax => false,
 		ISymbol variable and (IParameterSymbol or ILocalSymbol) => symbols.GetDeclarations<SyntaxNode>([variable]).All(HasValueFromCodeAround),
 		ISymbol member and (IFieldSymbol or IPropertySymbol) => expression is not MemberAccessExpressionSyntax { Expression: not ThisExpressionSyntax } access || (CodeSymbols.IsMauiSymbol(member) && IsOwnViewOfAnotherClass(access.Expression)),
 		_ => false
 	};
 
+	// A variable with a view from the code around it adds no view: that code already counts. One from a dictionary or from view.Parent can hold any view
 	bool HasValueFromCodeAround(SyntaxNode variable) => variable switch
 	{
-		VariableDeclaratorSyntax or SingleVariableDesignationSyntax { Parent: DeclarationPatternSyntax } => true,
+		VariableDeclaratorSyntax { Initializer.Value: ExpressionSyntax value } => IsView(value),
+		SingleVariableDesignationSyntax { Parent: DeclarationPatternSyntax { Parent: IsPatternExpressionSyntax check } } => IsView(check.Expression),
+		SingleVariableDesignationSyntax { Parent: DeclarationPatternSyntax { Parent: SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax choice } } } => IsView(choice.GoverningExpression),
+		SingleVariableDesignationSyntax { Parent: DeclarationPatternSyntax { Parent: CasePatternSwitchLabelSyntax { Parent.Parent: SwitchStatementSyntax choice } } } => IsView(choice.Expression),
 		ParameterSyntax => variable.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().FirstOrDefault() is not AnonymousFunctionExpressionSyntax lambda || references.IsInvokedAtOnce(lambda, out _),
 		_ => false
 	};
+
+	bool IsView(ExpressionSyntax value) => symbols.IsBindableObject(ObjectReferenceFinder.GetInnerExpression(value));
 
 	ImmutableArray<SyntaxNode> GetCode(InvocationExpressionSyntax call) => [call.Expression is MemberAccessExpressionSyntax access ? access.Name : call.Expression, .. GetCode(call.ArgumentList)];
 
@@ -498,7 +508,7 @@ sealed class ViewSettings
 				return GetName(method);
 			case InvocationExpressionSyntax call when GetReceiver(call) is ExpressionSyntax receiver && !references.IsType(receiver) && ReturnsReceiver(call, receiver):
 				return Resolve(receiver);
-			case InvocationExpressionSyntax call when IsCodeOfApp(call):
+			case InvocationExpressionSyntax call when IsCodeOfApp(call) && !GetsPage(call):
 				viewsFromMethodsOfApp.Add(call);
 				return call;
 			case var other:

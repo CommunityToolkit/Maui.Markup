@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -57,6 +58,32 @@ class ValuesOfOtherCodeTests
 			public static void AddWords(List<string> words) => words.Add("word");
 		}
 
+		static class Views
+		{
+			static readonly Dictionary<string, Label> labels = [];
+			public static Label CreateTitle(string text) => new() { Text = text };
+			public static VerticalStackLayout CreateRows() => new() { new Label() };
+			public static Label ToTitle(Label label) { label.FontSize = 30; return label; }
+			public static Label GetTitle(ContentPage page) => (Label)page.Content;
+			public static Label GetFirstLabel(this ContentPage page) => (Label)((Layout)page.Content).Children[0];
+			public static Label GetValueLabel(this LabeledRow row) => (Label)row.Children[1];
+			public static T Register<T>(this T label, string name) where T : Label { labels[name] = label; return label; }
+			public static Label Find(string name) => labels[name];
+		}
+
+		abstract class PageWithBody : ContentPage
+		{
+			protected Label _label = new();
+			protected void Build() { _label = new Label(); Content = new VerticalStackLayout { _label, CreateBody() }; Theme.Apply(Content); }
+			protected abstract View CreateBody();
+		}
+
+		abstract class PageWithHeader : ContentPage
+		{
+			protected Label _label = new();
+			protected View CreateHeader() { _label = new Label(); return new VerticalStackLayout { _label }; }
+		}
+
 		class SliderEvents { public IObservable<double> ValueChanged => throw new NotSupportedException(); }
 
 		static class AppExtensions
@@ -72,6 +99,18 @@ class ValuesOfOtherCodeTests
 			public static T ClearAll<T>(this T view) where T : View { foreach (var found in layouts.Values) { found.Clear(); } return view; }
 			public static T ClearEach<T>(this T view) where T : View { layouts.Values.ToList().ForEach(found => found.Clear()); return view; }
 			public static T ClearTarget<T>(this T view) where T : View { if (view is Link link) { link.Target?.Clear(); } return view; }
+			public static T ClearIndexed<T>(this T view) where T : View { layouts["a"].Clear(); return view; }
+			public static T ClearIndexedLocal<T>(this T view) where T : View { var found = layouts["a"]; found.Clear(); return view; }
+			public static T ClearIndexedPattern<T>(this T view) where T : View { if (layouts["a"] is Layout found) { found.Clear(); } return view; }
+			public static T ClearParentPattern<T>(this T view) where T : View { if (view is { Parent: Layout parent }) { parent.Clear(); } return view; }
+			public static T ClearVisualParent<T>(this T view) where T : View { if (((IVisualTreeElement)view).GetVisualParent() is Layout parent) { parent.Clear(); } return view; }
+			public static T ClearVisualParentInALocal<T>(this T view) where T : View { var parent = ((IVisualTreeElement)view).GetVisualParent() as Layout; parent?.Clear(); return view; }
+			public static T ClearVisualParentInASwitch<T>(this T view) where T : View { switch (((IVisualTreeElement)view).GetVisualParent()) { case Layout parent: parent.Clear(); break; } return view; }
+			public static T ClearVisualParentInASwitchExpression<T>(this T view) where T : View { var count = ((IVisualTreeElement)view).GetVisualParent() switch { Layout parent => RemoveAll(parent), _ => 0 }; return view; }
+			static int RemoveAll(Layout layout) { layout.Clear(); return 0; }
+			public static T Colored<T>(this T view) where T : View { switch (view) { case Label label: label.TextColor = Colors.Red; break; case Button button: button.TextColor = Colors.Red; break; } return view; }
+			public static T Sized<T>(this T view) where T : View { view.HeightRequest = view switch { Label label => label.FontSize * 2, Button button => button.FontSize * 3, _ => 10 }; return view; }
+			public static T ClearTargetOfCast<T>(this T view) where T : View { (view as Link)?.Target?.Clear(); return view; }
 			public static T Registered<T>(this T view) where T : View { if (last is not null) { last.Text = ""; } return view; }
 			public static T Themed<T>(this T view, string theme) where T : View => view;
 			public static IObservable<T> Do<T>(this IObservable<T> source, Action<T> action) => source;
@@ -325,6 +364,20 @@ class ValuesOfOtherCodeTests
 		});
 	}
 
+	[TestCaseSource(nameof(PagesWithManyCallsOfTheApp))]
+	public void ManyCallsOfTheApp_DoNotSlowDownTheGenerator(string members)
+	{
+		// Arrange
+		Generate("public Page() => Content = new Label();");
+		var watch = Stopwatch.StartNew();
+
+		// Act
+		Generate(members);
+
+		// Assert: it takes about 0.05 seconds, and took 10 seconds when each call tripled the settings
+		Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)));
+	}
+
 	static IEnumerable<TestCaseData> ValuesThatOtherCodeSets()
 	{
 		yield return Kept("AssignmentInAnotherMethod", """
@@ -413,6 +466,11 @@ class ValuesOfOtherCodeTests
 		yield return Kept("ChildrenOnAPageWithMethodsOfTheAppThatWrapViews", """
 			readonly VerticalStackLayout _details;
 			public Page() => Content = new VerticalStackLayout { Children = { new Label().Framed().Themed("dark").Shown().Themed("light"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""", "_details.Children");
+		yield return Kept("ChildrenOnAPageWithMethodsOfTheAppThatCheckTheType", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().Colored().Sized().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
 			public void Fill() => _details.Children.Add(new Label().Text("detail"));
 			""", "_details.Children");
 		yield return Kept("ChildrenOnAPageWithAControlOfTheApp", """
@@ -762,6 +820,70 @@ class ValuesOfOtherCodeTests
 			void Show() => _label.Text = "a";
 			""");
 
+		yield return LeftOut("ChildrenOfALayoutThatTheAppGetsByName", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearIndexed().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppGetsByNameInALocal", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearIndexedLocal().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppGetsByNameInAPattern", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearIndexedPattern().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsAsTheParentInAPattern", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearParentPattern().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsAsTheVisualParent", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearVisualParent().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatAControlOfTheAppHoldsAfterACast", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Link().ClearTargetOfCast().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsAsTheVisualParentInALocal", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearVisualParentInALocal().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsAsTheVisualParentInASwitch", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearVisualParentInASwitch().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ChildrenOfALayoutThatTheAppFindsAsTheVisualParentInASwitchExpression", """
+			readonly VerticalStackLayout _details;
+			public Page() => Content = new VerticalStackLayout { Children = { new Label().ClearVisualParentInASwitchExpression().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+		yield return LeftOut("ViewFromTheAppOrNew", """
+			Label _label = new();
+			public Page() => Build();
+			void Build() { _label = Width > 1 ? Views.CreateTitle("start") : new Label(); Content = _label; }
+			void Show() => _label.Text = "other";
+			""");
+		yield return LeftOut("ViewFromAMethodThatGetsItFromTheAppOrCreatesIt", """
+			Label _label;
+			public Page() => Content = _label = Create(true);
+			static Label Create(bool isTitle) { if (isTitle) { return Views.CreateTitle("start"); } return new Label(); }
+			void Show() => _label.Text = "other";
+			""");
+		yield return LeftOut("ChildrenOfALayoutFromTheAppOrNew", """
+			VerticalStackLayout _details = [];
+			public Page() => Build();
+			void Build() { _details = Width > 1 ? Views.CreateRows() : new VerticalStackLayout(); Content = _details; }
+			public void Fill() => _details.Children.Add(new Label().Text("detail"));
+			""");
+
 		static TestCaseData LeftOut(string name, string members) => new TestCaseData(members).SetArgDisplayNames(name);
 	}
 
@@ -844,8 +966,31 @@ class ValuesOfOtherCodeTests
 		yield return Edit("TriggerOfTheView", "Label _label = new() { Triggers = { new DataTrigger(typeof(Label)) { Value = \"start\" } } }; public Page() => Content = _label;", "\"start\"", "\"edited\"");
 		yield return Edit("BehaviorOfTheView", "Label _label = new() { Behaviors = { new Greeter() } }; public Page() => Content = _label; class Greeter : Behavior<Label> { protected override void OnAttachedTo(Label label) => label.Text = \"start\"; }", "\"start\"", "\"edited\"");
 
+		yield return Edit("ViewThatTheAppFindsOnThePage", "readonly Label _label = new(); public Page() => Build(); void Build() { Content = _label; Views.GetTitle(this).Text = \"start\"; }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewThatTheAppFindsOnThePageInALocal", "readonly Label _label = new(); public Page() => Build(); void Build() { Content = _label; var title = Views.GetTitle(this); title.Text = \"start\"; }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewThatAnExtensionMethodFindsOnThePage", "readonly Label _label = new(); public Page() => Build(); void Build() { Content = new VerticalStackLayout { _label }; this.GetFirstLabel().Text(\"start\"); }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewThatTheAppFindsOnThePageAndChanges", "readonly Label _label = new(); public Page() => Build(); void Build() { Content = _label; Views.ToTitle(Views.GetTitle(this)).Text = \"start\"; }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewInAListOfThePage", "readonly List<Label> _labels = []; readonly Label _label = new(); public Page() => Build(); void Build() { Content = _label; _labels.Add(_label); Views.ToTitle(_labels[0]).Text = \"start\"; }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewThatTheAppFindsByName", "Label _label; public Page() => Build(); void Build() { Content = new VerticalStackLayout { new Label().Register(\"title\").Assign(out _label) }; Views.Find(\"title\").Text = \"start\"; }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewInAParameterOfThePage", "readonly Label _label = new(); public Page() => Build(); void Build() { var rows = new VerticalStackLayout { _label }; SetUp(rows); Content = rows; } static void SetUp(Layout layout) => Theme.Apply(layout);", "\"theme\"", "\"edited\"");
+		yield return Edit("ViewOfAControlInAParameterOfThePage", "readonly Label _label = new(); public Page() => Content = SetUp(new LabeledRow(\"Name\", _label)); static LabeledRow SetUp(LabeledRow row) { row.GetValueLabel().Text = \"start\"; return row; }", "\"start\"", "\"edited\"");
+		yield return Edit("ViewInAnInvokedLambda", "readonly Label _label = new(); public Page() => Content = new VerticalStackLayout { _label }.Invoke(layout => Theme.Apply(layout));", "\"theme\"", "\"edited\"");
+		// The first brace closes Page, so that the next class can have a base class of the app
+		yield return Edit("ViewThatTheBaseClassCreatesInItsBuildMethod", "} [RebuildOnHotReload] partial class PageOfTheApp : PageWithBody { public PageOfTheApp() => Build(); protected override View CreateBody() => new Label();", "\"theme\"", "\"edited\"");
+		yield return Edit("ViewInALayoutOfTheBaseClass", "} [RebuildOnHotReload] partial class PageOfTheApp : PageWithHeader { public PageOfTheApp() => Build(); void Build() { var header = CreateHeader(); Theme.Apply(header); Content = header; }", "\"theme\"", "\"edited\"");
+
 		static TestCaseData Edit(string name, string members, string oldCode, string newCode) =>
 			new TestCaseData($"{members} void Show() => _label.Text = \"other\";", oldCode, newCode).SetArgDisplayNames(name);
+	}
+
+	static IEnumerable<TestCaseData> PagesWithManyCallsOfTheApp()
+	{
+		yield return Many("OneLocal", static calls => $"Label _label = new(); public Page() => Build(); void Build() {{ var label = new Label(); {calls(static i => $"label = Views.ToTitle(label); label.Margin = {i};")} Content = _label = label; }}");
+		yield return Many("ChainOfLocals", static calls => $"Label _label = new(); public Page() => Build(); void Build() {{ var label0 = new Label(); {calls(static i => $"var label{i} = Views.ToTitle(label{i - 1}); label{i}.Margin = {i};")} Content = _label = label12; }}");
+		yield return Many("RowMethods", static calls => $"readonly VerticalStackLayout _rows = []; readonly Label _label = new(); public Page() => Build(); void Build() {{ Content = new VerticalStackLayout {{ _label, _rows }}; {calls(static i => $"AddRow(CreateRow{i}());")} }} void AddRow(View row) => _rows.Children.Add(row); {calls(static i => $"Label CreateRow{i}() {{ var label = new Label(); label = Views.ToTitle(label); label.Margin = {i}; return label; }}")}");
+
+		static TestCaseData Many(string name, Func<Func<Func<int, string>, string>, string> getMembers) =>
+			new TestCaseData($"{getMembers(static getCall => string.Join(' ', Enumerable.Range(1, 12).Select(getCall)))} void Show() => _label.Text = \"other\";").SetArgDisplayNames(name);
 	}
 
 	static string GetName(string startValue) => startValue[..startValue.IndexOf('=', StringComparison.Ordinal)];
