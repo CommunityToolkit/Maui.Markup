@@ -295,6 +295,58 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
+	public void ListInACachedTab_StillSelects_WhenTheUserChoosesTheTabAgain()
+	{
+		// Arrange
+		var viewModel = new OrderViewModel();
+		var page = new TabStripPage(viewModel);
+		OpenWindow(page);
+		page.Strip.SelectedIndex = 0;
+		var list = (CollectionView)page.Host.Content;
+		ApplyHotReload();
+
+		// Act
+		page.Strip.SelectedIndex = 0;
+		list.SelectedItem = "L";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Host.Content, Is.SameAs(list));
+			Assert.That(list.ItemsSource, Is.SameAs(viewModel.Sizes));
+			Assert.That(viewModel.Size, Is.EqualTo("L"));
+		});
+	}
+
+	[Test]
+	public void ListThatThePageShowsAgainAfterItsPlaceholder_StillSelects([Values] bool usesMarkup)
+	{
+		// Arrange
+		var viewModel = new OrderViewModel();
+		var page = new PlaceholderPage(viewModel, usesMarkup);
+		OpenWindow(page);
+		page.ShowSizes();
+		ApplyHotReload();
+
+		// Act
+		page.ShowSizes();
+		page.Sizes.SelectedItem = "L";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Sizes.ItemsSource, Is.SameAs(viewModel.Sizes));
+			Assert.That(viewModel.Size, Is.EqualTo("L"));
+		});
+
+		// Act
+		viewModel.Size = "S";
+
+		// Assert
+		Assert.That(page.Sizes.SelectedItem, Is.EqualTo("S"));
+	}
+
+	[Test]
 	public void CellOfAListThatThePageKeeps_StaysBoundToItsItem()
 	{
 		// Arrange
@@ -379,6 +431,63 @@ partial class RebuildOnHotReloadTests
 		}
 
 		public override string ToString() => Name;
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class TabStripPage : ContentPage
+	{
+		CollectionView? sizesTab;
+
+		public TabStripPage(OrderViewModel viewModel)
+		{
+			BindingContext = viewModel;
+			Content = new VerticalStackLayout
+			{
+				new Picker { ItemsSource = new[] { "Sizes", "About" } }.Assign(out strip),
+				new ContentView().Assign(out host)
+			};
+			strip.SelectedIndexChanged += ShowTab;
+		}
+
+		readonly Picker strip;
+		readonly ContentView host;
+
+		public Picker Strip => strip;
+
+		public ContentView Host => host;
+
+		void ShowTab(object? sender, EventArgs args) => host.Content = strip.SelectedIndex switch
+		{
+			0 => sizesTab ??= new CollectionView { SelectionMode = SelectionMode.Single }
+				.Bind(CollectionView.ItemsSourceProperty, static (OrderViewModel order) => order.Sizes)
+				.Bind(CollectionView.SelectedItemProperty, static (OrderViewModel order) => order.Size, static (OrderViewModel order, string? size) => order.Size = size),
+			_ => null
+		};
+	}
+
+	sealed partial class PlaceholderPage : ContentPage
+	{
+		public PlaceholderPage(OrderViewModel viewModel, bool usesMarkup)
+		{
+			BindingContext = viewModel;
+			Sizes = new CollectionView { SelectionMode = SelectionMode.Single };
+			if (usesMarkup)
+			{
+				Sizes.Bind(CollectionView.ItemsSourceProperty, static (OrderViewModel order) => order.Sizes)
+					.Bind(CollectionView.SelectedItemProperty, static (OrderViewModel order) => order.Size, static (OrderViewModel order, string? size) => order.Size = size);
+			}
+			else
+			{
+				Sizes.SetBinding(CollectionView.ItemsSourceProperty, new Binding(nameof(OrderViewModel.Sizes)));
+				Sizes.SetBinding(CollectionView.SelectedItemProperty, new Binding(nameof(OrderViewModel.Size)));
+			}
+
+			Content = new ActivityIndicator { IsRunning = true };
+		}
+
+		public CollectionView Sizes { get; }
+
+		public void ShowSizes() => Content = Sizes;
 	}
 
 	sealed class SizeView : ContentView

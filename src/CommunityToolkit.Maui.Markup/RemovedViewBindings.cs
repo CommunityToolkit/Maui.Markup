@@ -67,6 +67,12 @@ static class RemovedViewBindings
 		foreach (var view in GetViewAndDescendants(returningView))
 		{
 			view.ParentChanged -= OnParentChanged;
+			// Ends the null of RemoveItems, so that the binding shows the items again
+			if (view is SelectableItemsView { ItemsSource: null })
+			{
+				view.ClearValue(ItemsView.ItemsSourceProperty);
+			}
+
 			ApplyBindings(view);
 		}
 	}
@@ -92,9 +98,10 @@ static class RemovedViewBindings
 	// The old native list must not follow the collection any longer. Its selection stays, because the app's handler would clear it in the view model too
 	static void RemoveItems(SelectableItemsView removedList)
 	{
-		removedList.RemoveBinding(SelectableItemsView.SelectedItemProperty);
-		removedList.RemoveBinding(SelectableItemsView.SelectedItemsProperty);
-		SetFallbackBindingContext(removedList, null);
+		var items = removedList.ItemsSource;
+		removedList.ClearValue(ItemsView.ItemsSourceProperty);
+		// A list that the app filled itself keeps its items
+		removedList.ItemsSource = ReferenceEquals(removedList.ItemsSource, items) ? null : items;
 	}
 
 	// The value that a removed binding leaves behind ranks below the BindingContext of a parent, so the view still follows its next parent

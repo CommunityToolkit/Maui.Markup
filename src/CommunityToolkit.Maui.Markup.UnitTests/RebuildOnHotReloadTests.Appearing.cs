@@ -32,7 +32,7 @@ partial class RebuildOnHotReloadTests
 
 	// The pages inherit the generated code of their base page, whose attribute has other arguments
 	[TestCaseSource(nameof(PagesWithArguments))]
-	public void ArgumentsOfTheAttribute_TurnEachMethodOff(StoriesPage page, string[] expectedSteps, string? expectedText)
+	public void ArgumentsOfTheAttribute_TurnEachMethodOff(StoriesPage page, string[] expectedSteps)
 	{
 		// Arrange
 		OpenWindow(page);
@@ -45,7 +45,8 @@ partial class RebuildOnHotReloadTests
 		Assert.Multiple(() =>
 		{
 			Assert.That(page.Steps, Is.EqualTo(expectedSteps));
-			Assert.That(page.TextOnScreen, Is.EqualTo(expectedText));
+			// Without OnAppearing, the new label gets the text that it had set on the old one
+			Assert.That(page.TextOnScreen, Is.EqualTo(StoriesPage.LoadedText));
 		});
 	}
 
@@ -405,9 +406,9 @@ partial class RebuildOnHotReloadTests
 
 	static IEnumerable<TestCaseData> PagesWithArguments()
 	{
-		yield return new TestCaseData(new PageWithoutOnDisappearing(), new[] { build, appearing }, StoriesPage.LoadedText).SetArgDisplayNames("Without OnDisappearing");
-		yield return new TestCaseData(new PageWithoutOnAppearing(), new[] { disappearing, build }, null).SetArgDisplayNames("Without OnAppearing");
-		yield return new TestCaseData(new PageWithoutBoth(), new[] { build }, null).SetArgDisplayNames("Without both");
+		yield return new TestCaseData(new PageWithoutOnDisappearing(), new[] { build, appearing }).SetArgDisplayNames("Without OnDisappearing");
+		yield return new TestCaseData(new PageWithoutOnAppearing(), new[] { disappearing, build }).SetArgDisplayNames("Without OnAppearing");
+		yield return new TestCaseData(new PageWithoutBoth(), new[] { build }).SetArgDisplayNames("Without both");
 	}
 
 	[RebuildOnHotReload]
