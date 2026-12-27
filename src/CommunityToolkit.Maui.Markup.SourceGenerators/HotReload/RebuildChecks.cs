@@ -26,6 +26,21 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 		.Where(static kept => kept.Member is not null)
 		.ToImmutableDictionary<(ISymbol Value, ISymbol? Member), ISymbol, string>(static kept => kept.Value, static kept => $"this.{CopyWriter.Escape(kept.Member?.Name ?? "")}", SymbolEqualityComparer.Default);
 
+	/// <summary>Whether the code would compile in an init accessor of another file</summary>
+	public bool CanBeCopied(SyntaxNode node) => node is MethodDeclarationSyntax
+		|| node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().All(name => FindFileLocalType(name) is null);
+
+	static string GetCodeForMessage(SyntaxNode site)
+	{
+		// The handler of an event can be long, and the event says enough
+		var code = site is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.AddAssignmentExpression)
+			? $"{assignment.Left} += ..."
+			: site.ToString();
+		var line = Regex.Replace(code, @"\s+", " ");
+
+		return line.Length <= maximumLengthOfCodeInMessage ? line : $"{line.Substring(0, maximumLengthOfCodeInMessage)}...";
+	}
+
 	RebuildFailure CreateFailure(RebuildFailureReason reason, SyntaxNode site, string? detail, params ImmutableArray<ISymbol> values) =>
 		new(reason, site.GetLocation(), detail is null ? [symbols.NameOfType] : [symbols.NameOfType, detail])
 		{
@@ -138,10 +153,6 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 		}
 	}
 
-	/// <summary>Whether the code would compile in an init accessor of another file</summary>
-	public bool CanBeCopied(SyntaxNode node) => node is MethodDeclarationSyntax
-		|| node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().All(name => FindFileLocalType(name) is null);
-
 	RebuildFailure? FindUseOfFileLocalType() => copiedNodes.Where(static node => node is not MethodDeclarationSyntax)
 		.SelectMany(static node => node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>())
 		.Select(name => FindFileLocalType(name) is INamedTypeSymbol used ? CreateFailure(RebuildFailureReason.FileLocalTypeUsed, name, used.Name, used) : null)
@@ -160,16 +171,5 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 		}
 
 		return null;
-	}
-
-	static string GetCodeForMessage(SyntaxNode site)
-	{
-		// The handler of an event can be long, and the event says enough
-		var code = site is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-			? $"{assignment.Left} += ..."
-			: site.ToString();
-		var line = Regex.Replace(code, @"\s+", " ");
-
-		return line.Length <= maximumLengthOfCodeInMessage ? line : $"{line.Substring(0, maximumLengthOfCodeInMessage)}...";
 	}
 }

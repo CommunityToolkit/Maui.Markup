@@ -9,8 +9,6 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 [TestFixture]
 class RebuildAnalysisTests
 {
-	static readonly CSharpParseOptions debugOptions = new(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG"]);
-
 	const string usings =
 		"""
 		using System;
@@ -45,6 +43,454 @@ class RebuildAnalysisTests
 			public static T OnTapped<T>(this T view, Action<T> action) where T : View { view.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => action(view)) }); return view; }
 		}
 		""";
+
+	const string basePage = "[RebuildOnHotReload] partial class BasePage<T> : ContentPage { protected Grid Root { get; private set; } = new(); protected new CarouselView Content => (CarouselView)base.Content; protected BasePage() { base.Content = new CarouselView { EmptyView = Root }; } }\n";
+
+	// FluidNav: the override that sets Content returns early unless the screen size changed, so a copy that calls it would never show an edit
+	const string fluidView = "public abstract class FluidView : ContentView { public FluidView() { Content = GetView(); OnBreakpointChanged(); } public int Breakpoint => 1; public abstract View GetView(); public virtual void OnBreakpointChanged() { } }";
+
+	const string playlist = """
+		[RebuildOnHotReload]
+		partial class Page : FluidView
+		{
+			bool isLargeScreen;
+			public override View GetView() => new Label();
+			public override void OnBreakpointChanged()
+			{
+				if (isLargeScreen == Breakpoint >= 3) { return; }
+				isLargeScreen = Breakpoint >= 3;
+				Content = GetView();
+			}
+		}
+		""";
+
+	static readonly CSharpParseOptions debugOptions = new(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG"]);
+
+	[TestCaseSource(nameof(CopiedStatements))]
+	public void Constructor_RunsTheStatementsAgainThatBuildTheUI(string declarations, string[] expected)
+	{
+		// Arrange
+		var compilation = Compile(declarations);
+
+		// Act
+		var result = Analyze(compilation);
+		var errors = GetErrorsWithGeneratedCode(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(result), Is.EqualTo(expected), result.Failure?.ToString());
+			Assert.That(errors, Is.Empty);
+		});
+	}
+
+	// The generated file can't name the type, so the rebuild doesn't remove the style first
+	[TestCase("file sealed class Heading : Label;")]
+	[TestCase("")]
+	public void StyleOfATypeThatTheGeneratedFileCannotName_IsNotRemoved(string targetType)
+	{
+		// Arrange
+		var compilation = Compile($$"""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page() => Build();
+				void Build()
+				{
+					Resources.Add(new Style(typeof(Heading)));
+					Content = new Label();
+				}
+			}
+			{{targetType}}
+			""");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(GetStatements(result), Is.EqualTo(new[] { "Build();" }), result.Failure?.ToString());
+	}
+
+	// Emptying the collection would lose what the other code added
+	[TestCase("class BaseView : ContentView { protected BaseView() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView { protected void AddGesture() => this.Padding(5).TapGesture(static () => { }); }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page().Padding(5).TapGesture(static () => { }); }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page { GestureRecognizers = { new PanGestureRecognizer() } }; }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public Other(Page page) => page.GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page().Padding(5); public View Label { get; } = new Label { GestureRecognizers = { new PanGestureRecognizer() } }.TapGesture(static () => { }); }", true)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { void Add() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { void Add() => this.TapGesture(static () => { }); }", false)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { public Derived() => Loaded += (_, _) => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { public Derived() => GestureRecognizers.Add(new PanGestureRecognizer()); }", true)]
+	[TestCase("class BaseView : ContentView; class Other : ContentView { void Add() => GestureRecognizers.Add(new PanGestureRecognizer()); }", true)]
+	public void CollectionThatTheMethodFills_IsEmptiedOnlyWhenNoOtherCodeFillsIt(string otherCode, bool isEmptied)
+	{
+		// Arrange
+		var compilation = Compile($$"""
+			{{otherCode}}
+			[RebuildOnHotReload]
+			partial class Page : BaseView
+			{
+				public Page() => InitializeComponent();
+				void InitializeComponent() { GestureRecognizers.Add(new TapGestureRecognizer()); Content = new Label(); }
+			}
+			""");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(result), Does.Contain("InitializeComponent();"));
+			Assert.That(GetStatements(result), Has.Exactly(isEmptied ? 1 : 0).Contains("GestureRecognizers.RemoveAt(0)"));
+		});
+	}
+
+	// Some apps give their pages a Content property of their own, which for example adds a toolbar item and puts the view into a layout
+	[TestCase("class BasePage : ContentPage { protected new View Content { get => base.Content; set { ToolbarItems.Add(new ToolbarItem()); base.Content = new Grid { value }; } } }", "ToolbarItems", TestName = "ContentPropertyOfABasePage_EmptiesTheCollectionThatItFills")]
+	[TestCase("class BasePage : Grid { protected View Content { get => (View)Children[0]; set => Children.Add(value); } }", "Children", TestName = "ContentPropertyOfALayout_EmptiesTheCollectionThatItFills")]
+	public void ContentPropertyOfTheApp_EmptiesTheCollectionThatItFills(string basePage, string collection)
+	{
+		// Arrange
+		var compilation = Compile($"{basePage}\n[RebuildOnHotReload] partial class Page : BasePage {{ public Page() => Content = new Label(); }}");
+
+		// Act
+		var result = Analyze(compilation);
+		var errors = GetErrorsWithGeneratedCode(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(result), Has.Exactly(1).Contains($"this.{collection}.RemoveAt(0)"), result.Failure?.ToString());
+			Assert.That(errors, Is.Empty);
+		});
+	}
+
+	[TestCaseSource(nameof(Failures))]
+	public void ConstructorThatCannotRunAgain_GetsItsReasonAtTheCodeThatStopsIt(string declarations, RebuildFailureReason reason, string startOfCode, string[] symbols)
+	{
+		// Arrange
+		var compilation = Compile(declarations);
+
+		// Act
+		var result = Analyze(compilation);
+		var code = result.Failure?.Location.SourceTree?.ToString()[(result.Failure.Location.SourceSpan.Start)..];
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
+			Assert.That(result.Failure?.Reason, Is.EqualTo(reason), string.Join("\n", GetStatements(result)));
+			Assert.That(code, Does.StartWith(startOfCode));
+			Assert.That(result.Failure?.Symbols.Select(static symbol => symbol.Name), Is.EqualTo(symbols));
+			Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
+		});
+	}
+
+	// A source generator doesn't see what the other generators add, but the analyzer does
+	[TestCaseSource(nameof(GeneratedMembers))]
+	public void MembersFromOtherGenerators_ChangeNothing(string declarations, string generated, RebuildFailureReason? reason)
+	{
+		// Arrange
+		var compilation = Compile(declarations);
+		var compilationWithGeneratedMembers = compilation.AddSyntaxTrees(GeneratorTestHost.Parse($"{usings}\n{generated}", "obj/Other.Generator/Demo.Page.g.cs", debugOptions));
+
+		// Act
+		var resultOfGenerator = Analyze(compilation);
+		var resultOfAnalyzer = Analyze(compilationWithGeneratedMembers);
+		var errors = GetErrorsWithGeneratedCode(compilationWithGeneratedMembers);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(errors, Is.Empty);
+			Assert.That(resultOfGenerator.Failure?.Reason, Is.EqualTo(reason));
+			Assert.That(resultOfAnalyzer.Failure?.Reason, Is.EqualTo(reason));
+			Assert.That(GetStatements(resultOfGenerator), reason is null ? Is.Not.Empty : Is.Empty);
+			Assert.That(GetStatements(resultOfAnalyzer), Is.EqualTo(GetStatements(resultOfGenerator)));
+		});
+	}
+
+	[Test]
+	public void MethodThatTheConstructorOfTheBasePageCalls_RunsAgain()
+	{
+		// Arrange
+		var compilation = Compile("abstract class BasePage : ContentPage { protected BasePage() => Build(); protected abstract void Build(); }\n[RebuildOnHotReload] partial class Page : BasePage { Label _title = new(); public Page() { Title = \"a\"; _title.Text = Title; } protected override void Build() => Content = _title; void ShowError() => Content = new Label(); }");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(GetStatements(result), Is.EqualTo(new[] { "this._title = new();", "this.Build();", "_title.Text = Title;" }));
+	}
+
+	// The analysis runs while the developer types, and a stack overflow ends the IDE's process
+	[TestCase("var label = label.Row(1); Content = label;")]
+	[TestCase("var first = second.Row(1); var second = first?.Row(2)?.Column(3); Content = first;")]
+	[TestCase("Content = new Label().Invoke(label => label = label.Invoke(label));")]
+	[TestCase("var text = Title?.Trim()?.ToString()?.Trim(); var button = new Button { Command = new Command<object>(item => { var name = item?.ToString()?.Trim(); }) }; Content = button.Text(text);")]
+	[TestCase("Content = Create(); View Create() => Build(); View Build() => Create();")]
+	public void CodeThatRefersToItself_EndsTheAnalysis(string statements)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() {{ {statements} }} }}");
+
+		// Act & Assert
+		Assert.That(() => Analyze(compilation), Throws.Nothing);
+	}
+
+	[Test]
+	public void HandWrittenInitializeComponent_IsAMethodLikeAnyOther()
+	{
+		// Arrange
+		var compilation = Compile("[RebuildOnHotReload] partial class Page : ContentPage { public Page() { InitializeComponent(); Title = \"a\"; } }")
+			.AddSyntaxTrees(GeneratorTestHost.Parse($"{usings}\npartial class Page {{ void InitializeComponent() => Content = new Label(); }}", "Page.designer.cs", debugOptions));
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(GetStatements(result), Is.EqualTo(new[] { "InitializeComponent();" }));
+	}
+
+	[TestCase("public Page() { Content.ItemTemplate = new DataTemplate(); Title = \"a\"; }", "Content.ItemTemplate = new DataTemplate();")]
+	[TestCase("public Page() { var label = new Label(); Root.Add(label); }", "var label = new Label();\nRoot.Add(label);")]
+	public void PageThatChangesTheContentOfItsBasePage_RebuildsTheBasePageFirst(string constructor, string expected)
+	{
+		// Arrange
+		var compilation = Compile($"{basePage}[RebuildOnHotReload] sealed partial class Page : BasePage<int> {{ {constructor} }}");
+
+		// Act
+		var result = Analyze(compilation);
+		var (output, run) = GeneratorTestHost.Run(compilation, debugOptions);
+		var sources = run.Results.SelectMany(static generator => generator.GeneratedSources).ToDictionary(static source => source.HintName.Split('_')[0], static source => source.SourceText.ToString().ReplaceLineEndings("\n"));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(string.Join("\n", GetStatements(result)), Is.EqualTo(expected));
+			Assert.That(result.Copy?.BaseClass?.Name, Is.EqualTo("BasePage"));
+			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
+			Assert.That(sources["Demo.BasePage"], Does.Match(@"protected void __RebuildContent_Demo_BasePage_T__[0-9a-f]{8}\(\)\n\{\n[^}]*typeof\(global::Demo\.BasePage<T>\)\.GetProperty\("));
+			Assert.That(sources["Demo.Page"], Does.Match(@"RebuildContent\(bool shouldRunOnDisappearing, bool shouldRunOnAppearing\)\n\{\n[^}]*this\.__RebuildContent_Demo_BasePage_T__[0-9a-f]{8}\(\);\ntypeof\(global::Demo\.Page\)\.GetProperty\("));
+			Assert.That(sources["Demo.Page"], Does.Not.Contain("protected void"));
+		});
+	}
+
+	// C# runs the initializers of Page before the constructor of BasePage too
+	[Test]
+	public void FieldsThatTheBasePageShows_AreCreatedAgainBeforeTheBasePage()
+	{
+		// Arrange
+		var compilation = Compile("""
+			[RebuildOnHotReload] abstract partial class BasePage : ContentPage { protected BasePage() => Content = CreateContent(); protected abstract View CreateContent(); }
+			[RebuildOnHotReload] sealed partial class Page : BasePage { readonly Label _title = new() { Text = "a" }; protected override View CreateContent() => _title; }
+			""");
+
+		// Act
+		var result = Analyze(compilation);
+		var (output, run) = GeneratorTestHost.Run(compilation, debugOptions);
+		var page = run.Results.SelectMany(static generator => generator.GeneratedSources).Single(static source => source.HintName.StartsWith("Demo.Page_", StringComparison.Ordinal)).SourceText.ToString();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(result), Is.EqualTo(new[] { "this._title = new() { Text = \"a\" };" }));
+			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
+			Assert.That(page.IndexOf("GetProperty(\"__HotReloadContent\"", StringComparison.Ordinal), Is.GreaterThan(0).And.LessThan(page.IndexOf("this.__RebuildContent_Demo_BasePage_", StringComparison.Ordinal)));
+		});
+	}
+
+	// The compiler warns in the developer's file when only the generated code makes the class keep the parameter
+	[TestCase("sealed partial class Page(Model model) : ContentPage { readonly Model _model = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this._model.Name };", null)]
+	[TestCase("sealed partial class Page(Model model) : ContentPage { public Model Model { get; } = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this.Model.Name };", null)]
+	[TestCase("sealed partial class Page(Model model) : ContentPage { protected Model Model { get; private set; } = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this.Model.Name };", null)]
+	[TestCase("sealed partial class Page(Model model) : ContentPage { readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = model.Name };", null)]
+	[TestCase("sealed partial class Page(Model model) : BasePage(model) { readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }\nclass BasePage(Model model) : ContentPage { protected Model Model { get; } = model; }", null, "KeepInField")]
+	public void ParameterOfAPrimaryConstructor_CausesNoCompilerWarning(string declarations, string? expected, string? reason)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] {declarations}");
+
+		// Act
+		var result = Analyze(compilation);
+		var output = GeneratorTestHost.Run(compilation, debugOptions).Output;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(result.Failure?.Reason.ToString(), Is.EqualTo(reason));
+			Assert.That(GetStatements(result), expected is null ? Is.Empty : Does.Contain(expected));
+			Assert.That(output.GetDiagnostics().Select(static diagnostic => diagnostic.Id), Has.None.EqualTo("CS9107").And.None.EqualTo("CS9124"));
+		});
+	}
+
+	[TestCase("[RebuildOnHotReload] class Page : BasePage<int> { public Page() { Title = \"a\"; } void ShowError() => base.Content = new Label(); }", TestName = "PageThatReplacesTheContentLater_InheritsTheRebuild")]
+	[TestCase("class MiddlePage : BasePage<int> { } [RebuildOnHotReload] class Page : MiddlePage { }", TestName = "PageBelowAPageWithoutUI_InheritsTheRebuild")]
+	public void PageThatAddsNothingToTheContent_InheritsTheRebuild(string declarations)
+	{
+		// Act
+		var result = Analyze(Compile($"{basePage}{declarations}"));
+
+		// Assert
+		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
+	}
+
+	[TestCase("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => ((Grid)Content).Add(new Label()); }", "BasePage")]
+	[TestCase("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] class Page : BasePage { }", "BasePage")]
+	[TestCase("[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\nclass MiddlePage : BasePage { public MiddlePage() => Content.Scale = 2; }\n[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => Content.Scale = 3; }", "MiddlePage")]
+	public void PageWhoseBasePageHasNoAttribute_NamesTheBasePage(string declarations, string baseClass)
+	{
+		// Act
+		var result = Analyze(Compile(declarations));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
+			Assert.That(result.Failure?.MessageArguments, Is.EqualTo(new[] { "Page", baseClass }));
+			Assert.That(result.Failure?.BaseClass?.Name, Is.EqualTo(baseClass));
+		});
+	}
+
+	// The warning on the base page is enough
+	[Test]
+	public void PageThatChangesTheContentOfAPageWithAWarning_HasNothingToReport()
+	{
+		// Arrange
+		var compilation = Compile("[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Label { Text = title }; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => Content.Scale = 2; }");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(result.Copy, Is.Null);
+			Assert.That(result.Failure, Is.Null);
+		});
+	}
+
+	[Test]
+	public void PageThatChangesTheContentOfAPageInAnotherAssembly_CallsItsRebuild()
+	{
+		// Arrange
+		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\n{basePage}".Replace("partial class BasePage", "public partial class BasePage", StringComparison.Ordinal), "Library.cs", debugOptions)]);
+		using var assembly = new MemoryStream();
+		var emitted = GeneratorTestHost.Run(library, debugOptions).Output.Emit(assembly);
+		var page = GeneratorTestHost.Parse($"{usings}\n[RebuildOnHotReload] partial class Page : BasePage<string> {{ public Page() => Content.ItemTemplate = new DataTemplate(); }}", "Page.cs", debugOptions);
+		var compilation = GeneratorTestHost.CreateCompilation("App", [page], [MetadataReference.CreateFromImage(assembly.ToArray())]);
+
+		// Act
+		var result = Analyze(compilation);
+		var errors = GetErrorsWithGeneratedCode(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(emitted.Success, Is.True, string.Join("\n", emitted.Diagnostics));
+			Assert.That(result.Copy?.BaseClass?.Name, Is.EqualTo("BasePage"));
+			Assert.That(errors, Is.Empty);
+		});
+	}
+
+	// An IDE compiles the projects of a solution together, a build uses the other project's assembly
+	[Test]
+	public void BasePageOfAnotherProject_IsReadLikeAnAssembly()
+	{
+		// Arrange
+		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\npublic class BasePage : ContentPage {{ public BasePage() => Content = new Grid(); }}", "Library.cs", debugOptions)]);
+		var page = GeneratorTestHost.Parse($"{usings}\n[RebuildOnHotReload] partial class Page : BasePage {{ public Page() => Content = new Label(); }}", "Page.cs", debugOptions);
+		var compilation = GeneratorTestHost.CreateCompilation("App", [page], [library.ToMetadataReference()]);
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(GetStatements(result), Is.EqualTo(new[] { "Content = new Label();" }));
+	}
+
+	[Test]
+	public void ViewsInAFieldOfAnotherFile_AreCreatedFirstWithTheUsingsOfThatFile()
+	{
+		// Arrange
+		var compilation = Compile("[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var label = _label; Content = label; } }")
+			.AddSyntaxTrees(GeneratorTestHost.Parse("using Other = Microsoft.Maui.Controls.Label;\nnamespace Demo;\npartial class Page { readonly Other _label = new Other(); }", "Page.Fields.cs", debugOptions));
+
+		// Act
+		var result = Analyze(compilation);
+		var errors = GetErrorsWithGeneratedCode(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(result), Is.EqualTo(new[] { "this._label = new Other();", "var label = _label;", "Content = label;" }));
+			Assert.That(result.Copy?.Parts.Length, Is.EqualTo(2));
+			Assert.That(errors, Is.Empty);
+		});
+	}
+
+	[Test]
+	[SetCulture("tr-TR")]
+	public void NamesWithTurkishLetters_StayTheSame()
+	{
+		// Arrange
+		var compilation = Compile("[RebuildOnHotReload] partial class Page : ContentPage { readonly string INFO; public Page(string info) { INFO = info; var init = new List<string>(); init.Add(info); Content = new Label { Text = info + nameof(info), BindingContext = init }; } }");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(GetStatements(result), Is.EqualTo(new[] { "var init = new List<string>();", "init.Add(this.INFO);", "Content = new Label { Text = this.INFO + \"info\", BindingContext = init };" }));
+	}
+
+	[Test]
+	public void OverrideThatCanReturnBeforeContent_OfABaseViewInThisProject_ReportsTheBaseClass()
+	{
+		// Arrange
+		var compilation = Compile($"{fluidView}\n{playlist}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
+	}
+
+	[Test]
+	public void OverrideThatCanReturnBeforeContent_OfABaseViewInAnotherAssembly_IsNotRun()
+	{
+		// Arrange
+		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\n{fluidView}", "Library.cs", debugOptions)]);
+		using var assembly = new MemoryStream();
+		var emitted = library.Emit(assembly);
+		var page = GeneratorTestHost.Parse($"{usings}\n{playlist}", "Page.cs", debugOptions);
+		var compilation = GeneratorTestHost.CreateCompilation("App", [page], [MetadataReference.CreateFromImage(assembly.ToArray())]);
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(emitted.Success, Is.True, string.Join("\n", emitted.Diagnostics));
+			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.NoContent));
+		});
+	}
+
+	[Test]
+	public void MethodThatReplacesTheContentOfABasePageWithoutTheAttribute_IsNotRun()
+	{
+		// Arrange
+		var compilation = Compile("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] partial class Page : BasePage { void ShowError() => Content = new Label(); }");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
+	}
 
 	static IEnumerable<TestCaseData> CopiedStatements()
 	{
@@ -405,10 +851,12 @@ class RebuildAnalysisTests
 				const string key = "Header\"Style";
 				Resources.Add(key, new Style(typeof(Label)));
 				Resources.Add(new Style(typeof(Button)));
+				Resources.Add(new Style<BoxView>());
+				Resources.Add(new Style(typeof(Label)) { Class = "Header" });
 				this.Resources.Add("Spacing", 10d);
 				Content = new Label();
 			}
-			""", "this.Resources.Remove(\"Header\\\"Style\");", "this.Resources.Remove(\"Spacing\");", "InitializeComponent();");
+			""", "this.Resources.Remove(\"Header\\\"Style\");", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.Button).FullName);", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.BoxView).FullName);", "this.Resources.Remove(\"Spacing\");", "InitializeComponent();");
 		yield return Copied("CollectionsOfThePageThatTheMethodFills", """
 			public Page() => InitializeComponent();
 			void InitializeComponent()
@@ -659,60 +1107,6 @@ class RebuildAnalysisTests
 			new TestCaseData($"[RebuildOnHotReload]\npartial class Page : ContentPage\n{{\n{members}\n}}", statements).SetArgDisplayNames(name);
 	}
 
-	[TestCaseSource(nameof(CopiedStatements))]
-	public void Constructor_RunsTheStatementsAgainThatBuildTheUI(string declarations, string[] expected)
-	{
-		// Arrange
-		var compilation = Compile(declarations);
-
-		// Act
-		var result = Analyze(compilation);
-		var errors = GetErrorsWithGeneratedCode(compilation);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(GetStatements(result), Is.EqualTo(expected), result.Failure?.ToString());
-			Assert.That(errors, Is.Empty);
-		});
-	}
-
-	// Emptying the collection would lose what the other code added
-	[TestCase("class BaseView : ContentView { protected BaseView() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
-	[TestCase("class BaseView : ContentView { protected void AddGesture() => this.Padding(5).TapGesture(static () => { }); }", false)]
-	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page().Padding(5).TapGesture(static () => { }); }", false)]
-	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page { GestureRecognizers = { new PanGestureRecognizer() } }; }", false)]
-	[TestCase("class BaseView : ContentView; class Other { public Other(Page page) => page.GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
-	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page().Padding(5); public View Label { get; } = new Label { GestureRecognizers = { new PanGestureRecognizer() } }.TapGesture(static () => { }); }", true)]
-	[TestCase("class BaseView : ContentView; class Derived : Page { void Add() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
-	[TestCase("class BaseView : ContentView; class Derived : Page { void Add() => this.TapGesture(static () => { }); }", false)]
-	[TestCase("class BaseView : ContentView; class Derived : Page { public Derived() => Loaded += (_, _) => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
-	[TestCase("class BaseView : ContentView; class Derived : Page { public Derived() => GestureRecognizers.Add(new PanGestureRecognizer()); }", true)]
-	[TestCase("class BaseView : ContentView; class Other : ContentView { void Add() => GestureRecognizers.Add(new PanGestureRecognizer()); }", true)]
-	public void CollectionThatTheMethodFills_IsEmptiedOnlyWhenNoOtherCodeFillsIt(string otherCode, bool isEmptied)
-	{
-		// Arrange
-		var compilation = Compile($$"""
-			{{otherCode}}
-			[RebuildOnHotReload]
-			partial class Page : BaseView
-			{
-				public Page() => InitializeComponent();
-				void InitializeComponent() { GestureRecognizers.Add(new TapGestureRecognizer()); Content = new Label(); }
-			}
-			""");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(GetStatements(result), Does.Contain("InitializeComponent();"));
-			Assert.That(GetStatements(result), Has.Exactly(isEmptied ? 1 : 0).Contains("GestureRecognizers.RemoveAt(0)"));
-		});
-	}
-
 	static IEnumerable<TestCaseData> Failures()
 	{
 		yield return Failure("ParameterWithoutAField", RebuildFailureReason.KeepInField, "vm.Search", ["vm"], """
@@ -739,7 +1133,7 @@ class RebuildAnalysisTests
 				Content = new Label { Text = model.Search };
 			}
 			""");
-		// FOMOcal: a second view model would start without what the first one loaded
+		// A second view model would start without what the first one loaded
 		yield return Failure("ViewModelThatOnlyTheContentUses", RebuildFailureReason.KeepInField, "model }", ["model"], """
 			public Page()
 			{
@@ -916,27 +1310,6 @@ class RebuildAnalysisTests
 			new TestCaseData($"[RebuildOnHotReload]\npartial class Page : ContentPage\n{{\n{members}\n}}", reason, startOfCode, symbols).SetArgDisplayNames(name);
 	}
 
-	[TestCaseSource(nameof(Failures))]
-	public void ConstructorThatCannotRunAgain_GetsItsReasonAtTheCodeThatStopsIt(string declarations, RebuildFailureReason reason, string startOfCode, string[] symbols)
-	{
-		// Arrange
-		var compilation = Compile(declarations);
-
-		// Act
-		var result = Analyze(compilation);
-		var code = result.Failure?.Location.SourceTree?.ToString()[(result.Failure.Location.SourceSpan.Start)..];
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
-			Assert.That(result.Failure?.Reason, Is.EqualTo(reason), string.Join("\n", GetStatements(result)));
-			Assert.That(code, Does.StartWith(startOfCode));
-			Assert.That(result.Failure?.Symbols.Select(static symbol => symbol.Name), Is.EqualTo(symbols));
-			Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
-		});
-	}
-
 	static IEnumerable<TestCaseData> GeneratedMembers()
 	{
 		// MVVM Toolkit commands
@@ -993,330 +1366,6 @@ class RebuildAnalysisTests
 			""");
 
 		static TestCaseData WithGenerated(string name, string generated, RebuildFailureReason? reason, string declarations) => new TestCaseData(declarations, generated, reason).SetArgDisplayNames(name);
-	}
-
-	// A source generator doesn't see what the other generators add, but the analyzer does
-	[TestCaseSource(nameof(GeneratedMembers))]
-	public void MembersFromOtherGenerators_ChangeNothing(string declarations, string generated, RebuildFailureReason? reason)
-	{
-		// Arrange
-		var compilation = Compile(declarations);
-		var compilationWithGeneratedMembers = compilation.AddSyntaxTrees(GeneratorTestHost.Parse($"{usings}\n{generated}", "obj/Other.Generator/Demo.Page.g.cs", debugOptions));
-
-		// Act
-		var resultOfGenerator = Analyze(compilation);
-		var resultOfAnalyzer = Analyze(compilationWithGeneratedMembers);
-		var errors = GetErrorsWithGeneratedCode(compilationWithGeneratedMembers);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(errors, Is.Empty);
-			Assert.That(resultOfGenerator.Failure?.Reason, Is.EqualTo(reason));
-			Assert.That(resultOfAnalyzer.Failure?.Reason, Is.EqualTo(reason));
-			Assert.That(GetStatements(resultOfGenerator), reason is null ? Is.Not.Empty : Is.Empty);
-			Assert.That(GetStatements(resultOfAnalyzer), Is.EqualTo(GetStatements(resultOfGenerator)));
-		});
-	}
-
-	[Test]
-	public void MethodThatTheConstructorOfTheBasePageCalls_RunsAgain()
-	{
-		// Arrange
-		var compilation = Compile("abstract class BasePage : ContentPage { protected BasePage() => Build(); protected abstract void Build(); }\n[RebuildOnHotReload] partial class Page : BasePage { Label _title = new(); public Page() { Title = \"a\"; _title.Text = Title; } protected override void Build() => Content = _title; void ShowError() => Content = new Label(); }");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(GetStatements(result), Is.EqualTo(new[] { "this._title = new();", "this.Build();", "_title.Text = Title;" }));
-	}
-
-	// The analysis runs while the developer types, and a stack overflow ends the IDE's process
-	[TestCase("var label = label.Row(1); Content = label;")]
-	[TestCase("var first = second.Row(1); var second = first?.Row(2)?.Column(3); Content = first;")]
-	[TestCase("Content = new Label().Invoke(label => label = label.Invoke(label));")]
-	[TestCase("var text = Title?.Trim()?.ToString()?.Trim(); var button = new Button { Command = new Command<object>(item => { var name = item?.ToString()?.Trim(); }) }; Content = button.Text(text);")]
-	[TestCase("Content = Create(); View Create() => Build(); View Build() => Create();")]
-	public void CodeThatRefersToItself_EndsTheAnalysis(string statements)
-	{
-		// Arrange
-		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() {{ {statements} }} }}");
-
-		// Act & Assert
-		Assert.That(() => Analyze(compilation), Throws.Nothing);
-	}
-
-	[Test]
-	public void HandWrittenInitializeComponent_IsAMethodLikeAnyOther()
-	{
-		// Arrange
-		var compilation = Compile("[RebuildOnHotReload] partial class Page : ContentPage { public Page() { InitializeComponent(); Title = \"a\"; } }")
-			.AddSyntaxTrees(GeneratorTestHost.Parse($"{usings}\npartial class Page {{ void InitializeComponent() => Content = new Label(); }}", "Page.designer.cs", debugOptions));
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(GetStatements(result), Is.EqualTo(new[] { "InitializeComponent();" }));
-	}
-
-	const string basePage = "[RebuildOnHotReload] partial class BasePage<T> : ContentPage { protected Grid Root { get; private set; } = new(); protected new CarouselView Content => (CarouselView)base.Content; protected BasePage() { base.Content = new CarouselView { EmptyView = Root }; } }\n";
-
-	[TestCase("public Page() { Content.ItemTemplate = new DataTemplate(); Title = \"a\"; }", "Content.ItemTemplate = new DataTemplate();")]
-	[TestCase("public Page() { var label = new Label(); Root.Add(label); }", "var label = new Label();\nRoot.Add(label);")]
-	public void PageThatChangesTheContentOfItsBasePage_RebuildsTheBasePageFirst(string constructor, string expected)
-	{
-		// Arrange
-		var compilation = Compile($"{basePage}[RebuildOnHotReload] sealed partial class Page : BasePage<int> {{ {constructor} }}");
-
-		// Act
-		var result = Analyze(compilation);
-		var (output, run) = GeneratorTestHost.Run(compilation, debugOptions);
-		var sources = run.Results.SelectMany(static generator => generator.GeneratedSources).ToDictionary(static source => source.HintName.Split('_')[0], static source => source.SourceText.ToString().ReplaceLineEndings("\n"));
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(string.Join("\n", GetStatements(result)), Is.EqualTo(expected));
-			Assert.That(result.Copy?.BaseClass?.Name, Is.EqualTo("BasePage"));
-			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
-			Assert.That(sources["Demo.BasePage"], Does.Match(@"protected void __RebuildContent_Demo_BasePage_T__[0-9a-f]{8}\(\)\n\{\ntypeof\(global::Demo\.BasePage<T>\)\.GetProperty\("));
-			Assert.That(sources["Demo.Page"], Does.Match(@"RebuildContent\(bool shouldRunOnDisappearing, bool shouldRunOnAppearing\)\n\{\nthis\.__RebuildContent_Demo_BasePage_T__[0-9a-f]{8}\(\);\ntypeof\(global::Demo\.Page\)\.GetProperty\("));
-			Assert.That(sources["Demo.Page"], Does.Not.Contain("protected void"));
-		});
-	}
-
-	// C# runs the initializers of Page before the constructor of BasePage too
-	[Test]
-	public void FieldsThatTheBasePageShows_AreCreatedAgainBeforeTheBasePage()
-	{
-		// Arrange
-		var compilation = Compile("""
-			[RebuildOnHotReload] abstract partial class BasePage : ContentPage { protected BasePage() => Content = CreateContent(); protected abstract View CreateContent(); }
-			[RebuildOnHotReload] sealed partial class Page : BasePage { readonly Label _title = new() { Text = "a" }; protected override View CreateContent() => _title; }
-			""");
-
-		// Act
-		var result = Analyze(compilation);
-		var (output, run) = GeneratorTestHost.Run(compilation, debugOptions);
-		var page = run.Results.SelectMany(static generator => generator.GeneratedSources).Single(static source => source.HintName.StartsWith("Demo.Page_", StringComparison.Ordinal)).SourceText.ToString();
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(GetStatements(result), Is.EqualTo(new[] { "this._title = new() { Text = \"a\" };" }));
-			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
-			Assert.That(page.IndexOf("GetProperty(\"__HotReloadContent\"", StringComparison.Ordinal), Is.GreaterThan(0).And.LessThan(page.IndexOf("this.__RebuildContent_Demo_BasePage_", StringComparison.Ordinal)));
-		});
-	}
-
-	// The compiler warns in the developer's file when only the generated code makes the class keep the parameter
-	[TestCase("sealed partial class Page(Model model) : ContentPage { readonly Model _model = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this._model.Name };", null)]
-	[TestCase("sealed partial class Page(Model model) : ContentPage { public Model Model { get; } = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this.Model.Name };", null)]
-	[TestCase("sealed partial class Page(Model model) : ContentPage { protected Model Model { get; private set; } = model; readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = this.Model.Name };", null)]
-	[TestCase("sealed partial class Page(Model model) : ContentPage { readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }", "this._title = new() { Text = model.Name };", null)]
-	[TestCase("sealed partial class Page(Model model) : BasePage(model) { readonly Label _title = new() { Text = model.Name }; void Build() => Content = _title; }\nclass BasePage(Model model) : ContentPage { protected Model Model { get; } = model; }", null, "KeepInField")]
-	public void ParameterOfAPrimaryConstructor_CausesNoCompilerWarning(string declarations, string? expected, string? reason)
-	{
-		// Arrange
-		var compilation = Compile($"[RebuildOnHotReload] {declarations}");
-
-		// Act
-		var result = Analyze(compilation);
-		var output = GeneratorTestHost.Run(compilation, debugOptions).Output;
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(result.Failure?.Reason.ToString(), Is.EqualTo(reason));
-			Assert.That(GetStatements(result), expected is null ? Is.Empty : Does.Contain(expected));
-			Assert.That(output.GetDiagnostics().Select(static diagnostic => diagnostic.Id), Has.None.EqualTo("CS9107").And.None.EqualTo("CS9124"));
-		});
-	}
-
-	[TestCase("[RebuildOnHotReload] class Page : BasePage<int> { public Page() { Title = \"a\"; } void ShowError() => base.Content = new Label(); }", TestName = "PageThatReplacesTheContentLater_InheritsTheRebuild")]
-	[TestCase("class MiddlePage : BasePage<int> { } [RebuildOnHotReload] class Page : MiddlePage { }", TestName = "PageBelowAPageWithoutUI_InheritsTheRebuild")]
-	public void PageThatAddsNothingToTheContent_InheritsTheRebuild(string declarations)
-	{
-		// Act
-		var result = Analyze(Compile($"{basePage}{declarations}"));
-
-		// Assert
-		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
-	}
-
-	[TestCase("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => ((Grid)Content).Add(new Label()); }", "BasePage")]
-	[TestCase("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] class Page : BasePage { }", "BasePage")]
-	[TestCase("[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\nclass MiddlePage : BasePage { public MiddlePage() => Content.Scale = 2; }\n[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => Content.Scale = 3; }", "MiddlePage")]
-	public void PageWhoseBasePageHasNoAttribute_NamesTheBasePage(string declarations, string baseClass)
-	{
-		// Act
-		var result = Analyze(Compile(declarations));
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
-			Assert.That(result.Failure?.MessageArguments, Is.EqualTo(new[] { "Page", baseClass }));
-			Assert.That(result.Failure?.BaseClass?.Name, Is.EqualTo(baseClass));
-		});
-	}
-
-	// The warning on the base page is enough
-	[Test]
-	public void PageThatChangesTheContentOfAPageWithAWarning_HasNothingToReport()
-	{
-		// Arrange
-		var compilation = Compile("[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Label { Text = title }; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => Content.Scale = 2; }");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(result.Copy, Is.Null);
-			Assert.That(result.Failure, Is.Null);
-		});
-	}
-
-	[Test]
-	public void PageThatChangesTheContentOfAPageInAnotherAssembly_CallsItsRebuild()
-	{
-		// Arrange
-		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\n{basePage}".Replace("partial class BasePage", "public partial class BasePage", StringComparison.Ordinal), "Library.cs", debugOptions)]);
-		using var assembly = new MemoryStream();
-		var emitted = GeneratorTestHost.Run(library, debugOptions).Output.Emit(assembly);
-		var page = GeneratorTestHost.Parse($"{usings}\n[RebuildOnHotReload] partial class Page : BasePage<string> {{ public Page() => Content.ItemTemplate = new DataTemplate(); }}", "Page.cs", debugOptions);
-		var compilation = GeneratorTestHost.CreateCompilation("App", [page], [MetadataReference.CreateFromImage(assembly.ToArray())]);
-
-		// Act
-		var result = Analyze(compilation);
-		var errors = GetErrorsWithGeneratedCode(compilation);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(emitted.Success, Is.True, string.Join("\n", emitted.Diagnostics));
-			Assert.That(result.Copy?.BaseClass?.Name, Is.EqualTo("BasePage"));
-			Assert.That(errors, Is.Empty);
-		});
-	}
-
-	// An IDE compiles the projects of a solution together, a build uses the other project's assembly
-	[Test]
-	public void BasePageOfAnotherProject_IsReadLikeAnAssembly()
-	{
-		// Arrange
-		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\npublic class BasePage : ContentPage {{ public BasePage() => Content = new Grid(); }}", "Library.cs", debugOptions)]);
-		var page = GeneratorTestHost.Parse($"{usings}\n[RebuildOnHotReload] partial class Page : BasePage {{ public Page() => Content = new Label(); }}", "Page.cs", debugOptions);
-		var compilation = GeneratorTestHost.CreateCompilation("App", [page], [library.ToMetadataReference()]);
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(GetStatements(result), Is.EqualTo(new[] { "Content = new Label();" }));
-	}
-
-	[Test]
-	public void ViewsInAFieldOfAnotherFile_AreCreatedFirstWithTheUsingsOfThatFile()
-	{
-		// Arrange
-		var compilation = Compile("[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var label = _label; Content = label; } }")
-			.AddSyntaxTrees(GeneratorTestHost.Parse("using Other = Microsoft.Maui.Controls.Label;\nnamespace Demo;\npartial class Page { readonly Other _label = new Other(); }", "Page.Fields.cs", debugOptions));
-
-		// Act
-		var result = Analyze(compilation);
-		var errors = GetErrorsWithGeneratedCode(compilation);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(GetStatements(result), Is.EqualTo(new[] { "this._label = new Other();", "var label = _label;", "Content = label;" }));
-			Assert.That(result.Copy?.Parts.Length, Is.EqualTo(2));
-			Assert.That(errors, Is.Empty);
-		});
-	}
-
-	[Test]
-	[SetCulture("tr-TR")]
-	public void NamesWithTurkishLetters_StayTheSame()
-	{
-		// Arrange
-		var compilation = Compile("[RebuildOnHotReload] partial class Page : ContentPage { readonly string INFO; public Page(string info) { INFO = info; var init = new List<string>(); init.Add(info); Content = new Label { Text = info + nameof(info), BindingContext = init }; } }");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(GetStatements(result), Is.EqualTo(new[] { "var init = new List<string>();", "init.Add(this.INFO);", "Content = new Label { Text = this.INFO + \"info\", BindingContext = init };" }));
-	}
-
-	// FluidNav: the override that sets Content returns early unless the screen size changed, so a copy that calls it would never show an edit
-	const string fluidView = "public abstract class FluidView : ContentView { public FluidView() { Content = GetView(); OnBreakpointChanged(); } public int Breakpoint => 1; public abstract View GetView(); public virtual void OnBreakpointChanged() { } }";
-
-	const string playlist = """
-		[RebuildOnHotReload]
-		partial class Page : FluidView
-		{
-			bool isLargeScreen;
-			public override View GetView() => new Label();
-			public override void OnBreakpointChanged()
-			{
-				if (isLargeScreen == Breakpoint >= 3) { return; }
-				isLargeScreen = Breakpoint >= 3;
-				Content = GetView();
-			}
-		}
-		""";
-
-	[Test]
-	public void OverrideThatCanReturnBeforeContent_OfABaseViewInThisProject_ReportsTheBaseClass()
-	{
-		// Arrange
-		var compilation = Compile($"{fluidView}\n{playlist}");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
-	}
-
-	[Test]
-	public void OverrideThatCanReturnBeforeContent_OfABaseViewInAnotherAssembly_IsNotRun()
-	{
-		// Arrange
-		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\n{fluidView}", "Library.cs", debugOptions)]);
-		using var assembly = new MemoryStream();
-		var emitted = library.Emit(assembly);
-		var page = GeneratorTestHost.Parse($"{usings}\n{playlist}", "Page.cs", debugOptions);
-		var compilation = GeneratorTestHost.CreateCompilation("App", [page], [MetadataReference.CreateFromImage(assembly.ToArray())]);
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(emitted.Success, Is.True, string.Join("\n", emitted.Diagnostics));
-			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.NoContent));
-		});
-	}
-
-	[Test]
-	public void MethodThatReplacesTheContentOfABasePageWithoutTheAttribute_IsNotRun()
-	{
-		// Arrange
-		var compilation = Compile("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] partial class Page : BasePage { void ShowError() => Content = new Label(); }");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
 	}
 
 	static string[] GetStatements(RebuildResult result) => [.. (result.Copy?.Parts ?? []).SelectMany(static part => part.Statements).Select(static statement => statement.ReplaceLineEndings("\n").Trim())];

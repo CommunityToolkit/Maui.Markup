@@ -39,22 +39,6 @@ sealed class OwnCollections(CodeSymbols symbols, ObjectReferenceFinder reference
 		return name.Contains("Gesture") ? gestureRecognizers : name;
 	}
 
-	bool IsOwnCollection(string place) =>
-		place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal)
-		&& symbols.GetTypeAndBaseTypes().SelectMany(current => current.GetMembers(GetName(place))).FirstOrDefault()
-			is IPropertySymbol { IsStatic: false, SetMethod: null or { DeclaredAccessibility: not Accessibility.Public }, Type.OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IList_T } property
-		&& CodeSymbols.IsMauiSymbol(property);
-
-	// new Card().TapGesture(Save);  card.GestureRecognizers.Add(gesture);  new Card { Triggers = { trigger } }
-	bool IsFilledByUserOfClass(string collection) => symbols.GetFilesWith(GetTextOfFillingCode(collection), symbols.Type.Name)
-		.SelectMany(file => file.DescendantNodes().Select(node => FindFilledObject(node, collection)).OfType<ExpressionSyntax>())
-		.Any(symbols.IsOfThisClass);
-
-	// What the constructor of a derived page adds is added again after the copy of this class
-	bool IsFilledByDerivedClass(string collection) => symbols.GetFilesWith(GetTextOfFillingCode(collection))
-		.SelectMany(static file => file.DescendantNodes().OfType<InvocationExpressionSyntax>())
-		.Any(call => IsFillingOwn(call, collection) && !RunsWithConstructor(call) && symbols.IsInDerivedClass(call));
-
 	static bool RunsWithConstructor(SyntaxNode code) => code.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not null && code.FirstAncestorOrSelf<AnonymousFunctionExpressionSyntax>() is null;
 
 	static string GetTextOfFillingCode(string collection) => collection is gestureRecognizers ? "Gesture" : collection;
@@ -81,4 +65,20 @@ sealed class OwnCollections(CodeSymbols symbols, ObjectReferenceFinder reference
 	}
 
 	static bool IsSame(string name, string collection) => string.Equals(name, collection, StringComparison.Ordinal);
+
+	bool IsOwnCollection(string place) =>
+		place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal)
+		&& symbols.GetTypeAndBaseTypes().SelectMany(current => current.GetMembers(GetName(place))).FirstOrDefault()
+			is IPropertySymbol { IsStatic: false, SetMethod: null or { DeclaredAccessibility: not Accessibility.Public }, Type.OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IList_T } property
+		&& CodeSymbols.IsMauiSymbol(property);
+
+	// new Card().TapGesture(Save);  card.GestureRecognizers.Add(gesture);  new Card { Triggers = { trigger } }
+	bool IsFilledByUserOfClass(string collection) => symbols.GetFilesWith(GetTextOfFillingCode(collection), symbols.Type.Name)
+		.SelectMany(file => file.DescendantNodes().Select(node => FindFilledObject(node, collection)).OfType<ExpressionSyntax>())
+		.Any(symbols.IsOfThisClass);
+
+	// What the constructor of a derived page adds is added again after the copy of this class
+	bool IsFilledByDerivedClass(string collection) => symbols.GetFilesWith(GetTextOfFillingCode(collection))
+		.SelectMany(static file => file.DescendantNodes().OfType<InvocationExpressionSyntax>())
+		.Any(call => IsFillingOwn(call, collection) && !RunsWithConstructor(call) && symbols.IsInDerivedClass(call));
 }

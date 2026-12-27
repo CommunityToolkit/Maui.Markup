@@ -30,13 +30,6 @@ partial class RebuildOnHotReloadTests
 		});
 	}
 
-	static IEnumerable<TestCaseData> PagesWithArguments()
-	{
-		yield return new TestCaseData(new PageWithoutOnDisappearing(), new[] { build, appearing }, StoriesPage.LoadedText).SetArgDisplayNames("Without OnDisappearing");
-		yield return new TestCaseData(new PageWithoutOnAppearing(), new[] { disappearing, build }, null).SetArgDisplayNames("Without OnAppearing");
-		yield return new TestCaseData(new PageWithoutBoth(), new[] { build }, null).SetArgDisplayNames("Without both");
-	}
-
 	// The pages inherit the generated code of their base page, whose attribute has other arguments
 	[TestCaseSource(nameof(PagesWithArguments))]
 	public void ArgumentsOfTheAttribute_TurnEachMethodOff(StoriesPage page, string[] expectedSteps, string? expectedText)
@@ -284,7 +277,7 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
-	public async Task AsyncOnAppearing_FillsTheNewViewAfterItsAwait()
+	public async Task AsyncOnAppearing_FillsTheNewViewAfterItsAwait_AndTheOldDataStaysUntilThen()
 	{
 		// Arrange
 		var page = new AsyncStoriesPage();
@@ -301,7 +294,7 @@ partial class RebuildOnHotReloadTests
 		// Assert
 		Assert.Multiple(() =>
 		{
-			Assert.That(textBeforeTheData, Is.Null.Or.Empty);
+			Assert.That(textBeforeTheData, Is.EqualTo("old"));
 			Assert.That(((Label)page.Content).Text, Is.EqualTo("new"));
 		});
 	}
@@ -368,6 +361,53 @@ partial class RebuildOnHotReloadTests
 			Assert.That(page.Steps, Is.EqualTo(new[] { appearing, disappearing, build, appearing }));
 			Assert.That(page.TextOnScreen, Is.EqualTo(StoriesPage.LoadedText));
 		});
+	}
+
+	// GitTrends' splash screen subscribes in OnAppearing, and only its handler unsubscribes
+	[Test]
+	public void PageThatOpensTheNextPageAfterAnEvent_OpensItOnceAfterTwoEdits()
+	{
+		// Arrange
+		var initializer = new AppInitializer();
+		var page = new SplashScreenPage(initializer);
+		OpenWindow(page);
+		var previousContent = page.Content;
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+		initializer.Complete();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.Not.SameAs(previousContent));
+			Assert.That(page.CountOfOpenedPages, Is.EqualTo(1));
+		});
+	}
+
+	// OnDisappearing cancels the loop that scrolls the text, and nothing replaces its CancellationTokenSource
+	[Test]
+	public void PageThatScrollsUntilItsTokenIsCancelled_ScrollsItsNewViewAfterTwoEdits()
+	{
+		// Arrange
+		var page = new ScrollingPage();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+		page.ScrollOnce();
+
+		// Assert
+		Assert.That(((Label)page.Content).TranslationY, Is.EqualTo(1));
+	}
+
+	static IEnumerable<TestCaseData> PagesWithArguments()
+	{
+		yield return new TestCaseData(new PageWithoutOnDisappearing(), new[] { build, appearing }, StoriesPage.LoadedText).SetArgDisplayNames("Without OnDisappearing");
+		yield return new TestCaseData(new PageWithoutOnAppearing(), new[] { disappearing, build }, null).SetArgDisplayNames("Without OnAppearing");
+		yield return new TestCaseData(new PageWithoutBoth(), new[] { build }, null).SetArgDisplayNames("Without both");
 	}
 
 	[RebuildOnHotReload]
@@ -475,6 +515,70 @@ partial class RebuildOnHotReloadTests
 			storiesShownSource = new();
 			storiesLabel.Text = await storiesSource.Task;
 			storiesShownSource.SetResult();
+		}
+	}
+
+	sealed class AppInitializer
+	{
+		public event EventHandler? Completed;
+
+		public void Complete() => Completed?.Invoke(this, EventArgs.Empty);
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class SplashScreenPage : ContentPage
+	{
+		readonly AppInitializer initializer;
+		readonly Label loadingLabel;
+
+		public SplashScreenPage(AppInitializer initializer)
+		{
+			this.initializer = initializer;
+			Content = new Label().Assign(out loadingLabel);
+		}
+
+		public int CountOfOpenedPages { get; private set; }
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+
+			loadingLabel.Text = "Loading";
+			initializer.Completed += HandleCompleted;
+		}
+
+		void HandleCompleted(object? sender, EventArgs e)
+		{
+			initializer.Completed -= HandleCompleted;
+			CountOfOpenedPages++;
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class ScrollingPage : ContentPage
+	{
+		readonly Label scrollingLabel;
+
+		CancellationTokenSource? scrollingTokenSource;
+
+		public ScrollingPage() => Content = new Label().Assign(out scrollingLabel);
+
+		public Action ScrollOnce { get; private set; } = static () => { };
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+
+			scrollingTokenSource ??= new();
+			var token = scrollingTokenSource.Token;
+			ScrollOnce = () => scrollingLabel.TranslationY += token.IsCancellationRequested ? 0 : 1;
+		}
+
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+
+			scrollingTokenSource?.Cancel();
 		}
 	}
 

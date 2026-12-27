@@ -27,76 +27,6 @@ class RebuildOnHotReloadGeneratorTests
 
 		""";
 
-	// Each class is a Page, so that one test can name the class that gets the rebuild
-	static IEnumerable<TestCaseData> RebuiltShapes()
-	{
-		yield return Shape("ParameterKeptInAField", "partial class Page : ContentPage { readonly string title; readonly Label label; public Page(string title) { this.title = title; Content = new Label().Text(this.title).Assign(out label); } }", "Content = new Label().Text(this.title).Assign(out label);");
-		yield return Shape("ParameterKeptInAFieldWithAnotherName", "partial class Page : ContentPage { readonly string _vm; public Page(string vm) { _vm = vm; Content = new Label().Text(vm + vm.Length + nameof(vm)); } }", "Content = new Label().Text(this._vm + this._vm.Length + \"vm\");");
-		yield return Shape("NamedArgumentWithTheNameOfTheParameter", "partial class Page : ContentPage { readonly string _text; public Page(string text) { _text = text; Content = Create(text: text); } static Label Create(string text) => new() { Text = text }; }", "Content = Create(text: this._text);");
-		yield return Shape("ParameterKeptInAGetOnlyProperty", "partial class Page : ContentPage { string Title { get; } public Page(string title) { Title = title; Content = new Label().Text(title); } }", "Content = new Label().Text(this.Title);");
-		yield return Shape("LambdaParametersNamedLikeTheParameter", "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; Content = new Label().Text(title).Invoke(title => title.Text += \"a\"); } }", "Content = new Label().Text(this.title).Invoke(title => title.Text += \"a\");");
-		yield return Shape("MembersNamedValueAndField", "partial class Page : ContentPage { readonly string value = \"a\", @field = \"b\"; public Page() { Content = new Label().Text($\"{value}{@field}\"); } }", "Content = new Label().Text($\"{this.value}{@field}\");");
-		yield return Shape("StaticMemberNamedValueInAnInterpolation", "partial class Page : ContentPage { static readonly string value = \"a\"; public Page() { Content = new Label().Text($\"{value}\"); } }", "$\"{(global::Demo.Page.value)}\"");
-		yield return Shape("LocalNamedValue", "partial class Page : ContentPage { public Page() { var value = \"a\"; Content = new Label().Text(value + nameof(value)); } }", "var __value = \"a\";\nContent = new Label().Text(__value + \"value\");");
-		yield return Shape("OutVariableNamedValue", "partial class Page : ContentPage { public Page() { Content = new VerticalStackLayout().Children(new Label().Assign(out Label value), new Label().Text(value.Text)); } }", "Assign(out Label __value)");
-		yield return Shape("AliasAndStaticUsing", "partial class Page : ContentPage { public Page() { Content = new Aliased().Text(GetText()); } }", "using static Demo.Helpers;");
-		yield return Shape("DirectivesAndComments", "partial class Page : ContentPage\n{\n\tpublic Page()\n\t{\n\t\tContent = new Label() // a comment; with a semicolon\n#if DEBUG\n\t\t\t.Text(\"debug\")\n#else\n\t\t\t.Text(\"release\")\n#endif\n\t\t\t;\n\t}\n}", ".Text(\"debug\")");
-		yield return Shape("GenericPage", "partial class Page<T> : ContentPage where T : struct { readonly T item; public Page(T item) { this.item = item; Content = new Label().Text($\"{this.item}\"); } }", "typeof(global::Demo.Page<T>).GetProperty(\"__HotReloadContent\"");
-		yield return Shape("NestedPage", "partial class Outer { public partial record class Middle { [RebuildOnHotReload] public partial class Page : ContentPage { public Page() => Content = new Label(); } } }", "partial record class Middle");
-		yield return Shape("ConstructorsThatChain", "partial class Page : ContentPage { public Page() : this(1) { } public Page(int count) => Content = new Label(); }", "Content = new Label();");
-		yield return Shape("SameStatementInTwoConstructors", "partial class Page : ContentPage { readonly string title; public Page(int count) { title = \"a\"; Content = new Label().Text(title); } public Page(string name) { title = name; Content = new Label().Text(title); /* again */ } }", "Content = new Label().Text(title);");
-		yield return Shape("SameMethodCallInTwoConstructors", "partial class Page : ContentPage { public Page(int count) { Build(); } public Page(string name) => Build(); void Build() => Content = new Label(); }", "Build();");
-		yield return Shape("LocalDeclaredBeforeTheStatement", "partial class Page : ContentPage { public Page() { var text = \"a\"; var label = new Label().Text(text); Content = label; } }", "var text = \"a\";\nvar label = new Label().Text(text);\nContent = label;");
-		yield return Shape("LocalWithoutInitializer", "partial class Page : ContentPage { public Page() { Label label; Content = new Label().Assign(out label); } }", "Label label;\nContent = new Label().Assign(out label);");
-		yield return Shape("LocalFunctionThatTheStatementUses", "partial class Page : ContentPage { public Page() { Content = Create(); static Label Create() => new(); } }", "Content = Create();\nstatic Label Create() => new();");
-		yield return Shape("IfThatOnlySetsContent", "partial class Page : ContentPage { readonly bool isBig = true; public Page() { if (isBig) { Content = new Label(); } else { Content = new Button(); } } }", "if (isBig) { Content = new Label(); } else { Content = new Button(); }");
-		yield return Shape("SwitchThatOnlySetsContent", "partial class Page : ContentPage { readonly int size; public Page() { switch (size) { case 1: Content = new Label(); break; default: { Content = new Button(); break; } } } }", "switch (size)");
-		yield return Shape("IfThatCallsMethods", "partial class Page : ContentPage { public Page() { if (Width > 0) Build(); else this.Build(); } void Build() => Content = new Label(); }", "if (Width > 0) Build(); else this.Build();");
-		yield return Shape("ContentInALoop", "partial class Page : ContentPage { public Page() { foreach (var i in new[] { 1 }) { Content = new Label(); } } }", "foreach (var i in new[] { 1 }) { Content = new Label(); }");
-		yield return Shape("ContentInATry", "partial class Page : ContentPage { public Page() { try { Content = new Label(); } catch (Exception) { } } }", "try { Content = new Label(); } catch (Exception) { }");
-		yield return Shape("IfThatAlsoSetsThePagesTitle", "partial class Page : ContentPage { public Page() { if (Width > 0) { Content = new Label(); Title = \"a\"; } } }", "if (Width > 0) { Content = new Label(); Title = \"a\"; }");
-		yield return Shape("MethodCallInALoop", "partial class Page : ContentPage { public Page() { while (Content is null) { Build(); } } void Build() => Content = new Label(); }", "while (Content is null) { Build(); }");
-		yield return Shape("ContentAssignedWithThis", "partial class Page : ContentPage { public Page() => this.Content = new Label(); }", "this.Content = new Label();");
-		yield return Shape("GenericLocalFunction", "partial class Page : ContentPage { public Page() { Content = new VerticalStackLayout().Children(Card(new Label()), Card<View>(new Button())); static T Card<T>(T view) where T : View => view; } }", "static T Card<T>(T view)");
-		yield return Shape("NamedArgumentOfAnotherConstructor", "partial class Page : ContentPage { public Page() => Content = new Card(title: \"a\"); }\nclass Card : ContentView { public Card(string title) => Content = new Label { Text = title }; }", "Content = new Card(title: \"a\");");
-		yield return Shape("ExplicitlyImplementedPropertyThatKeepsAParameter", "interface IModelPage { string Model { get; } }\n[RebuildOnHotReload] partial class Page(string model) : ContentPage, IModelPage { string IModelPage.Model { get; } = model; readonly Label title = new() { Text = model }; void Build() => Content = title; }", "this.title = new() { Text = model };");
-		yield return Shape("ContentFromAMethod", "partial class Page : ContentPage { public Page() { Content = Build(); } static Label Build() => new(); }", "Content = Build();");
-		yield return Shape("MethodThatSetsContentInALoop", "partial class Page : ContentPage { public Page() { Build(); } void Build() { for (var i = 0; i < 1; i++) { if (i is 0) { Content = new Label(); } } } }", "Build();");
-		yield return Shape("MethodThatCallsAMethodThatSetsContent", "partial class Page : ContentPage { public Page() { Build(); } void Build() => Create(); void Create() => Content = new Label(); }", "Build();");
-		yield return Shape("BaseAndDerivedPageSetContent", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Content = new Button(); }", "Content = new Button();");
-		yield return Shape("BaseConstructorCallsAnAbstractMethod", "abstract class BasePage : ContentPage { protected BasePage() { Build(); } protected abstract void Build(); }\n[RebuildOnHotReload] partial class Page : BasePage { protected override void Build() => Content = new Label(); }", "Build();");
-		yield return Shape("ScrollViewSubclass", "partial class Page : ScrollView { public Page() => Content = new Label(); }", "Content = new Label();");
-		yield return Shape("SetBindingInAMethod", "partial class Page : ContentPage { public Page() { Content = Build(); } static Label Build() => new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }", "Content = Build();");
-		yield return Shape("MarkupBind", "partial class Page : ContentPage { public Page() => Content = new Label().Bind(Label.TextProperty, static (string text) => text); }", "Content = new Label().Bind(");
-
-		yield return Shape("LambdaParametersNamedValueAndField", "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(value => value.Text = \"a\").Invoke(field => field.Text += \"b\"); }", ".Invoke(@field => @field.Text += \"b\")");
-		yield return Shape("LocalDeclaredInsideTheStatement", "partial class Page : ContentPage { public Page() => Content = new VerticalStackLayout().Children(new Label().Assign(out Label first), new Label().Text(first.Text)); }", "Assign(out Label first)");
-		yield return Shape("LambdasThatUseAFieldAndLinq", "partial class Page : ContentPage { int clicks; public Page() => Content = new VerticalStackLayout().Children([.. Enumerable.Range(0, 3).Select(index => new Button().Text($\"{index}\").OnClicked(() => clicks++))]); }", "OnClicked(() => clicks++)");
-		// _("Save") is a common name for a method that translates texts
-		yield return Shape("MethodNamedUnderscore", "partial class Page : ContentPage { public Page() => Content = new Label().Text(_(\"a\")); static string _(string text) => text; }", "Content = new Label().Text(_(\"a\"));");
-		// C# assigns a get-only property in a constructor only
-		yield return Shape("GetOnlyProperty", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header")} = new Label();");
-		yield return Shape("GetOnlyPropertyWithThis", "partial class Page : ContentPage { Label Header { get; } public Page() { this.Header = new(); Content = Header; } }", $"{GetOnlyProperty("Header")} = new();\nContent = Header;");
-		yield return Shape("GetOnlyPropertyWithAnInitializer", "partial class Page : ContentPage { Label Header { get; } = new(); public Page() => Content = this.Header; }", $"{GetOnlyProperty("Header")} = new();");
-		yield return Shape("GetOnlyPropertyWithTheFieldKeyword", "partial class Page : ContentPage { Label Header => field; public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header")} = new Label();");
-		yield return Shape("GetOnlyPropertyThatOverridesAnother", "abstract class BasePage : ContentPage { protected abstract IReadOnlyList<View> Buttons { get; } }\n[RebuildOnHotReload] partial class Page : BasePage { protected override IReadOnlyList<View> Buttons { get; } public Page() { var button = new Button(); Content = button; Buttons = [button]; } }", $"{GetOnlyProperty("Buttons", "global::System.Collections.Generic.IReadOnlyList<global::Microsoft.Maui.Controls.View>")} = [button];");
-		yield return Shape("GetOnlyPropertyOfAGenericPage", "partial class Page<T> : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header", type: "global::Demo.Page<T>")} = new Label();");
-		yield return Shape("GetOnlyPropertyInAnArray", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = new VerticalStackLayout().Children(new View[] { Header = new Label(), new Label().Text(Header.Text) }); }", $"new View[] {{ {GetOnlyProperty("Header")} = new Label(), new Label().Text(Header.Text) }}");
-		yield return Shape("GetOnlyPropertyInTheContent", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = new VerticalStackLayout { Children = { (Header = new Label()) } }; }", $"({GetOnlyProperty("Header")} = new Label())");
-		yield return Shape("GetOnlyPropertyWithAnArrayInitializer", "partial class Page : ContentPage { View[] Views { get; } = { new Label() }; public Page() => Content = Views[0]; }", $"{GetOnlyProperty("Views", "global::Microsoft.Maui.Controls.View[]")} = new View[] {{ new Label() }};");
-		yield return Shape("GetOnlyPropertyAssignedOnce", "partial class Page : ContentPage { Label? Header { get; } public Page() { Header ??= new Label(); Content = Header; } }", $"{GetOnlyProperty("Header")} ??= new Label();");
-		yield return Shape("GetOnlyPropertiesInADeconstruction", "partial class Page : ContentPage { Label Header { get; } Label Footer { get; } public Page() { (Header, this.Footer) = (new Label(), new Label()); Content = new VerticalStackLayout().Children(Header, Footer); } }", $"({GetOnlyProperty("Header")}, {GetOnlyProperty("Footer")}) = (new Label(), new Label());");
-		yield return Shape("GetOnlyPropertyWithAHandler", "partial class Page : ContentPage { int count; Action Refresh { get; } public Page() { var label = new Label(); Refresh = () => { count++; label.Text = \"a\"; }; Content = label; } }", $"{GetOnlyProperty("Refresh", "global::System.Action")} = () => {{ count++; label.Text = \"a\"; }};");
-		yield return Shape("PropertyThatReturnsAReference", "partial class Page : ContentPage { int size; ref int Size => ref size; public Page() { Content = new Label { FontSize = Size = 20 }; } }", "FontSize = Size = 20");
-		yield return Shape("BorderSubclass", "partial class Page : Border { public Page() => Content = new Label(); }", "Content = new Label();");
-
-		static TestCaseData Shape(string name, string declarations, string expected) =>
-			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), expected).SetArgDisplayNames(name);
-
-		static string GetOnlyProperty(string name, string typeOfProperty = "global::Microsoft.Maui.Controls.Label", string type = "global::Demo.Page") =>
-			$"new global::CommunityToolkit.Maui.Markup.__GetOnlyProperty<{typeOfProperty}>(this, typeof({type}), \"{name}\").Value";
-	}
-
 	[TestCaseSource(nameof(RebuiltShapes))]
 	public void SupportedShape_GetsGeneratedCodeThatCompiles(string declarations, string expected)
 	{
@@ -114,40 +44,6 @@ class RebuildOnHotReloadGeneratorTests
 				.Select(static file => file.Text.ReplaceLineEndings("\n")), Has.One.Contains(expected));
 			Assert.That(files.Select(static file => file.Text), Has.Some.Contains(callOfTheCopy));
 		});
-	}
-
-	static IEnumerable<TestCaseData> FailingShapes()
-	{
-		yield return Failure("NotPartial", RebuildFailureReason.NotPartial, "class Page : ContentPage { public Page() => Content = new Label(); }");
-		yield return Failure("ContainingClassNotPartial", RebuildFailureReason.NotPartial, "class Outer { [RebuildOnHotReload] public partial class Page : ContentPage { public Page() => Content = new Label(); } }");
-		yield return Failure("FileLocal", RebuildFailureReason.FileLocalClass, "file partial class Page : ContentPage { public Page() => Content = new Label(); }");
-		yield return Failure("ParameterWithoutAMember", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new Label().Text(title); }");
-		yield return Failure("MemberAssignedTwice", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; this.title = \"a\"; Content = new Label().Text(title); } }");
-		yield return Failure("MemberAssignedByAChainingConstructor", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; Content = new Label().Text(title); } public Page() : this(\"a\") { title = \"b\"; } }");
-		yield return Failure("ParameterChangedAfterTheMember", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; title += \"a\"; Content = new Label().Text(title); } }");
-		yield return Failure("MemberOfAnotherType", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly object title; public Page(string title) { this.title = title; Content = new Label().Text(title); } }");
-		yield return Failure("SetBinding", RebuildFailureReason.SetBindingWithLambda, "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }");
-		yield return Failure("BindingCreate", RebuildFailureReason.SetBindingWithLambda, "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, Binding.Create(static (string text) => text))); }");
-		yield return Failure("FileLocalTypeUsed", RebuildFailureReason.FileLocalTypeUsed, "partial class Page : ContentPage { public Page() => Content = new Label { FontSize = Sizes.Title }; }\nfile static class Sizes { public const double Title = 20; }");
-		yield return Failure("TwoConstructors", RebuildFailureReason.DifferentContent, "partial class Page : ContentPage { public Page(int count) => Content = new Label(); public Page(string name) => Content = new Button(); }");
-		yield return Failure("NoContent", RebuildFailureReason.NoContent, "partial class Page : ContentPage { }");
-
-		// The copy that never runs has to compile too
-		yield return Failure("LocalFunctionThatUsesAParameter", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) { Content = Create(); Label Create() => new Label().Text(title); } }");
-		yield return Failure("ExceptionInACatch", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) { try { Content = new Label().Text(title); } catch (Exception exception) { Content = new Label().Text(exception.Message); } } }");
-		yield return Failure("GetOnlyCommandThatChangesALocalView", RebuildFailureReason.ViewInHandler, "partial class Page : ContentPage { int count; Command Refresh { get; } public Page() { var label = new Label(); Refresh = new Command(() => { count++; label.Text = \"a\"; }); Content = label; } }");
-		yield return Failure("TwoTemplatesWithALocalOfTheSameName", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new VerticalStackLayout().Children(new CollectionView { ItemTemplate = new DataTemplate(() => { var label = new Label(); return label; }) }, new CollectionView { ItemTemplate = new DataTemplate(() => { var label = new Label().Text(title); return label; }) }); }");
-		yield return Failure("ListOfAnonymousObjects", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string[] names) { var rows = names.Select(name => new { name }).ToList(); Title = $\"{rows.Count}\"; Content = new CollectionView { ItemsSource = rows }; } }");
-		yield return Failure("AnonymousObjectsInAHandler", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string[] names) => Content = new Button().OnClicked(() => { var rows = names.Select(name => new { name }).ToList(); rows.Clear(); }); }");
-		yield return Failure("FileLocalTypeInTheUi", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new Label { Text = title, FontSize = Sizes.Title }; }\nfile static class Sizes { public const double Title = 20; }");
-		yield return Failure("AbstractWithoutContent", RebuildFailureReason.NoContent, "abstract partial class Page : ContentPage { protected Page() { Build(); } protected abstract void Build(); }");
-		yield return Failure("WithoutAContentProperty", RebuildFailureReason.NoContent, "partial class Page : Grid { public Page() => Children.Add(new Label()); }");
-		yield return Failure("ContentOfAnotherObject", RebuildFailureReason.NoContent, "partial class Page : ContentPage { public Page() { var view = new ContentView(); view.Content = new ContentView { Content = new Label() }; } }");
-		yield return Failure("ContentOnlyInALambda", RebuildFailureReason.NoContent, "partial class Page : ContentPage { public Page() => Loaded += (_, _) => Content = new Label(); }");
-		yield return Failure("BasePageWithoutTheAttribute", RebuildFailureReason.BaseClassWithoutAttribute, "class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { }");
-
-		static TestCaseData Failure(string name, RebuildFailureReason reason, string declarations) =>
-			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), reason).SetArgDisplayNames(name);
 	}
 
 	[TestCaseSource(nameof(FailingShapes))]
@@ -546,24 +442,6 @@ class RebuildOnHotReloadGeneratorTests
 		});
 	}
 
-	// The edit that a developer makes while the app runs brings a problem. .NET Hot Reload refuses an edit that removes one of these members, and then every later edit in the app
-	static IEnumerable<TestCaseData> EditsThatBringAProblem()
-	{
-		foreach (var modifier in new[] { "", "sealed " })
-		{
-			yield return Edit("ConstructorParameterInTheUi", modifier + "partial class Page : ContentPage { public Page(string title) => Content = new Label(); }", "Content = new Label()", "Content = new Label().Text(title)");
-			yield return Edit("OtherWorkInTheMethodThatReturnsTheUi", modifier + "partial class Page : ContentPage { public Page() => Content = Create(); View Create() { return new Label(); } }", "return new Label();", "ToolbarItems.Add(new ToolbarItem()); return new Label();");
-			yield return Edit("SetBindingWithALambda", modifier + "partial class Page : ContentPage { public Page() { Content = new Label(); } }", "new Label();", "new Label(); Content.SetBinding(Label.TextProperty, static (string text) => text);");
-			yield return Edit("ContentCommentedOut", modifier + "partial class Page : ContentPage { public Page() { Content = new Label(); } }", "Content = new Label();", "/* Content = new Label(); */");
-		}
-
-		yield return Edit("ProblemInTheBasePage", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => Padding = 1; }", "Content = new Label()", "Content = new Label().Text(title)");
-		yield return Edit("ProblemInTheBasePageOfAPageWithItsOwnContent", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => Content = new Button(); }", "Content = new Label()", "Content = new Label().Text(title)");
-
-		static TestCaseData Edit(string name, string declarations, string oldCode, string newCode) =>
-			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), oldCode, newCode).SetArgDisplayNames(name, declarations.StartsWith("sealed", StringComparison.Ordinal) ? "Sealed" : "NotSealed");
-	}
-
 	[TestCaseSource(nameof(EditsThatBringAProblem))]
 	public void EditThatBringsAProblem_KeepsTheGeneratedMembers(string declarations, string oldCode, string newCode)
 	{
@@ -582,6 +460,53 @@ class RebuildOnHotReloadGeneratorTests
 			Assert.That(errorsBefore, Is.Empty);
 			Assert.That(errorsAfter, Is.Empty);
 			Assert.That(GetMembers(filesBefore), Has.Some.Contains("__RebuildContent(bool"));
+			Assert.That(GetMembers(filesAfter), Is.EquivalentTo(GetMembers(filesBefore)));
+		});
+	}
+
+	// A page that opens after an edit could still get the text from before the edit, because the compiler had copied it into the constructor
+	[Test]
+	public void StartValues_AreNotInlined()
+	{
+		// Act
+		var (_, files) = Generate([Source(Attribute("partial class Page : ContentPage { public Page() => Content = new Label(); }"))]);
+
+		// Assert
+		Assert.That(files.Single().Text.ReplaceLineEndings("\n"), Does.Contain("MethodImplOptions.NoInlining)]\nstatic string __GetStartValues()"));
+	}
+
+	[Test]
+	public void FailureInTheValuesOfOtherCode_OnlyLeavesThemOut()
+	{
+		// Arrange
+		var copy = new RebuildCopy([], null, NeedsOnAppearing: false, RunsOnSizeAllocated: false) { FindValuesOfOtherCode = static () => throw new InvalidOperationException() };
+
+		// Act
+		var values = RebuildOnHotReloadGenerator.FindValuesOfOtherCode(copy);
+
+		// Assert
+		Assert.That(values, Is.Empty);
+	}
+
+	[TestCase("partial class Page : ContentPage { readonly Label _label = new(); public Page() => Content = _label; }")]
+	[TestCase("[RebuildOnHotReload] partial class BasePage : ContentPage { protected Label _label = new(); public BasePage() => Content = _label; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Padding = 1; }")]
+	public void EditThatBringsTheFirstValueOfOtherCode_KeepsTheGeneratedMembers(string declarations)
+	{
+		// Arrange
+		var before = Source(declarations.StartsWith('[') ? declarations : Attribute(declarations));
+		var after = before.Replace("Content = _label;", "Content = _label; void Show() => _label.Text = \"a\";", StringComparison.Ordinal);
+
+		// Act
+		var (errorsBefore, filesBefore) = Generate([before]);
+		var (errorsAfter, filesAfter) = Generate([after]);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(errorsBefore, Is.Empty);
+			Assert.That(errorsAfter, Is.Empty);
+			Assert.That(filesBefore.Select(static file => file.Text), Has.None.Contains("values.KeepValue("));
+			Assert.That(filesAfter.Select(static file => file.Text), Has.Some.Contains("values.KeepValue("));
 			Assert.That(GetMembers(filesAfter), Is.EquivalentTo(GetMembers(filesBefore)));
 		});
 	}
@@ -653,6 +578,128 @@ class RebuildOnHotReloadGeneratorTests
 			Assert.That(errors, Is.Empty);
 			Assert.That(files, Is.Empty);
 		});
+	}
+
+	// Each class is a Page, so that one test can name the class that gets the rebuild
+	static IEnumerable<TestCaseData> RebuiltShapes()
+	{
+		yield return Shape("ParameterKeptInAField", "partial class Page : ContentPage { readonly string title; readonly Label label; public Page(string title) { this.title = title; Content = new Label().Text(this.title).Assign(out label); } }", "Content = new Label().Text(this.title).Assign(out label);");
+		yield return Shape("ParameterKeptInAFieldWithAnotherName", "partial class Page : ContentPage { readonly string _vm; public Page(string vm) { _vm = vm; Content = new Label().Text(vm + vm.Length + nameof(vm)); } }", "Content = new Label().Text(this._vm + this._vm.Length + \"vm\");");
+		yield return Shape("NamedArgumentWithTheNameOfTheParameter", "partial class Page : ContentPage { readonly string _text; public Page(string text) { _text = text; Content = Create(text: text); } static Label Create(string text) => new() { Text = text }; }", "Content = Create(text: this._text);");
+		yield return Shape("ParameterKeptInAGetOnlyProperty", "partial class Page : ContentPage { string Title { get; } public Page(string title) { Title = title; Content = new Label().Text(title); } }", "Content = new Label().Text(this.Title);");
+		yield return Shape("LambdaParametersNamedLikeTheParameter", "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; Content = new Label().Text(title).Invoke(title => title.Text += \"a\"); } }", "Content = new Label().Text(this.title).Invoke(title => title.Text += \"a\");");
+		yield return Shape("MembersNamedValueAndField", "partial class Page : ContentPage { readonly string value = \"a\", @field = \"b\"; public Page() { Content = new Label().Text($\"{value}{@field}\"); } }", "Content = new Label().Text($\"{this.value}{@field}\");");
+		yield return Shape("StaticMemberNamedValueInAnInterpolation", "partial class Page : ContentPage { static readonly string value = \"a\"; public Page() { Content = new Label().Text($\"{value}\"); } }", "$\"{(global::Demo.Page.value)}\"");
+		yield return Shape("LocalNamedValue", "partial class Page : ContentPage { public Page() { var value = \"a\"; Content = new Label().Text(value + nameof(value)); } }", "var __value = \"a\";\nContent = new Label().Text(__value + \"value\");");
+		yield return Shape("OutVariableNamedValue", "partial class Page : ContentPage { public Page() { Content = new VerticalStackLayout().Children(new Label().Assign(out Label value), new Label().Text(value.Text)); } }", "Assign(out Label __value)");
+		yield return Shape("AliasAndStaticUsing", "partial class Page : ContentPage { public Page() { Content = new Aliased().Text(GetText()); } }", "using static Demo.Helpers;");
+		yield return Shape("DirectivesAndComments", "partial class Page : ContentPage\n{\n\tpublic Page()\n\t{\n\t\tContent = new Label() // a comment; with a semicolon\n#if DEBUG\n\t\t\t.Text(\"debug\")\n#else\n\t\t\t.Text(\"release\")\n#endif\n\t\t\t;\n\t}\n}", ".Text(\"debug\")");
+		yield return Shape("GenericPage", "partial class Page<T> : ContentPage where T : struct { readonly T item; public Page(T item) { this.item = item; Content = new Label().Text($\"{this.item}\"); } }", "typeof(global::Demo.Page<T>).GetProperty(\"__HotReloadContent\"");
+		yield return Shape("NestedPage", "partial class Outer { public partial record class Middle { [RebuildOnHotReload] public partial class Page : ContentPage { public Page() => Content = new Label(); } } }", "partial record class Middle");
+		yield return Shape("ConstructorsThatChain", "partial class Page : ContentPage { public Page() : this(1) { } public Page(int count) => Content = new Label(); }", "Content = new Label();");
+		yield return Shape("SameStatementInTwoConstructors", "partial class Page : ContentPage { readonly string title; public Page(int count) { title = \"a\"; Content = new Label().Text(title); } public Page(string name) { title = name; Content = new Label().Text(title); /* again */ } }", "Content = new Label().Text(title);");
+		yield return Shape("SameMethodCallInTwoConstructors", "partial class Page : ContentPage { public Page(int count) { Build(); } public Page(string name) => Build(); void Build() => Content = new Label(); }", "Build();");
+		yield return Shape("LocalDeclaredBeforeTheStatement", "partial class Page : ContentPage { public Page() { var text = \"a\"; var label = new Label().Text(text); Content = label; } }", "var text = \"a\";\nvar label = new Label().Text(text);\nContent = label;");
+		yield return Shape("LocalWithoutInitializer", "partial class Page : ContentPage { public Page() { Label label; Content = new Label().Assign(out label); } }", "Label label;\nContent = new Label().Assign(out label);");
+		yield return Shape("LocalFunctionThatTheStatementUses", "partial class Page : ContentPage { public Page() { Content = Create(); static Label Create() => new(); } }", "Content = Create();\nstatic Label Create() => new();");
+		yield return Shape("IfThatOnlySetsContent", "partial class Page : ContentPage { readonly bool isBig = true; public Page() { if (isBig) { Content = new Label(); } else { Content = new Button(); } } }", "if (isBig) { Content = new Label(); } else { Content = new Button(); }");
+		yield return Shape("SwitchThatOnlySetsContent", "partial class Page : ContentPage { readonly int size; public Page() { switch (size) { case 1: Content = new Label(); break; default: { Content = new Button(); break; } } } }", "switch (size)");
+		yield return Shape("IfThatCallsMethods", "partial class Page : ContentPage { public Page() { if (Width > 0) Build(); else this.Build(); } void Build() => Content = new Label(); }", "if (Width > 0) Build(); else this.Build();");
+		yield return Shape("ContentInALoop", "partial class Page : ContentPage { public Page() { foreach (var i in new[] { 1 }) { Content = new Label(); } } }", "foreach (var i in new[] { 1 }) { Content = new Label(); }");
+		yield return Shape("ContentInATry", "partial class Page : ContentPage { public Page() { try { Content = new Label(); } catch (Exception) { } } }", "try { Content = new Label(); } catch (Exception) { }");
+		yield return Shape("IfThatAlsoSetsThePagesTitle", "partial class Page : ContentPage { public Page() { if (Width > 0) { Content = new Label(); Title = \"a\"; } } }", "if (Width > 0) { Content = new Label(); Title = \"a\"; }");
+		yield return Shape("MethodCallInALoop", "partial class Page : ContentPage { public Page() { while (Content is null) { Build(); } } void Build() => Content = new Label(); }", "while (Content is null) { Build(); }");
+		yield return Shape("ContentAssignedWithThis", "partial class Page : ContentPage { public Page() => this.Content = new Label(); }", "this.Content = new Label();");
+		yield return Shape("GenericLocalFunction", "partial class Page : ContentPage { public Page() { Content = new VerticalStackLayout().Children(Card(new Label()), Card<View>(new Button())); static T Card<T>(T view) where T : View => view; } }", "static T Card<T>(T view)");
+		yield return Shape("NamedArgumentOfAnotherConstructor", "partial class Page : ContentPage { public Page() => Content = new Card(title: \"a\"); }\nclass Card : ContentView { public Card(string title) => Content = new Label { Text = title }; }", "Content = new Card(title: \"a\");");
+		yield return Shape("ExplicitlyImplementedPropertyThatKeepsAParameter", "interface IModelPage { string Model { get; } }\n[RebuildOnHotReload] partial class Page(string model) : ContentPage, IModelPage { string IModelPage.Model { get; } = model; readonly Label title = new() { Text = model }; void Build() => Content = title; }", "this.title = new() { Text = model };");
+		yield return Shape("ContentFromAMethod", "partial class Page : ContentPage { public Page() { Content = Build(); } static Label Build() => new(); }", "Content = Build();");
+		yield return Shape("MethodThatSetsContentInALoop", "partial class Page : ContentPage { public Page() { Build(); } void Build() { for (var i = 0; i < 1; i++) { if (i is 0) { Content = new Label(); } } } }", "Build();");
+		yield return Shape("MethodThatCallsAMethodThatSetsContent", "partial class Page : ContentPage { public Page() { Build(); } void Build() => Create(); void Create() => Content = new Label(); }", "Build();");
+		yield return Shape("BaseAndDerivedPageSetContent", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Content = new Button(); }", "Content = new Button();");
+		yield return Shape("BaseConstructorCallsAnAbstractMethod", "abstract class BasePage : ContentPage { protected BasePage() { Build(); } protected abstract void Build(); }\n[RebuildOnHotReload] partial class Page : BasePage { protected override void Build() => Content = new Label(); }", "Build();");
+		yield return Shape("ScrollViewSubclass", "partial class Page : ScrollView { public Page() => Content = new Label(); }", "Content = new Label();");
+		yield return Shape("SetBindingInAMethod", "partial class Page : ContentPage { public Page() { Content = Build(); } static Label Build() => new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }", "Content = Build();");
+		yield return Shape("MarkupBind", "partial class Page : ContentPage { public Page() => Content = new Label().Bind(Label.TextProperty, static (string text) => text); }", "Content = new Label().Bind(");
+
+		yield return Shape("LambdaParametersNamedValueAndField", "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(value => value.Text = \"a\").Invoke(field => field.Text += \"b\"); }", ".Invoke(@field => @field.Text += \"b\")");
+		yield return Shape("LocalDeclaredInsideTheStatement", "partial class Page : ContentPage { public Page() => Content = new VerticalStackLayout().Children(new Label().Assign(out Label first), new Label().Text(first.Text)); }", "Assign(out Label first)");
+		yield return Shape("LambdasThatUseAFieldAndLinq", "partial class Page : ContentPage { int clicks; public Page() => Content = new VerticalStackLayout().Children([.. Enumerable.Range(0, 3).Select(index => new Button().Text($\"{index}\").OnClicked(() => clicks++))]); }", "OnClicked(() => clicks++)");
+		// _("Save") is a common name for a method that translates texts
+		yield return Shape("MethodNamedUnderscore", "partial class Page : ContentPage { public Page() => Content = new Label().Text(_(\"a\")); static string _(string text) => text; }", "Content = new Label().Text(_(\"a\"));");
+		// C# assigns a get-only property in a constructor only
+		yield return Shape("GetOnlyProperty", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header")} = new Label();");
+		yield return Shape("GetOnlyPropertyWithThis", "partial class Page : ContentPage { Label Header { get; } public Page() { this.Header = new(); Content = Header; } }", $"{GetOnlyProperty("Header")} = new();\nContent = Header;");
+		yield return Shape("GetOnlyPropertyWithAnInitializer", "partial class Page : ContentPage { Label Header { get; } = new(); public Page() => Content = this.Header; }", $"{GetOnlyProperty("Header")} = new();");
+		yield return Shape("GetOnlyPropertyWithTheFieldKeyword", "partial class Page : ContentPage { Label Header => field; public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header")} = new Label();");
+		yield return Shape("GetOnlyPropertyThatOverridesAnother", "abstract class BasePage : ContentPage { protected abstract IReadOnlyList<View> Buttons { get; } }\n[RebuildOnHotReload] partial class Page : BasePage { protected override IReadOnlyList<View> Buttons { get; } public Page() { var button = new Button(); Content = button; Buttons = [button]; } }", $"{GetOnlyProperty("Buttons", "global::System.Collections.Generic.IReadOnlyList<global::Microsoft.Maui.Controls.View>")} = [button];");
+		yield return Shape("GetOnlyPropertyOfAGenericPage", "partial class Page<T> : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }", $"Content = {GetOnlyProperty("Header", type: "global::Demo.Page<T>")} = new Label();");
+		yield return Shape("GetOnlyPropertyInAnArray", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = new VerticalStackLayout().Children(new View[] { Header = new Label(), new Label().Text(Header.Text) }); }", $"new View[] {{ {GetOnlyProperty("Header")} = new Label(), new Label().Text(Header.Text) }}");
+		yield return Shape("GetOnlyPropertyInTheContent", "partial class Page : ContentPage { Label Header { get; } public Page() => Content = new VerticalStackLayout { Children = { (Header = new Label()) } }; }", $"({GetOnlyProperty("Header")} = new Label())");
+		yield return Shape("GetOnlyPropertyWithAnArrayInitializer", "partial class Page : ContentPage { View[] Views { get; } = { new Label() }; public Page() => Content = Views[0]; }", $"{GetOnlyProperty("Views", "global::Microsoft.Maui.Controls.View[]")} = new View[] {{ new Label() }};");
+		yield return Shape("GetOnlyPropertyAssignedOnce", "partial class Page : ContentPage { Label? Header { get; } public Page() { Header ??= new Label(); Content = Header; } }", $"{GetOnlyProperty("Header")} ??= new Label();");
+		yield return Shape("GetOnlyPropertiesInADeconstruction", "partial class Page : ContentPage { Label Header { get; } Label Footer { get; } public Page() { (Header, this.Footer) = (new Label(), new Label()); Content = new VerticalStackLayout().Children(Header, Footer); } }", $"({GetOnlyProperty("Header")}, {GetOnlyProperty("Footer")}) = (new Label(), new Label());");
+		yield return Shape("GetOnlyPropertyWithAHandler", "partial class Page : ContentPage { int count; Action Refresh { get; } public Page() { var label = new Label(); Refresh = () => { count++; label.Text = \"a\"; }; Content = label; } }", $"{GetOnlyProperty("Refresh", "global::System.Action")} = () => {{ count++; label.Text = \"a\"; }};");
+		yield return Shape("PropertyThatReturnsAReference", "partial class Page : ContentPage { int size; ref int Size => ref size; public Page() { Content = new Label { FontSize = Size = 20 }; } }", "FontSize = Size = 20");
+		yield return Shape("BorderSubclass", "partial class Page : Border { public Page() => Content = new Label(); }", "Content = new Label();");
+
+		static TestCaseData Shape(string name, string declarations, string expected) =>
+			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), expected).SetArgDisplayNames(name);
+
+		static string GetOnlyProperty(string name, string typeOfProperty = "global::Microsoft.Maui.Controls.Label", string type = "global::Demo.Page") =>
+			$"new global::CommunityToolkit.Maui.Markup.__GetOnlyProperty<{typeOfProperty}>(this, typeof({type}), \"{name}\").Value";
+	}
+
+	static IEnumerable<TestCaseData> FailingShapes()
+	{
+		yield return Failure("NotPartial", RebuildFailureReason.NotPartial, "class Page : ContentPage { public Page() => Content = new Label(); }");
+		yield return Failure("ContainingClassNotPartial", RebuildFailureReason.NotPartial, "class Outer { [RebuildOnHotReload] public partial class Page : ContentPage { public Page() => Content = new Label(); } }");
+		yield return Failure("FileLocal", RebuildFailureReason.FileLocalClass, "file partial class Page : ContentPage { public Page() => Content = new Label(); }");
+		yield return Failure("ParameterWithoutAMember", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new Label().Text(title); }");
+		yield return Failure("MemberAssignedTwice", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; this.title = \"a\"; Content = new Label().Text(title); } }");
+		yield return Failure("MemberAssignedByAChainingConstructor", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; Content = new Label().Text(title); } public Page() : this(\"a\") { title = \"b\"; } }");
+		yield return Failure("ParameterChangedAfterTheMember", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; title += \"a\"; Content = new Label().Text(title); } }");
+		yield return Failure("MemberOfAnotherType", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { readonly object title; public Page(string title) { this.title = title; Content = new Label().Text(title); } }");
+		yield return Failure("SetBinding", RebuildFailureReason.SetBindingWithLambda, "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }");
+		yield return Failure("BindingCreate", RebuildFailureReason.SetBindingWithLambda, "partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, Binding.Create(static (string text) => text))); }");
+		yield return Failure("FileLocalTypeUsed", RebuildFailureReason.FileLocalTypeUsed, "partial class Page : ContentPage { public Page() => Content = new Label { FontSize = Sizes.Title }; }\nfile static class Sizes { public const double Title = 20; }");
+		yield return Failure("TwoConstructors", RebuildFailureReason.DifferentContent, "partial class Page : ContentPage { public Page(int count) => Content = new Label(); public Page(string name) => Content = new Button(); }");
+		yield return Failure("NoContent", RebuildFailureReason.NoContent, "partial class Page : ContentPage { }");
+
+		// The copy that never runs has to compile too
+		yield return Failure("LocalFunctionThatUsesAParameter", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) { Content = Create(); Label Create() => new Label().Text(title); } }");
+		yield return Failure("ExceptionInACatch", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) { try { Content = new Label().Text(title); } catch (Exception exception) { Content = new Label().Text(exception.Message); } } }");
+		yield return Failure("GetOnlyCommandThatChangesALocalView", RebuildFailureReason.ViewInHandler, "partial class Page : ContentPage { int count; Command Refresh { get; } public Page() { var label = new Label(); Refresh = new Command(() => { count++; label.Text = \"a\"; }); Content = label; } }");
+		yield return Failure("TwoTemplatesWithALocalOfTheSameName", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new VerticalStackLayout().Children(new CollectionView { ItemTemplate = new DataTemplate(() => { var label = new Label(); return label; }) }, new CollectionView { ItemTemplate = new DataTemplate(() => { var label = new Label().Text(title); return label; }) }); }");
+		yield return Failure("ListOfAnonymousObjects", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string[] names) { var rows = names.Select(name => new { name }).ToList(); Title = $\"{rows.Count}\"; Content = new CollectionView { ItemsSource = rows }; } }");
+		yield return Failure("AnonymousObjectsInAHandler", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string[] names) => Content = new Button().OnClicked(() => { var rows = names.Select(name => new { name }).ToList(); rows.Clear(); }); }");
+		yield return Failure("FileLocalTypeInTheUi", RebuildFailureReason.KeepInField, "partial class Page : ContentPage { public Page(string title) => Content = new Label { Text = title, FontSize = Sizes.Title }; }\nfile static class Sizes { public const double Title = 20; }");
+		yield return Failure("AbstractWithoutContent", RebuildFailureReason.NoContent, "abstract partial class Page : ContentPage { protected Page() { Build(); } protected abstract void Build(); }");
+		yield return Failure("WithoutAContentProperty", RebuildFailureReason.NoContent, "partial class Page : Grid { public Page() => Children.Add(new Label()); }");
+		yield return Failure("ContentOfAnotherObject", RebuildFailureReason.NoContent, "partial class Page : ContentPage { public Page() { var view = new ContentView(); view.Content = new ContentView { Content = new Label() }; } }");
+		yield return Failure("ContentOnlyInALambda", RebuildFailureReason.NoContent, "partial class Page : ContentPage { public Page() => Loaded += (_, _) => Content = new Label(); }");
+		yield return Failure("BasePageWithoutTheAttribute", RebuildFailureReason.BaseClassWithoutAttribute, "class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { }");
+
+		static TestCaseData Failure(string name, RebuildFailureReason reason, string declarations) =>
+			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), reason).SetArgDisplayNames(name);
+	}
+
+	// The edit that a developer makes while the app runs brings a problem. .NET Hot Reload refuses an edit that removes one of these members, and then every later edit in the app
+	static IEnumerable<TestCaseData> EditsThatBringAProblem()
+	{
+		foreach (var modifier in new[] { "", "sealed " })
+		{
+			yield return Edit("ConstructorParameterInTheUi", modifier + "partial class Page : ContentPage { public Page(string title) => Content = new Label(); }", "Content = new Label()", "Content = new Label().Text(title)");
+			yield return Edit("OtherWorkInTheMethodThatReturnsTheUi", modifier + "partial class Page : ContentPage { public Page() => Content = Create(); View Create() { return new Label(); } }", "return new Label();", "ToolbarItems.Add(new ToolbarItem()); return new Label();");
+			yield return Edit("SetBindingWithALambda", modifier + "partial class Page : ContentPage { public Page() { Content = new Label(); } }", "new Label();", "new Label(); Content.SetBinding(Label.TextProperty, static (string text) => text);");
+			yield return Edit("ContentCommentedOut", modifier + "partial class Page : ContentPage { public Page() { Content = new Label(); } }", "Content = new Label();", "/* Content = new Label(); */");
+		}
+
+		yield return Edit("ProblemInTheBasePage", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => Padding = 1; }", "Content = new Label()", "Content = new Label().Text(title)");
+		yield return Edit("ProblemInTheBasePageOfAPageWithItsOwnContent", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage(string title) => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() : base(\"a\") => Content = new Button(); }", "Content = new Label()", "Content = new Label().Text(title)");
+
+		static TestCaseData Edit(string name, string declarations, string oldCode, string newCode) =>
+			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), oldCode, newCode).SetArgDisplayNames(name, declarations.StartsWith("sealed", StringComparison.Ordinal) ? "Sealed" : "NotSealed");
 	}
 
 	// Every member of every generated file, with its type and the interfaces of the type

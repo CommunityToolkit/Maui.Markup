@@ -1,0 +1,644 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
+using NUnit.Framework;
+
+namespace CommunityToolkit.Maui.Markup.UnitTests;
+
+// What the new views take over from the old ones, because code that the rebuild doesn't run set it
+partial class RebuildOnHotReloadTests
+{
+	[Test]
+	public void ValuesThatOtherCodeSet_AreOnTheNewViews_AlsoAfterASecondEdit()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		OpenWindow(page);
+		var oldTitle = page.TitleLabel;
+		page.ShowDetails("Markup", isFavorite: true);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.TitleLabel, Is.Not.SameAs(oldTitle));
+			Assert.That(page.TitleLabel.Text, Is.EqualTo("Markup"));
+			Assert.That(page.TitleLabel.FontSize, Is.EqualTo(20));
+			Assert.That(page.Favorite.IsVisible, Is.True);
+			Assert.That(page.Favorite.BindingContext, Is.EqualTo("Markup"));
+		});
+	}
+
+	[Test]
+	public void ViewsThatOtherCodeNeverChanged_GetTheirStartValues()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.TitleLabel.Text, Is.EqualTo(DetailsPage.StartTitle));
+			Assert.That(page.Favorite.IsVisible, Is.False);
+			Assert.That(page.Favorite.IsSet(BindableObject.BindingContextProperty), Is.False);
+		});
+	}
+
+	[Test]
+	public void EditOfAStartValue_ShowsInsteadOfTheOldValue_AndTheOtherValuesStay()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		OpenWindow(page);
+		page.ShowDetails("Markup", isFavorite: true);
+		ChangeStartValue(page, "titleLabel.Text");
+
+		// Act
+		ApplyHotReload();
+		var titleAfterTheEdit = page.TitleLabel.Text;
+		page.ShowDetails("Toolkit", isFavorite: true);
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(titleAfterTheEdit, Is.EqualTo(DetailsPage.StartTitle));
+			Assert.That(page.Favorite.IsVisible, Is.True);
+			Assert.That(page.TitleLabel.Text, Is.EqualTo("Toolkit"), "The next edit is somewhere else");
+		});
+	}
+
+	// Otherwise the value would no longer follow the style, for example when the user changes the theme
+	[Test]
+	public void ValueOfAStyle_StaysAValueOfTheStyle()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		page.Resources.Add(CreateStyle(scale: 2));
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+		var scale = page.Favorite.Scale;
+		page.Favorite.Style = CreateStyle(scale: 3);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(scale, Is.EqualTo(2));
+			Assert.That(page.Favorite.Scale, Is.EqualTo(3));
+		});
+
+		static Style CreateStyle(double scale) => new(typeof(Image)) { Setters = { new Setter { Property = VisualElement.ScaleProperty, Value = scale } } };
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public void EditOfAStyleInThePage_Shows(bool hasKey)
+	{
+		// Arrange
+		var page = new FormPage(hasKey);
+		OpenWindow(page);
+		var colorBeforeTheEdit = page.Save.TextColor;
+
+		// Act
+		page.TextColor = Colors.Blue;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(colorBeforeTheEdit, Is.EqualTo(Colors.Gray));
+			Assert.That(page.Save.TextColor, Is.EqualTo(Colors.Blue));
+		});
+	}
+
+	[Test]
+	public void ColorOfADisabledButton_GoesAwayWhenTheButtonIsOnAgain()
+	{
+		// Arrange
+		var page = new FormPage(hasKey: true);
+		OpenWindow(page);
+		page.PaintAndDisableSave();
+
+		// Act
+		ApplyHotReload();
+		var (isEnabled, disabledColor) = (page.Save.IsEnabled, page.Save.BackgroundColor);
+		page.Save.IsEnabled = true;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(isEnabled, Is.False);
+			Assert.That(disabledColor, Is.EqualTo(FormPage.DisabledColor));
+			Assert.That(page.Save.BackgroundColor, Is.EqualTo(FormPage.PaintedColor));
+		});
+	}
+
+	// For example while the app saves
+	[TestCase(true)]
+	[TestCase(false)]
+	public void ButtonInAFormThatIsOff_IsOnAgainWithTheForm(bool didOtherCodeSetIt)
+	{
+		// Arrange
+		var page = new FormPage(hasKey: true);
+		OpenWindow(page);
+		if (didOtherCodeSetIt)
+		{
+			page.Save.IsEnabled = true;
+		}
+
+		page.EnableForm(false);
+
+		// Act
+		ApplyHotReload();
+		var isEnabledInTheForm = page.Save.IsEnabled;
+		page.EnableForm(true);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(isEnabledInTheForm, Is.False);
+			Assert.That(page.Save.IsEnabled, Is.True);
+		});
+	}
+
+	[Test]
+	public void ContentThatTheNewViewAlreadyHas_StaysInTheNewView()
+	{
+		// Arrange
+		var page = new TabPage(new Label());
+		OpenWindow(page);
+		page.ShowTab();
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Host.Content, Is.SameAs(page.Tab));
+			Assert.That(page.Tab.Parent, Is.SameAs(page.Host));
+		});
+	}
+
+	// A handler could write the lost selection into the view model
+	[Test]
+	public void ListOfAPickerAndMaximumOfASlider_MoveWithoutAnEvent()
+	{
+		// Arrange
+		var page = new ShirtPage();
+		OpenWindow(page);
+		page.ShowSizes(["S", "M"], maximumCount: 60);
+		(page.Size.SelectedIndex, page.Count.Value) = (1, 30);
+		page.ChangeCount = 0;
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Size.ItemsSource, Is.EqualTo(new[] { "S", "M" }));
+			Assert.That(page.Count.Maximum, Is.EqualTo(60));
+			Assert.That(page.ChangeCount, Is.Zero);
+		});
+	}
+
+	// For example after the user turned the phone
+	[Test]
+	public void ValueThatOnlyTheNewViewHas_Stays()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		OpenWindow(page);
+
+		// Act
+		page.IsWide = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Favorite.Scale, Is.EqualTo(DetailsPage.WideScale));
+	}
+
+	[Test]
+	public void ChildrenAndContentThatOtherCodeAdded_MoveToTheNewViews_AlsoAfterASecondEdit()
+	{
+		// Arrange
+		var page = new HostPage();
+		OpenWindow(page);
+		var (oldLayout, oldHost) = (page.Presenter, page.Host);
+		var (first, second, tab) = (new Label(), new Button(), new Entry());
+		Grid.SetRow(second, 1);
+		page.Show(first, second, tab);
+		using var log = new RecordingTraceListener();
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Presenter, Is.Not.SameAs(oldLayout));
+			Assert.That(page.Presenter.Children, Is.EqualTo(new View[] { first, second }));
+			Assert.That(page.Presenter.RowSpacing, Is.EqualTo(4));
+			Assert.That(Grid.GetRow(second), Is.EqualTo(1));
+			Assert.That(first.Parent, Is.SameAs(page.Presenter));
+			Assert.That(oldLayout.Children, Is.Empty);
+			Assert.That(page.Host.Content, Is.SameAs(tab));
+			Assert.That(tab.Parent, Is.SameAs(page.Host));
+			Assert.That(oldHost.Content, Is.Null);
+			Assert.That(log.Text, Is.Empty);
+		});
+	}
+
+	[Test]
+	public void RowsAndColumnsThatOtherCodeAdded_MoveWithTheirChildren_AlsoAfterASecondEdit()
+	{
+		// Arrange
+		var page = new TablePage();
+		OpenWindow(page);
+		var oldTable = page.Table;
+		page.AddRow("Apples", "3");
+		page.AddRow("Pears", "5");
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Table, Is.Not.SameAs(oldTable));
+			Assert.That(page.Table.RowDefinitions.Select(static row => row.Height), Is.EqualTo(new[] { TablePage.HeaderHeight, TablePage.RowHeight, TablePage.RowHeight }));
+			Assert.That(page.Table.ColumnDefinitions, Has.Count.EqualTo(2));
+			Assert.That(page.Table.Children.OfType<Label>().Select(static label => (Grid.GetRow(label), Grid.GetColumn(label), label.Text)), Is.EqualTo(new[] { (1, 0, "Apples"), (1, 1, "3"), (2, 0, "Pears"), (2, 1, "5") }));
+			Assert.That(oldTable.RowDefinitions, Is.Empty);
+			Assert.That(oldTable.ColumnDefinitions, Is.Empty);
+		});
+	}
+
+	// Many pages only fill the layout when they get another size
+	[Test]
+	public void ChildrenFromAnOnSizeAllocatedThatDoesNothingForTheSameSize_MoveToTheNewLayout()
+	{
+		// Arrange
+		var page = new RotatingPage();
+		OpenWindow(page);
+		GiveSize(page);
+		var (oldLayout, child) = (page.Layout, page.Layout.Children.Single());
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Layout, Is.Not.SameAs(oldLayout));
+			Assert.That(page.Layout.Children, Is.EqualTo(new[] { child }));
+		});
+	}
+
+	[Test]
+	public void ChildrenThatTheLayoutCreatesItself_AppearOnce()
+	{
+		// Arrange
+		var page = new HostPage();
+		OpenWindow(page);
+		page.AddRow();
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Rows.Children.OfType<Label>().Count(), Is.EqualTo(1));
+	}
+
+	[Test]
+	public void ValueThatABaseClassSet_IsOnTheNewViewOfADerivedPage()
+	{
+		// Arrange
+		var page = new DerivedStatusPage();
+		OpenWindow(page);
+		var oldStatus = page.Status;
+		page.ShowStatus("Saved");
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Status, Is.Not.SameAs(oldStatus));
+			Assert.That(page.Status.Text, Is.EqualTo("Saved"));
+		});
+	}
+
+	// The next edit fixes the page
+	[Test]
+	public void RebuildThatThrows_LosesNoValue()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		OpenWindow(page);
+		page.ShowDetails("Markup", isFavorite: true);
+		var titleOnScreen = page.TitleLabel;
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+		var textOnScreen = titleOnScreen.Text;
+		page.ShouldThrow = false;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(DetailsPage.ExceptionMessage));
+			Assert.That(textOnScreen, Is.EqualTo("Markup"));
+			Assert.That(page.TitleLabel.Text, Is.EqualTo("Markup"));
+			Assert.That(page.Favorite.IsVisible, Is.True);
+		});
+	}
+
+	[Test]
+	public void ValueThatTheNewViewRefuses_IsLogged_AndTheOthersArrive()
+	{
+		// Arrange
+		var page = new DetailsPage();
+		OpenWindow(page);
+		page.ShowDetails("Markup", isFavorite: true);
+		page.ShouldRefuseTitles = true;
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain($"{typeof(Label)} threw an exception after a Hot Reload"));
+			Assert.That(page.Favorite.IsVisible, Is.True);
+		});
+	}
+
+	// The page was built with other code, as before an edit
+	static void ChangeStartValue(object page, string name)
+	{
+		var field = page.GetType().GetField("__startValues", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new MissingFieldException();
+		var startValues = field.GetValue(page) as string ?? throw new InvalidOperationException("The page has no start values");
+		Assert.That(startValues, Does.Contain($"|{name}="));
+		field.SetValue(page, startValues.Replace($"|{name}=", $"|{name}=0", StringComparison.Ordinal));
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class DetailsPage : ContentPage
+	{
+		public const string StartTitle = "Title";
+		public const string ExceptionMessage = "Build failed";
+		public const double WideScale = 1.5;
+
+		readonly Label titleLabel = new() { Text = StartTitle, FontSize = 20 };
+
+		public DetailsPage() => Content = CreateContent();
+
+		public bool ShouldThrow { get; set; }
+
+		public bool ShouldRefuseTitles { get; set; }
+
+		public bool IsWide { get; set; }
+
+		public Label TitleLabel => titleLabel;
+
+		public Image Favorite { get; private set; }
+
+		public void ShowDetails(string title, bool isFavorite)
+		{
+			titleLabel.Text = title;
+			Favorite.IsVisible = isFavorite;
+			Favorite.BindingContext = title;
+		}
+
+		public void Enlarge() => Favorite.Scale = 4;
+
+		[MemberNotNull(nameof(Favorite))]
+		VerticalStackLayout CreateContent()
+		{
+			Favorite = new Image { IsVisible = false };
+			if (IsWide)
+			{
+				Favorite.Scale = WideScale;
+			}
+
+			titleLabel.PropertyChanged += (_, e) =>
+			{
+				if (ShouldRefuseTitles && e.PropertyName is nameof(Label.Text))
+				{
+					throw new InvalidOperationException(ExceptionMessage);
+				}
+			};
+
+			return ShouldThrow ? throw new InvalidOperationException(ExceptionMessage) : new VerticalStackLayout { titleLabel, Favorite };
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class HostPage : ContentPage
+	{
+		public HostPage()
+		{
+			Presenter = new Grid { RowSpacing = 4 };
+			Host = new ContentView();
+			Rows = new RowsWithHeader();
+			Content = new VerticalStackLayout { Presenter, Host, Rows };
+		}
+
+		public Grid Presenter { get; private set; }
+
+		public ContentView Host { get; private set; }
+
+		public RowsWithHeader Rows { get; private set; }
+
+		public void AddRow() => Rows.Add(new Button());
+
+		public void Show(View first, View second, View content)
+		{
+			Presenter.Children.Add(first);
+			Presenter.Add(second);
+			Host.Content = content;
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class TabPage : ContentPage
+	{
+		public TabPage(View tab)
+		{
+			Tab = tab;
+			Host = new ContentView { Content = Tab };
+			Content = new VerticalStackLayout { Host };
+		}
+
+		public View Tab { get; }
+
+		public ContentView Host { get; private set; }
+
+		public void ShowTab() => Host.Content = Tab;
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class FormPage : ContentPage
+	{
+		public static readonly Color DisabledColor = Colors.Red;
+		public static readonly Color PaintedColor = Colors.Yellow;
+
+		readonly bool hasKey;
+		VerticalStackLayout form;
+
+		public FormPage(bool hasKey)
+		{
+			this.hasKey = hasKey;
+			Build();
+		}
+
+		public Color TextColor { get; set; } = Colors.Gray;
+
+		public Button Save { get; private set; }
+
+		public void EnableForm(bool isEnabled) => form.IsEnabled = isEnabled;
+
+		public void ShowError() => Save.TextColor = Colors.Red;
+
+		public void PaintAndDisableSave()
+		{
+			Save.BackgroundColor = PaintedColor;
+			Save.IsEnabled = false;
+		}
+
+		[MemberNotNull(nameof(form), nameof(Save))]
+		void Build()
+		{
+			var style = new Style(typeof(Button)) { Setters = { new Setter { Property = Button.TextColorProperty, Value = TextColor } } };
+			Resources = hasKey ? new() { { "SaveStyle", style } } : new() { style };
+			Save = new Button();
+			if (hasKey)
+			{
+				Save.Style = (Style)Resources["SaveStyle"];
+			}
+
+			VisualStateManager.SetVisualStateGroups(Save,
+			[
+				new VisualStateGroup
+				{
+					Name = "CommonStates",
+					States =
+					{
+						new VisualState { Name = "Normal" },
+						new VisualState { Name = "Disabled", Setters = { new Setter { Property = BackgroundColorProperty, Value = DisabledColor } } }
+					}
+				}
+			]);
+			Content = form = new VerticalStackLayout { Save };
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class ShirtPage : ContentPage
+	{
+		public ShirtPage()
+		{
+			Size = new Picker();
+			Size.SelectedIndexChanged += (_, _) => ChangeCount++;
+			Count = new Slider();
+			Count.ValueChanged += (_, _) => ChangeCount++;
+			Content = new VerticalStackLayout { Size, Count };
+		}
+
+		public Picker Size { get; private set; }
+
+		public Slider Count { get; private set; }
+
+		public int ChangeCount { get; set; }
+
+		public void ShowSizes(string[] sizes, double maximumCount)
+		{
+			Size.ItemsSource = sizes;
+			Count.Maximum = maximumCount;
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class TablePage : ContentPage
+	{
+		public static readonly GridLength HeaderHeight = 40;
+		public static readonly GridLength RowHeight = 20;
+
+		public TablePage() => Content = Table = new Grid { RowDefinitions = [new RowDefinition(HeaderHeight)] };
+
+		public Grid Table { get; private set; }
+
+		public void AddRow(params string[] cells)
+		{
+			Table.RowDefinitions.Add(new RowDefinition(RowHeight));
+			foreach (var (column, text) in cells.Index())
+			{
+				if (Table.ColumnDefinitions.Count == column)
+				{
+					Table.ColumnDefinitions.Add(new ColumnDefinition());
+				}
+
+				Table.Add(new Label { Text = text }, column, Table.RowDefinitions.Count - 1);
+			}
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class RotatingPage : ContentPage
+	{
+		double lastWidth;
+
+		public RotatingPage() => Content = Layout = [];
+
+		public new VerticalStackLayout Layout { get; private set; }
+
+		protected override void OnSizeAllocated(double width, double height)
+		{
+			base.OnSizeAllocated(width, height);
+			if (width != lastWidth)
+			{
+				lastWidth = width;
+				Layout.Clear();
+				Layout.Add(new Label());
+			}
+		}
+	}
+
+	sealed class RowsWithHeader : VerticalStackLayout
+	{
+		public RowsWithHeader() => Add(new Label());
+	}
+
+	[RebuildOnHotReload]
+	partial class StatusPage : ContentPage
+	{
+		public StatusPage() => Content = Status = new Label();
+
+		public Label Status { get; private set; }
+
+		public void ShowStatus(string status) => Status.Text = status;
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class DerivedStatusPage : StatusPage
+	{
+		public DerivedStatusPage() => Padding = 4;
+	}
+}

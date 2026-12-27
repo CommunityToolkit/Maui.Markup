@@ -34,6 +34,9 @@ static class ValueKinds
 		_ => ValueKind.State
 	};
 
+	public static bool IsInMauiAssembly(ITypeSymbol type) =>
+		type.ContainingAssembly?.Name is string name && (name.StartsWith("Microsoft.Maui", StringComparison.Ordinal) || name is "CommunityToolkit.Maui.Markup");
+
 	static ValueKind GetKind(ITypeParameterSymbol parameter) =>
 		parameter.ConstraintTypes.Any(IsView) ? ValueKind.View
 		: parameter.HasValueTypeConstraint ? ValueKind.Value
@@ -82,9 +85,6 @@ static class ValueKinds
 
 	// The interfaces are services, such as IDispatcherTimer and IDeviceInfo. A WeakEventManager keeps the handlers of other objects
 	static bool IsMauiClass(ITypeSymbol type) => type.TypeKind is TypeKind.Class && type.Name is not "WeakEventManager" && IsInMauiAssembly(type);
-
-	public static bool IsInMauiAssembly(ITypeSymbol type) =>
-		type.ContainingAssembly?.Name is string name && (name.StartsWith("Microsoft.Maui", StringComparison.Ordinal) || name is "CommunityToolkit.Maui.Markup");
 
 	static bool IsInNamespace(ITypeSymbol type, string name) => string.Equals(type.ContainingNamespace?.ToDisplayString(), name, StringComparison.Ordinal);
 

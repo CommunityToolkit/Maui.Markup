@@ -31,23 +31,7 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 	readonly Dictionary<ISymbol, ObjectReference> references = new(SymbolEqualityComparer.Default);
 	readonly HashSet<ISymbol> methodsBeingRead = new(SymbolEqualityComparer.Default);
 
-	/// <summary>The place of the local or parameter itself. Two locals of different methods can have the same name, so it has a number</summary>
-	public string GetPlace(ISymbol localOrParameter)
-	{
-		if (!localPlaces.TryGetValue(localOrParameter, out var place))
-		{
-			localPlaces[localOrParameter] = place = FormattableString.Invariant($"{localOrParameter.Name}#{localPlaces.Count}");
-		}
-
-		return place;
-	}
-
 	public static string GetPlaceOfMember(ISymbol member) => $"{ObjectReference.Page}.{member.Name}";
-
-	/// <summary>Whether the local is only another name for an object that exists already, so that declaring it again creates nothing</summary>
-	public bool IsOtherName(ILocalSymbol local) => !Find(local).Places.Contains(GetPlace(local));
-
-	public bool IsContent(ExpressionSyntax target) => Find(target).Places is [ObjectReference.Content, ..];
 
 	/// <summary>The expression without parentheses, casts and !, and without the targets of an assignment: they don't change which object it is</summary>
 	public static ExpressionSyntax GetInnerExpression(ExpressionSyntax expression) => expression switch
@@ -61,6 +45,22 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 	};
 
 	public static bool IsNull(ExpressionSyntax expression) => GetInnerExpression(expression).IsKind(SyntaxKind.NullLiteralExpression);
+
+	/// <summary>The place of the local or parameter itself. Two locals of different methods can have the same name, so it has a number</summary>
+	public string GetPlace(ISymbol localOrParameter)
+	{
+		if (!localPlaces.TryGetValue(localOrParameter, out var place))
+		{
+			localPlaces[localOrParameter] = place = FormattableString.Invariant($"{localOrParameter.Name}#{localPlaces.Count}");
+		}
+
+		return place;
+	}
+
+	/// <summary>Whether the local is only another name for an object that exists already, so that declaring it again creates nothing</summary>
+	public bool IsOtherName(ILocalSymbol local) => !Find(local).Places.Contains(GetPlace(local));
+
+	public bool IsContent(ExpressionSyntax target) => Find(target).Places is [ObjectReference.Content, ..];
 
 	public ObjectReference Find(ExpressionSyntax expression) => GetInnerExpression(expression) switch
 	{
@@ -100,6 +100,33 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 
 	public bool IsType(ExpressionSyntax expression) => symbols.GetSymbol(expression) is INamespaceOrTypeSymbol;
 
+	/// <summary>Whether the lambda runs while the view is built: Markup's Invoke runs it, and so does the Apply or Do that apps write themselves</summary>
+	public bool IsInvokedAtOnce(AnonymousFunctionExpressionSyntax lambda, out ExpressionSyntax? invokedObject)
+	{
+		invokedObject = lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call }
+			&& (access.Name.Identifier.ValueText is "Invoke" || GivesReceiverToAction(call))
+				? access.Expression
+				: null;
+
+		return invokedObject is not null;
+	}
+
+	/// <summary>Whether a method of .NET's collections runs the lambda or the method: <c>names.ForEach(AddRow)</c>, <c>names.Select(CreateRow)</c></summary>
+	public bool IsRunByCollection(ExpressionSyntax function) =>
+		function is AnonymousFunctionExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
+		&& function.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
+		&& symbols.GetSymbol(call) is IMethodSymbol method
+		// Not handlers.Add(OnSaved), which keeps the method
+		&& method.OriginalDefinition.Parameters.Any(static parameter => parameter.Type.TypeKind is TypeKind.Delegate)
+		&& (method.Name is "ForEach"
+			|| method.ContainingType.SpecialType is SpecialType.System_Array
+			|| (method.ContainingNamespace.ToDisplayString() is string name && (name is "System.Linq" || name.StartsWith("System.Collections.", StringComparison.Ordinal))));
+
+	static string GetPlaceOfStaticMember(ISymbol member) => $"static {member.OriginalDefinition.ToDisplayString()}";
+
+	static bool IsReference(ExpressionSyntax value) =>
+		value is ThisExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax or ConditionalAccessExpressionSyntax { WhenNotNull: MemberBindingExpressionSyntax };
+
 	ObjectReference FindName(SimpleNameSyntax name) => symbols.GetSymbol(name) switch
 	{
 		ILocalSymbol local => Find(local),
@@ -129,8 +156,6 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 
 		return IsType(access.Expression) ? ObjectReference.Unknown : Find(access.Expression).GetMember(access.Name.Identifier.ValueText);
 	}
-
-	static string GetPlaceOfStaticMember(ISymbol member) => $"static {member.OriginalDefinition.ToDisplayString()}";
 
 	ObjectReference FindResult(InvocationExpressionSyntax call)
 	{
@@ -187,28 +212,6 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 			? invokedObject
 			: null;
 
-	/// <summary>Whether the lambda runs while the view is built: Markup's Invoke runs it, and so does the Apply or Do that apps write themselves</summary>
-	public bool IsInvokedAtOnce(AnonymousFunctionExpressionSyntax lambda, out ExpressionSyntax? invokedObject)
-	{
-		invokedObject = lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call }
-			&& (access.Name.Identifier.ValueText is "Invoke" || GivesReceiverToAction(call))
-				? access.Expression
-				: null;
-
-		return invokedObject is not null;
-	}
-
-	/// <summary>Whether a method of .NET's collections runs the lambda or the method: <c>names.ForEach(AddRow)</c>, <c>names.Select(CreateRow)</c></summary>
-	public bool IsRunByCollection(ExpressionSyntax function) =>
-		function is AnonymousFunctionExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax
-		&& function.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
-		&& symbols.GetSymbol(call) is IMethodSymbol method
-		// Not handlers.Add(OnSaved), which keeps the method
-		&& method.OriginalDefinition.Parameters.Any(static parameter => parameter.Type.TypeKind is TypeKind.Delegate)
-		&& (method.Name is "ForEach"
-			|| method.ContainingType.SpecialType is SpecialType.System_Array
-			|| (method.ContainingNamespace.ToDisplayString() is string name && (name is "System.Linq" || name.StartsWith("System.Collections.", StringComparison.Ordinal))));
-
 	// static T Apply<T>(this T view, Action<T> action), but OnTapped with the same parameters runs the action later
 	bool GivesReceiverToAction(InvocationExpressionSyntax call) =>
 		symbols.GetSymbol(call) is IMethodSymbol { IsExtensionMethod: true } method
@@ -244,7 +247,4 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 		other.Places.IsEmpty || symbols.GetKind(local) is ValueKind.View or ValueKind.Template
 			? self.Combine(other)
 			: other;
-
-	static bool IsReference(ExpressionSyntax value) =>
-		value is ThisExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax or ConditionalAccessExpressionSyntax { WhenNotNull: MemberBindingExpressionSyntax };
 }

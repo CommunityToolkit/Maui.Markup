@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.Reflection;
+﻿using System.Reflection;
 using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
 using CommunityToolkit.Maui.Markup;
@@ -47,7 +46,7 @@ static class CommunityToolkitMetadataUpdateHandler
 			}
 		}
 
-		RunAndLogFailure(typeof(ICommunityToolkitHotReloadHandler), () => IPlatformApplication.Current?.Services.GetService<ICommunityToolkitHotReloadHandler>()?.OnHotReload(types));
+		RebuildFailures.RunAndLog(typeof(ICommunityToolkitHotReloadHandler), () => IPlatformApplication.Current?.Services.GetService<ICommunityToolkitHotReloadHandler>()?.OnHotReload(types));
 	}
 
 	static List<__IRebuildOnHotReload> GetElementsToRebuild(Application application) =>
@@ -91,7 +90,7 @@ static class CommunityToolkitMetadataUpdateHandler
 		if (buildVersions.TryGetValue(element, out var version) && version.Value < currentVersion)
 		{
 			version.Value = currentVersion;
-			RunAndLogFailure(element.GetType(), () => Rebuild(element, isOnScreen));
+			RebuildFailures.RunAndLog(element.GetType(), () => Rebuild(element, isOnScreen));
 		}
 	}
 
@@ -99,22 +98,8 @@ static class CommunityToolkitMetadataUpdateHandler
 	{
 		var attribute = element.GetType().GetCustomAttribute<RebuildOnHotReloadAttribute>(false);
 
-		element.__RebuildContent(isOnScreen && attribute is { ShouldRunOnDisappearing: true }, isOnScreen && attribute is { ShouldRunOnAppearing: true });
-	}
-
-	// An edit that throws must not close the app: the next edit can fix it
-	static void RunAndLogFailure(Type type, Action rebuildOrNotify)
-	{
-		try
-		{
-			rebuildOrNotify();
-		}
-		catch (Exception exception)
-		{
-			var message = $"{type} threw an exception after a Hot Reload: {exception}";
-			Trace.TraceError(message);
-			// Without a debugger, dotnet watch shows the app's console output but not its Trace output
-			Console.Error.WriteLine(message);
-		}
+		RemovedViewBindings.PauseDuring(
+			(Element)element,
+			() => element.__RebuildContent(isOnScreen && attribute is { ShouldRunOnDisappearing: true }, isOnScreen && attribute is { ShouldRunOnAppearing: true }));
 	}
 }

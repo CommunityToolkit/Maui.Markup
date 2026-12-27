@@ -66,6 +66,80 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		return members;
 	}
 
+	/// <summary>Turns the declaration of a local view into the assignment of a new field, so that handlers always find the newest view</summary>
+	public bool TryTurnIntoField(ILocalSymbol local)
+	{
+		if (local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
+				is not VariableDeclaratorSyntax { Initializer: not null, Parent: VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax statement } declaration } declarator
+			|| statement.Modifiers.Count > 0
+			|| statement.UsingKeyword.IsKind(SyntaxKind.UsingKeyword)
+			|| declarator.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not ConstructorDeclarationSyntax constructor
+			|| !RunsForEveryObject(constructor)
+			|| !CanBeField(local.Type))
+		{
+			return false;
+		}
+
+		var rewrite = GetRewrite(constructor);
+		var name = FindFreeName(local.Name);
+		first ??= rewrite;
+		fields.Add($"readonly {GetTypeOfField(rewrite, local, declarator)} {ConstructorRewrite.Escape(name)};");
+		changes.Add(declaration.SyntaxTree, TextSpan.FromBounds(declaration.SpanStart, declarator.Identifier.Span.End), ConstructorRewrite.Escape(name));
+
+		if (!string.Equals(name, local.Name, StringComparison.Ordinal))
+		{
+			var renames = new Dictionary<ISymbol, string>(SymbolEqualityComparer.Default) { [local] = ConstructorRewrite.Escape(name) };
+			foreach (var (span, newText) in rewrite.FindReplacements(constructor, renames))
+			{
+				changes.Add(constructor.SyntaxTree, span, newText);
+			}
+		}
+
+		return true;
+	}
+
+	/// <summary>The non-nullable fields and properties of the class without an initializer that the code assigns</summary>
+	public IReadOnlyList<string> GetAssignedMembers(IEnumerable<SyntaxNode> code) =>
+	[
+		.. code.SelectMany(static node => node.DescendantNodesAndSelf(static child => child is not AnonymousFunctionExpressionSyntax))
+			.OfType<IdentifierNameSyntax>()
+			.Where(KeptValues.IsWritten)
+			.Select(symbols.GetSymbol)
+			.OfType<ISymbol>()
+			.Where(member => member is { IsStatic: false } and (IFieldSymbol { Type: { IsReferenceType: true, NullableAnnotation: NullableAnnotation.NotAnnotated } } or IPropertySymbol { Type: { IsReferenceType: true, NullableAnnotation: NullableAnnotation.NotAnnotated } })
+				&& SymbolEqualityComparer.Default.Equals(member.ContainingType, type)
+				&& member.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) is VariableDeclaratorSyntax { Initializer: null } or PropertyDeclarationSyntax { Initializer: null, AccessorList.Accessors: [{ Body: null, ExpressionBody: null }, ..] })
+			.Select(static member => member.Name)
+			.Distinct(StringComparer.Ordinal)
+	];
+
+	static string GetAssignment(string field, string value)
+	{
+		var target = string.Equals(field, value, StringComparison.Ordinal) ? $"this.{ConstructorRewrite.Escape(field)}" : ConstructorRewrite.Escape(field);
+
+		return $"{target} = {ConstructorRewrite.Escape(value)};";
+	}
+
+	static bool CanBeField(ITypeSymbol type) =>
+		type is { IsAnonymousType: false, IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Error) };
+
+	// Static and constant fields, and those that other classes see, often have a style of their own
+	static IEnumerable<string> GetNamesOfPrivateFields(IEnumerable<SyntaxNode> members) => members.OfType<FieldDeclarationSyntax>()
+		.Where(static field => !field.Modifiers.Any(static modifier => modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword or SyntaxKind.StaticKeyword or SyntaxKind.ConstKeyword))
+		.SelectMany(static field => field.Declaration.Variables)
+		.Select(static variable => variable.Identifier.ValueText);
+
+	static bool StartsWithUnderscore(string name) => name.StartsWith("_", StringComparison.Ordinal);
+
+	static bool IsUnqualified(SimpleNameSyntax name) => name.Parent switch
+	{
+		MemberAccessExpressionSyntax access => access.Expression == name,
+		QualifiedNameSyntax qualified => qualified.Left == name,
+		AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment => assignment.Left != name,
+		MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax => false,
+		_ => true
+	};
+
 	// One field, which every constructor that doesn't call another one with this(...) assigns
 	string? TryKeepParameter(IParameterSymbol parameter)
 	{
@@ -138,56 +212,9 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		return $"this.{ConstructorRewrite.Escape(name)}";
 	}
 
-	/// <summary>Turns the declaration of a local view into the assignment of a new field, so that handlers always find the newest view</summary>
-	public bool TryTurnIntoField(ILocalSymbol local)
-	{
-		if (local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken)
-				is not VariableDeclaratorSyntax { Initializer: not null, Parent: VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax statement } declaration } declarator
-			|| statement.Modifiers.Count > 0
-			|| statement.UsingKeyword.IsKind(SyntaxKind.UsingKeyword)
-			|| declarator.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is not ConstructorDeclarationSyntax constructor
-			|| !RunsForEveryObject(constructor)
-			|| !CanBeField(local.Type))
-		{
-			return false;
-		}
-
-		var rewrite = GetRewrite(constructor);
-		var name = FindFreeName(local.Name);
-		first ??= rewrite;
-		fields.Add($"readonly {GetTypeOfField(rewrite, local, declarator)} {ConstructorRewrite.Escape(name)};");
-		changes.Add(declaration.SyntaxTree, TextSpan.FromBounds(declaration.SpanStart, declarator.Identifier.Span.End), ConstructorRewrite.Escape(name));
-
-		if (!string.Equals(name, local.Name, StringComparison.Ordinal))
-		{
-			var renames = new Dictionary<ISymbol, string>(SymbolEqualityComparer.Default) { [local] = ConstructorRewrite.Escape(name) };
-			foreach (var (span, newText) in rewrite.FindReplacements(constructor, renames))
-			{
-				changes.Add(constructor.SyntaxTree, span, newText);
-			}
-		}
-
-		return true;
-	}
-
 	// Another constructor that doesn't call this one would leave the field null
 	bool RunsForEveryObject(ConstructorDeclarationSyntax constructor) => symbols.GetDeclarations<ConstructorDeclarationSyntax>(type.InstanceConstructors)
 		.All(other => other == constructor || other.Initializer?.IsKind(SyntaxKind.ThisConstructorInitializer) is true);
-
-	/// <summary>The non-nullable fields and properties of the class without an initializer that the code assigns</summary>
-	public IReadOnlyList<string> GetAssignedMembers(IEnumerable<SyntaxNode> code) =>
-	[
-		.. code.SelectMany(static node => node.DescendantNodesAndSelf(static child => child is not AnonymousFunctionExpressionSyntax))
-			.OfType<IdentifierNameSyntax>()
-			.Where(KeptValues.IsWritten)
-			.Select(symbols.GetSymbol)
-			.OfType<ISymbol>()
-			.Where(member => member is { IsStatic: false } and (IFieldSymbol { Type: { IsReferenceType: true, NullableAnnotation: NullableAnnotation.NotAnnotated } } or IPropertySymbol { Type: { IsReferenceType: true, NullableAnnotation: NullableAnnotation.NotAnnotated } })
-				&& SymbolEqualityComparer.Default.Equals(member.ContainingType, type)
-				&& member.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken) is VariableDeclaratorSyntax { Initializer: null } or PropertyDeclarationSyntax { Initializer: null, AccessorList.Accessors: [{ Body: null, ExpressionBody: null }, ..] })
-			.Select(static member => member.Name)
-			.Distinct(StringComparer.Ordinal)
-	];
 
 	// The field gets the value once, so a later assignment would leave it with the old one
 	bool IsAssigned(ISymbol value, ConstructorDeclarationSyntax constructor) => constructor.DescendantNodes().OfType<IdentifierNameSyntax>()
@@ -204,16 +231,6 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 
 		added.Add(assignment);
 	}
-
-	static string GetAssignment(string field, string value)
-	{
-		var target = string.Equals(field, value, StringComparison.Ordinal) ? $"this.{ConstructorRewrite.Escape(field)}" : ConstructorRewrite.Escape(field);
-
-		return $"{target} = {ConstructorRewrite.Escape(value)};";
-	}
-
-	static bool CanBeField(ITypeSymbol type) =>
-		type is { IsAnonymousType: false, IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Error) };
 
 	// var is nullable even when its value never is null
 	string GetTypeOfField(ConstructorRewrite rewrite, ILocalSymbol local, SyntaxNode declaration)
@@ -269,14 +286,6 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 		return fieldsOfProject.Count(StartsWithUnderscore) > fieldsOfProject.Count / 2;
 	}
 
-	// Static and constant fields, and those that other classes see, often have a style of their own
-	static IEnumerable<string> GetNamesOfPrivateFields(IEnumerable<SyntaxNode> members) => members.OfType<FieldDeclarationSyntax>()
-		.Where(static field => !field.Modifiers.Any(static modifier => modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword or SyntaxKind.StaticKeyword or SyntaxKind.ConstKeyword))
-		.SelectMany(static field => field.Declaration.Variables)
-		.Select(static variable => variable.Identifier.ValueText);
-
-	static bool StartsWithUnderscore(string name) => name.StartsWith("_", StringComparison.Ordinal);
-
 	// A new field must not hide a member or a type that the class means by this name
 	bool IsFree(string name)
 	{
@@ -325,13 +334,4 @@ sealed class FieldRewrite(INamedTypeSymbol type, Compilation compilation, Source
 
 		return false;
 	}
-
-	static bool IsUnqualified(SimpleNameSyntax name) => name.Parent switch
-	{
-		MemberAccessExpressionSyntax access => access.Expression == name,
-		QualifiedNameSyntax qualified => qualified.Left == name,
-		AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment => assignment.Left != name,
-		MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax => false,
-		_ => true
-	};
 }

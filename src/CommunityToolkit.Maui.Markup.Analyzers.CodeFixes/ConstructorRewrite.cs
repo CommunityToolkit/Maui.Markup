@@ -44,6 +44,8 @@ sealed class ConstructorRewrite
 
 	public SemanticModel Model { get; }
 
+	public static string Escape(string name) => SyntaxFacts.GetKeywordKind(name) is SyntaxKind.None ? name : $"@{name}";
+
 	public void AddFields(IReadOnlyCollection<string> declarations)
 	{
 		if (declarations.Count is 0)
@@ -62,22 +64,6 @@ sealed class ConstructorRewrite
 		{
 			AddLinesAfter(Declaration.OpenBraceToken, block + newLine);
 		}
-	}
-
-	// In #if DEBUG, a Release build would have the assignment without the field
-	bool IsUnderOtherCondition(FieldDeclarationSyntax field)
-	{
-		var span = field.SpanStart < Constructor.SpanStart ? TextSpan.FromBounds(field.SpanStart, Constructor.SpanStart) : TextSpan.FromBounds(Constructor.Span.End, field.Span.End);
-
-		return Declaration.DescendantTrivia(span, descendIntoTrivia: false).Any(trivia => span.Contains(trivia.Span) && trivia.GetStructure() is ConditionalDirectiveTriviaSyntax or ElseDirectiveTriviaSyntax or EndIfDirectiveTriviaSyntax);
-	}
-
-	// A comment at the end of the line belongs to the token
-	void AddLinesAfter(SyntaxToken token, string lines)
-	{
-		var isLastOnLine = token.TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia);
-
-		changes.Add(Constructor.SyntaxTree, new TextSpan(isLastOnLine ? token.FullSpan.End : token.Span.End, 0), isLastOnLine ? lines + newLine : newLine + lines);
 	}
 
 	/// <summary>Adds a line after a statement of the constructor</summary>
@@ -212,7 +198,65 @@ sealed class ConstructorRewrite
 		AddAssignments(assignments, [(moved.Span, call)]);
 	}
 
+	/// <summary>The type as it can be written in this class</summary>
+	public string Display(ITypeSymbol type) =>
+		type.ToMinimalDisplayString(Model, Constructor.SpanStart, SymbolDisplayFormat.MinimallyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier));
+
+	// The uses of parameters and locals that live in fields now. nameof keeps its text when the member has another name
+	public IEnumerable<(TextSpan Span, string Text)> FindReplacements(SyntaxNode node, Dictionary<ISymbol, string> replacements)
+	{
+		foreach (var name in node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
+		{
+			if (name.Parent is NameColonSyntax
+				|| Model.GetSymbolInfo(name, cancellationToken).Symbol is not ISymbol symbol
+				|| !replacements.TryGetValue(symbol, out var replacement))
+			{
+				continue;
+			}
+
+			if (name.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "nameof" } } nameofCall })
+			{
+				if (!string.Equals(replacement, $"this.{Escape(symbol.Name)}", StringComparison.Ordinal))
+				{
+					yield return (nameofCall.Span, SyntaxFactory.Literal(symbol.Name).Text);
+				}
+
+				continue;
+			}
+
+			yield return (name.Span, replacement);
+		}
+	}
+
+	public string GetIndentation(int position)
+	{
+		var line = text.Lines.GetLineFromPosition(position);
+		var start = text.ToString(line.Span);
+
+		return start.Substring(0, start.Length - start.TrimStart().Length);
+	}
+
 	static bool HasBlankLineBefore(SyntaxNode node) => node.GetLeadingTrivia().Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
+
+	static bool IsContent(ExpressionSyntax target) =>
+		target is IdentifierNameSyntax { Identifier.Text: "Content" }
+		|| target is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax, Name.Identifier.Text: "Content" };
+
+	// In #if DEBUG, a Release build would have the assignment without the field
+	bool IsUnderOtherCondition(FieldDeclarationSyntax field)
+	{
+		var span = field.SpanStart < Constructor.SpanStart ? TextSpan.FromBounds(field.SpanStart, Constructor.SpanStart) : TextSpan.FromBounds(Constructor.Span.End, field.Span.End);
+
+		return Declaration.DescendantTrivia(span, descendIntoTrivia: false).Any(trivia => span.Contains(trivia.Span) && trivia.GetStructure() is ConditionalDirectiveTriviaSyntax or ElseDirectiveTriviaSyntax or EndIfDirectiveTriviaSyntax);
+	}
+
+	// A comment at the end of the line belongs to the token
+	void AddLinesAfter(SyntaxToken token, string lines)
+	{
+		var isLastOnLine = token.TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia);
+
+		changes.Add(Constructor.SyntaxTree, new TextSpan(isLastOnLine ? token.FullSpan.End : token.Span.End, 0), isLastOnLine ? lines + newLine : newLine + lines);
+	}
 
 	string GetNameOfMemberNotNull()
 	{
@@ -222,10 +266,6 @@ sealed class ConstructorRewrite
 		return name.EndsWith(attribute, StringComparison.Ordinal) ? name.Substring(0, name.Length - attribute.Length) : name;
 	}
 
-	static bool IsContent(ExpressionSyntax target) =>
-		target is IdentifierNameSyntax { Identifier.Text: "Content" }
-		|| target is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax, Name.Identifier.Text: "Content" };
-
 	string GetReturnType(ExpressionSyntax content)
 	{
 		var typeInfo = Model.GetTypeInfo(content, cancellationToken);
@@ -233,10 +273,6 @@ sealed class ConstructorRewrite
 
 		return type is null ? "object" : Display(type);
 	}
-
-	/// <summary>The type as it can be written in this class</summary>
-	public string Display(ITypeSymbol type) =>
-		type.ToMinimalDisplayString(Model, Constructor.SpanStart, SymbolDisplayFormat.MinimallyQualifiedFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier));
 
 	string GetFreeMethodName()
 	{
@@ -288,40 +324,4 @@ sealed class ConstructorRewrite
 		var changed = text.WithChanges(edits.OrderBy(static edit => edit.Span.Start));
 		return changed.ToString(new TextSpan(span.Start, span.Length + changed.Length - text.Length));
 	}
-
-	// The uses of parameters and locals that live in fields now. nameof keeps its text when the member has another name
-	public IEnumerable<(TextSpan Span, string Text)> FindReplacements(SyntaxNode node, Dictionary<ISymbol, string> replacements)
-	{
-		foreach (var name in node.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
-		{
-			if (name.Parent is NameColonSyntax
-				|| Model.GetSymbolInfo(name, cancellationToken).Symbol is not ISymbol symbol
-				|| !replacements.TryGetValue(symbol, out var replacement))
-			{
-				continue;
-			}
-
-			if (name.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "nameof" } } nameofCall })
-			{
-				if (!string.Equals(replacement, $"this.{Escape(symbol.Name)}", StringComparison.Ordinal))
-				{
-					yield return (nameofCall.Span, SyntaxFactory.Literal(symbol.Name).Text);
-				}
-
-				continue;
-			}
-
-			yield return (name.Span, replacement);
-		}
-	}
-
-	public string GetIndentation(int position)
-	{
-		var line = text.Lines.GetLineFromPosition(position);
-		var start = text.ToString(line.Span);
-
-		return start.Substring(0, start.Length - start.TrimStart().Length);
-	}
-
-	public static string Escape(string name) => SyntaxFacts.GetKeywordKind(name) is SyntaxKind.None ? name : $"@{name}";
 }

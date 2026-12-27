@@ -29,6 +29,19 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 		context.RegisterSourceOutput(models, static (output, model) => output.AddSource(model.HintName, SourceText.From(model.Source, Encoding.UTF8)));
 	}
 
+	// Without them, the page only shows its start values after an edit
+	internal static ImmutableArray<KeptValue> FindValuesOfOtherCode(RebuildCopy copy)
+	{
+		try
+		{
+			return copy.FindValuesOfOtherCode();
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			return [];
+		}
+	}
+
 	static EquatableArray<RebuildModel> CreateModels(GeneratorAttributeSyntaxContext context, CancellationToken token)
 	{
 		// Hot Reload is off in Release apps. The attribute is [Conditional("DEBUG")], so the code and the attribute are there together
@@ -48,7 +61,9 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			var result = RebuildAnalysis.Analyze(type, context.SemanticModel.Compilation, token);
 			if (result.Copy is RebuildCopy copy)
 			{
-				return CreateFiles(type, copy.Parts, suffixes => GetRebuildMethods(type, copy, suffixes), context.SemanticModel.Compilation);
+				var values = FindValuesOfOtherCode(copy);
+
+				return CreateFiles(type, copy.Parts, suffixes => GetRebuildMethods(type, copy, values, suffixes), context.SemanticModel.Compilation);
 			}
 
 			// .NET Hot Reload refuses an edit that adds or removes this interface, and then every later edit in the app. So the class also has it while it has a problem, or no UI of its own
@@ -58,8 +73,8 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			}
 
 			var methods = result.InheritsRebuild
-				? GetRebuildContent("base.__RebuildContent(shouldRunOnDisappearing, shouldRunOnAppearing);", needsOnAppearing: false)
-				: GetOwnRebuildMethods(type, calls: "", needsOnAppearing: false);
+				? GetRebuildContent("base.__RebuildContent(shouldRunOnDisappearing, shouldRunOnAppearing);", needsOnAppearing: false) + GetValueMembers([])
+				: GetOwnRebuildMethods(type, calls: "", needsOnAppearing: false) + GetValueMembers([]);
 
 			ImmutableArray<RebuildCode> parts = result.UnusedCode.IsEmpty ? [new(context.TargetNode, [])] : result.UnusedCode;
 			var files = CreateFiles(type, parts, _ => methods, context.SemanticModel.Compilation);
@@ -200,30 +215,64 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 		}
 	}
 
-	static string GetRebuildMethods(INamedTypeSymbol type, RebuildCopy copy, List<string> suffixes)
+	static string GetRebuildMethods(INamedTypeSymbol type, RebuildCopy copy, ImmutableArray<KeptValue> values, List<string> suffixes)
 	{
 		var className = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 		var calls = suffixes.Select(suffix => $"typeof({className}).GetProperty(\"__HotReloadContent{suffix}\", global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic).SetMethod.Invoke(this, global::System.Reflection.BindingFlags.DoNotWrapExceptions, null, new object[] {{ (byte)0 }}, null);").ToList();
+		if (copy.RunsOnHandlerChanging)
+		{
+			// Without a handler nothing runs: the page builds its UI when .NET MAUI gives it one
+			calls = ["if (this.Handler is global::Microsoft.Maui.IElementHandler handler)\n{\nthis.OnHandlerChanging(new global::Microsoft.Maui.Controls.HandlerChangingEventArgs(handler, handler));\n}"];
+		}
+
 		if (copy.BaseClass is INamedTypeSymbol baseClass)
 		{
 			calls.Insert(copy.Parts.Count(static part => part.RunsBeforeBaseClass), $"this.{RebuildAnalysis.GetNameOfRebuildMethod(baseClass)}();");
 		}
 
-		return GetOwnRebuildMethods(type, string.Join("\n", calls), copy.NeedsOnAppearing);
+		return GetOwnRebuildMethods(type, $$"""
+			var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
+			this.__ListValuesOfOtherCode(values);
+			try
+			{
+			{{string.Join("\n", calls)}}
+			this.__startValues = __GetStartValues();
+			}
+			finally
+			{
+			values.GiveToNewViews();
+			this.__ListValuesOfOtherCode(values);
+			}
+			""", copy.NeedsOnAppearing, copy.RunsOnSizeAllocated) + GetValueMembers(values);
 	}
 
-	static string GetOwnRebuildMethods(INamedTypeSymbol type, string calls, bool needsOnAppearing)
+	// Every class has these members, because .NET Hot Reload can refuse an edit that removes one. The field initializer never changes, so no edit changes a constructor.
+	// Without NoInlining, a page that opens after an edit could still get the text from before the edit
+	static string GetValueMembers(ImmutableArray<KeptValue> values) => $$"""
+
+		string __startValues = __GetStartValues();
+
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+		static string __GetStartValues() => "|{{string.Concat(values.Select(static value => $"{value.StartValue}|"))}}";
+
+		void __ListValuesOfOtherCode(global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode values)
+		{
+		{{string.Concat(values.Select(static value => $"values.{value.Call};\n"))}}}
+
+		""";
+
+	static string GetOwnRebuildMethods(INamedTypeSymbol type, string calls, bool needsOnAppearing, bool runsOnSizeAllocated = false)
 	{
 		if (type.IsSealed)
 		{
-			return GetRebuildContent(calls, needsOnAppearing);
+			return GetRebuildContent(calls, needsOnAppearing, runsOnSizeAllocated);
 		}
 
 		// A derived class that only changes this Content calls the method first
 		var method = RebuildAnalysis.GetNameOfRebuildMethod(type);
 
 		return $$"""
-			{{GetRebuildContent($"this.{method}();", needsOnAppearing)}}
+			{{GetRebuildContent($"this.{method}();", needsOnAppearing, runsOnSizeAllocated)}}
 			[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 			protected void {{method}}()
 			{
@@ -233,8 +282,14 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			""";
 	}
 
-	static string GetRebuildContent(string calls, bool needsOnAppearing)
+	static string GetRebuildContent(string calls, bool needsOnAppearing, bool runsOnSizeAllocated = false)
 	{
+		if (runsOnSizeAllocated)
+		{
+			// The size is -1 until the first layout, which calls OnSizeAllocated itself
+			calls += "\nif (this.Width >= 0 && this.Height >= 0)\n{\nthis.OnSizeAllocated(this.Width, this.Height);\n}";
+		}
+
 		// The finally block also runs when OnDisappearing throws, and Markup logs the exception afterwards
 		var body = needsOnAppearing
 			? $$"""

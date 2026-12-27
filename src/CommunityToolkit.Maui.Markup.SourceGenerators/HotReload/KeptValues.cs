@@ -9,6 +9,43 @@ sealed class KeptValues(CodeSymbols symbols)
 {
 	readonly Dictionary<ISymbol, ISymbol?> members = new(SymbolEqualityComparer.Default);
 
+	public static ITypeSymbol? GetTypeOf(ISymbol symbol) => symbol switch
+	{
+		IFieldSymbol field => field.Type,
+		IPropertySymbol property => property.Type,
+		IParameterSymbol parameter => parameter.Type,
+		ILocalSymbol local => local.Type,
+		_ => null
+	};
+
+	public static bool IsWritten(IdentifierNameSyntax name)
+	{
+		// this.size, and also ((CardView)bindable).size and view?.size in a static callback
+		var target = name.Parent switch
+		{
+			MemberAccessExpressionSyntax member when member.Name == name => member,
+			MemberBindingExpressionSyntax binding => binding,
+			_ => (ExpressionSyntax)name
+		};
+
+		// (first, second) = ... writes every element
+		while (target.Parent is ArgumentSyntax { Parent: TupleExpressionSyntax tuple })
+		{
+			target = tuple;
+		}
+
+		return target.Parent switch
+		{
+			// new Label { Text = title } sets a property of the label, but new View[] { header = new Label() } assigns the field
+			AssignmentExpressionSyntax assignment => assignment.Left == target && !assignment.Parent.IsKind(SyntaxKind.ObjectInitializerExpression) && !assignment.Parent.IsKind(SyntaxKind.WithInitializerExpression),
+			PrefixUnaryExpressionSyntax prefix => prefix.IsKind(SyntaxKind.PreIncrementExpression) || prefix.IsKind(SyntaxKind.PreDecrementExpression),
+			PostfixUnaryExpressionSyntax postfix => postfix.IsKind(SyntaxKind.PostIncrementExpression) || postfix.IsKind(SyntaxKind.PostDecrementExpression),
+			ArgumentSyntax argument => argument.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) || argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword),
+			RefExpressionSyntax => true,
+			_ => false
+		};
+	}
+
 	/// <summary>Returns null when no member keeps the value, or when the member or the value changes later</summary>
 	public ISymbol? FindMember(ISymbol value)
 	{
@@ -33,6 +70,40 @@ sealed class KeptValues(CodeSymbols symbols)
 
 	public ConstructorDeclarationSyntax? GetConstructor(ISymbol value) =>
 		symbols.GetDeclarations<SyntaxNode>([value]).FirstOrDefault()?.FirstAncestorOrSelf<ConstructorDeclarationSyntax>();
+
+	static ExpressionSyntax? GetAssignedValue(AssignmentExpressionSyntax assignment)
+	{
+		if (!assignment.IsKind(SyntaxKind.SimpleAssignmentExpression))
+		{
+			return null;
+		}
+
+		return assignment.Right switch
+		{
+			AssignmentExpressionSyntax inner => GetAssignedValue(inner),
+			var value => GetCheckedValue(value)
+		};
+	}
+
+	static ExpressionSyntax GetCheckedValue(ExpressionSyntax value) =>
+		value is BinaryExpressionSyntax { Right: ThrowExpressionSyntax } check && check.IsKind(SyntaxKind.CoalesceExpression) ? check.Left : value;
+
+	static IEnumerable<ExpressionSyntax> GetTargets(AssignmentExpressionSyntax assignment)
+	{
+		for (var current = assignment; current is not null; current = current.Right as AssignmentExpressionSyntax)
+		{
+			yield return current.Left;
+		}
+	}
+
+	// Two uses of a type that another generator adds are different error types
+	static bool AreSameType(ITypeSymbol first, ITypeSymbol second) =>
+		SymbolEqualityComparer.Default.Equals(first, second)
+		|| (first is IErrorTypeSymbol && second is IErrorTypeSymbol && string.Equals(first.ToDisplayString(), second.ToDisplayString(), StringComparison.Ordinal));
+
+	static bool CallsConstructorOfThisClass(ConstructorDeclarationSyntax constructor) => constructor.Initializer?.IsKind(SyntaxKind.ThisConstructorInitializer) is true;
+
+	static bool IsInLaterCode(SyntaxNode node) => node.Ancestors().Any(static ancestor => ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
 
 	// partial class Page(ViewModel vm) : ContentPage { readonly ViewModel _vm = vm; ... }, also with a property ViewModel { get; } = vm;
 	ISymbol? FindInitializedMember(ISymbol value)
@@ -106,51 +177,12 @@ sealed class KeptValues(CodeSymbols symbols)
 		}
 	}
 
-	static ExpressionSyntax? GetAssignedValue(AssignmentExpressionSyntax assignment)
-	{
-		if (!assignment.IsKind(SyntaxKind.SimpleAssignmentExpression))
-		{
-			return null;
-		}
-
-		return assignment.Right switch
-		{
-			AssignmentExpressionSyntax inner => GetAssignedValue(inner),
-			var value => GetCheckedValue(value)
-		};
-	}
-
-	static ExpressionSyntax GetCheckedValue(ExpressionSyntax value) =>
-		value is BinaryExpressionSyntax { Right: ThrowExpressionSyntax } check && check.IsKind(SyntaxKind.CoalesceExpression) ? check.Left : value;
-
-	static IEnumerable<ExpressionSyntax> GetTargets(AssignmentExpressionSyntax assignment)
-	{
-		for (var current = assignment; current is not null; current = current.Right as AssignmentExpressionSyntax)
-		{
-			yield return current.Left;
-		}
-	}
-
 	ISymbol? FindOwnMember(ExpressionSyntax target) =>
 		target is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax }
 		&& symbols.GetSymbol(target) is ISymbol { IsStatic: false } member and (IFieldSymbol or IPropertySymbol { GetMethod: not null })
 		&& SymbolEqualityComparer.Default.Equals(member.ContainingType.OriginalDefinition, symbols.Type.OriginalDefinition)
 			? member
 			: null;
-
-	public static ITypeSymbol? GetTypeOf(ISymbol symbol) => symbol switch
-	{
-		IFieldSymbol field => field.Type,
-		IPropertySymbol property => property.Type,
-		IParameterSymbol parameter => parameter.Type,
-		ILocalSymbol local => local.Type,
-		_ => null
-	};
-
-	// Two uses of a type that another generator adds are different error types
-	static bool AreSameType(ITypeSymbol first, ITypeSymbol second) =>
-		SymbolEqualityComparer.Default.Equals(first, second)
-		|| (first is IErrorTypeSymbol && second is IErrorTypeSymbol && string.Equals(first.ToDisplayString(), second.ToDisplayString(), StringComparison.Ordinal));
 
 	bool IsWrittenAgain(ISymbol member, AssignmentExpressionSyntax assignment, ConstructorDeclarationSyntax constructor)
 	{
@@ -164,41 +196,9 @@ sealed class KeptValues(CodeSymbols symbols)
 			write.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() is ConstructorDeclarationSyntax other && other != constructor && !CallsConstructorOfThisClass(other);
 	}
 
-	static bool CallsConstructorOfThisClass(ConstructorDeclarationSyntax constructor) => constructor.Initializer?.IsKind(SyntaxKind.ThisConstructorInitializer) is true;
-
 	bool IsChangedAfter(ISymbol value, ExpressionSyntax source, ConstructorDeclarationSyntax constructor) =>
 		FindWrites(constructor, value).Any(write => write.SpanStart > source.Span.End || IsInLaterCode(write));
 
-	static bool IsInLaterCode(SyntaxNode node) => node.Ancestors().Any(static ancestor => ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
-
 	IEnumerable<IdentifierNameSyntax> FindWrites(SyntaxNode node, ISymbol symbol) => node.DescendantNodes().OfType<IdentifierNameSyntax>()
 		.Where(name => string.Equals(name.Identifier.ValueText, symbol.Name, StringComparison.Ordinal) && IsWritten(name) && SymbolEqualityComparer.Default.Equals(symbols.GetSymbol(name)?.OriginalDefinition, symbol.OriginalDefinition));
-
-	public static bool IsWritten(IdentifierNameSyntax name)
-	{
-		// this.size, and also ((CardView)bindable).size and view?.size in a static callback
-		var target = name.Parent switch
-		{
-			MemberAccessExpressionSyntax member when member.Name == name => member,
-			MemberBindingExpressionSyntax binding => binding,
-			_ => (ExpressionSyntax)name
-		};
-
-		// (first, second) = ... writes every element
-		while (target.Parent is ArgumentSyntax { Parent: TupleExpressionSyntax tuple })
-		{
-			target = tuple;
-		}
-
-		return target.Parent switch
-		{
-			// new Label { Text = title } sets a property of the label, but new View[] { header = new Label() } assigns the field
-			AssignmentExpressionSyntax assignment => assignment.Left == target && !assignment.Parent.IsKind(SyntaxKind.ObjectInitializerExpression) && !assignment.Parent.IsKind(SyntaxKind.WithInitializerExpression),
-			PrefixUnaryExpressionSyntax prefix => prefix.IsKind(SyntaxKind.PreIncrementExpression) || prefix.IsKind(SyntaxKind.PreDecrementExpression),
-			PostfixUnaryExpressionSyntax postfix => postfix.IsKind(SyntaxKind.PostIncrementExpression) || postfix.IsKind(SyntaxKind.PostDecrementExpression),
-			ArgumentSyntax argument => argument.RefKindKeyword.IsKind(SyntaxKind.RefKeyword) || argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword),
-			RefExpressionSyntax => true,
-			_ => false
-		};
-	}
 }

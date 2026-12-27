@@ -14,7 +14,6 @@ sealed class UiStatements
 	readonly ObjectReferenceFinder references;
 	readonly KeptValues keptValues;
 	readonly OwnCollections collections;
-	readonly ImmutableArray<string> placesOfBaseClass;
 	readonly StatementFacts? onAppearing;
 
 	readonly HashSet<StatementFacts> copied = [];
@@ -38,7 +37,7 @@ sealed class UiStatements
 		this.references = references;
 		this.keptValues = keptValues;
 		collections = new(symbols, references);
-		this.placesOfBaseClass = placesOfBaseClass;
+		PlacesOfBaseClass = placesOfBaseClass;
 		this.onAppearing = onAppearing;
 		copiedPlaces.UnionWith(placesOfBaseClass);
 		copiedViews.UnionWith(copiedPlaces);
@@ -47,6 +46,9 @@ sealed class UiStatements
 
 		FindStatements();
 	}
+
+	/// <summary>The members that the rebuild of the base class creates again</summary>
+	public ImmutableArray<string> PlacesOfBaseClass { get; }
 
 	public IEnumerable<StatementFacts> Copied => statements.Where(copied.Contains);
 
@@ -73,7 +75,7 @@ sealed class UiStatements
 		.Select(static assignment => assignment.Place)
 		.Where(static place => place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal))
 		.Concat(EmptiedCollections)
-		.Concat(placesOfBaseClass)
+		.Concat(PlacesOfBaseClass)
 		.Append(ObjectReference.Content);
 
 	/// <summary>The page's own collections that the copy empties, because a method that sets Content fills them each time it runs</summary>
@@ -86,6 +88,18 @@ sealed class UiStatements
 			var assignedPlaces = new HashSet<string>(Copied.SelectMany(static statement => statement.Assignments).Select(static assignment => assignment.Place));
 
 			return NotCopied.Where(statement => statement.ReadPlaces.Overlaps(assignedPlaces));
+		}
+	}
+
+	/// <summary>The members that hold another view after the copy of this class ran: <c>this._label</c>, or <c>this._viewModel.Label</c> with the class of the view model as its owner</summary>
+	public IEnumerable<(string Place, ITypeSymbol Type, INamedTypeSymbol? Owner)> GetCreatedViews()
+	{
+		foreach (var assignment in Copied.SelectMany(static statement => statement.Assignments).Where(HoldsNewObject))
+		{
+			if (assignment is { Kind: ValueKind.View, Target: ISymbol member } && assignment.Place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal) && KeptValues.GetTypeOf(member) is ITypeSymbol type)
+			{
+				yield return (assignment.Place, type, symbols.IsOwnMember(member) ? null : member.ContainingType);
+			}
 		}
 	}
 
@@ -102,14 +116,14 @@ sealed class UiStatements
 		return uses.Count is 0 ? null : (uses[0].Key, uses[0].Value);
 	}
 
-	// var list = _list; is another name for a view that the copy creates again
-	bool HoldsCopiedView(ILocalSymbol local) => copiedViews.Contains(references.GetPlace(local)) || (symbols.GetKind(local) is ValueKind.View && IsCopiedView(references.Find(local)));
-
 	/// <summary>Whether the old handler only changes old views, so that it does no harm next to the new one</summary>
 	public bool OnlyChangesCopiedObjects(LaterCode code) => code.Changes.All(change => change.Target.IsNew || change.Kind is ChangeKind.CallsForResult || IsCopied(change.Target));
 
 	/// <summary>Whether the copy can't declare the local again, because other code uses the same object</summary>
 	public bool NeedsMember(ILocalSymbol local) => !IsDeclaredByCopy(local) || IsSharedState(local);
+
+	// var list = _list; is another name for a view that the copy creates again
+	bool HoldsCopiedView(ILocalSymbol local) => copiedViews.Contains(references.GetPlace(local)) || (symbols.GetKind(local) is ValueKind.View && IsCopiedView(references.Find(local)));
 
 	void FindStatements()
 	{
@@ -195,7 +209,7 @@ sealed class UiStatements
 		if (!filledCollections.TryGetValue(collection, out var canBeEmptied))
 		{
 			var calls = statements.SelectMany(static statement => statement.Changes).Where(static change => change.FilledCollection is not null).Select(static change => change.Site).ToList();
-			filledCollections[collection] = canBeEmptied = !placesOfBaseClass.Contains(collection) && collections.IsOnlyFilledBy(collection, calls);
+			filledCollections[collection] = canBeEmptied = !PlacesOfBaseClass.Contains(collection) && collections.IsOnlyFilledBy(collection, calls);
 		}
 
 		return canBeEmptied;

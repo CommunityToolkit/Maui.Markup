@@ -7,28 +7,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class RebuildOnHotReloadAnalyzerTests
 {
-	static IEnumerable<TestCaseData> ReportedShapes()
-	{
-		yield return Shape("NotPartial", "NotPartial", "[RebuildOnHotReload] class {|#0:Page|} : ContentPage { public Page() => Content = new Label(); }", "Page", "Page");
-		yield return Shape("ContainingClassNotPartial", "NotPartial", "class Outer { [RebuildOnHotReload] public partial class {|#0:Page|} : ContentPage { public Page() => Content = new Label(); } }", "Page", "Outer");
-		yield return Shape("FileLocal", "FileLocalClass", "[RebuildOnHotReload] file partial class {|#0:Page|} : ContentPage { public Page() => Content = new Label(); }", "Page");
-		yield return Shape("Parameter", "KeepInField", "[RebuildOnHotReload] partial class Page : ContentPage { public Page(string title) => Content = new Label().Text({|#0:title|}); }", "Page", "title");
-		yield return Shape("StateThatThePageUsesToo", "KeepInField", "class Model { public string Search => \"a\"; }\n[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var model = new Model(); BindingContext = model; Content = new Label().Text({|#0:model|}.Search); } }", "Page", "model");
-		yield return Shape("SetBinding", "SetBindingWithLambda", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => {|#0:label.SetBinding(Label.TextProperty, static (string text) => text)|}); }", "Page");
-		yield return Shape("FileLocalRows", "FileLocalTypeUsed", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Content = new Label().Row({|#0:Row|}.Top); }\nfile enum Row { Top }", "Page", "Row");
-		yield return Shape("FileLocalExtensionMethod", "FileLocalTypeUsed", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Content = new Label().{|#0:Big|}(); }\nfile static class LabelExtensions { public static Label Big(this Label label) => label; }", "Page", "LabelExtensions");
-		yield return Shape("PageEventThatDoesMore", "ViewInHandler", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var label = new Label(); Loaded += (_, _) => { Title = \"a\"; {|#0:label|}.Text = \"a\"; }; Content = label; } }", "Page", "label");
-		yield return Shape("ToolbarItemNextToTheContent", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { if (Width > 0) { {|#0:ToolbarItems.Add(new ToolbarItem())|}; Content = new Label(); } } }", "Page", "ToolbarItems.Add(new ToolbarItem())");
-		yield return Shape("EventInAMethod", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { Label label; public Page() { {|#0:Create()|}; Content = label; } void Create() { label = new(); Loaded\n\t+= (_, _) => { }; } }", "Page", "Loaded += ...");
-		yield return Shape("TwoConstructors", "DifferentContent", "[RebuildOnHotReload] partial class Page : ContentPage { public Page(int count) { Content = new Label(); } public Page(string name) { {|#0:Content = new Button();|} } }", "Page");
-		yield return Shape("NoContent", "NoContent", "[RebuildOnHotReload] partial class {|#0:Page|} : ContentPage { }", "Page");
-		yield return Shape("Generic", "NoContent", "[RebuildOnHotReload] partial class {|#0:Page|}<T> : ContentPage { }", "Page<T>");
-		yield return Shape("BasePageWithoutTheAttribute", "BaseClassWithoutAttribute", "class BasePage<T> : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class {|#0:Page|} : BasePage<int> { public Page() => Content.Scale = 2; }", "Page", "BasePage<int>");
-
-		static TestCaseData Shape(string name, string reason, string declarations, params object[] arguments) =>
-			new TestCaseData(reason, declarations, arguments).SetArgDisplayNames(name);
-	}
-
 	[TestCaseSource(nameof(ReportedShapes))]
 	public async Task ClassThatGetsNoRebuild_IsReportedWithItsReason(string reason, string declarations, object[] arguments)
 	{
@@ -80,5 +58,27 @@ public class RebuildOnHotReloadAnalyzerTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(Source("[RebuildOnHotReload] partial class {|#0:Card|} : Grid { public Card(string title) => Children.Add(new Label().Text(title)); }"), expected);
+	}
+
+	static IEnumerable<TestCaseData> ReportedShapes()
+	{
+		yield return Shape("NotPartial", "NotPartial", "[RebuildOnHotReload] class {|#0:Page|} : ContentPage { public Page() => Content = new Label(); }", "Page", "Page");
+		yield return Shape("ContainingClassNotPartial", "NotPartial", "class Outer { [RebuildOnHotReload] public partial class {|#0:Page|} : ContentPage { public Page() => Content = new Label(); } }", "Page", "Outer");
+		yield return Shape("FileLocal", "FileLocalClass", "[RebuildOnHotReload] file partial class {|#0:Page|} : ContentPage { public Page() => Content = new Label(); }", "Page");
+		yield return Shape("Parameter", "KeepInField", "[RebuildOnHotReload] partial class Page : ContentPage { public Page(string title) => Content = new Label().Text({|#0:title|}); }", "Page", "title");
+		yield return Shape("StateThatThePageUsesToo", "KeepInField", "class Model { public string Search => \"a\"; }\n[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var model = new Model(); BindingContext = model; Content = new Label().Text({|#0:model|}.Search); } }", "Page", "model");
+		yield return Shape("SetBinding", "SetBindingWithLambda", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Content = new Label().Invoke(static label => {|#0:label.SetBinding(Label.TextProperty, static (string text) => text)|}); }", "Page");
+		yield return Shape("FileLocalRows", "FileLocalTypeUsed", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Content = new Label().Row({|#0:Row|}.Top); }\nfile enum Row { Top }", "Page", "Row");
+		yield return Shape("FileLocalExtensionMethod", "FileLocalTypeUsed", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Content = new Label().{|#0:Big|}(); }\nfile static class LabelExtensions { public static Label Big(this Label label) => label; }", "Page", "LabelExtensions");
+		yield return Shape("PageEventThatDoesMore", "ViewInHandler", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var label = new Label(); Loaded += (_, _) => { Title = \"a\"; {|#0:label|}.Text = \"a\"; }; Content = label; } }", "Page", "label");
+		yield return Shape("ToolbarItemNextToTheContent", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { if (Width > 0) { {|#0:ToolbarItems.Add(new ToolbarItem())|}; Content = new Label(); } } }", "Page", "ToolbarItems.Add(new ToolbarItem())");
+		yield return Shape("EventInAMethod", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { Label label; public Page() { {|#0:Create()|}; Content = label; } void Create() { label = new(); Loaded\n\t+= (_, _) => { }; } }", "Page", "Loaded += ...");
+		yield return Shape("TwoConstructors", "DifferentContent", "[RebuildOnHotReload] partial class Page : ContentPage { public Page(int count) { Content = new Label(); } public Page(string name) { {|#0:Content = new Button();|} } }", "Page");
+		yield return Shape("NoContent", "NoContent", "[RebuildOnHotReload] partial class {|#0:Page|} : ContentPage { }", "Page");
+		yield return Shape("Generic", "NoContent", "[RebuildOnHotReload] partial class {|#0:Page|}<T> : ContentPage { }", "Page<T>");
+		yield return Shape("BasePageWithoutTheAttribute", "BaseClassWithoutAttribute", "class BasePage<T> : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class {|#0:Page|} : BasePage<int> { public Page() => Content.Scale = 2; }", "Page", "BasePage<int>");
+
+		static TestCaseData Shape(string name, string reason, string declarations, params object[] arguments) =>
+			new TestCaseData(reason, declarations, arguments).SetArgDisplayNames(name);
 	}
 }

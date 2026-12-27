@@ -16,6 +16,7 @@ class RebuildOnAppearingTests
 		"""
 		using System;
 		using System.Collections.ObjectModel;
+		using System.Threading;
 		using System.Threading.Tasks;
 		using CommunityToolkit.Maui.Markup;
 		using Microsoft.Maui.ApplicationModel;
@@ -27,6 +28,285 @@ class RebuildOnAppearingTests
 		""";
 
 	const string basePage = "[RebuildOnHotReload] partial class BasePage : ContentPage { protected Label Header { get; private set; } protected BasePage() { Header = new Label(); Content = new Grid { Header }; } }\n";
+
+	[TestCaseSource(nameof(PagesThatUseARebuiltView))]
+	public void OnAppearingThatUsesARebuiltView_RunsAgain(string declarations)
+	{
+		// Act
+		var (problems, generated) = Generate(declarations);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain("this.OnDisappearing();").And.Contain("this.OnAppearing();"));
+		});
+	}
+
+	[TestCaseSource(nameof(PagesThatUseNoRebuiltView))]
+	public void OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(string declarations)
+	{
+		// Act
+		var (problems, generated) = Generate(declarations);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain("__RebuildContent(bool shouldRunOnDisappearing, bool shouldRunOnAppearing)"));
+			Assert.That(generated, Does.Not.Contain("OnAppearing();").And.Not.Contain("OnDisappearing();"));
+		});
+	}
+
+	[TestCaseSource(nameof(PagesThatAddAHandlerForever))]
+	public void OnAppearingThatAddsAHandlerForever_DoesNotRunAgain(string declarations) => OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(declarations);
+
+	[TestCaseSource(nameof(PagesThatRemoveTheirHandler))]
+	public void OnAppearingThatAddsAHandlerThatOnDisappearingRemoves_RunsAgain(string declarations) => OnAppearingThatUsesARebuiltView_RunsAgain(declarations);
+
+	[TestCase("CancellationTokenSource? _source;", "_source ??= new();")]
+	[TestCase("CancellationTokenSource? _source;", "if (_source is null) { _source = new(); }")]
+	[TestCase("CancellationTokenSource? _source;", "if (_source == null) { _source = new(); }")]
+	[TestCase("readonly CancellationTokenSource _source = new();", "")]
+	[TestCase("readonly CancellationTokenSource _source = new();", "", "await _source.CancelAsync();")]
+	[TestCase("readonly CancellationTokenSource _source; public Page(int seconds) : this() => _source = new(seconds);", "")]
+	public void OnAppearingThatReusesACancelledTokenSource_DoesNotRunAgain(string field, string getSource, string onDisappearing = "_source?.Cancel();") =>
+		OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(GetPageWithTokenSource(field, getSource, onDisappearing));
+
+	[TestCase("_source = new();", "_source?.Cancel();")]
+	[TestCase("_source ??= new();", "_source?.Cancel(); _source = null;")]
+	[TestCase("if (_source is null || _source.IsCancellationRequested) { _source = new(); }", "_source?.Cancel();")]
+	public void OnAppearingThatCreatesATokenSourceEachTime_RunsAgain(string getSource, string onDisappearing) =>
+		OnAppearingThatUsesARebuiltView_RunsAgain(GetPageWithTokenSource("CancellationTokenSource? _source;", getSource, onDisappearing));
+
+	[TestCase("sealed ", """
+		var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
+		this.__ListValuesOfOtherCode(values);
+		try
+		{
+		typeof(global::Demo.Page).GetProperty("__HotReloadContent", global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic).SetMethod.Invoke(this, global::System.Reflection.BindingFlags.DoNotWrapExceptions, null, new object[] { (byte)0 }, null);
+		this.__startValues = __GetStartValues();
+		}
+		finally
+		{
+		values.GiveToNewViews();
+		this.__ListValuesOfOtherCode(values);
+		}
+		""")]
+	[TestCase("", "this.__RebuildContent_Demo_Page_#();")]
+	public void OnAppearing_RunsAfterTheRebuild_AlsoWhenOnDisappearingThrows(string modifier, string rebuild)
+	{
+		// Arrange
+		var declarations = $"[RebuildOnHotReload] {modifier}partial class Page : ContentPage {{ public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }}";
+		var expected =
+			$$"""
+			public void __RebuildContent(bool shouldRunOnDisappearing, bool shouldRunOnAppearing)
+			{
+			try
+			{
+			if (shouldRunOnDisappearing)
+			{
+			this.OnDisappearing();
+			}
+			}
+			finally
+			{
+			{{rebuild}}
+			if (shouldRunOnAppearing)
+			{
+			this.OnAppearing();
+			}
+			}
+			}
+			""";
+
+		// Act
+		var (_, generated) = Generate(declarations);
+
+		// Assert
+		Assert.That(HideHashes(generated), Does.Contain(expected.ReplaceLineEndings("\n")));
+	}
+
+	[TestCaseSource(nameof(PagesThatFillANewViewInOnSizeAllocated))]
+	public void OnSizeAllocatedThatFillsANewView_RunsBeforeOnAppearing(string declarations)
+	{
+		// Arrange
+		const string expected =
+			"""
+			this.__RebuildContent_Demo_Page_#();
+			if (this.Width >= 0 && this.Height >= 0)
+			{
+			this.OnSizeAllocated(this.Width, this.Height);
+			}
+			if (shouldRunOnAppearing)
+			""";
+
+		// Act
+		var (problems, generated) = Generate(declarations);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(HideHashes(generated), Does.Contain(expected.ReplaceLineEndings("\n")));
+		});
+	}
+
+	[TestCaseSource(nameof(PagesWhoseOnSizeAllocatedUsesNoNewView))]
+	public void OnSizeAllocatedThatUsesNoNewView_DoesNotRunAgain(string declarations)
+	{
+		// Act
+		var (problems, generated) = Generate(declarations);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain("this.__RebuildContent_Demo_Page_").And.Not.Contain("OnSizeAllocated"));
+		});
+	}
+
+	[TestCase("args.NewHandler is not null", "args.OldHandler is not null")]
+	[TestCase("args.NewHandler != null", "args.OldHandler != null")]
+	public void PageThatBuildsInOnHandlerChanging_RunsItInsteadOfTheCopy(string hasNewHandler, string hasOldHandler)
+	{
+		// Arrange
+		const string expected =
+			"""
+			this.__ListValuesOfOtherCode(values);
+			try
+			{
+			if (this.Handler is global::Microsoft.Maui.IElementHandler handler)
+			{
+			this.OnHandlerChanging(new global::Microsoft.Maui.Controls.HandlerChangingEventArgs(handler, handler));
+			}
+			this.__startValues = __GetStartValues();
+			}
+			finally
+			""";
+
+		// Act
+		var (problems, generated) = Generate(GetPageThatBuildsInOnHandlerChanging($"if ({hasNewHandler}) {{ Build(); Subscribe(); }}", $"if ({hasOldHandler}) {{ Unsubscribe(); }}"));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(HideHashes(generated), Does.Contain(expected.ReplaceLineEndings("\n")).And.Contain("byte __HotReloadContent\n").And.Not.Contain("GetProperty"));
+		});
+	}
+
+	[TestCase("if (args.NewHandler is not null) { Build(); Subscribe(); }", "")]
+	[TestCase("Build(); Subscribe();", "if (args.OldHandler is not null) { Unsubscribe(); }")]
+	[TestCase("if (Content is null) { Build(); Subscribe(); }", "if (args.OldHandler is not null) { Unsubscribe(); }")]
+	[TestCase("Build(); if (args.NewHandler is not null) { Subscribe(); }", "if (args.OldHandler is not null) { Unsubscribe(); }")]
+	public void OnHandlerChangingWithoutCleanup_KeepsTheCopy(string build, string cleanUp)
+	{
+		// Act
+		var (problems, generated) = Generate(GetPageThatBuildsInOnHandlerChanging(build, cleanUp));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain("GetProperty(\"__HotReloadContent\"").And.Not.Contain("OnHandlerChanging"));
+		});
+	}
+
+	[TestCase("", "ToolbarItems.Add(new ToolbarItem()); Content = new Slider().Assign(out _red);", "this.ToolbarItems.RemoveAt(0);")]
+	[TestCase("readonly Label _hex = new();", "Content = new VerticalStackLayout { _hex, new Slider().Assign(out _red) };", "this._hex =")]
+	public void OnHandlerChangingThatCreatesLessThanTheCopy_KeepsTheCopy(string field, string build, string expected)
+	{
+		// Arrange
+		var page = GetPageThatBuildsInOnHandlerChanging("if (args.NewHandler is not null) { Build(); }", "if (args.OldHandler is not null) { Unsubscribe(); }")
+			.Replace("protected override void Build() => Content = new Slider().Assign(out _red);", $"{field} protected override void Build() {{ {build} }}", StringComparison.Ordinal);
+
+		// Act
+		var (problems, generated) = Generate(page);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain(expected).And.Contain("GetProperty(\"__HotReloadContent\"").And.Not.Contain("OnHandlerChanging"));
+		});
+	}
+
+	// So .NET Hot Reload has nothing but the attribute to change
+	[Test]
+	public void EditOfTheAttributesArguments_ChangesNoGeneratedCode()
+	{
+		// Arrange
+		const string page = "partial class Page : ContentPage { public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }";
+
+		// Act
+		var (_, before) = Generate($"[RebuildOnHotReload] {page}");
+		var (_, after) = Generate($"[RebuildOnHotReload(shouldRunOnDisappearing: false, shouldRunOnAppearing: false)] {page}");
+
+		// Assert
+		Assert.That(after, Is.EqualTo(before));
+	}
+
+	[TestCase("[RebuildOnHotReload(shouldRunOnAppearing: false)] class Page : MiddlePage { }", TestName = "OnAppearingOfTheBasePage_NeedsNoCodeInTheDerivedPage")]
+	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() { base.OnAppearing(); Content.Scale = 2; } }", TestName = "OnAppearingThatTheBasePageAlreadyRuns_NeedsNoCodeInTheDerivedPage")]
+	[TestCase("[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingWithoutAView_NeedsNoCodeInTheDerivedPage")]
+	public void DerivedPageThatInheritsEverything_HasNothingToReport(string page)
+	{
+		// Arrange
+		var compilation = Compile($"{basePage}[RebuildOnHotReload] partial class MiddlePage : BasePage {{ public MiddlePage() => Content.Scale = 1; protected override void OnAppearing() => Header.Text = \"a\"; }}\n{page}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
+	}
+
+	[Test]
+	public void DerivedPageThatIsNotPartialAndFillsTheViewOfItsBasePage_HasToBecomePartial()
+	{
+		// Act
+		var result = Analyze(Compile($"{basePage}[RebuildOnHotReload] class Page : BasePage {{ protected override void OnAppearing() => Header.Text = \"a\"; }}"));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(result.Copy, Is.Null);
+			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.NotPartial));
+		});
+	}
+
+	// The warning on the base page is enough
+	[Test]
+	public void DerivedPageThatFillsTheViewOfAPageWithAWarning_HasNothingToReport()
+	{
+		// Act
+		var result = Analyze(Compile("[RebuildOnHotReload] class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Content.Scale = 1; }"));
+
+		// Assert
+		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
+	}
+
+	[Test]
+	public void DerivedPageThatFillsTheContentOfAPageInAnotherAssembly_RunsOnAppearingAgain()
+	{
+		// Arrange
+		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\n{basePage}".Replace("partial class BasePage", "public partial class BasePage", StringComparison.Ordinal), "Library.cs", debugOptions)]);
+		using var assembly = new MemoryStream();
+		var emitted = GeneratorTestHost.Run(library, debugOptions).Output.Emit(assembly);
+		var page = GeneratorTestHost.Parse("using CommunityToolkit.Maui.Markup;\nnamespace Demo;\n[RebuildOnHotReload] partial class Page : BasePage { protected override void OnAppearing() => Content.Scale = 1; }", "Page.cs", debugOptions);
+
+		// Act
+		var (problems, generated) = Generate(GeneratorTestHost.CreateCompilation("App", [page], [MetadataReference.CreateFromImage(assembly.ToArray())]));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(emitted.Success, Is.True, string.Join("\n", emitted.Diagnostics));
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain("this.__RebuildContent_Demo_BasePage_").And.Contain("this.OnAppearing();"));
+		});
+	}
 
 	static IEnumerable<TestCaseData> PagesThatUseARebuiltView()
 	{
@@ -131,20 +411,6 @@ class RebuildOnAppearingTests
 		yield return new TestCaseData($"{basePage}[RebuildOnHotReload] partial class Page : BasePage {{ protected override void OnAppearing() => Header.Text = \"a\"; }}").SetArgDisplayNames("InheritedRebuild");
 	}
 
-	[TestCaseSource(nameof(PagesThatUseARebuiltView))]
-	public void OnAppearingThatUsesARebuiltView_RunsAgain(string declarations)
-	{
-		// Act
-		var (problems, generated) = Generate(declarations);
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(problems, Is.Empty);
-			Assert.That(generated, Does.Contain("this.OnDisappearing();").And.Contain("this.OnAppearing();"));
-		});
-	}
-
 	static IEnumerable<TestCaseData> PagesThatUseNoRebuiltView()
 	{
 		yield return Page("NoOnAppearing", "readonly Label _label = new(); public Page() => Content = _label;");
@@ -193,131 +459,143 @@ class RebuildOnAppearingTests
 		yield return new TestCaseData("[RebuildOnHotReload] partial class Page : ContentView { readonly Label _label = new(); public Page() => Content = _label; public void OnAppearing() => _label.Text = \"a\"; }").SetArgDisplayNames("ViewWithAMethodOfThatName");
 	}
 
-	[TestCaseSource(nameof(PagesThatUseNoRebuiltView))]
-	public void OnAppearingThatUsesNoRebuiltView_DoesNotRunAgain(string declarations)
+	static IEnumerable<TestCaseData> PagesThatAddAHandlerForever()
 	{
-		// Act
-		var (problems, generated) = Generate(declarations);
+		yield return Page("HandlerThatRemovesItself", """
+			readonly Model _model = new();
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override async void OnAppearing() { await _label.FadeToAsync(1); _model.Loaded += OnLoaded; if (_model.IsLoggedIn) { _model.Loaded -= OnLoaded; } }
+			void OnLoaded(object? sender, EventArgs args) => _model.Loaded -= OnLoaded;
+			""");
+		yield return Page("Lambda", """
+			readonly Model _model = new();
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override void OnAppearing() => _model.Loaded += (sender, args) => _label.Text = "a";
+			protected override void OnDisappearing() => _model.Loaded -= (sender, args) => _label.Text = "a";
+			""");
+		yield return Page("AnotherHandlerIsRemoved", """
+			readonly Model _model = new();
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override void OnAppearing() { _label.Text = "a"; Subscribe(_model); }
+			protected override void OnDisappearing() => _model.Loaded -= OnUnloaded;
+			void Subscribe(Model model) => model.Loaded += OnLoaded;
+			void OnLoaded(object? sender, EventArgs args) { }
+			void OnUnloaded(object? sender, EventArgs args) { }
+			""");
+		yield return Page("ObjectThatAMethodReturns", """
+			static readonly Model shared = new();
+			readonly Label _label = new();
+			Model? _model;
+			public Page() => Content = _label;
+			protected override void OnAppearing() { _model = GetModel(); _model.Loaded += (sender, args) => _label.Text = "a"; }
+			static Model GetModel() => shared;
+			""");
+		yield return new TestCaseData($"{basePage}[RebuildOnHotReload] partial class Page : BasePage {{ readonly Model _model = new(); protected override void OnAppearing() => _model.Loaded += (sender, args) => Header.Text = \"a\"; }}").SetArgDisplayNames("InheritedRebuild");
+	}
 
-		// Assert
-		Assert.Multiple(() =>
+	static IEnumerable<TestCaseData> PagesThatRemoveTheirHandler()
+	{
+		yield return Page("InAMethodThatOnDisappearingCalls", """
+			readonly Model _model = new();
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override void OnAppearing() { _label.Text = "a"; _model.Loaded += OnLoaded; }
+			protected override void OnDisappearing() => Unsubscribe(_model);
+			void Unsubscribe(Model model) => model.Loaded -= OnLoaded;
+			void OnLoaded(object? sender, EventArgs args) { }
+			""");
+		yield return Page("BeforeTheyAddIt", """
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override void OnAppearing() { _label.Text = "a"; if (BindingContext is Model model) { model.Loaded -= OnLoaded; model.Loaded += OnLoaded; } }
+			void OnLoaded(object? sender, EventArgs args) { }
+			""");
+		yield return Page("WithTheRebuiltView", """
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override void OnAppearing() => _label.SizeChanged += (sender, args) => Console.WriteLine(_label.Height);
+			""");
+		yield return Page("WithAViewThatOnAppearingCreates", """
+			readonly VerticalStackLayout _badges = new();
+			public Page() => Content = _badges;
+			protected override void OnAppearing() { _badges.Clear(); var badge = new Button().Text("a"); badge.Clicked += (sender, args) => badge.Text = "b"; _badges.Add(badge); }
+			""");
+		yield return Page("WithAViewThatOnAppearingCreatesInsideAnotherCall", """
+			readonly VerticalStackLayout _badges = new();
+			public Page() => Content = _badges;
+			protected override void OnAppearing() { _badges.Clear(); _badges.Add(new Button().Invoke(badge => badge.Clicked += (sender, args) => badge.Text = "b")); }
+			""");
+		yield return Page("WithAViewThatOnAppearingAssigns", """
+			readonly VerticalStackLayout _badges = new();
+			Button? _badge;
+			public Page() => Content = _badges;
+			protected override void OnAppearing() { _badges.Clear(); _badge = new Button(); _badge.Clicked += (sender, args) => _badge.Text = "b"; _badges.Add(_badge); }
+			""");
+	}
+
+	static IEnumerable<TestCaseData> PagesThatFillANewViewInOnSizeAllocated()
+	{
+		yield return Page("MethodThatItCalls", """
+			readonly Label _label = new();
+			readonly Grid _root = new();
+			public Page() => Content = new Grid { _root, _label };
+			protected override void OnSizeAllocated(double width, double height) { UpdateLayout(); base.OnSizeAllocated(width, height); }
+			void UpdateLayout() { _root.Clear(); _root.Add(new Label()); }
+			protected override void OnAppearing() => _label.Text = "a";
+			""");
+		yield return new TestCaseData("abstract class BasePage : ContentPage { protected override void OnSizeAllocated(double width, double height) => Content.WidthRequest = width; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }").SetArgDisplayNames("OnSizeAllocatedOfTheBasePage");
+		yield return new TestCaseData($"{basePage}[RebuildOnHotReload] partial class Page : BasePage {{ protected override void OnSizeAllocated(double width, double height) => Header.WidthRequest = width; protected override void OnAppearing() => Header.Text = \"a\"; }}").SetArgDisplayNames("InheritedRebuild");
+	}
+
+	static IEnumerable<TestCaseData> PagesWhoseOnSizeAllocatedUsesNoNewView()
+	{
+		yield return Page("ViewModelOnly", """
+			readonly Model _model = new();
+			public Page() => Content = new Label();
+			protected override void OnSizeAllocated(double width, double height) { base.OnSizeAllocated(width, height); _model.IsLoggedIn = width > 600; }
+			""");
+		yield return Page("MethodThatTheConstructorCalls", """
+			public Page() => Build();
+			void Build() => Content = new Label();
+			protected override void OnSizeAllocated(double width, double height) => Build();
+			""");
+	}
+
+	static string HideHashes(string generated) => Regex.Replace(generated, "_[0-9a-f]{8}", "_#");
+
+	// RxMAUI has such a base page
+	static string GetPageThatBuildsInOnHandlerChanging(string build, string cleanUp) => $$"""
+		abstract class SubscribingPage : ContentPage
 		{
-			Assert.That(problems, Is.Empty);
-			Assert.That(generated, Does.Contain("__RebuildContent(bool shouldRunOnDisappearing, bool shouldRunOnAppearing)"));
-			Assert.That(generated, Does.Not.Contain("OnAppearing();").And.Not.Contain("OnDisappearing();"));
-		});
-	}
+			protected abstract void Build();
+			protected abstract void Subscribe();
+			protected void Unsubscribe() { }
+			protected override void OnHandlerChanging(HandlerChangingEventArgs args) { base.OnHandlerChanging(args); {{cleanUp}} {{build}} }
+		}
 
-	[TestCase("sealed ", """typeof(global::Demo.Page).GetProperty("__HotReloadContent", global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic).SetMethod.Invoke(this, global::System.Reflection.BindingFlags.DoNotWrapExceptions, null, new object[] { (byte)0 }, null);""")]
-	[TestCase("", "this.__RebuildContent_Demo_Page_#();")]
-	public void OnAppearing_RunsAfterTheRebuild_AlsoWhenOnDisappearingThrows(string modifier, string rebuild)
-	{
-		// Arrange
-		var declarations = $"[RebuildOnHotReload] {modifier}partial class Page : ContentPage {{ public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }}";
-		var expected =
-			$$"""
-			public void __RebuildContent(bool shouldRunOnDisappearing, bool shouldRunOnAppearing)
-			{
-			try
-			{
-			if (shouldRunOnDisappearing)
-			{
-			this.OnDisappearing();
-			}
-			}
-			finally
-			{
-			{{rebuild}}
-			if (shouldRunOnAppearing)
-			{
-			this.OnAppearing();
-			}
-			}
-			}
-			""";
-
-		// Act
-		var (_, generated) = Generate(declarations);
-
-		// Assert
-		Assert.That(Regex.Replace(generated, "_[0-9a-f]{8}", "_#"), Does.Contain(expected.ReplaceLineEndings("\n")));
-	}
-
-	// So .NET Hot Reload has nothing but the attribute to change
-	[Test]
-	public void EditOfTheAttributesArguments_ChangesNoGeneratedCode()
-	{
-		// Arrange
-		const string page = "partial class Page : ContentPage { public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }";
-
-		// Act
-		var (_, before) = Generate($"[RebuildOnHotReload] {page}");
-		var (_, after) = Generate($"[RebuildOnHotReload(shouldRunOnDisappearing: false, shouldRunOnAppearing: false)] {page}");
-
-		// Assert
-		Assert.That(after, Is.EqualTo(before));
-	}
-
-	[TestCase("[RebuildOnHotReload(shouldRunOnAppearing: false)] class Page : MiddlePage { }", TestName = "OnAppearingOfTheBasePage_NeedsNoCodeInTheDerivedPage")]
-	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() { base.OnAppearing(); Content.Scale = 2; } }", TestName = "OnAppearingThatTheBasePageAlreadyRuns_NeedsNoCodeInTheDerivedPage")]
-	[TestCase("[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingWithoutAView_NeedsNoCodeInTheDerivedPage")]
-	public void DerivedPageThatInheritsEverything_HasNothingToReport(string page)
-	{
-		// Arrange
-		var compilation = Compile($"{basePage}[RebuildOnHotReload] partial class MiddlePage : BasePage {{ public MiddlePage() => Content.Scale = 1; protected override void OnAppearing() => Header.Text = \"a\"; }}\n{page}");
-
-		// Act
-		var result = Analyze(compilation);
-
-		// Assert
-		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
-	}
-
-	[Test]
-	public void DerivedPageThatIsNotPartialAndFillsTheViewOfItsBasePage_HasToBecomePartial()
-	{
-		// Act
-		var result = Analyze(Compile($"{basePage}[RebuildOnHotReload] class Page : BasePage {{ protected override void OnAppearing() => Header.Text = \"a\"; }}"));
-
-		// Assert
-		Assert.Multiple(() =>
+		[RebuildOnHotReload]
+		partial class Page : SubscribingPage
 		{
-			Assert.That(result.Copy, Is.Null);
-			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.NotPartial));
-		});
-	}
+			Slider? _red;
+			protected override void Build() => Content = new Slider().Assign(out _red);
+			protected override void Subscribe() => _red?.Focus();
+		}
+		""";
 
-	// The warning on the base page is enough
-	[Test]
-	public void DerivedPageThatFillsTheViewOfAPageWithAWarning_HasNothingToReport()
-	{
-		// Act
-		var result = Analyze(Compile("[RebuildOnHotReload] class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Content.Scale = 1; }"));
-
-		// Assert
-		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
-	}
-
-	[Test]
-	public void DerivedPageThatFillsTheContentOfAPageInAnotherAssembly_RunsOnAppearingAgain()
-	{
-		// Arrange
-		var library = GeneratorTestHost.CreateCompilation("Library", [GeneratorTestHost.Parse($"{usings}\n{basePage}".Replace("partial class BasePage", "public partial class BasePage", StringComparison.Ordinal), "Library.cs", debugOptions)]);
-		using var assembly = new MemoryStream();
-		var emitted = GeneratorTestHost.Run(library, debugOptions).Output.Emit(assembly);
-		var page = GeneratorTestHost.Parse("using CommunityToolkit.Maui.Markup;\nnamespace Demo;\n[RebuildOnHotReload] partial class Page : BasePage { protected override void OnAppearing() => Content.Scale = 1; }", "Page.cs", debugOptions);
-
-		// Act
-		var (problems, generated) = Generate(GeneratorTestHost.CreateCompilation("App", [page], [MetadataReference.CreateFromImage(assembly.ToArray())]));
-
-		// Assert
-		Assert.Multiple(() =>
+	static string GetPageWithTokenSource(string field, string getSource, string onDisappearing) => $$"""
+		[RebuildOnHotReload]
+		partial class Page : ContentPage
 		{
-			Assert.That(emitted.Success, Is.True, string.Join("\n", emitted.Diagnostics));
-			Assert.That(problems, Is.Empty);
-			Assert.That(generated, Does.Contain("this.__RebuildContent_Demo_BasePage_").And.Contain("this.OnAppearing();"));
-		});
-	}
+			{{field}}
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			protected override async void OnAppearing() { base.OnAppearing(); {{getSource}} while (!_source.IsCancellationRequested) { await Task.Delay(1, _source.Token); _label.TranslationX++; } }
+			protected override async void OnDisappearing() { base.OnDisappearing(); {{onDisappearing}} }
+		}
+		""";
 
 	static TestCaseData Page(string name, string members) => new TestCaseData($"[RebuildOnHotReload] partial class Page : ContentPage\n{{\n{members}\n}}").SetArgDisplayNames(name);
 

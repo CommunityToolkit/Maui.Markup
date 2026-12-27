@@ -41,6 +41,9 @@ sealed record Change(ChangeKind Kind, ObjectReference Target, SyntaxNode Site, S
 	/// <summary>The collection of the page itself that a call adds to: <c>ToolbarItems.Add(item);</c></summary>
 	public string? FilledCollection { get; init; }
 
+	/// <summary>The same handler was removed first: <c>app.Resumed -= OnResumed; app.Resumed += OnResumed;</c></summary>
+	public bool ReplacesHandler { get; init; }
+
 	/// <summary>Doing it again changes nothing, for example <c>Shell.SetNavBarIsVisible(this, false);</c></summary>
 	public bool IsPageSetting { get; init; }
 
@@ -95,7 +98,10 @@ sealed class StatementFacts(SyntaxNode node)
 	/// <summary>The methods of the class that the statement runs, with those that they call</summary>
 	public HashSet<IMethodSymbol> CalledMethods { get; } = new(SymbolEqualityComparer.Default);
 
-	/// <summary>The keys that the statement adds to the Resources of the page. Adding a key again throws</summary>
+	/// <summary>What <c>-=</c> removes, as <see cref="StatementReader.GetTextOfSubscription"/> writes it</summary>
+	public HashSet<string> RemovedHandlers { get; } = [];
+
+	/// <summary>The keys that the statement adds to the Resources of the page, as C# expressions. Adding a key again throws</summary>
 	public List<string> AddedResourceKeys { get; } = [];
 
 	public bool SetsContent { get; set; }

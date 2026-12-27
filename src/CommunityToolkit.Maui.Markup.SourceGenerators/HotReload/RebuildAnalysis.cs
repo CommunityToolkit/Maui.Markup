@@ -10,7 +10,9 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 /// <summary>Finds what to run again after a Hot Reload for a class with <c>[RebuildOnHotReload]</c></summary>
 /// <remarks>
 /// <see cref="StatementReader"/> reads what each statement of a constructor does, <see cref="UiStatements"/> picks those that build the UI,
-/// <see cref="RebuildChecks"/> finds the reasons why they can't run again, and <see cref="CopyWriter"/> writes them for the generated code
+/// <see cref="RebuildChecks"/> finds the reasons why they can't run again, and <see cref="CopyWriter"/> writes them for the generated code.
+/// <see cref="LifecycleMethods"/> finds the methods of .NET MAUI that run again too, such as <c>OnAppearing</c>. <see cref="ValuesOfOtherCode"/> finds what the new views take over from the old ones:
+/// it reads the UI code with <see cref="ViewSettings"/> and <see cref="UiCode"/>, and <see cref="StartValues"/> notices an edit of a start value
 /// </remarks>
 sealed class RebuildAnalysis
 {
@@ -25,6 +27,7 @@ sealed class RebuildAnalysis
 	readonly CodeSymbols symbols;
 	readonly KeptValues keptValues;
 	readonly ObjectReferenceFinder references;
+	readonly LifecycleMethods lifecycle;
 
 	RebuildAnalysis(INamedTypeSymbol type, Compilation compilation, CancellationToken token)
 	{
@@ -34,6 +37,7 @@ sealed class RebuildAnalysis
 		symbols = new(type, compilation, token);
 		keptValues = new(symbols);
 		references = new(symbols, keptValues);
+		lifecycle = new(symbols, references);
 	}
 
 	public static RebuildResult Analyze(INamedTypeSymbol type, Compilation compilation, CancellationToken token) =>
@@ -76,43 +80,7 @@ sealed class RebuildAnalysis
 	public static string GetHash(string text) =>
 		text.Aggregate(2166136261u, static (value, character) => unchecked((value ^ character) * 16777619u)).ToString("x8", CultureInfo.InvariantCulture);
 
-	RebuildResult Analyze()
-	{
-		var constructors = ReadConstructors();
-		if (!constructors.Any(SetsContent))
-		{
-			var baseClass = FindBaseClassWithContent();
-			if (FindMethodThatBuildsContent(baseClass) is (StatementFacts method, bool runsFirst))
-			{
-				constructors = AddMethod(constructors, method, runsFirst);
-			}
-			else if (baseClass is not null)
-			{
-				return AnalyzeChangesOfBaseContent(constructors, baseClass);
-			}
-			else
-			{
-				return Fail(RebuildFailureReason.NoContent);
-			}
-		}
-
-		return FindUnsupportedDeclaration() ?? CreateCopy([.. constructors.Where(SetsContent)], baseClass: null, placesOfBaseClass: [], methodsOfBaseClass: []);
-	}
-
 	static bool SetsContent(ImmutableArray<StatementFacts> statements) => statements.Any(static statement => statement.SetsContent);
-
-	RebuildResult Fail(RebuildFailureReason reason, params ImmutableArray<string> details) =>
-		new(null, new(reason, GetAttributedDeclaration().Identifier.GetLocation(), [symbols.NameOfType, .. details]));
-
-	RebuildResult? FindUnsupportedDeclaration()
-	{
-		if (GetTypeAndContainingTypes(type).Any(static current => current.IsFileLocal))
-		{
-			return Fail(RebuildFailureReason.FileLocalClass);
-		}
-
-		return GetTypeAndContainingTypes(type).FirstOrDefault(current => IsNotPartial(current, token)) is INamedTypeSymbol notPartial ? Fail(RebuildFailureReason.NotPartial, notPartial.Name) : null;
-	}
 
 	static IEnumerable<INamedTypeSymbol> GetTypeAndContainingTypes(INamedTypeSymbol type)
 	{
@@ -126,6 +94,81 @@ sealed class RebuildAnalysis
 		.Select(reference => reference.GetSyntax(token))
 		.OfType<TypeDeclarationSyntax>()
 		.Any(static declaration => !declaration.Modifiers.Any(SyntaxKind.PartialKeyword));
+
+	static IEnumerable<SyntaxNode> GetStatements(ConstructorDeclarationSyntax constructor) => constructor.ExpressionBody is ArrowExpressionClauseSyntax arrow
+		? [arrow.Expression]
+		: constructor.Body?.Statements ?? Enumerable.Empty<SyntaxNode>();
+
+	// readonly Label title = new(); is never seen when the constructor always assigns title
+	static ImmutableArray<StatementFacts> AddInitializers(ImmutableArray<StatementFacts> initializers, ImmutableArray<StatementFacts> statements)
+	{
+		var assignedPlaces = new HashSet<string>(statements
+			.Where(static statement => statement.Node is AssignmentExpressionSyntax or ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax })
+			.SelectMany(static statement => statement.Changes)
+			.Where(static change => change.Site == change.Call && change.Site is AssignmentExpressionSyntax)
+			.Select(static change => change.AssignedPlace)
+			.OfType<string>());
+
+		return [.. initializers.Where(initializer => !initializer.Assignments.Any(assignment => assignedPlaces.Contains(assignment.Place))), .. statements];
+	}
+
+	static ImmutableArray<ImmutableArray<StatementFacts>> AddMethod(ImmutableArray<ImmutableArray<StatementFacts>> constructors, StatementFacts method, bool runsFirst) =>
+		[.. constructors.Select(statements => statements.Insert(runsFirst ? statements.Count(static statement => statement.Constructor is null) : statements.Length, method))];
+
+	// Also in a lambda or a catch
+	static bool IsDeclaredIn(SyntaxNode node, ISymbol value) =>
+		value.DeclaringSyntaxReferences.Any(declaration => declaration.SyntaxTree == node.SyntaxTree && node.Span.Contains(declaration.Span));
+
+	static bool CanShareMember(SyntaxNode first, SyntaxNode second) =>
+		first.SyntaxTree == second.SyntaxTree && (first is not ConstructorDeclarationSyntax || second is not ConstructorDeclarationSyntax || first == second);
+
+	static Location FindFirstDifference(RebuildCopy first, RebuildCopy second, UiStatements uiOfSecond)
+	{
+		var statementsOfFirst = first.Parts.SelectMany(static part => part.Statements).Select(CopyWriter.GetTokenText);
+		var statementsOfSecond = second.Parts.SelectMany(static part => part.Statements).Select(CopyWriter.GetTokenText);
+		var countOfEqualStatements = statementsOfFirst.Zip(statementsOfSecond, static (one, other) => string.Equals(one, other, StringComparison.Ordinal)).TakeWhile(static areEqual => areEqual).Count();
+		var nodes = uiOfSecond.Copied.Select(static statement => statement.Node).ToList();
+
+		return nodes[Math.Min(countOfEqualStatements, nodes.Count - 1)].GetLocation();
+	}
+
+	RebuildResult Analyze()
+	{
+		var constructors = ReadConstructors();
+		StatementFacts? onHandlerChanging = null;
+		if (!constructors.Any(SetsContent))
+		{
+			var baseClass = FindBaseClassWithContent();
+			if (FindMethodThatBuildsContent(baseClass) is (StatementFacts method, bool runsFirst))
+			{
+				constructors = AddMethod(constructors, method, runsFirst);
+				onHandlerChanging = lifecycle.ReadOnHandlerChangingThatRuns(symbols.GetDeclaredSymbol(method.Node));
+			}
+			else if (baseClass is not null)
+			{
+				return AnalyzeChangesOfBaseContent(constructors, baseClass);
+			}
+			else
+			{
+				return Fail(RebuildFailureReason.NoContent);
+			}
+		}
+
+		return FindUnsupportedDeclaration() ?? CreateCopy([.. constructors.Where(SetsContent)], baseClass: null, placesOfBaseClass: [], methodsOfBaseClass: [], onHandlerChanging);
+	}
+
+	RebuildResult Fail(RebuildFailureReason reason, params ImmutableArray<string> details) =>
+		new(null, new(reason, GetAttributedDeclaration().Identifier.GetLocation(), [symbols.NameOfType, .. details]));
+
+	RebuildResult? FindUnsupportedDeclaration()
+	{
+		if (GetTypeAndContainingTypes(type).Any(static current => current.IsFileLocal))
+		{
+			return Fail(RebuildFailureReason.FileLocalClass);
+		}
+
+		return GetTypeAndContainingTypes(type).FirstOrDefault(current => IsNotPartial(current, token)) is INamedTypeSymbol notPartial ? Fail(RebuildFailureReason.NotPartial, notPartial.Name) : null;
+	}
 
 	ClassDeclarationSyntax GetAttributedDeclaration()
 	{
@@ -165,10 +208,6 @@ sealed class RebuildAnalysis
 		return callers.Count > 0 && callers.All(static caller => caller is ConstructorInitializerSyntax);
 	}
 
-	static IEnumerable<SyntaxNode> GetStatements(ConstructorDeclarationSyntax constructor) => constructor.ExpressionBody is ArrowExpressionClauseSyntax arrow
-		? [arrow.Expression]
-		: constructor.Body?.Statements ?? Enumerable.Empty<SyntaxNode>();
-
 	// The constructor, the one that it calls with this(...), and so on
 	IEnumerable<ConstructorDeclarationSyntax> GetCalledConstructors(ConstructorDeclarationSyntax constructor)
 	{
@@ -190,22 +229,6 @@ sealed class RebuildAnalysis
 			? StatementReader.ReadInitializer(initializer.Declaration, member, initializer.Value, symbols, references)
 			: null;
 
-	// readonly Label title = new(); is never seen when the constructor always assigns title
-	static ImmutableArray<StatementFacts> AddInitializers(ImmutableArray<StatementFacts> initializers, ImmutableArray<StatementFacts> statements)
-	{
-		var assignedPlaces = new HashSet<string>(statements
-			.Where(static statement => statement.Node is AssignmentExpressionSyntax or ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax })
-			.SelectMany(static statement => statement.Changes)
-			.Where(static change => change.Site == change.Call && change.Site is AssignmentExpressionSyntax)
-			.Select(static change => change.AssignedPlace)
-			.OfType<string>());
-
-		return [.. initializers.Where(initializer => !initializer.Assignments.Any(assignment => assignedPlaces.Contains(assignment.Place))), .. statements];
-	}
-
-	static ImmutableArray<ImmutableArray<StatementFacts>> AddMethod(ImmutableArray<ImmutableArray<StatementFacts>> constructors, StatementFacts method, bool runsFirst) =>
-		[.. constructors.Select(statements => statements.Insert(runsFirst ? statements.Count(static statement => statement.Constructor is null) : statements.Length, method))];
-
 	/// <summary>The method that builds the UI when no constructor does, whoever calls it</summary>
 	(StatementFacts Method, bool RunsFirst)? FindMethodThatBuildsContent(INamedTypeSymbol? baseClass)
 	{
@@ -221,7 +244,7 @@ sealed class RebuildAnalysis
 		}
 
 		var methods = type.GetMembers().OfType<IMethodSymbol>()
-			.Where(method => method.MethodKind is MethodKind.Ordinary or MethodKind.ExplicitInterfaceImplementation && !method.IsStatic && FindDeclaration(method) is MethodDeclarationSyntax declaration
+			.Where(method => method.MethodKind is MethodKind.Ordinary or MethodKind.ExplicitInterfaceImplementation && !method.IsStatic && symbols.FindDeclaration(method) is MethodDeclarationSyntax declaration
 				&& StatementReader.FindContentAssignments(declaration, references).Any())
 			.ToList();
 
@@ -237,9 +260,7 @@ sealed class RebuildAnalysis
 	}
 
 	StatementFacts? ReadMethod(IMethodSymbol method) =>
-		FindDeclaration(method) is MethodDeclarationSyntax declaration ? StatementReader.ReadMethod(declaration, method, symbols, references) : null;
-
-	MethodDeclarationSyntax? FindDeclaration(IMethodSymbol method) => symbols.GetDeclarations<MethodDeclarationSyntax>([method.OriginalDefinition]).FirstOrDefault();
+		symbols.FindDeclaration(method) is MethodDeclarationSyntax declaration ? StatementReader.ReadMethod(declaration, method, symbols, references) : null;
 
 	// The constructor of a base class calls an abstract or virtual method, and this class overrides it to set Content
 	IMethodSymbol? FindMethodCalledByBaseConstructor() => symbols.GetTypeAndBaseTypes().Skip(1)
@@ -255,14 +276,14 @@ sealed class RebuildAnalysis
 
 	// OnBreakpointChanged() { if (!hasChanged) { return; } Content = GetView(); }
 	bool CanReturnBeforeContent(IMethodSymbol method) =>
-		FindDeclaration(method) is MethodDeclarationSyntax declaration
+		symbols.FindDeclaration(method) is MethodDeclarationSyntax declaration
 		&& StatementReader.FindContentAssignments(declaration, references).FirstOrDefault() is AssignmentExpressionSyntax assignment
 		&& declaration.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
 			.OfType<ReturnStatementSyntax>()
 			.Any(statement => statement.SpanStart < assignment.SpanStart);
 
 	bool SetsContent(IMethodSymbol method) =>
-		FindDeclaration(method) is MethodDeclarationSyntax declaration
+		symbols.FindDeclaration(method) is MethodDeclarationSyntax declaration
 		&& (declaration.Body ?? (SyntaxNode?)declaration.ExpressionBody?.Expression) is SyntaxNode body
 		&& StatementReader.ReadStatement(body, symbols, references).SetsContent;
 
@@ -308,9 +329,13 @@ sealed class RebuildAnalysis
 		var hasBaseRebuild = baseAnalysis is null || baseCopy is not null;
 		if (changing.IsEmpty)
 		{
-			// The class inherits the rebuild, but the code of the base class doesn't know what the OnAppearing of this class uses
-			return hasBaseRebuild && baseCopy is not { NeedsOnAppearing: true } && NeedsOnAppearing(placesOfBaseClass, methodsOfCopy: [])
-				? FindUnsupportedDeclaration() ?? new(new([new(GetAttributedDeclaration(), [])], baseClass, NeedsOnAppearing: true), null)
+			// The class inherits the rebuild, but the code of the base class doesn't know what the OnAppearing and the OnSizeAllocated of this class use
+			var needsOnAppearing = baseCopy is { NeedsOnAppearing: true } || lifecycle.NeedsOnAppearing(placesOfBaseClass, methodsOfCopy: []);
+			var runsOnSizeAllocated = lifecycle.NeedsOnSizeAllocated(placesOfBaseClass, methodsOfCopy: []);
+			var needsMoreThanBaseClass = (needsOnAppearing, runsOnSizeAllocated) != (baseCopy is { NeedsOnAppearing: true }, baseCopy is { RunsOnSizeAllocated: true });
+
+			return hasBaseRebuild && needsMoreThanBaseClass
+				? FindUnsupportedDeclaration() ?? new(new([new(GetAttributedDeclaration(), [])], baseClass, needsOnAppearing, runsOnSizeAllocated), null)
 				: inheritedRebuild;
 		}
 
@@ -325,7 +350,7 @@ sealed class RebuildAnalysis
 	IEnumerable<UiStatements> ReadUi() => ReadConstructors().Select(statements => FindUi(statements));
 
 	UiStatements FindUi(IReadOnlyList<StatementFacts> statements, ImmutableArray<string>? placesOfBaseClass = null, ImmutableArray<StatementFacts>? methodsOfBaseClass = null) =>
-		new(statements, placesOfBaseClass ?? [], methodsOfBaseClass ?? [], ReadOnAppearing(methodsToSkip: []), symbols, references, keptValues);
+		new(statements, placesOfBaseClass ?? [], methodsOfBaseClass ?? [], lifecycle.ReadOnAppearing(methodsToSkip: []), symbols, references, keptValues);
 
 	// The base page has Content = CreateContent(); and this class overrides View CreateContent() => new VerticalStackLayout { title };
 	ImmutableArray<StatementFacts> ReadOverridesCalledBy(RebuildAnalysis baseAnalysis) =>
@@ -337,26 +362,7 @@ sealed class RebuildAnalysis
 			.OfType<StatementFacts>()
 	];
 
-	/// <summary>Whether OnAppearing uses a view that the copy creates again. Until it runs, the new view stays empty</summary>
-	bool NeedsOnAppearing(IEnumerable<string> replacedMembers, IEnumerable<IMethodSymbol> methodsOfCopy)
-	{
-		// OnAppearing() { Build(); } does nothing that the copy didn't do already
-		var methodsToSkip = methodsOfCopy.Where(static method => method is { Parameters.IsEmpty: true, ReturnsVoid: true });
-
-		return ReadOnAppearing(methodsToSkip) is StatementFacts facts && (facts.SetsContent || facts.ReadPlaces.Overlaps(replacedMembers));
-	}
-
-	StatementFacts? ReadOnAppearing(IEnumerable<IMethodSymbol> methodsToSkip) =>
-		FindOnAppearing() is IMethodSymbol onAppearing && FindDeclaration(onAppearing) is MethodDeclarationSyntax declaration
-			? StatementReader.ReadMethodWithLambdas(declaration, onAppearing, methodsToSkip, symbols, references)
-			: null;
-
-	IMethodSymbol? FindOnAppearing() => symbols.GetTypeAndBaseTypes()
-		.SelectMany(static current => current.GetMembers("OnAppearing"))
-		.OfType<IMethodSymbol>()
-		.FirstOrDefault(static method => CodeSymbols.GetOverriddenMethods(method).Any(CodeSymbols.IsMauiSymbol));
-
-	RebuildResult CreateCopy(ImmutableArray<ImmutableArray<StatementFacts>> constructors, INamedTypeSymbol? baseClass, ImmutableArray<string> placesOfBaseClass, ImmutableArray<StatementFacts> methodsOfBaseClass)
+	RebuildResult CreateCopy(ImmutableArray<ImmutableArray<StatementFacts>> constructors, INamedTypeSymbol? baseClass, ImmutableArray<string> placesOfBaseClass, ImmutableArray<StatementFacts> methodsOfBaseClass, StatementFacts? onHandlerChanging = null)
 	{
 		RebuildCopy? copy = null;
 		foreach (var statements in constructors)
@@ -368,7 +374,17 @@ sealed class RebuildAnalysis
 				return new(null, failure) { UnusedCode = WriteUnusedCode(ui, checks, hasBaseClass: baseClass is not null) };
 			}
 
-			var current = new RebuildCopy(WriteParts([.. ui.Copied], checks.GetKeptValues(), [.. ui.EmptiedCollections], hasBaseClass: baseClass is not null), baseClass, NeedsOnAppearing(ui.ReplacedMembers, ui.Copied.SelectMany(static statement => statement.CalledMethods)));
+			var parts = WriteParts([.. ui.Copied], checks.GetKeptValues(), [.. ui.EmptiedCollections], hasBaseClass: baseClass is not null);
+			var replacedMembers = ui.ReplacedMembers.ToList();
+			var methodsOfCopy = ui.Copied.SelectMany(static statement => statement.CalledMethods).ToList();
+			var needsOnAppearing = lifecycle.NeedsOnAppearing(replacedMembers, methodsOfCopy);
+			// The copy can also create the views of fields again and empty ToolbarItems. OnHandlerChanging does neither
+			var codeInsteadOfCopy = parts is [{ Statements.Length: 1 }] ? onHandlerChanging : null;
+			var current = new RebuildCopy(parts, baseClass, needsOnAppearing, lifecycle.NeedsOnSizeAllocated(replacedMembers, methodsOfCopy))
+			{
+				RunsOnHandlerChanging = codeInsteadOfCopy is not null,
+				FindValuesOfOtherCode = () => new ValuesOfOtherCode(ui, codeInsteadOfCopy, runsOnAppearing: needsOnAppearing, symbols, references).Find()
+			};
 			if (copy is not null && !string.Equals(CopyWriter.GetTokenText(copy), CopyWriter.GetTokenText(current), StringComparison.Ordinal))
 			{
 				return new(null, new(RebuildFailureReason.DifferentContent, FindFirstDifference(copy, current, ui), [symbols.NameOfType])) { UnusedCode = copy.Parts };
@@ -389,10 +405,6 @@ sealed class RebuildAnalysis
 
 		return WriteParts(statements, kept, [], hasBaseClass, [.. missingValues]);
 	}
-
-	// Also in a lambda or a catch
-	static bool IsDeclaredIn(SyntaxNode node, ISymbol value) =>
-		value.DeclaringSyntaxReferences.Any(declaration => declaration.SyntaxTree == node.SyntaxTree && node.Span.Contains(declaration.Span));
 
 	ImmutableArray<RebuildCode> WriteParts(IReadOnlyList<StatementFacts> statements, ImmutableDictionary<ISymbol, string> kept, ImmutableArray<string> collectionsToEmpty, bool hasBaseClass, IReadOnlyList<ISymbol>? valuesToDeclare = null)
 	{
@@ -427,18 +439,5 @@ sealed class RebuildAnalysis
 		}
 
 		return [.. parts];
-	}
-
-	static bool CanShareMember(SyntaxNode first, SyntaxNode second) =>
-		first.SyntaxTree == second.SyntaxTree && (first is not ConstructorDeclarationSyntax || second is not ConstructorDeclarationSyntax || first == second);
-
-	static Location FindFirstDifference(RebuildCopy first, RebuildCopy second, UiStatements uiOfSecond)
-	{
-		var statementsOfFirst = first.Parts.SelectMany(static part => part.Statements).Select(CopyWriter.GetTokenText);
-		var statementsOfSecond = second.Parts.SelectMany(static part => part.Statements).Select(CopyWriter.GetTokenText);
-		var countOfEqualStatements = statementsOfFirst.Zip(statementsOfSecond, static (one, other) => string.Equals(one, other, StringComparison.Ordinal)).TakeWhile(static areEqual => areEqual).Count();
-		var nodes = uiOfSecond.Copied.Select(static statement => statement.Node).ToList();
-
-		return nodes[Math.Min(countOfEqualStatements, nodes.Count - 1)].GetLocation();
 	}
 }

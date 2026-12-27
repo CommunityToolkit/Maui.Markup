@@ -52,19 +52,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 		return facts;
 	}
 
-	static void AddUsedValues(StatementFacts facts, SyntaxNode code, CodeSymbols symbols)
-	{
-		// In new Card(title: "a"), title is a parameter of another constructor
-		foreach (var name in code.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Where(static name => name.Parent is not NameColonSyntax))
-		{
-			// The symbol of a call to the local function T Card<T>(T view) is Card<Label>
-			if (symbols.GetSymbol(name)?.OriginalDefinition is ISymbol symbol && IsValueOfConstructor(symbol) && !IsInsideNameOf(name) && !facts.UsedValues.ContainsKey(symbol))
-			{
-				facts.UsedValues.Add(symbol, name);
-			}
-		}
-	}
-
 	/// <summary>Reads the initializer like an assignment at the start of the constructor</summary>
 	public static StatementFacts ReadInitializer(SyntaxNode declaration, ISymbol member, ExpressionSyntax value, CodeSymbols symbols, ObjectReferenceFinder references)
 	{
@@ -85,14 +72,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 		MarkChangesOfContentMethod(facts, firstChange: 0);
 
 		return facts;
-	}
-
-	static void MarkChangesOfContentMethod(StatementFacts facts, int firstChange)
-	{
-		for (var index = firstChange; index < facts.Changes.Count; index++)
-		{
-			facts.Changes[index] = facts.Changes[index] with { IsInContentMethod = true };
-		}
 	}
 
 	/// <summary>Reads everything that the method leads to, also in lambdas and in the methods that it hands over</summary>
@@ -117,6 +96,31 @@ sealed class StatementReader : CSharpSyntaxWalker
 	public static bool IsInsideNameOf(SyntaxNode node) => node.Ancestors().Any(static ancestor => ancestor is InvocationExpressionSyntax call && IsNameOf(call));
 
 	public static bool IsNameOf(InvocationExpressionSyntax call) => call is { Expression: IdentifierNameSyntax { Identifier.Text: "nameof" }, ArgumentList.Arguments.Count: 1 };
+
+	public static bool IsAddingMethod(InvocationExpressionSyntax call) => beginningsOfAddingMethods.Any(beginning => GetNameOfMethod(call).StartsWith(beginning, StringComparison.Ordinal));
+
+	public static string GetNameOfMethod(InvocationExpressionSyntax call) => call.Expression switch
+	{
+		SimpleNameSyntax name => name.Identifier.ValueText,
+		MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+		MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
+		_ => ""
+	};
+
+	public static bool CreatesObject(ExpressionSyntax value) => value switch
+	{
+		BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax or CollectionExpressionSyntax or ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax or AwaitExpressionSyntax => true,
+		ParenthesizedExpressionSyntax parenthesized => CreatesObject(parenthesized.Expression),
+		CastExpressionSyntax cast => CreatesObject(cast.Expression),
+		PostfixUnaryExpressionSyntax suppression => CreatesObject(suppression.Operand),
+		BinaryExpressionSyntax binary => CreatesObject(binary.Left) || CreatesObject(binary.Right),
+		ConditionalExpressionSyntax conditional => CreatesObject(conditional.WhenTrue) || CreatesObject(conditional.WhenFalse),
+		_ => false
+	};
+
+	/// <summary>The names of the event and of its handler. The object can have another name in another method</summary>
+	public static string GetTextOfSubscription(AssignmentExpressionSyntax subscription) =>
+		$"{(subscription.Left as MemberAccessExpressionSyntax)?.Name ?? subscription.Left} {subscription.Right}";
 
 	public override void VisitExpressionStatement(ExpressionStatementSyntax node) => ReadExpression(node.Expression);
 
@@ -303,11 +307,80 @@ sealed class StatementReader : CSharpSyntaxWalker
 		AddGivenValue(node);
 	}
 
+	static void AddUsedValues(StatementFacts facts, SyntaxNode code, CodeSymbols symbols)
+	{
+		// In new Card(title: "a"), title is a parameter of another constructor
+		foreach (var name in code.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Where(static name => name.Parent is not NameColonSyntax))
+		{
+			// The symbol of a call to the local function T Card<T>(T view) is Card<Label>
+			if (symbols.GetSymbol(name)?.OriginalDefinition is ISymbol symbol && IsValueOfConstructor(symbol) && !IsInsideNameOf(name) && !facts.UsedValues.ContainsKey(symbol))
+			{
+				facts.UsedValues.Add(symbol, name);
+			}
+		}
+	}
+
+	static void MarkChangesOfContentMethod(StatementFacts facts, int firstChange)
+	{
+		for (var index = firstChange; index < facts.Changes.Count; index++)
+		{
+			facts.Changes[index] = facts.Changes[index] with { IsInContentMethod = true };
+		}
+	}
+
 	static bool IsValueOfConstructor(ISymbol symbol) =>
 		symbol is ILocalSymbol or IMethodSymbol { MethodKind: MethodKind.LocalFunction } or IParameterSymbol { ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.Constructor } };
 
-	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null) =>
-		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection });
+	static SyntaxNode? GetBody(SyntaxNode? function) => function switch
+	{
+		LocalFunctionStatementSyntax local => (SyntaxNode?)local.Body ?? local.ExpressionBody?.Expression,
+		AnonymousFunctionExpressionSyntax lambda => lambda.Body,
+		BaseMethodDeclarationSyntax method => (SyntaxNode?)method.Body ?? method.ExpressionBody?.Expression,
+		AccessorDeclarationSyntax accessor => (SyntaxNode?)accessor.Body ?? accessor.ExpressionBody?.Expression,
+		ArrowExpressionClauseSyntax arrow => arrow.Expression,
+		_ => null
+	};
+
+	static bool IsGiven(ExpressionSyntax expression)
+	{
+		SyntaxNode value = expression;
+		while (value.Parent is ParenthesizedExpressionSyntax or CastExpressionSyntax or ConditionalExpressionSyntax or PostfixUnaryExpressionSyntax or SwitchExpressionArmSyntax or SwitchExpressionSyntax
+			|| value.Parent is BinaryExpressionSyntax binary && (binary.IsKind(SyntaxKind.AsExpression) || binary.IsKind(SyntaxKind.CoalesceExpression)))
+		{
+			if ((value.Parent is ConditionalExpressionSyntax conditional && conditional.Condition == value) || (value.Parent is SwitchExpressionSyntax switchExpression && switchExpression.GoverningExpression == value))
+			{
+				return false;
+			}
+
+			value = value.Parent;
+		}
+
+		return value.Parent switch
+		{
+			AssignmentExpressionSyntax assignment => assignment.Right == value,
+			ArgumentSyntax or InitializerExpressionSyntax or ExpressionElementSyntax or SpreadElementSyntax or AnonymousObjectMemberDeclaratorSyntax => true,
+			_ => false
+		};
+	}
+
+	static bool ReturnsResult(ISymbol function) => function switch
+	{
+		ILocalSymbol { Type: INamedTypeSymbol { DelegateInvokeMethod: IMethodSymbol invoke } } => ReturnsResult(invoke),
+		IMethodSymbol { ReturnsVoid: false } method => method.ReturnType is not INamedTypeSymbol { Name: "Task" or "ValueTask", IsGenericType: false },
+		_ => false
+	};
+
+	static bool SetsStyleClass(InitializerExpressionSyntax? initializer) =>
+		initializer?.Expressions.Any(static expression => expression is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Class" } }) is true;
+
+	static ExpressionSyntax FindStartOfChain(ExpressionSyntax expression) =>
+		expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } ? FindStartOfChain(access.Expression) : expression;
+
+	static ExpressionSyntax GetAssignedValue(AssignmentExpressionSyntax assignment) =>
+		assignment.Right is AssignmentExpressionSyntax inner && inner.IsKind(SyntaxKind.SimpleAssignmentExpression) ? GetAssignedValue(inner) : assignment.Right;
+
+	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null, bool replacesHandler = false) =>
+		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection, ReplacesHandler = replacesHandler });
 
 	void AddDeclaredLocal(SyntaxNode declaration)
 	{
@@ -427,16 +500,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 		_ => null
 	};
 
-	static SyntaxNode? GetBody(SyntaxNode? function) => function switch
-	{
-		LocalFunctionStatementSyntax local => (SyntaxNode?)local.Body ?? local.ExpressionBody?.Expression,
-		AnonymousFunctionExpressionSyntax lambda => lambda.Body,
-		BaseMethodDeclarationSyntax method => (SyntaxNode?)method.Body ?? method.ExpressionBody?.Expression,
-		AccessorDeclarationSyntax accessor => (SyntaxNode?)accessor.Body ?? accessor.ExpressionBody?.Expression,
-		ArrowExpressionClauseSyntax arrow => arrow.Expression,
-		_ => null
-	};
-
 	ImmutableArray<ObjectReference> VisitAndGetGivenValues(SyntaxNode node)
 	{
 		var start = facts.GivenValues.Count;
@@ -462,28 +525,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 		{
 			facts.GivenValues.Add(new(references.Find(expression), kind));
 		}
-	}
-
-	static bool IsGiven(ExpressionSyntax expression)
-	{
-		SyntaxNode value = expression;
-		while (value.Parent is ParenthesizedExpressionSyntax or CastExpressionSyntax or ConditionalExpressionSyntax or PostfixUnaryExpressionSyntax or SwitchExpressionArmSyntax or SwitchExpressionSyntax
-			|| value.Parent is BinaryExpressionSyntax binary && (binary.IsKind(SyntaxKind.AsExpression) || binary.IsKind(SyntaxKind.CoalesceExpression)))
-		{
-			if ((value.Parent is ConditionalExpressionSyntax conditional && conditional.Condition == value) || (value.Parent is SwitchExpressionSyntax switchExpression && switchExpression.GoverningExpression == value))
-			{
-				return false;
-			}
-
-			value = value.Parent;
-		}
-
-		return value.Parent switch
-		{
-			AssignmentExpressionSyntax assignment => assignment.Right == value,
-			ArgumentSyntax or InitializerExpressionSyntax or ExpressionElementSyntax or SpreadElementSyntax or AnonymousObjectMemberDeclaratorSyntax => true,
-			_ => false
-		};
 	}
 
 	void ReadMember(ISymbol member, ExpressionSyntax site)
@@ -579,24 +620,33 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 	}
 
-	static bool ReturnsResult(ISymbol function) => function switch
-	{
-		ILocalSymbol { Type: INamedTypeSymbol { DelegateInvokeMethod: IMethodSymbol invoke } } => ReturnsResult(invoke),
-		IMethodSymbol { ReturnsVoid: false } method => method.ReturnType is not INamedTypeSymbol { Name: "Task" or "ValueTask", IsGenericType: false },
-		_ => false
-	};
-
-	// Resources.Add("TitleStyle", new Style(typeof(Label)));
 	void AddResourceKey(InvocationExpressionSyntax call)
 	{
-		if (symbols.GetSymbol(call) is IMethodSymbol { Name: "Add", ContainingType.Name: "ResourceDictionary", Parameters.Length: 2 }
-			&& call.ArgumentList.Arguments is [ArgumentSyntax firstArgument, _]
+		if (symbols.GetSymbol(call) is IMethodSymbol { Name: "Add", ContainingType.Name: "ResourceDictionary" }
 			&& references.FindReceiver(call).Places is [ObjectReference.Resources, ..]
-			&& symbols.GetConstantValue(firstArgument.Expression) is string key)
+			&& FindResourceKey(call.ArgumentList) is string key)
 		{
 			facts.AddedResourceKeys.Add(key);
 		}
 	}
+
+	// Resources.Add("Title", new Style(typeof(Label)));  Resources.Add(new Style(typeof(Label)));
+	string? FindResourceKey(ArgumentListSyntax arguments) => arguments.Arguments switch
+	{
+		[var key, _] when symbols.GetConstantValue(key.Expression) is string text => SymbolDisplay.FormatLiteral(text, quote: true),
+		// .NET MAUI uses the full name of its target type as the key
+		[var style] when FindTargetOfImplicitStyle(style.Expression) is INamedTypeSymbol { IsFileLocal: false, TypeKind: not TypeKind.Error } target => $"typeof({target.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}).FullName",
+		_ => null
+	};
+
+	ITypeSymbol? FindTargetOfImplicitStyle(ExpressionSyntax style) =>
+		style is not ObjectCreationExpressionSyntax creation || SetsStyleClass(creation.Initializer) ? null
+		: symbols.GetDeclaredType(creation.Type) switch
+		{
+			INamedTypeSymbol { Name: "Style", TypeArguments: [ITypeSymbol target] } => target,
+			{ Name: "Style" } when creation.ArgumentList?.Arguments is [{ Expression: TypeOfExpressionSyntax target }] => symbols.GetDeclaredType(target.Type),
+			_ => null
+		};
 
 	// Null for a call that only gets a value, such as Math.Min(width, 300)
 	ChangeKind? FindKindOfCall(InvocationExpressionSyntax call, bool isResultUsed)
@@ -636,9 +686,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 		symbols.GetSymbol(FindStartOfChain(view)) is IPropertySymbol { SetMethod: null } property
 		&& symbols.GetDeclarations<PropertyDeclarationSyntax>([property.OriginalDefinition]).Any(static declaration => declaration.ExpressionBody is ArrowExpressionClauseSyntax arrow && FindStartOfChain(arrow.Expression) is BaseObjectCreationExpressionSyntax);
 
-	static ExpressionSyntax FindStartOfChain(ExpressionSyntax expression) =>
-		expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } ? FindStartOfChain(access.Expression) : expression;
-
 	// Debug.WriteLine("building");  ArgumentNullException.ThrowIfNull(vm);
 	bool IsDebugOutputOrCheck(InvocationExpressionSyntax call) =>
 		symbols.GetSymbol(call) is IMethodSymbol { IsStatic: true } method
@@ -651,16 +698,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 	bool IsMethodOfDotNet(InvocationExpressionSyntax call) =>
 		symbols.GetSymbol(call)?.ContainingNamespace?.ToDisplayString() is string name && (name is "System" || name.StartsWith("System.", StringComparison.Ordinal));
 
-	public static bool IsAddingMethod(InvocationExpressionSyntax call) => beginningsOfAddingMethods.Any(beginning => GetNameOfMethod(call).StartsWith(beginning, StringComparison.Ordinal));
-
-	public static string GetNameOfMethod(InvocationExpressionSyntax call) => call.Expression switch
-	{
-		SimpleNameSyntax name => name.Identifier.ValueText,
-		MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
-		MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
-		_ => ""
-	};
-
 	// Shell.SetNavBarIsVisible(this, false);  On<iOS>().SetUseSafeArea(true);  this.Bind(TitleProperty, "Name");
 	bool IsPageSetting(InvocationExpressionSyntax call)
 	{
@@ -671,9 +708,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		return isOfMaui && (isOfPage || isOfMauiType) && beginningsOfPageSettings.Any(beginning => name.StartsWith(beginning, StringComparison.Ordinal));
 	}
-
-	static ExpressionSyntax GetAssignedValue(AssignmentExpressionSyntax assignment) =>
-		assignment.Right is AssignmentExpressionSyntax inner && inner.IsKind(SyntaxKind.SimpleAssignmentExpression) ? GetAssignedValue(inner) : assignment.Right;
 
 	void ReadTarget(ExpressionSyntax target, ExpressionSyntax? value, ImmutableArray<ObjectReference> given, SyntaxNode site)
 	{
@@ -734,14 +768,24 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	void ReadAssignedMember(ExpressionSyntax target, ExpressionSyntax? value)
 	{
-		if (references.IsContent(target) && (value is null || !ObjectReferenceFinder.IsNull(value)))
+		var isContent = references.IsContent(target);
+		if (isContent && value is not null && ObjectReferenceFinder.IsNull(value))
 		{
-			facts.SetsContent = true;
+			return;
 		}
 
-		if (!references.IsContent(target) && symbols.GetSymbol(target) is IPropertySymbol { IsStatic: false, SetMethod: IMethodSymbol setter } && target is not MemberAccessExpressionSyntax { Expression: BaseExpressionSyntax })
+		var firstChange = facts.Changes.Count;
+		if (symbols.GetSymbol(target) is IPropertySymbol { IsStatic: false, SetMethod: IMethodSymbol setter } && target is not MemberAccessExpressionSyntax { Expression: BaseExpressionSyntax })
 		{
 			ReadMethodOfClass(setter, target);
+		}
+
+		if (isContent)
+		{
+			facts.SetsContent = true;
+
+			// The Content property of an app can do more, such as adding a toolbar item
+			MarkChangesOfContentMethod(facts, firstChange);
 		}
 	}
 
@@ -752,17 +796,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		return kind is ValueKind.State && value is not null ? symbols.GetKind(value) : kind;
 	}
-
-	public static bool CreatesObject(ExpressionSyntax value) => value switch
-	{
-		BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax or CollectionExpressionSyntax or ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax or AwaitExpressionSyntax => true,
-		ParenthesizedExpressionSyntax parenthesized => CreatesObject(parenthesized.Expression),
-		CastExpressionSyntax cast => CreatesObject(cast.Expression),
-		PostfixUnaryExpressionSyntax suppression => CreatesObject(suppression.Operand),
-		BinaryExpressionSyntax binary => CreatesObject(binary.Left) || CreatesObject(binary.Right),
-		ConditionalExpressionSyntax conditional => CreatesObject(conditional.WhenTrue) || CreatesObject(conditional.WhenFalse),
-		_ => false
-	};
 
 	bool IsEventSubscription(AssignmentExpressionSyntax node)
 	{
@@ -791,10 +824,16 @@ sealed class StatementReader : CSharpSyntaxWalker
 			Visit(eventOfObject.Expression);
 		}
 
+		// Before the handler is read, because its own code can remove it
+		var replacesHandler = facts.RemovedHandlers.Contains(GetTextOfSubscription(node));
 		var given = VisitAndGetGivenValues(node.Right);
 		if (node.IsKind(SyntaxKind.AddAssignmentExpression))
 		{
-			AddChange(ChangeKind.Subscribes, owner, node, given, FindHandler(node.Right));
+			AddChange(ChangeKind.Subscribes, owner, node, given, FindHandler(node.Right), replacesHandler: replacesHandler);
+		}
+		else if (node.Right is not AnonymousFunctionExpressionSyntax)
+		{
+			facts.RemovedHandlers.Add(GetTextOfSubscription(node));
 		}
 	}
 

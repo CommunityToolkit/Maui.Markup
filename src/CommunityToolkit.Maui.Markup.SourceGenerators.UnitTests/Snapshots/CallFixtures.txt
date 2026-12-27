@@ -71,6 +71,7 @@ static partial class Calls
 	static readonly MauiAppBuilder builder = MauiApp.CreateBuilder();
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
 	static readonly __IRebuildOnHotReload rebuildOnHotReload = null!;
+	static readonly __ValuesOfOtherCode valuesOfOtherCode = null!;
 
 	static Task LoadAsync() => Task.CompletedTask;
 	static void HandleClicked(object? sender, EventArgs e) { }

@@ -29,7 +29,7 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	public static string GetTokenText(string statement) => string.Join(" ", SyntaxFactory.ParseTokens(statement).Select(static token => token.Text));
 
 	/// <summary>A method that sets Content runs again as a whole, and Resources.Add throws when the key is already there</summary>
-	public static string WriteRemovalOfResource(string key) => $"this.Resources.Remove({SymbolDisplay.FormatLiteral(key, quote: true)});";
+	public static string WriteRemovalOfResource(string key) => $"this.Resources.Remove({key});";
 
 	/// <summary>Takes everything out of the collection, one after the other: after Clear(), .NET MAUI leaves the page as the parent of an old ToolbarItem</summary>
 	public static string WriteRemovalOfItems(string collection) =>
@@ -38,8 +38,6 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	/// <summary>Puts everything back when the method added nothing: <c>if (isBuilt) { return; }</c></summary>
 	public static string WriteReturnOfItems(string collection) =>
 		$"if ({collection}.Count is 0) {{ foreach (var __item in {GetNameOfOldItems(collection)}) {{ {collection}.Add(__item); }} }}";
-
-	static string GetNameOfOldItems(string collection) => $"__old{collection.Substring(ObjectReference.Page.Length + 1)}";
 
 	/// <summary>Declares a parameter or local of the constructor for code that never runs. Null for a local function</summary>
 	public static string? WriteDeclaration(ISymbol value) =>
@@ -54,34 +52,6 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		ExpressionSyntax => $"{WriteCode(node)};",
 		_ => WriteCode(node)
 	};
-
-	string WriteCode(SyntaxNode node)
-	{
-		text.Clear();
-		Visit(node);
-
-		return text.ToString();
-	}
-
-	string WriteAssignment(SyntaxToken member, TypeSyntax? type, ExpressionSyntax value)
-	{
-		// Only a declaration can start an array with { a, b }
-		var creation = value is InitializerExpressionSyntax ? $"new {type} " : "";
-		var target = member.Parent is PropertyDeclarationSyntax declaration && symbols.GetDeclaredSymbol(declaration) is IPropertySymbol { SetMethod: null } property
-			? WriteGetOnlyProperty(property)
-			: $"this.{Escape(member.ValueText)}";
-
-		return $"{target} = {creation}{WriteCode(value)};";
-	}
-
-	// C# assigns a get-only property in a constructor only, not in an init accessor
-	static string WriteGetOnlyProperty(IPropertySymbol property) =>
-		$"new global::{hiddenClass}<{property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>(this, typeof({property.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}), {SymbolDisplay.FormatLiteral(property.MetadataName, quote: true)}).Value";
-
-	string? FindAssignedGetOnlyProperty(IdentifierNameSyntax name) =>
-		KeptValues.IsWritten(name) && symbols.GetSymbol(name) is IPropertySymbol { SetMethod: null, RefKind: RefKind.None, IsStatic: false } property && symbols.IsOwnMember(property)
-			? WriteGetOnlyProperty(property)
-			: null;
 
 	public override void VisitMemberAccessExpression(MemberAccessExpressionSyntax node)
 	{
@@ -135,15 +105,76 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		base.VisitArgument(node);
 	}
 
-	string? FindReplacedName(ExpressionSyntax expression) =>
-		expression is IdentifierNameSyntax name && symbols.GetSymbol(name) is ISymbol symbol && keptValues.ContainsKey(symbol) ? symbol.Name : null;
-
 	public override void VisitToken(SyntaxToken token)
 	{
 		var newText = token.IsKind(SyntaxKind.IdentifierToken) ? FindNewText(token) : null;
 		WriteText(token.LeadingTrivia, $"{nameToInsert}{newText ?? token.Text}", token.TrailingTrivia);
 		nameToInsert = "";
 	}
+
+	static string GetNameOfOldItems(string collection) => $"__old{collection.Substring(ObjectReference.Page.Length + 1)}";
+
+	// C# assigns a get-only property in a constructor only, not in an init accessor
+	static string WriteGetOnlyProperty(IPropertySymbol property) =>
+		$"new global::{hiddenClass}<{property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}>(this, typeof({property.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}), {SymbolDisplay.FormatLiteral(property.MetadataName, quote: true)}).Value";
+
+	static string? FindNewTextForValue(IdentifierNameSyntax? name, ISymbol? symbol)
+	{
+		if (symbol is ILocalSymbol or IRangeVariableSymbol or IMethodSymbol { MethodKind: MethodKind.LocalFunction })
+		{
+			return "__value";
+		}
+
+		if (name is null || symbol is not (IFieldSymbol or IPropertySymbol or IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary }) || !IsUnqualified(name))
+		{
+			return null;
+		}
+
+		if (!symbol.IsStatic)
+		{
+			return "this.value";
+		}
+
+		var qualified = $"{symbol.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.value";
+
+		// The colons of global:: would start the format of an interpolation
+		return name.Parent is InterpolationSyntax ? $"({qualified})" : qualified;
+	}
+
+	static bool IsUnqualified(IdentifierNameSyntax name) => name.Parent switch
+	{
+		MemberAccessExpressionSyntax memberAccess => memberAccess.Expression == name,
+		AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment => assignment.Left != name,
+		MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax => false,
+		_ => true
+	};
+
+	string WriteCode(SyntaxNode node)
+	{
+		text.Clear();
+		Visit(node);
+
+		return text.ToString();
+	}
+
+	string WriteAssignment(SyntaxToken member, TypeSyntax? type, ExpressionSyntax value)
+	{
+		// Only a declaration can start an array with { a, b }
+		var creation = value is InitializerExpressionSyntax ? $"new {type} " : "";
+		var target = member.Parent is PropertyDeclarationSyntax declaration && symbols.GetDeclaredSymbol(declaration) is IPropertySymbol { SetMethod: null } property
+			? WriteGetOnlyProperty(property)
+			: $"this.{Escape(member.ValueText)}";
+
+		return $"{target} = {creation}{WriteCode(value)};";
+	}
+
+	string? FindAssignedGetOnlyProperty(IdentifierNameSyntax name) =>
+		KeptValues.IsWritten(name) && symbols.GetSymbol(name) is IPropertySymbol { SetMethod: null, RefKind: RefKind.None, IsStatic: false } property && symbols.IsOwnMember(property)
+			? WriteGetOnlyProperty(property)
+			: null;
+
+	string? FindReplacedName(ExpressionSyntax expression) =>
+		expression is IdentifierNameSyntax name && symbols.GetSymbol(name) is ISymbol symbol && keptValues.ContainsKey(symbol) ? symbol.Name : null;
 
 	void WriteText(SyntaxTriviaList leadingTrivia, string code, SyntaxTriviaList trailingTrivia)
 	{
@@ -193,35 +224,4 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		// field is a keyword in an accessor
 		return identifier.Text is "field" ? "@field" : null;
 	}
-
-	static string? FindNewTextForValue(IdentifierNameSyntax? name, ISymbol? symbol)
-	{
-		if (symbol is ILocalSymbol or IRangeVariableSymbol or IMethodSymbol { MethodKind: MethodKind.LocalFunction })
-		{
-			return "__value";
-		}
-
-		if (name is null || symbol is not (IFieldSymbol or IPropertySymbol or IEventSymbol or IMethodSymbol { MethodKind: MethodKind.Ordinary }) || !IsUnqualified(name))
-		{
-			return null;
-		}
-
-		if (!symbol.IsStatic)
-		{
-			return "this.value";
-		}
-
-		var qualified = $"{symbol.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.value";
-
-		// The colons of global:: would start the format of an interpolation
-		return name.Parent is InterpolationSyntax ? $"({qualified})" : qualified;
-	}
-
-	static bool IsUnqualified(IdentifierNameSyntax name) => name.Parent switch
-	{
-		MemberAccessExpressionSyntax memberAccess => memberAccess.Expression == name,
-		AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment => assignment.Left != name,
-		MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax => false,
-		_ => true
-	};
 }

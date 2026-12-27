@@ -62,7 +62,15 @@ sealed record RebuildCode(SyntaxNode Context, ImmutableArray<string> Statements,
 /// <param name="Parts">The code of each constructor and file, in the order in which it runs. Each part gets a member of its own, because two constructors can have locals with the same name</param>
 /// <param name="BaseClass">The class whose rebuild runs first, when this class only changes or uses the Content that the base class sets</param>
 /// <param name="NeedsOnAppearing">Whether the new views stay empty until OnAppearing runs, because it uses them</param>
-sealed record RebuildCopy(ImmutableArray<RebuildCode> Parts, INamedTypeSymbol? BaseClass, bool NeedsOnAppearing);
+/// <param name="RunsOnSizeAllocated">Whether the new views stay empty until OnSizeAllocated runs, because it uses them</param>
+sealed record RebuildCopy(ImmutableArray<RebuildCode> Parts, INamedTypeSymbol? BaseClass, bool NeedsOnAppearing, bool RunsOnSizeAllocated)
+{
+	/// <summary>OnHandlerChanging builds the UI and cleans up what it did before, so it runs instead of the copy</summary>
+	public bool RunsOnHandlerChanging { get; init; }
+
+	/// <summary>Finds what the new views take over from the old ones. Only the generator needs that, so only the generator pays for it</summary>
+	public Func<ImmutableArray<KeptValue>> FindValuesOfOtherCode { get; init; } = static () => [];
+}
 
 /// <summary>Copy and Failure are both null when the class inherits the rebuild, and when its base class has the problem and reports it</summary>
 /// <param name="InheritsRebuild">There is nothing to generate, because the class uses the rebuild of its base class</param>

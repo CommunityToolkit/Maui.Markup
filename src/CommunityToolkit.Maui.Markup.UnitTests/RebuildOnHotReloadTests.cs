@@ -667,6 +667,59 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public void ImplicitStyles_ApplyToTheNewViewsAfterTwoEdits()
+	{
+		// Arrange
+		var page = new PageWithImplicitStyles();
+		OpenWindow(page);
+		var previousContent = page.Content;
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+		var layout = (VerticalStackLayout)page.Content;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(layout, Is.Not.SameAs(previousContent));
+			Assert.That(((BoxView)layout[0]).HeightRequest, Is.EqualTo(1));
+			Assert.That(((Label)layout[1]).FontSize, Is.EqualTo(32));
+			Assert.That(page.Resources, Has.Count.EqualTo(2));
+		});
+	}
+
+	[Test]
+	public void ContentPropertyOfTheApp_AddsItsToolbarItemOnceAfterTwoEdits()
+	{
+		// Arrange
+		var page = new PageOfPageWithActionButton();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.ToolbarItems.Select(static item => item.Text), Is.EqualTo(new[] { "Settings" }));
+	}
+
+	[Test]
+	public void MenuBarItems_AppearOnceAfterTwoEdits()
+	{
+		// Arrange
+		var page = new PageWithMenus();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.MenuBarItems.Select(static item => item.Text), Is.EqualTo(new[] { "File", "Help" }));
+	}
+
+	[Test]
 	public void ViewThatAddsItsGestureWhenItSetsContent_HandlesEachTapOnceAfterTwoEdits()
 	{
 		// Arrange
@@ -1145,6 +1198,57 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 			ToolbarItems.Add(new ToolbarItem { Text = "Refresh" });
 			Triggers.Add(new EventTrigger { Event = nameof(PropertyChanged), Actions = { new CountingAction() } });
 			Behaviors.Add(new CountingBehavior());
+			Content = new Label();
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithImplicitStyles : ContentPage
+	{
+		public PageWithImplicitStyles() => InitializeComponent();
+
+		void InitializeComponent()
+		{
+			Resources.Add(new Style(typeof(BoxView)) { Setters = { new Setter { Property = HeightRequestProperty, Value = 1d } } });
+			Resources.Add(new Style<Label>((Label.FontSizeProperty, 32d)));
+			Content = new VerticalStackLayout { new BoxView(), new Label() };
+		}
+	}
+
+	abstract class PageWithActionButton : ContentPage
+	{
+		protected string ActionText { get; set; } = "";
+
+		protected new View Content
+		{
+			get => base.Content;
+			set
+			{
+				ToolbarItems.Add(new ToolbarItem { Text = ActionText });
+				base.Content = new Grid { value, new ImageButton() };
+			}
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageOfPageWithActionButton : PageWithActionButton
+	{
+		public PageOfPageWithActionButton()
+		{
+			ActionText = "Settings";
+			Content = new Label();
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithMenus : ContentPage
+	{
+		public PageWithMenus() => InitializeComponent();
+
+		void InitializeComponent()
+		{
+			MenuBarItems.Add(new MenuBarItem { Text = "File" });
+			MenuBarItems.Add(new MenuBarItem { Text = "Help" });
 			Content = new Label();
 		}
 	}

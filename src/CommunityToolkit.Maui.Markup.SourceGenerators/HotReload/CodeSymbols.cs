@@ -11,6 +11,8 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 /// </remarks>
 sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, CancellationToken token)
 {
+	const string bindablePropertySuffix = "Property";
+
 	static readonly string[] generatedFileEndings = [".g.cs", ".g.i.cs", ".sg.cs", ".generated.cs"];
 
 	readonly Dictionary<SyntaxTree, SemanticModel> models = [];
@@ -61,6 +63,66 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		_ => ValueKind.State
 	};
 
+	public ITypeSymbol? GetTypeOf(ExpressionSyntax expression) => FindType(expression);
+
+	/// <summary>Whether the expression is one object with bindable properties. The kind of a collection of views is <see cref="ValueKind.View"/> too</summary>
+	public bool IsBindableObject(ExpressionSyntax expression) => IsBindableObject(FindType(expression));
+
+	public static bool IsBindableObject(ITypeSymbol? type) => IsOrDerivesFrom(type, "BindableObject");
+
+	/// <summary>Whether the type is the .NET MAUI class, or derives from it</summary>
+	public static bool IsOrDerivesFrom(ITypeSymbol? type, string nameOfMauiClass) => type is ITypeParameterSymbol parameter
+		? parameter.ConstraintTypes.Any(constraint => IsOrDerivesFrom(constraint, nameOfMauiClass))
+		: GetTypeAndBaseTypes(type).Any(current => string.Equals(current.Name, nameOfMauiClass, StringComparison.Ordinal) && ValueKinds.IsInMauiAssembly(current));
+
+	public static IEnumerable<INamedTypeSymbol> GetTypeAndBaseTypes(ITypeSymbol? type)
+	{
+		for (var current = type as INamedTypeSymbol; current is not null; current = current.BaseType)
+		{
+			yield return current;
+		}
+	}
+
+	/// <summary>What the method or local function returns. A lambda inside it returns something else</summary>
+	public static IEnumerable<ExpressionSyntax> GetReturnedExpressions(SyntaxNode function) => GetArrow(function) is ArrowExpressionClauseSyntax arrow
+		? [arrow.Expression]
+		: function.DescendantNodes(node => node == function || node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+			.OfType<ReturnStatementSyntax>()
+			.Select(static statement => statement.Expression)
+			.OfType<ExpressionSyntax>();
+
+	public static IEnumerable<IMethodSymbol> GetOverriddenMethods(IMethodSymbol method)
+	{
+		for (var current = method.OverriddenMethod; current is not null; current = current.OverriddenMethod)
+		{
+			yield return current.OriginalDefinition;
+		}
+	}
+
+	/// <summary>The layout that gets a child from <c>layout.Children.Add(view);</c> or <c>layout.Add(view);</c></summary>
+	public ExpressionSyntax? FindLayoutOfNewChild(InvocationExpressionSyntax call)
+	{
+		if (call.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Add" or "Insert" } method)
+		{
+			return null;
+		}
+
+		var layout = method.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Children" } children ? children.Expression : method.Expression;
+
+		return IsOrDerivesFrom(FindType(layout), "Layout") ? layout : null;
+	}
+
+	/// <summary>Text for <c>Label.TextProperty</c>, and null for everything else</summary>
+	public string? FindNameOfBindableProperty(ExpressionSyntax expression) =>
+		expression is SimpleNameSyntax or MemberAccessExpressionSyntax && GetSymbol(expression) is ISymbol { IsStatic: true } symbol && IsBindableProperty(symbol)
+			? symbol.Name.Substring(0, symbol.Name.Length - bindablePropertySuffix.Length)
+			: null;
+
+	/// <summary>The public field for a property of a view, such as <c>Label.TextProperty</c></summary>
+	public ISymbol? FindBindableProperty(ITypeSymbol? type, string property) => GetTypeAndBaseTypes(type)
+		.SelectMany(current => current.GetMembers($"{property}{bindablePropertySuffix}"))
+		.FirstOrDefault(IsBindableProperty);
+
 	/// <summary>Whether the code of the symbol is in this project. An IDE also shows the code of the projects that this one references</summary>
 	public bool IsInThisProject(ISymbol symbol) => symbol.DeclaringSyntaxReferences.Any(IsInThisProject);
 
@@ -68,13 +130,11 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 	public bool IsOwnMember(ISymbol member) =>
 		GetTypeAndBaseTypes().Any(current => SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, member.ContainingType?.OriginalDefinition));
 
-	public IEnumerable<INamedTypeSymbol> GetTypeAndBaseTypes()
-	{
-		for (var current = type; current is not null; current = current.BaseType)
-		{
-			yield return current;
-		}
-	}
+	public IEnumerable<INamedTypeSymbol> GetTypeAndBaseTypes() => GetTypeAndBaseTypes(type);
+
+	/// <summary>The code of the class and of its base classes, as far as it is in this project</summary>
+	public IEnumerable<ClassDeclarationSyntax> GetDeclarationsWithBaseTypes(INamedTypeSymbol current) =>
+		GetTypeAndBaseTypes(current).SelectMany(declared => GetDeclarations<ClassDeclarationSyntax>([declared.OriginalDefinition]));
 
 	/// <summary>The declarations that the developer wrote, always in the same order</summary>
 	public IEnumerable<T> GetDeclarations<T>(IEnumerable<ISymbol> symbols) where T : SyntaxNode => symbols
@@ -91,20 +151,24 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 			&& GetSymbol(creation) is IMethodSymbol { ContainingType: INamedTypeSymbol created }
 			&& GetDeclarations<TypeDeclarationSyntax>([created.OriginalDefinition]).Any());
 
-	/// <summary>What the method or local function returns. A lambda inside it returns something else</summary>
-	public static IEnumerable<ExpressionSyntax> GetReturnedExpressions(SyntaxNode function) => GetArrow(function) is ArrowExpressionClauseSyntax arrow
-		? [arrow.Expression]
-		: function.DescendantNodes(node => node == function || node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
-			.OfType<ReturnStatementSyntax>()
-			.Select(static statement => statement.Expression)
-			.OfType<ExpressionSyntax>();
-
 	public IEnumerable<ClassDeclarationSyntax> GetClassDeclarations() => GetDeclarations<ClassDeclarationSyntax>([type.OriginalDefinition]);
+
+	public MethodDeclarationSyntax? FindDeclaration(IMethodSymbol method) => GetDeclarations<MethodDeclarationSyntax>([method.OriginalDefinition]).FirstOrDefault();
 
 	/// <summary>The files that the developer wrote and that contain all the texts</summary>
 	public IEnumerable<SyntaxNode> GetFilesWith(params IReadOnlyList<string> texts) => compilation.SyntaxTrees
 		.Where(tree => !IsGeneratedFile(tree) && tree.GetText(token).ToString() is string code && texts.All(code.Contains))
 		.Select(tree => tree.GetRoot(token));
+
+	/// <summary>Whether the generated part of the class can contain the call</summary>
+	public bool CanCompile(string call)
+	{
+		var declaration = GetClassDeclarations().First();
+		// C# knows no "this" at the start of the class, where the names of every member can be used
+		var callWithoutThis = SyntaxFactory.ParseExpression(call.Replace($"({ObjectReference.Page}.", $"(default({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)})."));
+
+		return GetModel(declaration).GetSpeculativeSymbolInfo(declaration.OpenBraceToken.Span.End, callWithoutThis, SpeculativeBindingOption.BindAsExpression).Symbol is not null;
+	}
 
 	/// <summary>Whether the object is one of this class or of a class that derives from it</summary>
 	public bool IsOfThisClass(ExpressionSyntax expression) => IsThisClassOrDerived(GetModel(expression).GetTypeInfo(expression, token).Type);
@@ -114,16 +178,6 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		code.FirstAncestorOrSelf<ClassDeclarationSyntax>() is ClassDeclarationSyntax declaration
 		&& GetDeclaredSymbol(declaration) is INamedTypeSymbol declared
 		&& IsThisClassOrDerived(declared.BaseType);
-
-	bool IsThisClassOrDerived(ITypeSymbol? current)
-	{
-		while (current is not null && !SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, type.OriginalDefinition))
-		{
-			current = current.BaseType;
-		}
-
-		return current is not null;
-	}
 
 	/// <summary>The fields and properties of the class that have an initializer</summary>
 	public IEnumerable<(SyntaxNode Declaration, ExpressionSyntax Value)> GetInitializers()
@@ -150,13 +204,22 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		.SelectMany(current => current.GetMembers(method.Name).OfType<IMethodSymbol>())
 		.FirstOrDefault(candidate => GetOverriddenMethods(candidate).Contains(method.OriginalDefinition, SymbolEqualityComparer.Default)) ?? method;
 
-	public static IEnumerable<IMethodSymbol> GetOverriddenMethods(IMethodSymbol method)
+	public bool IsGeneratedFile(SyntaxTree tree)
 	{
-		for (var current = method.OverriddenMethod; current is not null; current = current.OverriddenMethod)
+		if (!generatedFiles.TryGetValue(tree, out var isGenerated))
 		{
-			yield return current.OriginalDefinition;
+			generatedFiles[tree] = isGenerated =
+				generatedFileEndings.Any(ending => tree.FilePath.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
+				|| tree.GetRoot(token).GetLeadingTrivia().Any(static trivia =>
+					trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && trivia.ToString().IndexOf("<auto-generated", StringComparison.OrdinalIgnoreCase) >= 0);
 		}
+
+		return isGenerated;
 	}
+
+	static bool IsBindableProperty(ISymbol symbol) =>
+		symbol is { IsStatic: true } and (IFieldSymbol { Type.Name: "BindableProperty" } or IPropertySymbol { Type.Name: "BindableProperty" })
+		&& symbol.Name.EndsWith(bindablePropertySuffix, StringComparison.Ordinal);
 
 	static ArrowExpressionClauseSyntax? GetArrow(SyntaxNode function) => function switch
 	{
@@ -164,6 +227,38 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		LocalFunctionStatementSyntax local => local.ExpressionBody,
 		_ => null
 	};
+
+	static IEnumerable<ISymbol> GetMembersWithInherited(ITypeSymbol owner, string name)
+	{
+		for (var current = owner; current is not null; current = current.BaseType)
+		{
+			foreach (var member in current.GetMembers(name))
+			{
+				yield return member;
+			}
+		}
+	}
+
+	static ISymbol? FindCandidate(SyntaxNode node, SymbolInfo info)
+	{
+		if (node is not InvocationExpressionSyntax call)
+		{
+			return info.CandidateSymbols.FirstOrDefault();
+		}
+
+		var argumentCount = call.ArgumentList.Arguments.Count;
+		return info.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault(method => method.Parameters.Length == argumentCount) ?? info.CandidateSymbols.FirstOrDefault();
+	}
+
+	bool IsThisClassOrDerived(ITypeSymbol? current)
+	{
+		while (current is not null && !SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, type.OriginalDefinition))
+		{
+			current = current.BaseType;
+		}
+
+		return current is not null;
+	}
 
 	ValueKind GetKind(ITypeSymbol? found) => found is null || IsGenerated(found) ? ValueKind.State : ValueKinds.GetKind(found);
 
@@ -229,47 +324,12 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		};
 	}
 
-	static IEnumerable<ISymbol> GetMembersWithInherited(ITypeSymbol owner, string name)
-	{
-		for (var current = owner; current is not null; current = current.BaseType)
-		{
-			foreach (var member in current.GetMembers(name))
-			{
-				yield return member;
-			}
-		}
-	}
-
 	bool IsInThisProject(SyntaxReference reference) => compilation.ContainsSyntaxTree(reference.SyntaxTree);
-
-	static ISymbol? FindCandidate(SyntaxNode node, SymbolInfo info)
-	{
-		if (node is not InvocationExpressionSyntax call)
-		{
-			return info.CandidateSymbols.FirstOrDefault();
-		}
-
-		var argumentCount = call.ArgumentList.Arguments.Count;
-		return info.CandidateSymbols.OfType<IMethodSymbol>().FirstOrDefault(method => method.Parameters.Length == argumentCount) ?? info.CandidateSymbols.FirstOrDefault();
-	}
 
 	bool IsGenerated(ISymbol symbol)
 	{
 		var definition = ((symbol as IMethodSymbol)?.ReducedFrom ?? symbol).OriginalDefinition;
 
 		return IsInThisProject(definition) && definition.DeclaringSyntaxReferences.All(reference => IsGeneratedFile(reference.SyntaxTree));
-	}
-
-	public bool IsGeneratedFile(SyntaxTree tree)
-	{
-		if (!generatedFiles.TryGetValue(tree, out var isGenerated))
-		{
-			generatedFiles[tree] = isGenerated =
-				generatedFileEndings.Any(ending => tree.FilePath.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
-				|| tree.GetRoot(token).GetLeadingTrivia().Any(static trivia =>
-					trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && trivia.ToString().IndexOf("<auto-generated", StringComparison.OrdinalIgnoreCase) >= 0);
-		}
-
-		return isGenerated;
 	}
 }
