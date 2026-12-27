@@ -101,6 +101,30 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 
 	public IEnumerable<ClassDeclarationSyntax> GetClassDeclarations() => GetDeclarations<ClassDeclarationSyntax>([type.OriginalDefinition]);
 
+	/// <summary>The files that the developer wrote and that contain all the texts</summary>
+	public IEnumerable<SyntaxNode> GetFilesWith(params IReadOnlyList<string> texts) => compilation.SyntaxTrees
+		.Where(tree => !IsGeneratedFile(tree) && tree.GetText(token).ToString() is string code && texts.All(code.Contains))
+		.Select(tree => tree.GetRoot(token));
+
+	/// <summary>Whether the object is one of this class or of a class that derives from it</summary>
+	public bool IsOfThisClass(ExpressionSyntax expression) => IsThisClassOrDerived(GetModel(expression).GetTypeInfo(expression, token).Type);
+
+	/// <summary>Whether the code is in a class that derives from this one</summary>
+	public bool IsInDerivedClass(SyntaxNode code) =>
+		code.FirstAncestorOrSelf<ClassDeclarationSyntax>() is ClassDeclarationSyntax declaration
+		&& GetDeclaredSymbol(declaration) is INamedTypeSymbol declared
+		&& IsThisClassOrDerived(declared.BaseType);
+
+	bool IsThisClassOrDerived(ITypeSymbol? current)
+	{
+		while (current is not null && !SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, type.OriginalDefinition))
+		{
+			current = current.BaseType;
+		}
+
+		return current is not null;
+	}
+
 	/// <summary>The fields and properties of the class that have an initializer</summary>
 	public IEnumerable<(SyntaxNode Declaration, ExpressionSyntax Value)> GetInitializers()
 	{

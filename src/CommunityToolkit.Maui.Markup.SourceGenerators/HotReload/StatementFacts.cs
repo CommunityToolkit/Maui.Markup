@@ -38,6 +38,9 @@ sealed record Change(ChangeKind Kind, ObjectReference Target, SyntaxNode Site, S
 	/// <summary>The lambda or local function that an event or a property gets</summary>
 	public LaterCode? Handler { get; init; }
 
+	/// <summary>The collection of the page itself that a call adds to: <c>ToolbarItems.Add(item);</c></summary>
+	public string? FilledCollection { get; init; }
+
 	/// <summary>Doing it again changes nothing, for example <c>Shell.SetNavBarIsVisible(this, false);</c></summary>
 	public bool IsPageSetting { get; init; }
 

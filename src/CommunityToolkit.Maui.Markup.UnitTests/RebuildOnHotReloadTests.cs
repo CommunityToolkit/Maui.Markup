@@ -639,6 +639,103 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public void MethodThatAddsToThePageAndSetsContent_LeavesOneOfEachAfterTwoEdits()
+	{
+		// Arrange
+		var page = new PageWithToolbar();
+		var (firstToolbarItem, firstHelpItem) = (page.ToolbarItems[0], page.ToolbarItems[1]);
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+		page.CountOfTriggers = 0;
+		page.Title = "News";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.ToolbarItems.Select(static item => item.Text), Is.EqualTo(new[] { "Refresh", "Help" }));
+			Assert.That(page.ToolbarItems, Has.None.SameAs(firstToolbarItem).And.None.SameAs(firstHelpItem));
+			Assert.That(page.ToolbarItems, Has.All.Property(nameof(ToolbarItem.Parent)).SameAs(page));
+			Assert.That(firstToolbarItem.Parent, Is.Null);
+			Assert.That(page.Triggers, Has.Count.EqualTo(1));
+			Assert.That(page.CountOfTriggers, Is.EqualTo(1));
+			Assert.That(page.Behaviors, Has.Count.EqualTo(1));
+			Assert.That(page.CountOfBehaviors, Is.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void ViewThatAddsItsGestureWhenItSetsContent_HandlesEachTapOnceAfterTwoEdits()
+	{
+		// Arrange
+		var countOfTaps = 0;
+		var card = new TappableCard(() => countOfTaps++);
+		var firstContent = card.Content;
+		OpenWindow(new ContentPage { Content = card });
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+		foreach (var gesture in card.GestureRecognizers.OfType<TapGestureRecognizer>())
+		{
+			gesture.Command?.Execute(null);
+		}
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(card.Content, Is.Not.SameAs(firstContent));
+			Assert.That(countOfTaps, Is.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void PageWhoseBasePageAddsToolbarItemsToo_LosesNone()
+	{
+		// Arrange
+		var page = new PageOfPageWithHelp();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.ToolbarItems.Select(static item => item.Text), Has.Exactly(1).EqualTo("Help").And.Some.EqualTo("Refresh"));
+	}
+
+	[TestCase(typeof(PageWithoutAttributeOfPageWithRefresh))]
+	[TestCase(typeof(PageWithAttributeOfPageWithRefresh))]
+	public void DerivedPageThatAddsToolbarItemsToo_LosesNone(Type type)
+	{
+		// Arrange
+		var page = (ContentPage)(Activator.CreateInstance(type) ?? throw new InvalidOperationException("Every page has a constructor without parameters"));
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.ToolbarItems.Select(static item => item.Text), Has.Exactly(1).EqualTo("Help").And.Exactly(1).EqualTo("About").And.Some.EqualTo("Refresh"));
+	}
+
+	[Test]
+	public void MethodThatBuildsThePageOnlyOnce_LeavesItsToolbarItems()
+	{
+		// Arrange
+		var page = new PageThatIsBuiltOnce();
+		OpenWindow(page);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.ToolbarItems.Select(static item => item.Text), Is.EqualTo(new[] { "Refresh" }));
+	}
+
+	[Test]
 	public void DerivedPageThatChangesTheContentOfItsBasePage_GetsBothAgain()
 	{
 		// Arrange
@@ -1027,6 +1124,127 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 		{
 			Resources.Add("Title", new Style(typeof(Label)) { Setters = { new Setter { Property = Label.FontSizeProperty, Value = 32d } } });
 			Content = TitleLabel = new Label { Style = (Style)Resources["Title"] };
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithToolbar : ContentPage
+	{
+		public PageWithToolbar()
+		{
+			InitializeComponent();
+			ToolbarItems.Add(new ToolbarItem { Text = "Help" });
+		}
+
+		public int CountOfTriggers { get; set; }
+
+		public int CountOfBehaviors { get; set; }
+
+		void InitializeComponent()
+		{
+			ToolbarItems.Add(new ToolbarItem { Text = "Refresh" });
+			Triggers.Add(new EventTrigger { Event = nameof(PropertyChanged), Actions = { new CountingAction() } });
+			Behaviors.Add(new CountingBehavior());
+			Content = new Label();
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class TappableCard : ContentView
+	{
+		readonly Action handleTap;
+
+		public TappableCard(Action handleTap)
+		{
+			this.handleTap = handleTap;
+			Build();
+		}
+
+		void Build()
+		{
+			this.TapGesture(handleTap);
+			Content = new Label();
+		}
+	}
+
+	sealed class CountingAction : TriggerAction<PageWithToolbar>
+	{
+		protected override void Invoke(PageWithToolbar sender) => sender.CountOfTriggers++;
+	}
+
+	sealed class CountingBehavior : Behavior<PageWithToolbar>
+	{
+		protected override void OnAttachedTo(PageWithToolbar bindable) => bindable.CountOfBehaviors++;
+
+		protected override void OnDetachingFrom(PageWithToolbar bindable) => bindable.CountOfBehaviors--;
+	}
+
+	class PageWithHelp : ContentPage
+	{
+		public PageWithHelp() => ToolbarItems.Add(new ToolbarItem { Text = "Help" });
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageOfPageWithHelp : PageWithHelp
+	{
+		public PageOfPageWithHelp() => InitializeComponent();
+
+		void InitializeComponent()
+		{
+			ToolbarItems.Add(new ToolbarItem { Text = "Refresh" });
+			Content = new Label();
+		}
+	}
+
+	[RebuildOnHotReload]
+	partial class PageWithRefresh : ContentPage
+	{
+		public PageWithRefresh() => InitializeComponent();
+
+		void InitializeComponent()
+		{
+			ToolbarItems.Add(new ToolbarItem { Text = "Refresh" });
+			Content = new Label();
+		}
+	}
+
+	sealed class PageWithoutAttributeOfPageWithRefresh : PageWithRefresh
+	{
+		public PageWithoutAttributeOfPageWithRefresh()
+		{
+			ToolbarItems.Add(new ToolbarItem { Text = "Help" });
+			AddAbout();
+		}
+
+		void AddAbout() => this.ToolbarItems.Add(new ToolbarItem { Text = "About" });
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithAttributeOfPageWithRefresh : PageWithRefresh
+	{
+		public PageWithAttributeOfPageWithRefresh()
+		{
+			ToolbarItems.Add(new ToolbarItem { Text = "Help" });
+			AddAbout();
+		}
+
+		void AddAbout() => ToolbarItems.Add(new ToolbarItem { Text = "About" });
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageThatIsBuiltOnce : ContentPage
+	{
+		public PageThatIsBuiltOnce() => InitializeComponent();
+
+		void InitializeComponent()
+		{
+			if (Content is not null)
+			{
+				return;
+			}
+
+			ToolbarItems.Add(new ToolbarItem { Text = "Refresh" });
+			Content = new Label();
 		}
 	}
 

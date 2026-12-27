@@ -31,6 +31,16 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	/// <summary>A method that sets Content runs again as a whole, and Resources.Add throws when the key is already there</summary>
 	public static string WriteRemovalOfResource(string key) => $"this.Resources.Remove({SymbolDisplay.FormatLiteral(key, quote: true)});";
 
+	/// <summary>Takes everything out of the collection, one after the other: after Clear(), .NET MAUI leaves the page as the parent of an old ToolbarItem</summary>
+	public static string WriteRemovalOfItems(string collection) =>
+		$"var {GetNameOfOldItems(collection)} = global::System.Linq.Enumerable.ToArray({collection}); while ({collection}.Count > 0) {{ {collection}.RemoveAt(0); }}";
+
+	/// <summary>Puts everything back when the method added nothing: <c>if (isBuilt) { return; }</c></summary>
+	public static string WriteReturnOfItems(string collection) =>
+		$"if ({collection}.Count is 0) {{ foreach (var __item in {GetNameOfOldItems(collection)}) {{ {collection}.Add(__item); }} }}";
+
+	static string GetNameOfOldItems(string collection) => $"__old{collection.Substring(ObjectReference.Page.Length + 1)}";
+
 	/// <summary>Declares a parameter or local of the constructor for code that never runs. Null for a local function</summary>
 	public static string? WriteDeclaration(ISymbol value) =>
 		KeptValues.GetTypeOf(value) is ITypeSymbol type ? $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {Escape(value.Name)} = default;" : null;

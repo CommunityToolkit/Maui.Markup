@@ -409,6 +409,65 @@ class RebuildAnalysisTests
 				Content = new Label();
 			}
 			""", "this.Resources.Remove(\"Header\\\"Style\");", "this.Resources.Remove(\"Spacing\");", "InitializeComponent();");
+		yield return Copied("CollectionsOfThePageThatTheMethodFills", """
+			public Page() => InitializeComponent();
+			void InitializeComponent()
+			{
+				var items = ToolbarItems;
+				items.Add(new ToolbarItem());
+				items.Insert(0, new ToolbarItem());
+				AddTrigger();
+				Content = new Label { GestureRecognizers = { new TapGestureRecognizer() } }.TapGesture(static () => { });
+				Content.Triggers.Add(new EventTrigger());
+			}
+			void AddTrigger() => Triggers.Add(new EventTrigger());
+			int Count => ToolbarItems.Count + ToolbarItems.IndexOf(ToolbarItems[0]);
+			""", [RemoveItems("ToolbarItems"), RemoveItems("Triggers"), "InitializeComponent();", ReturnItems("ToolbarItems"), ReturnItems("Triggers")]);
+		yield return Copied("CollectionThatTheConstructorFillsToo", """
+			public Page()
+			{
+				var help = new ToolbarItem();
+				ToolbarItems.Add(help);
+				InitializeComponent();
+				ToolbarItems.Add(new ToolbarItem { Text = "a" });
+				Title = "a";
+			}
+			void InitializeComponent()
+			{
+				ToolbarItems.Add(new ToolbarItem());
+				Content = new Label();
+			}
+			""", "var help = new ToolbarItem();", RemoveItems("ToolbarItems"), "ToolbarItems.Add(help);", ReturnItems("ToolbarItems"), "InitializeComponent();", "ToolbarItems.Add(new ToolbarItem { Text = \"a\" });");
+		yield return Copied("CollectionThatTheConstructorFillsWithoutTheMethod", """
+			public Page()
+			{
+				InitializeComponent();
+				ToolbarItems.Add(new ToolbarItem());
+			}
+			void InitializeComponent() => Content = new Label();
+			""", "InitializeComponent();");
+		yield return Copied("CollectionThatAnotherMethodFillsToo", """
+			public Page() => InitializeComponent();
+			void InitializeComponent()
+			{
+				ToolbarItems.Add(new ToolbarItem());
+				Triggers.Add(new EventTrigger());
+				Content = new Label();
+			}
+			void AddHelp() => ToolbarItems.Add(new ToolbarItem());
+			""", RemoveItems("Triggers"), "InitializeComponent();", ReturnItems("Triggers"));
+		yield return Copied("CollectionThatAHandlerFillsToo", """
+			public Page()
+			{
+				InitializeComponent();
+				Loaded += (_, _) => ToolbarItems.Add(new ToolbarItem());
+			}
+			void InitializeComponent()
+			{
+				ToolbarItems.Add(new ToolbarItem());
+				Content = new Label();
+			}
+			""", "InitializeComponent();");
 		yield return Copied("PageEventThatOnlyChangesCopiedViews", """
 			public DateTime Date { get; set; }
 			readonly Label _status = new();
@@ -536,7 +595,7 @@ class RebuildAnalysisTests
 				Build();
 			}
 			void Build() { _vm.Load(); _other = new Model(); ToolbarItems.Add(new ToolbarItem()); Content = new Label(); }
-			""", "Build();");
+			""", RemoveItems("ToolbarItems"), "Build();", ReturnItems("ToolbarItems"));
 
 		// Constructors
 		yield return Copied("ConstructorThatCallsAnother", """
@@ -566,6 +625,10 @@ class RebuildAnalysisTests
 			void Initialize() { var grid = new Grid(); MainThread.BeginInvokeOnMainThread(() => Content = grid); }
 			""", "this.Initialize();");
 
+		static string RemoveItems(string collection) => $"var __old{collection} = global::System.Linq.Enumerable.ToArray(this.{collection}); while (this.{collection}.Count > 0) {{ this.{collection}.RemoveAt(0); }}";
+
+		static string ReturnItems(string collection) => $"if (this.{collection}.Count is 0) {{ foreach (var __item in __old{collection}) {{ this.{collection}.Add(__item); }} }}";
+
 		static TestCaseData Copied(string name, string members, params string[] statements) =>
 			new TestCaseData($"[RebuildOnHotReload]\npartial class Page : ContentPage\n{{\n{members}\n}}", statements).SetArgDisplayNames(name);
 	}
@@ -585,6 +648,42 @@ class RebuildAnalysisTests
 		{
 			Assert.That(GetStatements(result), Is.EqualTo(expected), result.Failure?.ToString());
 			Assert.That(errors, Is.Empty);
+		});
+	}
+
+	// Emptying the collection would lose what the other code added
+	[TestCase("class BaseView : ContentView { protected BaseView() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView { protected void AddGesture() => this.Padding(5).TapGesture(static () => { }); }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page().Padding(5).TapGesture(static () => { }); }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page { GestureRecognizers = { new PanGestureRecognizer() } }; }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public Other(Page page) => page.GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView; class Other { public View View { get; } = new Page().Padding(5); public View Label { get; } = new Label { GestureRecognizers = { new PanGestureRecognizer() } }.TapGesture(static () => { }); }", true)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { void Add() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { void Add() => this.TapGesture(static () => { }); }", false)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { public Derived() => Loaded += (_, _) => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
+	[TestCase("class BaseView : ContentView; class Derived : Page { public Derived() => GestureRecognizers.Add(new PanGestureRecognizer()); }", true)]
+	[TestCase("class BaseView : ContentView; class Other : ContentView { void Add() => GestureRecognizers.Add(new PanGestureRecognizer()); }", true)]
+	public void CollectionThatTheMethodFills_IsEmptiedOnlyWhenNoOtherCodeFillsIt(string otherCode, bool isEmptied)
+	{
+		// Arrange
+		var compilation = Compile($$"""
+			{{otherCode}}
+			[RebuildOnHotReload]
+			partial class Page : BaseView
+			{
+				public Page() => InitializeComponent();
+				void InitializeComponent() { GestureRecognizers.Add(new TapGestureRecognizer()); Content = new Label(); }
+			}
+			""");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(result), Does.Contain("InitializeComponent();"));
+			Assert.That(GetStatements(result), Has.Exactly(isEmptied ? 1 : 0).Contains("GestureRecognizers.RemoveAt(0)"));
 		});
 	}
 

@@ -23,6 +23,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 	readonly StatementFacts facts;
 	readonly CodeSymbols symbols;
 	readonly ObjectReferenceFinder references;
+	readonly OwnCollections collections;
 	readonly LambdaReading lambdaReading;
 
 	// A method is read once for each statement, which also ends the reading of methods that call each other
@@ -39,6 +40,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 		this.symbols = symbols;
 		this.references = references;
 		this.lambdaReading = lambdaReading;
+		collections = new(symbols, references);
 	}
 
 	public static StatementFacts ReadStatement(SyntaxNode statement, CodeSymbols symbols, ObjectReferenceFinder references)
@@ -80,9 +82,17 @@ sealed class StatementReader : CSharpSyntaxWalker
 		var facts = new StatementFacts(method);
 		new StatementReader(facts, symbols, references, LambdaReading.Separate).ReadMethodOfClass(symbol, method);
 		facts.SetsContent = true;
-		facts.Changes.Clear();
+		MarkChangesOfContentMethod(facts, firstChange: 0);
 
 		return facts;
+	}
+
+	static void MarkChangesOfContentMethod(StatementFacts facts, int firstChange)
+	{
+		for (var index = firstChange; index < facts.Changes.Count; index++)
+		{
+			facts.Changes[index] = facts.Changes[index] with { IsInContentMethod = true };
+		}
 	}
 
 	/// <summary>Reads everything that the method leads to, also in lambdas and in the methods that it hands over</summary>
@@ -224,7 +234,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		if (!TryReadCalledCode(node) && FindKindOfCall(node, isResultUsed) is ChangeKind kind)
 		{
-			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node));
+			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node), filledCollection: collections.FindFilledBy(node));
 			AddResourceKey(node);
 		}
 
@@ -296,8 +306,8 @@ sealed class StatementReader : CSharpSyntaxWalker
 	static bool IsValueOfConstructor(ISymbol symbol) =>
 		symbol is ILocalSymbol or IMethodSymbol { MethodKind: MethodKind.LocalFunction } or IParameterSymbol { ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.Constructor } };
 
-	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false) =>
-		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting });
+	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null) =>
+		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection });
 
 	void AddDeclaredLocal(SyntaxNode declaration)
 	{
@@ -550,10 +560,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 		currentCall = callAround;
 		if (facts.SetsContent)
 		{
-			for (var index = firstChange; index < facts.Changes.Count; index++)
-			{
-				facts.Changes[index] = facts.Changes[index] with { IsInContentMethod = true };
-			}
+			MarkChangesOfContentMethod(facts, firstChange);
 		}
 
 		facts.SetsContent |= hasSetContentBefore;
@@ -614,7 +621,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 
 		var isStatic = call.Expression is MemberAccessExpressionSyntax access && references.IsType(access.Expression);
-		return !isStatic && beginningsOfAddingMethods.Any(beginning => GetNameOfMethod(call).StartsWith(beginning, StringComparison.Ordinal))
+		return !isStatic && IsAddingMethod(call)
 			? ChangeKind.Adds
 			: ChangeKind.Calls;
 	}
@@ -644,7 +651,9 @@ sealed class StatementReader : CSharpSyntaxWalker
 	bool IsMethodOfDotNet(InvocationExpressionSyntax call) =>
 		symbols.GetSymbol(call)?.ContainingNamespace?.ToDisplayString() is string name && (name is "System" || name.StartsWith("System.", StringComparison.Ordinal));
 
-	static string GetNameOfMethod(InvocationExpressionSyntax call) => call.Expression switch
+	public static bool IsAddingMethod(InvocationExpressionSyntax call) => beginningsOfAddingMethods.Any(beginning => GetNameOfMethod(call).StartsWith(beginning, StringComparison.Ordinal));
+
+	public static string GetNameOfMethod(InvocationExpressionSyntax call) => call.Expression switch
 	{
 		SimpleNameSyntax name => name.Identifier.ValueText,
 		MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,

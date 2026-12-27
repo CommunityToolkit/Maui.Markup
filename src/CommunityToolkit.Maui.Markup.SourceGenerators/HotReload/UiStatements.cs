@@ -13,12 +13,14 @@ sealed class UiStatements
 	readonly CodeSymbols symbols;
 	readonly ObjectReferenceFinder references;
 	readonly KeptValues keptValues;
+	readonly OwnCollections collections;
 	readonly ImmutableArray<string> placesOfBaseClass;
 
 	readonly HashSet<StatementFacts> copied = [];
 	readonly HashSet<ISymbol> usedValues = new(SymbolEqualityComparer.Default);
 	readonly HashSet<string> readPlaces = [];
 	readonly HashSet<string> placesReadLater = [];
+	readonly Dictionary<string, bool> filledCollections = [];
 
 	// Everything that the copy creates again, and the views among it
 	readonly HashSet<string> copiedPlaces = [ObjectReference.Content];
@@ -33,6 +35,7 @@ sealed class UiStatements
 		this.symbols = symbols;
 		this.references = references;
 		this.keptValues = keptValues;
+		collections = new(symbols, references);
 		this.placesOfBaseClass = placesOfBaseClass;
 		copiedPlaces.UnionWith(placesOfBaseClass);
 		copiedViews.UnionWith(copiedPlaces);
@@ -66,8 +69,12 @@ sealed class UiStatements
 		.Where(HoldsNewObject)
 		.Select(static assignment => assignment.Place)
 		.Where(static place => place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal))
+		.Concat(EmptiedCollections)
 		.Concat(placesOfBaseClass)
 		.Append(ObjectReference.Content);
+
+	/// <summary>The page's own collections that the copy empties, because a method that sets Content fills them each time it runs</summary>
+	public IEnumerable<string> EmptiedCollections => filledCollections.Where(static collection => collection.Value).Select(static collection => collection.Key);
 
 	public IEnumerable<StatementFacts> ReadersOfCopiedMembers
 	{
@@ -148,12 +155,29 @@ sealed class UiStatements
 			AddPlace(references.GetPlace(local), symbols.GetKind(local), holdsCopiedView);
 		}
 
+		foreach (var collection in statement.Changes.Where(static change => change.IsInContentMethod).Select(static change => change.FilledCollection).OfType<string>().Where(CanBeEmptied))
+		{
+			// Statements of the constructor that add to it have to run again too
+			copiedPlaces.Add(collection);
+		}
+
 		foreach (var assignment in statement.Assignments.Where(assignment => IsCreatedByCopy(assignment, statement)))
 		{
 			AddPlace(assignment.Place, assignment.Kind, holdsCopiedView: false);
 		}
 
 		return CountWhatIsKnown() != count;
+	}
+
+	bool CanBeEmptied(string collection)
+	{
+		if (!filledCollections.TryGetValue(collection, out var canBeEmptied))
+		{
+			var calls = statements.SelectMany(static statement => statement.Changes).Where(static change => change.FilledCollection is not null).Select(static change => change.Site).ToList();
+			filledCollections[collection] = canBeEmptied = !placesOfBaseClass.Contains(collection) && collections.IsOnlyFilledBy(collection, calls);
+		}
+
+		return canBeEmptied;
 	}
 
 	int CountWhatIsKnown() => copiedPlaces.Count + copiedViews.Count + usedValues.Count + readPlaces.Count + placesReadLater.Count;
