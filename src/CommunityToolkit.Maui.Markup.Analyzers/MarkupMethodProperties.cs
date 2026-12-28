@@ -40,17 +40,27 @@ static class MarkupMethodProperties
 		("MinHeight", 1) => ["MinimumHeightRequest"],
 		("MinWidth", 1) => ["MinimumWidthRequest"],
 		("MinSize", 1 or 2) => ["MinimumWidthRequest", "MinimumHeightRequest"],
+		("MaxHeight", 1) => ["MaximumHeightRequest"],
+		("MaxWidth", 1) => ["MaximumWidthRequest"],
+		("MaxSize", 1 or 2) => ["MaximumWidthRequest", "MaximumHeightRequest"],
+		("Translation", 2) => ["TranslationX", "TranslationY"],
 		("Anchor", 2) => ["AnchorX", "AnchorY"],
-		("Range", 2) => ["MinimumDate", "MaximumDate"],
+		// A Slider and a Stepper have Minimum and Maximum; a DatePicker has MinimumDate and MaximumDate
+		("Range", 2) => ["Minimum", "Maximum", "MinimumDate", "MaximumDate"],
 		("Scale", 1 or 2) => ["ScaleX", "ScaleY"],
 		// A stack layout has a Spacing property; a Grid has one for rows and one for columns
 		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],
+		// Image and ImageButton have a Source property; on a Button, Source sets ImageSource
+		("Source", 1) => ["Source", "ImageSource"],
 		("Margins", 4) => ["Margin"],
 		("Paddings", 4) => ["Padding"],
+		("SourceFromStream", 1) => ["Source"],
 		("Text", 2) => ["Text", "TextColor"],
 		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
 		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
 		("Bold" or "Italic", 0) => ["FontAttributes"],
+		("RoundRectangle", 1 or 4) => ["StrokeShape"],
+		("ClipToEllipse", 0) or ("ClipToRoundRectangle", 1 or 4) => ["Clip"],
 		("ScrollBarVisibility", 1) => ["HorizontalScrollBarVisibility", "VerticalScrollBarVisibility"],
 		("Center" or "Fill", 0) => ["HorizontalOptions", "VerticalOptions"],
 		("Start" or "CenterHorizontal" or "FillHorizontal" or "End" or "Left" or "Right", 0) => ["HorizontalOptions"],
@@ -58,6 +68,12 @@ static class MarkupMethodProperties
 		("TextCenter", 0) => ["HorizontalTextAlignment", "VerticalTextAlignment"],
 		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
 		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
+		("VerticalList" or "HorizontalList" or "VerticalGrid" or "HorizontalGrid", _) => ["ItemsLayout"],
+		("ItemTemplateSelector", 1) => ["ItemTemplate"],
+		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
+		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
+		("AddSpans", 1) => ["FormattedText"],
+		("Hyperlink", 1) => ["TextDecorations", "GestureRecognizers"],
 		_ => [method.Name]
 	};
 
@@ -74,7 +90,8 @@ static class MarkupMethodProperties
 		return current;
 	}
 
-	static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
+	/// <summary>Finds the public property with this name on a type or its base types.</summary>
+	public static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
 	{
 		for (var current = type; current is not null; current = current.BaseType)
 		{

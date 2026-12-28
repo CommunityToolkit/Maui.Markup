@@ -25,22 +25,54 @@ public class ObjectInitializerSameStateTests
 	const string initializersFileName = "Initializers.cs";
 	const string callsFileName = "Calls.cs";
 
-	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
+	// Each sets one property, but takes a value of another type, no value, or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
 		"CommunityToolkit.Maui.Markup.DatePickerExtensions.Date<TDatePicker>(TDatePicker, System.DateOnly?)",
 		"CommunityToolkit.Maui.Markup.DatePickerExtensions.MaximumDate<TDatePicker>(TDatePicker, System.DateOnly?)",
 		"CommunityToolkit.Maui.Markup.DatePickerExtensions.MinimumDate<TDatePicker>(TDatePicker, System.DateOnly?)",
+		"CommunityToolkit.Maui.Markup.BorderExtensions.RoundRectangle<TBorder>(TBorder, Microsoft.Maui.CornerRadius)",
+		"CommunityToolkit.Maui.Markup.BorderExtensions.StrokeDashArray<TBorder>(TBorder, params double[])",
+		"CommunityToolkit.Maui.Markup.CarouselViewExtensions.HorizontalList<TCarouselView>(TCarouselView, double)",
+		"CommunityToolkit.Maui.Markup.CarouselViewExtensions.VerticalList<TCarouselView>(TCarouselView, double)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Italic(Microsoft.Maui.Controls.SearchHandler)",
+		"CommunityToolkit.Maui.Markup.GraphicsViewExtensions.Drawable<TGraphicsView>(TGraphicsView, System.Action<Microsoft.Maui.Graphics.ICanvas, Microsoft.Maui.Graphics.RectF>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid, TColumn>(TGrid, params System.ReadOnlySpan<(TColumn Name, Microsoft.Maui.GridLength Width)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.PickerExtensions.ItemDisplayBinding<TPicker, TItem, TProperty>(TPicker, System.Func<TItem, TProperty>)",
+		"CommunityToolkit.Maui.Markup.PathExtensions.Data(Microsoft.Maui.Controls.Shapes.Path, string)",
+		"CommunityToolkit.Maui.Markup.PolygonExtensions.Points(Microsoft.Maui.Controls.Shapes.Polygon, params Microsoft.Maui.Graphics.Point[])",
+		"CommunityToolkit.Maui.Markup.PolylineExtensions.Points(Microsoft.Maui.Controls.Shapes.Polyline, params Microsoft.Maui.Graphics.Point[])",
+		"CommunityToolkit.Maui.Markup.ImageButtonExtensions.SourceFromStream<TImageButton>(TImageButton, System.Func<System.IO.Stream?>)",
+		"CommunityToolkit.Maui.Markup.ImageButtonExtensions.SourceFromStream<TImageButton>(TImageButton, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream>>)",
+		"CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream<TImage>(TImage, System.Func<System.IO.Stream?>)",
+		"CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream<TImage>(TImage, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream>>)",
+		"CommunityToolkit.Maui.Markup.GroupableItemsViewExtensions.GroupFooterTemplate<TGroupableItemsView>(TGroupableItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.GroupableItemsViewExtensions.GroupHeaderTemplate<TGroupableItemsView>(TGroupableItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.IndicatorViewExtensions.IndicatorTemplate<TIndicatorView>(TIndicatorView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.EmptyViewTemplate<TItemsView>(TItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(TItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplateSelector<TItemsView, TItem>(TItemsView, System.Func<TItem, Microsoft.Maui.Controls.DataTemplate>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
 		"CommunityToolkit.Maui.Markup.TimePickerExtensions.Time<TTimePicker>(TTimePicker, System.TimeOnly?)",
-		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
+		"CommunityToolkit.Maui.Markup.ShapeExtensions.StrokeDashArray<TShape>(TShape, params double[])",
+		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToEllipse<TVisualElement>(TVisualElement)",
+		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToRoundRectangle<TVisualElement>(TVisualElement, Microsoft.Maui.CornerRadius)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.FooterTemplate<TStructuredItemsView>(TStructuredItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.HeaderTemplate<TStructuredItemsView>(TStructuredItemsView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.HorizontalList<TStructuredItemsView>(TStructuredItemsView, double)",
+		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.VerticalList<TStructuredItemsView>(TStructuredItemsView, double)",
+		"CommunityToolkit.Maui.Markup.TemplatedPageExtensions.ControlTemplate<TTemplatedPage>(TTemplatedPage, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.TemplatedViewExtensions.ControlTemplate<TTemplatedView>(TTemplatedView, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Underline<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Strikethrough<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Underline<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Strikethrough<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.AddSpans<TLabel>(TLabel, params System.ReadOnlySpan<Microsoft.Maui.Controls.Span>)"
 	];
 
 	[TestCase(true)]
@@ -121,7 +153,7 @@ public class ObjectInitializerSameStateTests
 		var bindableObject = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") ?? throw new InvalidOperationException("MAUI isn't referenced");
 		var controls = GetTypes(bindableObject.ContainingAssembly.GlobalNamespace).Where(type => type is { DeclaredAccessibility: Accessibility.Public, IsAbstract: false, Arity: 0 }
 			&& GetSelfAndBaseTypes(type).Contains(bindableObject, SymbolEqualityComparer.Default)
-			&& type.InstanceConstructors.Any(static constructor => constructor is { Parameters.IsEmpty: true, DeclaredAccessibility: Accessibility.Public }));
+			&& (HasPublicConstructor(type) || HasPublicConstructor(type, nameof(ItemsLayoutOrientation))));
 
 		string[] layoutOptions = ["Start", "Center", "End", "Fill"];
 		string[] textAlignments = ["Start", "Center", "End", "Justify"];
@@ -130,7 +162,9 @@ public class ObjectInitializerSameStateTests
 			.. layoutOptions.SelectMany(static value => new[] { ("HorizontalOptions", "LayoutOptions." + value), ("VerticalOptions", "LayoutOptions." + value) }),
 			.. textAlignments.SelectMany(static value => new[] { ("HorizontalTextAlignment", "TextAlignment." + value), ("VerticalTextAlignment", "TextAlignment." + value) }),
 			("FontAttributes", "FontAttributes.Bold"),
-			("FontAttributes", "FontAttributes.Italic")
+			("FontAttributes", "FontAttributes.Italic"),
+			("TextTransform", "TextTransform.Uppercase"),
+			("TextTransform", "TextTransform.Lowercase")
 		];
 		(string Property, string ElementType, string Element)[] lists =
 		[
@@ -138,6 +172,7 @@ public class ObjectInitializerSameStateTests
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
 			("Effects", "Effect", "new SampleEffect()"),
+			("Spans", "Span", "new Span()"),
 			("Items", "String", "\"a\"")
 		];
 
@@ -153,7 +188,9 @@ public class ObjectInitializerSameStateTests
 			var settableProperties = properties.Where(static property => property.SetMethod is { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }
 				&& !property.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute")).ToList();
 
-			void AddRow(string member, string assignment) => rows.Add(new($"{control.ToDisplayString()}.{member}", $"new {typeName} {{ {assignment} }}"));
+			var arguments = HasPublicConstructor(control) ? string.Empty : "(ItemsLayoutOrientation.Vertical)";
+
+			void AddRow(string member, string assignment) => rows.Add(new($"{control.ToDisplayString()}.{member}", $"new {typeName}{arguments} {{ {assignment} }}"));
 
 			foreach (var property in settableProperties)
 			{
@@ -176,6 +213,11 @@ public class ObjectInitializerSameStateTests
 				AddRow($"{property}{{}}", $"{property} = {{ {element}, {element} }}");
 			}
 
+			if (control.Name is "LinearGradientBrush" or "RadialGradientBrush")
+			{
+				AddRow("GradientStops{}", "GradientStops = new Microsoft.Maui.Controls.GradientStopCollection { new GradientStop(Microsoft.Maui.Graphics.Colors.Red, 0), new GradientStop(Microsoft.Maui.Graphics.Colors.Blue, 1) }");
+			}
+
 			if (control.Name is "Grid")
 			{
 				AddRow("RowDefinitions{}", "RowDefinitions = { new RowDefinition(5), new RowDefinition() }");
@@ -185,6 +227,9 @@ public class ObjectInitializerSameStateTests
 
 		return rows;
 	}
+
+	static bool HasPublicConstructor(INamedTypeSymbol type, params string[] parameterTypeNames)
+		=> type.InstanceConstructors.Any(constructor => constructor.DeclaredAccessibility is Accessibility.Public && constructor.Parameters.Select(static parameter => parameter.Type.Name).SequenceEqual(parameterTypeNames, StringComparer.Ordinal));
 
 	static bool IsList(IPropertySymbol property, string name, string elementTypeName)
 		=> string.Equals(property.Name, name, StringComparison.Ordinal)
@@ -332,6 +377,7 @@ public class ObjectInitializerSameStateTests
 		(RowDefinitionCollection expectedRows, RowDefinitionCollection actualRows) => expectedRows.Select(static row => row.Height).SequenceEqual(actualRows.Select(static row => row.Height)),
 		(ColumnDefinitionCollection expectedColumns, ColumnDefinitionCollection actualColumns) => expectedColumns.Select(static column => column.Width).SequenceEqual(actualColumns.Select(static column => column.Width)),
 		(IList<string> expectedTexts, IList<string> actualTexts) => expectedTexts.SequenceEqual(actualTexts, StringComparer.Ordinal),
+		(GradientStopCollection expectedStops, GradientStopCollection actualStops) => expectedStops.SequenceEqual(actualStops),
 		_ => Equals(expected, actual)
 			|| (expected is FormattedString expectedText && actual is FormattedString actualText && GetSpanValues(expectedText).SequenceEqual(GetSpanValues(actualText)))
 			|| (expected is not null && actual is not null && expected.GetType() == actual.GetType()
@@ -358,9 +404,20 @@ public class ObjectInitializerSameStateTests
 			_ when type == typeof(Thickness) => new Thickness(1, 2, 3, 4),
 			_ when type == typeof(Style) => new Style(typeof(VisualElement)),
 			_ when type == typeof(ImageSource) => ImageSource.FromFile("a.png"),
+			_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
+			_ when type == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 			_ when type == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 			_ when type == typeof(View) => new Label(),
+			_ when type == typeof(Point) => new Point(0.25, 0.75),
+			_ when type == typeof(CornerRadius) => new CornerRadius(1, 2, 3, 4),
+			_ when type == typeof(IShape) => new Microsoft.Maui.Controls.Shapes.RoundRectangle(),
+			_ when type == typeof(IDrawable) => new SampleDrawable(),
+			_ when type == typeof(Microsoft.Maui.Controls.Shapes.Geometry) => new Microsoft.Maui.Controls.Shapes.RectangleGeometry(),
+			_ when type == typeof(Microsoft.Maui.Controls.Shapes.Transform) => new Microsoft.Maui.Controls.Shapes.RotateTransform(45),
+			_ when type == typeof(DoubleCollection) => new DoubleCollection([4]),
+			_ when type == typeof(PointCollection) => new PointCollection([new Point(1, 2)]),
 			_ when type == typeof(Page) => new ContentPage(),
+			_ when type == typeof(IItemsLayout) || type == typeof(LinearItemsLayout) => new LinearItemsLayout(ItemsLayoutOrientation.Horizontal),
 			_ when type == typeof(System.Windows.Input.ICommand) => new Command(static () => { }),
 			_ when type == typeof(IEnumerable) || type == typeof(IList) => new List<string> { "a", "b", "c", "d" },
 			{ IsEnum: true } => Enum.GetValues(type).GetValue(Enum.GetValues(type).Length - 1),
@@ -368,6 +425,11 @@ public class ObjectInitializerSameStateTests
 			{ IsAbstract: false } when type.GetConstructor(Type.EmptyTypes) is not null => Activator.CreateInstance(type),
 			_ => null
 		};
+	}
+
+	sealed class SampleDrawable : IDrawable
+	{
+		public void Draw(ICanvas canvas, RectF dirtyRect) { }
 	}
 
 	sealed class InlineDispatcherProvider : IDispatcherProvider

@@ -11,8 +11,16 @@ partial class AppShell : Shell
 		CreateRoutePageMapping<NewsDetailPage, NewsDetailViewModel>(),
 		CreateRoutePageMapping<AnyControlPage, AnyControlViewModel>(),
 		CreateRoutePageMapping<LayoutsPage, LayoutsViewModel>(),
-		CreateRoutePageMapping<PickersPage, PickersViewModel>(),
-		CreateRoutePageMapping<SubmitStoryPage, SubmitStoryViewModel>()
+		CreateRoutePageMapping<ButtonsPage, ButtonsViewModel>(),
+		CreateRoutePageMapping<ImagesPage, ImagesViewModel>(),
+		CreateRoutePageMapping<SubmitStoryPage, SubmitStoryViewModel>(),
+		CreateRoutePageMapping<TogglesAndRangesPage, TogglesAndRangesViewModel>(),
+		CreateRoutePageMapping<TextPage, TextViewModel>(),
+		CreateRoutePageMapping<StoryFeedPage, StoryFeedViewModel>(),
+		CreateRoutePageMapping<ChatPage, ChatViewModel>(),
+		CreateRoutePageMapping<OnboardingPage, OnboardingViewModel>(),
+		CreateRoutePageMapping<ShapesPage, ShapesViewModel>(),
+		CreateRoutePageMapping<PickersPage, PickersViewModel>()
 	]).AsReadOnly();
 
 	public AppShell(NewsPage newsPage)
@@ -66,6 +74,26 @@ partial class AppShell : Shell
 				return $"//{nameof(NewsPage)}/{nameof(LayoutsPage)}";
 			}
 
+			if (typeof(TPage) == typeof(ButtonsPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(ButtonsPage)}";
+			}
+
+			if (typeof(TPage) == typeof(ImagesPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(ImagesPage)}";
+			}
+
+			if (typeof(TPage) == typeof(TogglesAndRangesPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(TogglesAndRangesPage)}";
+			}
+
+			if (typeof(TPage) == typeof(ShapesPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(ShapesPage)}";
+			}
+
 			if (typeof(TPage) == typeof(PickersPage))
 			{
 				return $"//{nameof(NewsPage)}/{nameof(PickersPage)}";
@@ -76,9 +104,29 @@ partial class AppShell : Shell
 				return $"//{nameof(NewsPage)}/{nameof(SubmitStoryPage)}";
 			}
 
+			if (typeof(TPage) == typeof(TextPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(TextPage)}";
+			}
+
 			if (typeof(TPage) == typeof(SettingsPage))
 			{
 				return $"//{nameof(NewsPage)}/{nameof(SettingsPage)}";
+			}
+
+			if (typeof(TPage) == typeof(StoryFeedPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(StoryFeedPage)}";
+			}
+
+			if (typeof(TPage) == typeof(ChatPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(ChatPage)}";
+			}
+
+			if (typeof(TPage) == typeof(OnboardingPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(OnboardingPage)}";
 			}
 
 			throw new NotSupportedException($"{typeof(TPage)} Not Implemented in {nameof(pageRouteMappingDictionary)}");

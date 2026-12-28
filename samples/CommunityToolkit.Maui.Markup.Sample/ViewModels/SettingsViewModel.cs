@@ -7,6 +7,9 @@ sealed partial class SettingsViewModel(SettingsService settingsService) : BaseVi
 	[ObservableProperty]
 	public partial int NumberOfTopStoriesToFetch { get; set; } = settingsService.NumberOfTopStoriesToFetch;
 
+	[ObservableProperty]
+	public partial bool IsStoryCountOutOfRange { get; set; }
+
 	partial void OnNumberOfTopStoriesToFetchChanged(int value)
 	{
 		settingsService.NumberOfTopStoriesToFetch = value;

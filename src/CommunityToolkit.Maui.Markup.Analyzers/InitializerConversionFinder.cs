@@ -10,6 +10,9 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 {
 	const string childrenPropertyName = "Children";
 
+	// Only the overload matters, and binding the whole template again is slow
+	static readonly ExpressionSyntax standInCreateContent = SyntaxFactory.ParseExpression("() => default(object)");
+
 	readonly GridDefinitionsReader gridDefinitionsReader = new(semanticModel, symbols, cancellationToken);
 
 	public bool TryFind(BaseObjectCreationExpressionSyntax creation, [NotNullWhen(true)] out InitializerConversion? conversion)
@@ -19,7 +22,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		if (creation.Initializer is not { Expressions.Count: > 0 } initializer
 			|| HasDirective(creation, initializer)
 			|| semanticModel.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol createdType
-			|| !symbols.DerivesFrom(createdType, symbols.BindableObject))
+			|| !symbols.DerivesFrom(createdType, symbols.BindableObject)
+			|| (symbols.DerivesFrom(createdType, symbols.FormattedString) && IsReplacedByItsOwnersFix(creation)))
 		{
 			return false;
 		}
@@ -49,8 +53,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return false;
 		}
 
-		// Half an initializer is worth it only when the views inside move out of it.
-		if (keptMemberCount > 0 && !calls.Any(static call => call.MethodName is childrenPropertyName or "Content"))
+		// Half an initializer is worth it only when the views inside move out of it. The Content of a RadioButton is often only text.
+		if (keptMemberCount > 0 && !members.Skip(keptMemberCount).Any(HoldsViews))
 		{
 			return false;
 		}
@@ -58,6 +62,25 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		conversion = new(creation, createdType, keptMemberCount, [.. calls]);
 		return true;
 	}
+
+	bool HoldsViews(ExpressionSyntax member)
+	{
+		if (member is not AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: string name }, Right: ExpressionSyntax value })
+		{
+			return false;
+		}
+
+		var valueType = semanticModel.GetTypeInfo(value, cancellationToken);
+		return name is childrenPropertyName
+			|| (name is "Content" && symbols.DerivesFrom(valueType.Type ?? valueType.ConvertedType, symbols.Element));
+	}
+
+	// The Label's own fix passes the spans to FormattedText(), which couldn't take a FormattedString that a fix had converted first
+	bool IsReplacedByItsOwnersFix(BaseObjectCreationExpressionSyntax creation)
+		=> creation.Parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax owner } members } member
+			&& TryFind(owner, out var conversion)
+			&& members.Expressions.IndexOf(member) - conversion.KeptMemberCount is >= 0 and var callIndex
+			&& conversion.Calls[callIndex].Argument is MarkupCallArgument.Elements;
 
 	bool TryGetCall(ExpressionSyntax member, INamedTypeSymbol createdType, out MarkupCall call)
 	{
@@ -107,10 +130,24 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return true;
 		}
 
+		// The method makes a template of the lambda.
+		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax } createContent] }
+			&& symbols.IsDataTemplateOrControlTemplate(semanticModel.GetTypeInfo(value, cancellationToken).Type)
+			&& FindMarkupMethods(createdType, property.Name, value.SpanStart).Count > 0
+			&& BindCall(createdType, property.Name, value.SpanStart, [createContent.WithExpression(standInCreateContent)]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
+			&& IsSameType(templateMethod.ReturnType, createdType)
+			&& SetsOnly(templateMethod, createdType, property))
+		{
+			call = new(property.Name, MarkupCallArgument.OwnArguments);
+			return true;
+		}
+
 		// The name as written keeps the @ of a property whose name is a keyword.
 		var renamedMethodName = symbols.FindRenamedSetter(property.Name);
 		call = new(renamedMethodName ?? propertyName.Identifier.Text, MarkupCallArgument.Value);
-		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value);
+		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value)
+			// .NET MAUI accepts this style in the initializer, and in the method it is an MCTM017 error
+			&& !(property.Name is "Style" && new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).Find(value, createdType) is not null);
 	}
 
 	bool TryGetDefinitionsCall(INamedTypeSymbol createdType, IPropertySymbol property, ExpressionSyntax value, out MarkupCall call)
@@ -127,7 +164,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 		if (gridDefinitionsReader.TryGetDefineCall(value, out var defineCall, out var defineMethod))
 		{
-			call = new(property.Name, MarkupCallArgument.DefineArguments);
+			call = new(property.Name, MarkupCallArgument.OwnArguments);
 			return SetsDefinitionsFrom(defineCall.ArgumentList.Arguments, defineMethod.Parameters[0].Type);
 		}
 
@@ -149,7 +186,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	// Markup has methods for these values, and most of these properties have no method of their own.
 	string? GetConstantMethodName(IPropertySymbol property, ExpressionSyntax value)
 	{
-		if (property.Name is not ("HorizontalOptions" or "VerticalOptions" or "HorizontalTextAlignment" or "VerticalTextAlignment" or "FontAttributes")
+		if (property.Name is not ("HorizontalOptions" or "VerticalOptions" or "HorizontalTextAlignment" or "VerticalTextAlignment" or "FontAttributes" or "TextTransform")
 			|| semanticModel.GetSymbolInfo(value, cancellationToken).Symbol is not IFieldSymbol { IsStatic: true } constant
 			|| !IsSameType(constant.ContainingType, property.Type))
 		{
@@ -175,6 +212,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			("VerticalTextAlignment", "End") => "TextBottom",
 			("FontAttributes", "Bold") => "Bold",
 			("FontAttributes", "Italic") => "Italic",
+			("TextTransform", "Uppercase") => "Uppercase",
+			("TextTransform", "Lowercase") => "Lowercase",
 			_ => null
 		};
 	}
@@ -338,13 +377,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 		return initializer.ContainsDirectives
 			|| chain.Calls.Any(static call => call.ArgumentList.ContainsDirectives || ((MemberAccessExpressionSyntax)call.Expression).OperatorToken.ContainsDirectives)
-			|| IsContinuedByCallOfAnotherPlatform(chain.Outermost);
+			|| FluentChain.IsContinuedByCallOfAnotherPlatform(chain.Outermost);
 	}
-
-	// `#if IOS .Padding(20) #endif` as the last call is disabled text in front of the next token on the other platforms. A comment can stand in front of its dot.
-	static bool IsContinuedByCallOfAnotherPlatform(ExpressionSyntax chain)
-		=> chain.GetLastToken().GetNextToken().LeadingTrivia.Any(static trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)
-			&& SyntaxFactory.ParseTokens(trivia.ToString()).FirstOrDefault().IsKind(SyntaxKind.DotToken));
 
 	static bool IsSameType(ITypeSymbol first, ITypeSymbol? second) => SymbolEqualityComparer.Default.Equals(first, second);
 }
