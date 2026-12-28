@@ -43,7 +43,7 @@ public sealed class StaticResourceTypeCodeFixProvider : CodeFixProvider
 			if (GetValue(StaticResourceTypeAnalyzer.ReadAsTypeProperty) is string readAsType && methodName is GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax typeArgument] })
 			{
 				var title = string.Format(CultureInfo.CurrentCulture, CodeFixResources.ReadResourceAsTitle, readAsType);
-				context.RegisterCodeFix(CodeAction.Create(title, token => ReadAsResourceType(context.Document, root, call, typeArgument, readAsType, token), ReadAsResourceTypeEquivalenceKey), diagnostic);
+				context.RegisterCodeFix(CodeAction.Create(title, token => ReadAsResourceTypeAsync(context.Document, root, call, typeArgument, readAsType, token), ReadAsResourceTypeEquivalenceKey), diagnostic);
 			}
 
 			if (GetValue(StaticResourceTypeAnalyzer.CastTypeProperty) is string castType
@@ -73,17 +73,17 @@ public sealed class StaticResourceTypeCodeFixProvider : CodeFixProvider
 		}
 	}
 
-	static async Task<Document> ReadAsResourceType(Document document, SyntaxNode root, InvocationExpressionSyntax call, TypeSyntax typeArgument, string resourceType, CancellationToken token)
+	static async Task<Document> ReadAsResourceTypeAsync(Document document, SyntaxNode root, InvocationExpressionSyntax call, TypeSyntax typeArgument, string resourceType, CancellationToken token)
 	{
 		var read = document.WithSyntaxRoot(root.ReplaceNode(typeArgument, SyntaxFactory.ParseTypeName(resourceType).WithTriviaFrom(typeArgument)));
 
 		// Where C# infers a type from the call, such as for OnPlatform, the new type can stop the code from compiling
-		return await CountErrors(read, token).ConfigureAwait(false) > await CountErrors(document, token).ConfigureAwait(false)
+		return await CountErrorsAsync(read, token).ConfigureAwait(false) > await CountErrorsAsync(document, token).ConfigureAwait(false)
 			? document.WithSyntaxRoot(root.ReplaceNode(call, CreateCast(call, typeArgument, typeArgument.WithoutTrivia().ToString(), resourceType)))
 			: read;
 	}
 
-	static async Task<int> CountErrors(Document document, CancellationToken token)
+	static async Task<int> CountErrorsAsync(Document document, CancellationToken token)
 		=> await document.GetSemanticModelAsync(token).ConfigureAwait(false) is SemanticModel semanticModel
 			? semanticModel.GetDiagnostics(cancellationToken: token).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)
 			: 0;
