@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -18,7 +17,6 @@ public static partial class TypedBindingExtensions
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, RelativeBindingSource>> ancestorSources = [];
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, PropertyChangedEventHandler>> showSourceAgainHandlers = [];
-	static readonly ConditionalWeakTable<BindableObject, object> choicesAboutToBeCleared = [];
 	// Once per process, so that a DataTemplate doesn't repeat the warning for every item.
 	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
 
@@ -426,11 +424,6 @@ public static partial class TypedBindingExtensions
 
 		(TSource, bool) ReadSource(TBindingContext bindingContext)
 		{
-			if (sourceSetter is not null && IsChoiceWaitingForItsList(bindable, targetProperty))
-			{
-				ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, () => binding);
-			}
-
 			return CanReadSource(bindingContext) ? (getter(bindingContext), true) : (default!, false);
 		}
 
@@ -638,13 +631,9 @@ public static partial class TypedBindingExtensions
 	{
 		CancelShowingSourceAgain(bindable, targetProperty);
 
-		var pickerWithList = targetProperty == Picker.ItemsSourceProperty ? bindable as Picker : null;
-		pickerWithList?.HandlerChanged -= OnPickerHandlerChanged;
-
 		if (source is RelativeBindingSource { AncestorType: not null } ancestorSource)
 		{
 			ancestorSources.GetOrCreateValue(bindable)[targetProperty] = ancestorSource;
-			pickerWithList?.HandlerChanged += OnPickerHandlerChanged;
 		}
 		else if (ancestorSources.TryGetValue(bindable, out var sources))
 		{
@@ -664,15 +653,6 @@ public static partial class TypedBindingExtensions
 		if (IsWaitingForAnAncestorSource(bindable))
 		{
 			ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, getBinding);
-			return true;
-		}
-
-		if (targetProperty == Picker.SelectedItemProperty
-			&& choicesAboutToBeCleared.Remove(bindable, out var choice)
-			&& bindable is Picker { SelectedItem: null, ItemsSource: IList choices }
-			&& !choices.Contains(choice))
-		{
-			ShowSourceAgain(bindable, targetProperty, getBinding);
 			return true;
 		}
 
@@ -707,11 +687,6 @@ public static partial class TypedBindingExtensions
 			}
 
 			ShowSourceAgain(bindable, targetProperty, getBinding);
-
-			if (e.PropertyName == nameof(Picker.ItemsSource))
-			{
-				RememberChoiceAboutToBeCleared(bindable);
-			}
 		}
 	}
 
@@ -724,40 +699,14 @@ public static partial class TypedBindingExtensions
 		}
 	}
 
-	static bool IsChoiceWaitingForItsList(BindableObject bindable, BindableProperty targetProperty)
-		=> bindable is Picker { ItemsSource: null } && IsChoiceFromAListOfAnAncestor(bindable, targetProperty);
-
 	static bool IsChoiceFromAListOfAnAncestor(BindableObject bindable, BindableProperty targetProperty)
 		=> targetProperty == Picker.SelectedItemProperty
 			&& ancestorSources.TryGetValue(bindable, out var sources)
 			&& sources.ContainsKey(Picker.ItemsSourceProperty);
 
-	// The page's list can load later, or no longer hold an old choice. Right after PropertyChanged for ItemsSource, a Picker sets such a choice to null, and that is no edit.
-	static void RememberChoiceAboutToBeCleared(BindableObject bindable)
-	{
-		if (bindable is Picker { SelectedItem: object choice, ItemsSource: IList choices } && !choices.Contains(choice))
-		{
-			choicesAboutToBeCleared.AddOrUpdate(bindable, choice);
-		}
-	}
-
-	// A BindableLayout, and a CollectionView on Windows, put a row on the page before it gets its handler. A Picker then sets a choice that its list lacks to null once more.
-	static void OnPickerHandlerChanged(object? sender, EventArgs e)
-	{
-		if (sender is Picker { Handler: not null } picker)
-		{
-			RememberChoiceAboutToBeCleared(picker);
-		}
-	}
-
 	// A binding that was removed or replaced in the meantime must not come back, and the next one must not skip its first null.
 	static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
 	{
-		if (targetProperty == Picker.SelectedItemProperty)
-		{
-			choicesAboutToBeCleared.Remove(bindable);
-		}
-
 		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
 			&& handlers.Remove(targetProperty, out var handler))
 		{

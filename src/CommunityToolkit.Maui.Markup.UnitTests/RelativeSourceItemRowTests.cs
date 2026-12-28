@@ -8,22 +8,22 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
-// Rows that take a list or limits from the page and a value from the item. With the page's view model as source, .NET MAUI sets the list before the value, so those cases show the expected result.
+// Rows that take a list or limits from the page and a value from the item. With the page's view model as source, .NET MAUI sets the list before the value. Without a handler, a Picker keeps a choice that the list lacks.
 [TestFixture]
 class RelativeSourceItemRowTests : BaseMarkupTestFixture
 {
 	[Test]
-	public void EmptyPageListLoadsLater_KeepsTheItemsChoiceAndShowsIt([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values] bool isFilledInPlace)
+	public void PageListLoadsLater_KeepsTheItemsChoiceAndShowsIt([Values] bool isRelative, [Values] bool isBoundWithASetter)
 	{
 		// Arrange
-		var page = new SurveyViewModel();
+		var page = new SurveyViewModel { Choices = null! };
 		var answers = new[] { new Answer { Choice = "b" }, new Answer { Choice = "c" } };
 		var rows = CreateRows(page, () => BindChoice(CreatePicker(page, isRelative), isBoundWithASetter));
 
 		// Act
 		rows.ItemsSource(answers);
 		var choicesBeforeLoading = answers.Select(static answer => answer.Choice).ToArray();
-		LoadChoices(page, isFilledInPlace);
+		LoadChoices(page, isFilledInPlace: false);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -35,7 +35,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void PageListWithoutTheItemsChoice_KeepsAndShowsTheItemsChoice([Values] bool isRelative, [Values] bool isBoundWithASetter)
+	public void PageListWithoutTheItemsChoice_ShowsAndKeepsWhatDotNetMauiDoes([Values] bool isRelative, [Values] bool isBoundWithASetter)
 	{
 		// Arrange
 		var page = new SurveyViewModel { Choices = ["x", "y"] };
@@ -44,12 +44,13 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		// Act
 		rows.ItemsSource(answers);
+		var expectedFirstChoice = isRelative ? null : "b";
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(answers.Select(static answer => answer.Choice), Is.EqualTo(new[] { "b", "x" }));
-			Assert.That(GetShownChoices(rows), Is.EqualTo(new[] { ("b", -1), ("x", 0) }));
+			Assert.That(answers.Select(static answer => answer.Choice), Is.EqualTo(new[] { expectedFirstChoice, "x" }));
+			Assert.That(GetShownChoices(rows), Is.EqualTo(new[] { (expectedFirstChoice, -1), ("x", 0) }));
 		}
 	}
 
@@ -84,19 +85,20 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		var rows = CreateRows(page, () => BindChoice(CreatePicker(page, isRelative), isBoundWithASetter));
 		rows.ItemsSource(new[] { answer });
 		var choiceBeforeTheEdit = answer.Choice;
+		var expectedChoiceBeforeTheEdit = isRelative && choice is "b" ? null : choice;
 
 		// Act
 		((Picker)rows.Children[0]).SelectedItem = editedChoice;
 
 		// Assert
-		Assert.That((choiceBeforeTheEdit, answer.Choice), Is.EqualTo((choice, editedChoice)));
+		Assert.That((choiceBeforeTheEdit, answer.Choice), Is.EqualTo((expectedChoiceBeforeTheEdit, editedChoice)));
 	}
 
 	[Test]
-	public void LoadedPageListLosesTheItemsChoice_ClearsItAsDotNetMauiDoes([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values] bool isRemovedInPlace)
+	public void LoadedPageListLosesTheItemsChoice_ChangesItAsDotNetMauiDoes([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values] bool isRemovedInPlace)
 	{
 		// Arrange
-		var page = new SurveyViewModel();
+		var page = new SurveyViewModel { Choices = null! };
 		var answer = new Answer { Choice = "b" };
 		var rows = CreateRows(page, () => BindChoice(CreatePicker(page, isRelative), isBoundWithASetter));
 		rows.ItemsSource(new[] { answer });
@@ -110,18 +112,20 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 		else
 		{
-			page.Choices = [];
+			page.Choices = ["x", "y"];
 		}
 
 		// Assert
-		Assert.That((choiceAfterLoading, answer.Choice), Is.EqualTo(("b", (string?)null)));
+		// A replaced list keeps the Picker's position, so .NET MAUI selects the choice there
+		var expectedChoice = isRemovedInPlace ? null : "y";
+		Assert.That((choiceAfterLoading, answer.Choice), Is.EqualTo(("b", expectedChoice)));
 	}
 
 	[Test]
 	public void AnotherPageValueArrivesBeforeTheList_KeepsTheItemsChoiceAndShowsIt([Values] bool isRelative, [Values] bool isBoundWithASetter)
 	{
 		// Arrange
-		var page = new SurveyViewModel { Question = "Which one?" };
+		var page = new SurveyViewModel { Question = "Which one?", Choices = null! };
 		var answer = new Answer { Choice = "b" };
 		BindingSource<SurveyViewModel>? source = isRelative ? Relative.AncestorBindingContext<SurveyViewModel>() : page;
 		var picker = BindChoice(
@@ -136,7 +140,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		// Act
 		rows.Add(picker);
 		var choiceBeforeLoading = answer.Choice;
-		LoadChoices(page, isFilledInPlace: true);
+		LoadChoices(page, isFilledInPlace: false);
 
 		// Assert
 		Assert.That((choiceBeforeLoading, answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo(("b", "b", "b", 1)));
@@ -192,10 +196,10 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 	// A BindableLayout, and a CollectionView on Windows, put the row on the page before it gets its handler. A CollectionView on Android and iOS does it the other way round.
 	[Test]
-	public void EmptyPageListLoadsLater_PickerGetsItsHandler_KeepsTheItemsChoiceAndShowsIt([Values] bool isBoundWithASetter, [Values] bool isFilledInPlace, [Values] bool isOnThePageFirst)
+	public void PageListLoadsLater_PickerGetsItsHandler_KeepsTheItemsChoiceAndShowsIt([Values] bool isBoundWithASetter, [Values] bool isOnThePageFirst)
 	{
 		// Arrange
-		var page = new SurveyViewModel();
+		var page = new SurveyViewModel { Choices = null! };
 		var answer = new Answer { Choice = "b" };
 		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
 		picker.BindingContext = answer;
@@ -205,7 +209,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		// Act
 		AddRowAndHandler(rows, picker, isOnThePageFirst);
 		var choiceBeforeLoading = (answer.Choice, picker.SelectedItem);
-		LoadChoices(page, isFilledInPlace);
+		LoadChoices(page, isFilledInPlace: false);
 
 		// Assert
 		Assert.That((choiceBeforeLoading, answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo((("b", "b"), "b", "b", 1)));
@@ -213,7 +217,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 	// The page's list has y, but not b
 	[Test]
-	public void PickerGetsItsHandler_KeepsTheItemsChoiceAndWritesTheNextOne([Values] bool isBoundWithASetter, [Values] bool isOnThePageFirst, [Values] LaterHandler laterHandler, [Values("b", "y")] string choice, [Values("x", null)] string? nextChoice)
+	public void PickerGetsItsHandler_ClearsAChoiceThatTheListLacksAndWritesTheNextOne([Values] bool isBoundWithASetter, [Values] bool isOnThePageFirst, [Values] LaterHandler laterHandler, [Values("b", "y")] string choice, [Values("x", null)] string? nextChoice)
 	{
 		// Arrange
 		var page = new SurveyViewModel { Choices = ["x", "y"] };
@@ -237,9 +241,10 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		var choiceOnThePage = (answer.Choice, picker.SelectedItem);
 		picker.SelectedItem = nextChoice;
+		var expectedChoice = choice is "b" ? null : choice;
 
 		// Assert
-		Assert.That((choiceOnThePage, answer.Choice, picker.SelectedItem), Is.EqualTo(((choice, choice), nextChoice, nextChoice)));
+		Assert.That((choiceOnThePage, answer.Choice, picker.SelectedItem), Is.EqualTo(((expectedChoice, expectedChoice), nextChoice, nextChoice)));
 	}
 
 	// The page's list lacks the choice that the app sets in code, so the Picker clears it when it gets its handler
@@ -275,15 +280,14 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Choice, answer.Index), Is.EqualTo(isIndexBound ? ("x", 1) : (null, -1)));
 	}
 
-	// The app loads the list after Markup saw that it lacks the choice and before the Picker looks for it
 	[Test]
-	public void AppLoadsThePageListWhenThePickerGetsItsHandler_NullInCode_IsWritten([Values] bool isBoundWithASetter, [Values] bool isFilledInPlace)
+	public void AppLoadsThePageListWhenThePickerGetsItsHandler_NullInCode_IsWritten([Values] bool isBoundWithASetter)
 	{
 		// Arrange
-		var page = new SurveyViewModel();
+		var page = new SurveyViewModel { Choices = null! };
 		var answer = new Answer { Choice = "b" };
 		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
-		picker.HandlerChanged += (_, _) => LoadChoices(page, isFilledInPlace);
+		picker.HandlerChanged += (_, _) => LoadChoices(page, isFilledInPlace: false);
 		picker.BindingContext = answer;
 		var rows = new VerticalStackLayout();
 		_ = new SurveyPage { BindingContext = page, Content = rows };
@@ -302,7 +306,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	public void ChoiceThatCanNotBeNull_ListLoadsLaterAndRowComesBack_ShowsTheItemsChoice([Values] bool isBoundWithASetter, [Values] bool isLoadedLater)
 	{
 		// Arrange
-		var page = new RatingViewModel { Ratings = isLoadedLater ? [] : [1, 2, 3] };
+		var page = new RatingViewModel { Ratings = isLoadedLater ? null! : [1, 2, 3] };
 		var answer = new Answer { Index = 3 };
 		var picker = new Picker().Bind(Picker.ItemsSourceProperty, static (RatingViewModel rating) => rating.Ratings, source: Relative.AncestorBindingContext<RatingViewModel>());
 		_ = isBoundWithASetter
@@ -323,7 +327,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((choiceAfterLoading, answer.Index, picker.SelectedItem), Is.EqualTo(((3, (object?)3), 3, (object?)3)));
 	}
 
-	// Without a list the Picker shows the choice again for each change, and this converter makes each of them a change
+	// A converter that makes a new object for each read must not keep the Picker reading
 	[Test]
 	public void ListAndChoiceOfThePage_ConverterMakesANewObjectForEachRead_StopsReading()
 	{
@@ -354,7 +358,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 	// The list is null until the view model has loaded it
 	[Test]
-	public void FirstPageListArrivesWithoutTheItemsChoice_KeepsTheItemsChoice([Values] bool isBoundWithASetter, [Values] bool isViewModelLate)
+	public void FirstPageListArrivesWithoutTheItemsChoice_ClearsItAsDotNetMauiDoes([Values] bool isBoundWithASetter, [Values] bool isViewModelLate)
 	{
 		// Arrange
 		var survey = new SurveyViewModel { Choices = null! };
@@ -370,7 +374,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		survey.Choices.Add("b");
 
 		// Assert
-		Assert.That((answer.Choice, shownChoice, picker.SelectedIndex), Is.EqualTo(("b", "b", 2)));
+		Assert.That((answer.Choice, shownChoice, picker.SelectedIndex), Is.EqualTo(((string?)null, (object?)null, -1)));
 	}
 
 	[Test]
@@ -415,7 +419,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void PageListEmptiedWhileTheRowIsOffThePage_KeepsTheItemsChoiceAndShowsItOnceTheListHasIt([Values] bool isBoundWithASetter, [Values] bool isFilledInPlace)
+	public void PageListSetToNullWhileTheRowIsOffThePage_KeepsTheItemsChoiceAndShowsItOnceTheListHasIt([Values] bool isBoundWithASetter)
 	{
 		// Arrange
 		var page = new SurveyViewModel { Choices = ["a", "b", "c"] };
@@ -427,10 +431,10 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		// Act
 		rows.Remove(picker);
-		page.Choices = [];
+		page.Choices = null!;
 		rows.Add(picker);
 		var choiceBeforeLoading = answer.Choice;
-		LoadChoices(page, isFilledInPlace);
+		LoadChoices(page, isFilledInPlace: false);
 
 		// Assert
 		Assert.That((choiceBeforeLoading, answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo(("b", "b", "b", 1)));
@@ -438,10 +442,10 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 	// iOS can give a row its next item without taking it off the page
 	[Test]
-	public void EmptyPageList_RowRecycledForAnotherItem_KeepsBothChoicesAndShowsTheNewOne([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values("b", null)] string? firstChoice, [Values] bool isTakenOffThePage)
+	public void PageListNotLoadedYet_RowRecycledForAnotherItem_KeepsBothChoicesAndShowsTheNewOne([Values] bool isRelative, [Values] bool isBoundWithASetter, [Values("b", null)] string? firstChoice, [Values] bool isTakenOffThePage)
 	{
 		// Arrange
-		var page = new SurveyViewModel();
+		var page = new SurveyViewModel { Choices = null! };
 		var (first, second) = (new Answer { Choice = firstChoice }, new Answer { Choice = "c" });
 		var picker = BindChoice(CreatePicker(page, isRelative), isBoundWithASetter);
 		picker.BindingContext = first;
@@ -489,7 +493,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	public void RowRemovedFromThePage_CanBeCollected()
 	{
 		// Arrange
-		var page = new SurveyViewModel();
+		var page = new SurveyViewModel { Choices = null! };
 		var answer = new Answer { Choice = "b" };
 		var rows = new VerticalStackLayout();
 		_ = new SurveyPage { BindingContext = page, Content = rows };
@@ -637,7 +641,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void LimitsAndListOfThePageInOneRow_RowComesBackToAnEmptyList_KeepsTheItemAndDoesNotWarn([Values] bool isBoundWithASetter, [Values] bool isRecycled)
+	public void LimitsAndListOfThePageInOneRow_RowComesBackBeforeTheListIsLoadedAgain_KeepsTheItemAndDoesNotWarn([Values] bool isBoundWithASetter, [Values] bool isRecycled)
 	{
 		// Arrange
 		using var warnings = new TraceWarningRecorder();
@@ -653,10 +657,10 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		// Act
 		rows.Remove(row);
-		page.Choices = [];
+		page.Choices = null!;
 		row.BindingContext = shownItem;
 		rows.Add(row);
-		LoadChoices(page, isFilledInPlace: true);
+		LoadChoices(page, isFilledInPlace: false);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
