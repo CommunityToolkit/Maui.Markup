@@ -42,6 +42,7 @@ public sealed class TemplateSelector<TItem> : DataTemplateSelector
 	/// <param name="isMatch">Tells whether an item uses this template.</param>
 	/// <param name="template">The template for these items.</param>
 	/// <returns>The same selector, so calls chain.</returns>
+	/// <remarks>A <see langword="null"/> item never reaches <paramref name="isMatch"/>: it gets the template of <c>Default</c>.</remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="isMatch"/> or <paramref name="template"/> is <see langword="null"/>.</exception>
 	public TemplateSelector<TItem> When(Func<TItem, bool> isMatch, DataTemplate template)
 	{
@@ -53,6 +54,7 @@ public sealed class TemplateSelector<TItem> : DataTemplateSelector
 	/// <param name="isMatch">Tells whether an item uses this template.</param>
 	/// <param name="loadTemplate">Creates a new <see cref="View"/> for a row.</param>
 	/// <returns>The same selector, so calls chain.</returns>
+	/// <remarks>A <see langword="null"/> item never reaches <paramref name="isMatch"/>: it gets the template of <c>Default</c>.</remarks>
 	/// <exception cref="ArgumentNullException"><paramref name="isMatch"/> or <paramref name="loadTemplate"/> is <see langword="null"/>.</exception>
 	[OverloadResolutionPriority(-1)]
 	public TemplateSelector<TItem> When(Func<TItem, bool> isMatch, Func<object> loadTemplate) =>

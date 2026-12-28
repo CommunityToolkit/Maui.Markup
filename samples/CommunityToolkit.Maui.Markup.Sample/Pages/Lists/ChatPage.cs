@@ -10,6 +10,7 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 	{
 		Content = new Grid()
 			.RowDefinitions(
+				(Row.Header, Auto),
 				(Row.Messages, Star),
 				(Row.Input, Auto))
 			.ColumnDefinitions(
@@ -19,6 +20,9 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 			.Padding(16)
 			.SafeAreaEdges(SafeAreaEdges.All)
 			.Children(
+				new Label().Text("A chat with three kinds of rows, chosen by one template selector. Send a message to add rows.")
+					.Row(Row.Header).Column(Column.Draft, Column.Send),
+
 				new CollectionView()
 					.Row(Row.Messages).Column(Column.Draft, Column.Send)
 					.VerticalList(itemSpacing: 8)
@@ -63,7 +67,7 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 		}
 	}
 
-	enum Row { Messages, Input }
+	enum Row { Header, Messages, Input }
 
 	enum Column { Draft, Send }
 

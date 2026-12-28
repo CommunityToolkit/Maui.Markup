@@ -24,6 +24,7 @@ public static partial class ItemsViewExtensions
 	/// Create the templates once, for example in fields, and return those. A new <see cref="DataTemplate"/> for each call keeps the list from reusing its rows.
 	/// To choose by the type of the item or by a condition, <see cref="TemplateSelector{TItem}"/> keeps one template for each case.
 	/// The list chooses a template when it creates or reuses a row, not when a property of the item changes. For a value that changes, bind inside one template.
+	/// A <see langword="null"/> item never reaches <paramref name="selectTemplate"/>: it throws. For a list with <see langword="null"/> items, write your own selector class.
 	/// </remarks>
 	/// <typeparam name="TItemsView">The type of the <paramref name="itemsView"/>.</typeparam>
 	/// <typeparam name="TItem">The type of the items.</typeparam>

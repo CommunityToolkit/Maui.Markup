@@ -8,10 +8,15 @@ sealed partial class OnboardingPage : BaseContentPage<OnboardingViewModel>
 	{
 		Content = new Grid()
 			.RowDefinitions(
+				(Row.Header, Auto),
 				(Row.Steps, Star),
 				(Row.Dots, Auto))
 			.Padding(16)
 			.Children(
+				new Label()
+					.Text("A short introduction in a CarouselView. Swipe or press a dot to change the step.")
+					.Row(Row.Header).Column(0),
+
 				new CarouselView()
 					.Row(Row.Steps).Column(0)
 					.Assign(out CarouselView steps)
@@ -28,5 +33,5 @@ sealed partial class OnboardingPage : BaseContentPage<OnboardingViewModel>
 					.CenterHorizontal());
 	}
 
-	enum Row { Steps, Dots }
+	enum Row { Header, Steps, Dots }
 }

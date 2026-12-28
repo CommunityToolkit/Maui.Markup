@@ -7,7 +7,12 @@ sealed partial class StoryFeedPage : BaseContentPage<StoryFeedViewModel>
 		Content = new CollectionView()
 			.VerticalGrid(span: 2, itemSpacing: 8)
 			.SelectionMode(SelectionMode.Single)
-			.Header(new Label().Text("Top Stories").Font(size: 20, bold: true).Margins(bottom: 8))
+			.Header(new VerticalStackLayout()
+				.Spacing(8)
+				.Children(
+					new Label().Text("Stories in a grid with two columns. Select a story to see it in an alert."),
+
+					new Label().Text("Top Stories").Font(size: 20, bold: true).Margins(bottom: 8)))
 			.EmptyView("There are no stories")
 			.ItemTemplate(() => new StoryCard())
 			.OnSelectionChanged(HandleSelectionChanged)
