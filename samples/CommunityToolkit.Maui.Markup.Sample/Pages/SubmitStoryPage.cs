@@ -89,9 +89,10 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 		.Text(text)
 		.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark);
 
-	static Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button { CommandParameter = titlePrefix }
+	static Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button()
 		.Row(0).Column(column)
 		.Text(titlePrefix)
+		.CommandParameter(titlePrefix)
 		.Style(AppStyles.ButtonStyle)
 		.BindCommand(static (SubmitStoryViewModel vm) => vm.StartTitleWithCommand, mode: BindingMode.OneTime);
 

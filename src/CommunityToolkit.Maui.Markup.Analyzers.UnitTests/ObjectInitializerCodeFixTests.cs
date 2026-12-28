@@ -158,6 +158,47 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ButtonWithIconBorderAndCommand_CallsButtonMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View Create(System.Windows.Input.ICommand saveCommand, object item) => [|new Button|]
+				{
+					Text = "Save",
+					CornerRadius = 8,
+					BorderWidth = 2,
+					BorderColor = Colors.Red,
+					ImageSource = "save.png",
+					ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 8),
+					LineBreakMode = LineBreakMode.TailTruncation,
+					Command = saveCommand,
+					CommandParameter = item
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View Create(System.Windows.Input.ICommand saveCommand, object item) => new Button()
+					.Text("Save")
+					.CornerRadius(8)
+					.BorderWidth(2)
+					.BorderColor(Colors.Red)
+					.ImageSource("save.png")
+					.ContentLayout(new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 8))
+					.LineBreakMode(LineBreakMode.TailTruncation)
+					.Command(saveCommand)
+					.CommandParameter(item);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_SwipeItemTextColor_CallsTextColor()
 	{
 		// Arrange
