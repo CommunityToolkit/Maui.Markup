@@ -705,7 +705,7 @@ public static partial class TypedBindingExtensions
 			&& ancestorSources.TryGetValue(bindable, out var sources)
 			&& sources.ContainsKey(Picker.ItemsSourceProperty);
 
-	// A binding that was removed or replaced in the meantime must not come back, and the next one must not skip its first null.
+	// A binding that was removed or replaced in the meantime must not come back.
 	static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
 	{
 		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
