@@ -209,6 +209,7 @@ static class MarkupEmitter
 		// The command parameter is set before its command, so that CanExecute sees it
 		foreach (var value in setter.Values.AsImmutableArray().Reverse())
 		{
+			var nullForgiving = value.NeedsNullForgiving ? "!" : "";
 			var parameter = EscapeKeyword(value.ParameterName);
 			var newValue = value switch
 			{
@@ -216,7 +217,7 @@ static class MarkupEmitter
 				{ CastTypeName: string castTypeName } => $"({castTypeName}){parameter}",
 				_ => parameter
 			};
-			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {newValue};\n");
+			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {newValue}{nullForgiving};\n");
 		}
 	}
 }

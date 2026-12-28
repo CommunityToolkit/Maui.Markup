@@ -7,16 +7,13 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class ObjectInitializerCollectionTests
 {
-	// Stand-ins for `params` methods that Markup doesn't have yet. The analyzer takes a generated method for Markup's.
+	// A stand-in for a `params` method that Markup doesn't have yet. The analyzer takes a generated method for Markup's.
 	const string paramsMethods = """
 
 		namespace CommunityToolkit.Maui.Markup
 		{
 			static class Stand_Ins
 			{
-				[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-				public static TBrush GradientStops<TBrush>(this TBrush brush, params ReadOnlySpan<GradientStop> stops) where TBrush : GradientBrush { brush.GradientStops = [.. stops]; return brush; }
-
 				[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
 				public static TElement StyleClass<TElement>(this TElement element, params ReadOnlySpan<string> styleClass) where TElement : StyleableElement { element.StyleClass = [.. styleClass]; return element; }
 			}

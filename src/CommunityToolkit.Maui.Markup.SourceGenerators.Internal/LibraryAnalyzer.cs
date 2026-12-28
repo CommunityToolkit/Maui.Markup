@@ -417,12 +417,15 @@ sealed partial class LibraryAnalyzer
 	MarkupValueModel CreateValue(LibraryMember member)
 	{
 		var value = MarkupPropertyRules.CreateValue(member.Property, compilation);
-
-		return value with
+		value = value with
 		{
 			ParameterName = member.ParameterName ?? value.ParameterName,
 			ParameterTypeName = member.AcceptsNull ? value.ParameterTypeName : MarkupPropertyRules.GetTypeName(member.Property.Type)
 		};
+
+		return member.Attribute is AttributeData attribute && AllowsNull(attribute)
+			? value with { ParameterTypeName = value.ParameterTypeName.TrimEnd('?') + "?", NeedsNullForgiving = true }
+			: value;
 	}
 
 	// Every property that the type declares and that Markup has nothing for yet. A row for a member takes its place.
@@ -502,6 +505,8 @@ sealed partial class LibraryAnalyzer
 	static ISymbol? FindHiddenMember(INamedTypeSymbol type, string name) => GetBaseTypes(type)
 		.SelectMany(baseType => baseType.GetMembers(name))
 		.FirstOrDefault(static member => member.DeclaredAccessibility is Accessibility.Public);
+
+	static bool AllowsNull(AttributeData attribute) => attribute.NamedArguments.Any(static argument => argument is { Key: "AllowsNull", Value.Value: true });
 
 	static string? GetNamedArgument(AttributeData? attribute, string name) =>
 		attribute?.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;

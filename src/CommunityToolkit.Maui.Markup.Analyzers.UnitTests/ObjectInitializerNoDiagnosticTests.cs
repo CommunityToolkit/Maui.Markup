@@ -19,8 +19,9 @@ public class ObjectInitializerNoDiagnosticTests
 				object C() => new DatePicker { BackgroundColor = Colors.Red, Format = "D", Opacity = 0.5 };
 				object F() => new Span { Parent = new Label(), FontSize = 12, FontAttributes = FontAttributes.Bold };
 				object G() => new DatePicker { Format = "D", Opacity = 0.5 };
-				object H(View[] views) => new Border { StrokeThickness = 1, Padding = 10, Behaviors = { new Digits() } };
+				object H(View[] views) => new Card { Elevation = 1, Padding = 10, Behaviors = { new Digits() } };
 				class Digits : Behavior<Border>;
+				class Card : Border { public double Elevation { get; set; } }
 				object D() => new Label { };
 				object E() => new Grid { Children = { } };
 				object I() => new RadioButton { Visual = VisualMarker.Default, Content = "Cat", Value = 1 };
@@ -469,8 +470,9 @@ public class ObjectInitializerNoDiagnosticTests
 			"""
 			class V
 			{
-				object A(View view) => new Border { Padding = 4, StrokeThickness = 1, Content = view };
+				object A(View view) => new Card { Padding = 4, Elevation = 1, Content = view };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert

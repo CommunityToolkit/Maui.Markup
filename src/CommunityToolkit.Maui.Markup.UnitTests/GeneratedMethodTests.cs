@@ -361,6 +361,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(Stepper) => new DerivedStepper(),
 			nameof(ProgressBar) => new DerivedProgressBar(),
 			nameof(ActivityIndicator) => new DerivedActivityIndicator(),
+			nameof(BoxView) => new DerivedBoxView(),
+			nameof(GraphicsView) => new DerivedGraphicsView(),
+			nameof(Shape) => new DerivedShape(),
+			nameof(Shadow) => new DerivedShadow(),
+			nameof(LinearGradientBrush) => new DerivedLinearGradientBrush(),
+			nameof(RadialGradientBrush) => new DerivedRadialGradientBrush(),
+			nameof(GradientStop) => new DerivedGradientStop(),
 			_ when constraint.IsSealed => (BindableObject)Activator.CreateInstance(constraint)!,
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
@@ -380,6 +387,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	{
 		_ when type == typeof(bool) => currentValue is not true,
 		_ when type == typeof(double) => 0.25,
+		_ when type == typeof(float) => 0.25f,
 		_ when type == typeof(int) => 7,
 		_ when type == typeof(string) => "text",
 		_ when type == typeof(LayoutOptions) => LayoutOptions.Center,
@@ -390,6 +398,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(Color) => Colors.Red,
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
+		_ when type == typeof(CornerRadius) => new CornerRadius(1, 2, 3, 4),
+		_ when type == typeof(Point) => new Point(0.25, 0.75),
+		_ when type == typeof(IShape) => new RoundRectangle(),
+		_ when type == typeof(IDrawable) => new EmptyDrawable(),
+		_ when type == typeof(Transform) => new RotateTransform(45),
+		_ when type == typeof(DoubleCollection) => new DoubleCollection([4, 2]),
+		_ when type == typeof(PointCollection) => new PointCollection([new Point(1, 2)]),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
 		_ when type == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
 		_ when type == typeof(IList<object>) => new List<object> { 1 },
@@ -405,6 +420,28 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
+
+	sealed class EmptyDrawable : IDrawable
+	{
+		public void Draw(ICanvas canvas, RectF dirtyRect) { }
+	}
+
+	sealed class DerivedBoxView : BoxView;
+
+	sealed class DerivedGraphicsView : GraphicsView;
+
+	sealed class DerivedShape : Shape
+	{
+		public override PathF GetPath() => new();
+	}
+
+	sealed class DerivedShadow : Shadow;
+
+	sealed class DerivedLinearGradientBrush : LinearGradientBrush;
+
+	sealed class DerivedRadialGradientBrush : RadialGradientBrush;
+
+	sealed class DerivedGradientStop : GradientStop;
 
 	sealed class DerivedLabel : Label;
 

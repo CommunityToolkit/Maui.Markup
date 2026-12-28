@@ -103,14 +103,14 @@ public class ObjectInitializerCodeFixTests
 			class V
 			{
 				View A() => [|new RadioButton|] { Visual = VisualMarker.Default, Content = [|new Label|] { Text = "Cat" }, Value = 1 };
-				View B(bool isWide) => [|new Border|] { StrokeThickness = 1, Content = isWide ? new Grid() : new Label() };
+				View B(bool isWide) => [|new Border|] { Visual = VisualMarker.Default, Content = isWide ? new Grid() : new Label() };
 			}
 			""";
 		const string after = """
 			class V
 			{
 				View A() => new RadioButton { Visual = VisualMarker.Default }.Content(new Label().Text("Cat")).Value(1);
-				View B(bool isWide) => new Border { StrokeThickness = 1 }.Content(isWide ? new Grid() : new Label());
+				View B(bool isWide) => new Border { Visual = VisualMarker.Default }.Content(isWide ? new Grid() : new Label());
 			}
 			""";
 
@@ -229,6 +229,64 @@ public class ObjectInitializerCodeFixTests
 				View D() => new Label().Start().Top().Italic();
 				View E() => new Label().End().CenterVertical();
 				View F() => new Label().FillHorizontal().FillVertical();
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_RoundedBorder_UsesTheMarkupMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View Create() => [|new Border|]
+				{
+					StrokeShape = [|new RoundRectangle|] { CornerRadius = new CornerRadius(12) },
+					Stroke = Colors.Gray,
+					StrokeThickness = 1,
+					Content = [|new Label|] { Text = "Hello" }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View Create() => new Border()
+					.StrokeShape(new RoundRectangle().CornerRadius(new CornerRadius(12)))
+					.Stroke(Colors.Gray)
+					.StrokeThickness(1)
+					.Content(new Label().Text("Hello"));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_PropertiesWithAShorthand_UseTheirOwnMethod()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(IShape shape) => [|new Border|] { StrokeShape = shape };
+				View B(Geometry geometry) => [|new Microsoft.Maui.Controls.Shapes.Path|] { Data = geometry };
+				View C(IDrawable drawable) => [|new GraphicsView|] { Drawable = drawable };
+				View D(Geometry geometry) => [|new Image|] { Clip = geometry };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(IShape shape) => new Border().StrokeShape(shape);
+				View B(Geometry geometry) => new Microsoft.Maui.Controls.Shapes.Path().Data(geometry);
+				View C(IDrawable drawable) => new GraphicsView().Drawable(drawable);
+				View D(Geometry geometry) => new Image().Clip(geometry);
 			}
 			""";
 
@@ -656,9 +714,9 @@ public class ObjectInitializerCodeFixTests
 									{
 										Text = "a",
 									},
-									[|new Border|]
+									[|new Card|]
 									{
-										StrokeThickness = 1,
+										Elevation = 1,
 										Content = [|new Grid|]
 										{
 											Visual = VisualMarker.Default,
@@ -675,6 +733,7 @@ public class ObjectInitializerCodeFixTests
 					};
 				}
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V : ContentPage
@@ -690,9 +749,9 @@ public class ObjectInitializerCodeFixTests
 								.Children(
 									new Label()
 										.Text("a"),
-									new Border
+									new Card
 									{
-										StrokeThickness = 1
+										Elevation = 1
 									}
 									.Content(new Grid
 									{
@@ -704,6 +763,7 @@ public class ObjectInitializerCodeFixTests
 									.Row(1)))));
 				}
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1246,10 +1306,11 @@ public class ObjectInitializerCodeFixTests
 					Visual = VisualMarker.Default,
 					Children = { new Label() } };
 
-				View C(View v) => [|new Border|] { StrokeThickness = 1,
+				View C(View v) => [|new Card|] { Elevation = 1,
 					Padding = 4,
 					Content = v };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
@@ -1264,11 +1325,12 @@ public class ObjectInitializerCodeFixTests
 				}
 				.Children(new Label());
 
-				View C(View v) => new Border { StrokeThickness = 1
+				View C(View v) => new Card { Elevation = 1
 				}
 				.Padding(4)
 				.Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1304,16 +1366,18 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A(View v) => [|new Border|] { StrokeThickness = 8, /*Margin = 1,*/ Padding = 4, Content = v };
-				View B(View v) => [|new Border|] { StrokeThickness = 8 /* thick */, Content = v /* body */ };
+				View A(View v) => [|new Card|] { Elevation = 8, /*Margin = 1,*/ Padding = 4, Content = v };
+				View B(View v) => [|new Card|] { Elevation = 8 /* thick */, Content = v /* body */ };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
 			{
-				View A(View v) => new Border { StrokeThickness = 8 } /*Margin = 1,*/ .Padding(4).Content(v);
-				View B(View v) => new Border { StrokeThickness = 8 /* thick */ } /* body */ .Content(v);
+				View A(View v) => new Card { Elevation = 8 } /*Margin = 1,*/ .Padding(4).Content(v);
+				View B(View v) => new Card { Elevation = 8 /* thick */ } /* body */ .Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1452,7 +1516,7 @@ public class ObjectInitializerCodeFixTests
 
 			class V
 			{
-				View A() => [|new Border|] { Shadow = new Shadow { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
+				View A() => [|new Border|] { Shadow = [|new Shadow|] { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
 				View B() => [|new Border|] { Shadow = {|CS8625:null|}, Behaviors = { new Digits() } };
 			}
 			""";
@@ -1461,7 +1525,7 @@ public class ObjectInitializerCodeFixTests
 
 			class V
 			{
-				View A() => new Border().Shadow(new Shadow { Radius = 8 }).MaxWidth(480).CenterHorizontal();
+				View A() => new Border().Shadow(new Shadow().Radius(8)).MaxWidth(480).CenterHorizontal();
 				View B() => new Border().Shadow(null).Behaviors(new Digits());
 			}
 			""";
@@ -1967,12 +2031,13 @@ public class ObjectInitializerCodeFixTests
 					FontSize = 3
 				};
 				View C(View v) => [|new Grid|]() { v };
-				View D(View v) => [|new Border|]()
+				View D(View v) => [|new Card|]()
 				{
-					StrokeThickness = 1,
+					Elevation = 1,
 					Content = v
 				};
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
@@ -1982,12 +2047,13 @@ public class ObjectInitializerCodeFixTests
 					.Text("a")
 					.FontSize(3);
 				View C(View v) => new Grid().Children(v);
-				View D(View v) => new Border()
+				View D(View v) => new Card()
 				{
-					StrokeThickness = 1
+					Elevation = 1
 				}
 				.Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert

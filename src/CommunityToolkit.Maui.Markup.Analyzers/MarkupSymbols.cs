@@ -318,6 +318,7 @@ sealed class MarkupSymbols
 		return setters
 			// VerticalList also sets ItemsLayout, but a value for ItemsLayout belongs in the method with that name.
 			// SourceFromStream sets Source, but from another type, so it can't stand in for an assignment as Height does for HeightRequest.
+			// RoundRectangle(cornerRadius) takes another type than StrokeShape, so it is a shorthand too.
 			.Where(setter => setter.Properties is [IPropertySymbol property] && !methodNames.Contains(property.Name)
 				&& SymbolEqualityComparer.Default.Equals(property.Type, setter.ValueType))
 			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)

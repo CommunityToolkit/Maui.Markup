@@ -191,6 +191,8 @@ public class MarkupMethodPropertiesTests
 				.Where(name => bindable is not (Slider or Stepper) || name is not nameof(Slider.Value) || method.Name is not (nameof(Slider.Minimum) or nameof(Slider.Maximum) or nameof(SliderExtensions.Range)))
 				// An IndicatorView sets these itself when it gets its items or its template
 				.Where(name => bindable is not IndicatorView || name is not (nameof(IndicatorView.Count) or nameof(IndicatorView.IndicatorLayout)) || method.Name == name)
+				// A Transform calculates its Value from the other properties
+				.Where(name => bindable is not Transform || name is not "Value")
 		];
 		return true;
 	}
@@ -216,7 +218,7 @@ public class MarkupMethodPropertiesTests
 			return;
 		}
 
-		method.Invoke(null, [bindable, .. valueTypes.Select(CreateValue)]);
+		method.Invoke(null, [bindable, .. method.DeclaringType == typeof(PathExtensions) && valueTypes is [Type textType] && textType == typeof(string) ? ["M0,0 L1,1"] : valueTypes.Select(CreateValue)]);
 	}
 
 	// Reflection can't pass a span
@@ -243,6 +245,14 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(ColumnDefinitionCollection) => new ColumnDefinitionCollection(),
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
+		var valueType when valueType == typeof(IShape) => new RoundRectangle(),
+		var valueType when valueType == typeof(IDrawable) => new EmptyDrawable(),
+		var valueType when valueType == typeof(Transform) => new RotateTransform(7),
+		var valueType when valueType == typeof(GradientStop) => new GradientStop(),
+		var valueType when valueType == typeof(DoubleCollection) => new DoubleCollection([7]),
+		var valueType when valueType == typeof(PointCollection) => new PointCollection([new Point(7, 7)]),
+		var valueType when valueType == typeof(double[]) => new[] { 7.0 },
+		var valueType when valueType == typeof(Point[]) => new[] { new Point(7, 7) },
 		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),
 		var valueType when valueType == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
@@ -275,6 +285,11 @@ public class MarkupMethodPropertiesTests
 	}
 
 	sealed class EmptyBehavior : Behavior<BindableObject>;
+
+	sealed class EmptyDrawable : IDrawable
+	{
+		public void Draw(ICanvas canvas, RectF dirtyRect) { }
+	}
 
 	sealed class LabelTemplateSelector : DataTemplateSelector
 	{
