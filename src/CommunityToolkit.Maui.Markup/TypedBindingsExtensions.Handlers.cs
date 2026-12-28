@@ -615,6 +615,7 @@ public static partial class TypedBindingExtensions
 				return;
 			}
 
+			writeBackConverter.WarnWhenOutsideControlLimits();
 			setter(sourceObject, sourceValue);
 		};
 
@@ -843,8 +844,8 @@ public static partial class TypedBindingExtensions
 	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
 	{
 		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
-			=> (Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum && !IsLimitStillToCome(bindable, nameof(range.Minimum)))
-				|| (Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum && !IsLimitStillToCome(bindable, nameof(range.Maximum))),
+			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum
+				|| Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
 		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
 			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
 		_ => false
@@ -852,9 +853,9 @@ public static partial class TypedBindingExtensions
 
 	// A row gets its page's values one after the other, so a value can be shown again while a limit is still the control's default, such as a Slider's Maximum of 1.
 	// A Slider or Stepper returns to the value when the limit arrives. A DatePicker doesn't, so its warning is true.
-	static bool IsLimitStillToCome(BindableObject bindable, string limitName)
+	static bool IsLimitStillToCome(BindableObject bindable)
 		=> ancestorSources.TryGetValue(bindable, out var sources)
-			&& sources.Any(source => source.Key.PropertyName == limitName
+			&& sources.Any(source => source.Key.PropertyName is nameof(IRange.Minimum) or nameof(IRange.Maximum) or nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate)
 				&& Equals(bindable.GetValue(source.Key), source.Key.DefaultValue)
 				&& FindAncestorSource(bindable, source.Value) is not null);
 
@@ -865,6 +866,7 @@ public static partial class TypedBindingExtensions
 		object? lastTargetValue;
 		bool hasLastTargetValue;
 		bool shouldSkipNextSourceWrite;
+		object? valueToWarnAbout;
 
 		public bool IsShownValue { get; private set; }
 
@@ -891,15 +893,26 @@ public static partial class TypedBindingExtensions
 				lastTypedDecimalText = null;
 			}
 
-			if (IsOutsideControlLimits(bindable, targetProperty, convertedValue) && !IsWaitingForAnAncestorSource(bindable))
+			valueToWarnAbout = convertedValue;
+			if (!IsWaitingForAnAncestorSource(bindable) && (bindable is DatePicker ? IsOutsideControlLimits(bindable, targetProperty, convertedValue) : !IsLimitStillToCome(bindable)))
 			{
-				Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} has a two-way binding to a value outside the control's minimum and maximum. .NET MAUI shows the nearest value the control allows and can write it to the view model. Bind the control's limits first, then set the ones that are not bound, then bind the value. Keep the view model's value between them.");
+				WarnWhenOutsideControlLimits();
 			}
 
 			lastTargetValue = ApplyStringFormat(convertedValue);
 			hasLastTargetValue = true;
 
 			return convertedValue;
+		}
+
+		// A limit from the page can arrive after the value, so the control replaces the value only then. A DatePicker's new date can then look inside the limits.
+		public void WarnWhenOutsideControlLimits()
+		{
+			if (IsOutsideControlLimits(bindable, targetProperty, valueToWarnAbout) || (bindable is DatePicker && valueToWarnAbout is DateTime && IsLimitStillToCome(bindable)))
+			{
+				valueToWarnAbout = null;
+				Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} has a two-way binding to a value outside the control's minimum and maximum. .NET MAUI shows the nearest value the control allows and can write it to the view model. Bind the control's limits first, then set the ones that are not bound, then bind the value. Keep the view model's value between them.");
+			}
 		}
 
 		// MAUI converts the returned value to the source type before calling the setter, so a skipped write returns a value that always converts.

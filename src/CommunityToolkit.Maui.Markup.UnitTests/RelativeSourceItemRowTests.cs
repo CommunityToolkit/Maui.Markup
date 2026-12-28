@@ -623,6 +623,57 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That(warnings.Messages, Has.One.Contains("outside the control's minimum and maximum"));
 	}
 
+	// The minimum arrives before the maximum, so the value is shown while the maximum is still the Slider's default
+	[Test]
+	public void MaximumOfThePageArrivesAfterItsMinimum_ValueAboveIt_WarnsOnce([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = 150 };
+		var slider = CreateLimitedSlider(FirstPageValue.Minimum, isBoundWithASetter);
+		slider.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { Minimum = 10, Maximum = 100 }, Content = rows });
+
+		// Act
+		rows.Add(slider);
+		var replacedStars = answer.Stars;
+		slider.Value = 90;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((replacedStars, answer.Stars), Is.EqualTo((100d, 90d)));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	[Test]
+	[SetCulture("tr-TR"), SetUICulture("tr-TR")]
+	public void OverdueDateBelowTheFirstDayOfThePage_WarnsOnce([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var today = DateTime.Today;
+		var answer = new Answer { Day = today.AddDays(-3) };
+		var datePicker = CreateLimitedDatePicker(isMinimumBoundFirst: true, isBoundWithASetter);
+		datePicker.BindingContext = answer;
+		var rows = new VerticalStackLayout();
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { FirstDay = today, LastDay = DateTime.MaxValue }, Content = rows });
+
+		// Act
+		rows.Add(datePicker);
+		var replacedDay = answer.Day;
+		datePicker.Date = today.AddDays(1);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((replacedDay, answer.Day), Is.EqualTo(((DateTime?)today, (DateTime?)today.AddDays(1))));
+			Assert.That(warnings.Messages, Has.Exactly(1).StartsWith("Microsoft.Maui.Controls.DatePicker.Date has a two-way binding to a value outside"));
+		}
+	}
+
 	[Test]
 	public void ValueOutsideALimitThatNoAncestorSupplies_Warns([Values] bool isBoundWithASetter)
 	{
