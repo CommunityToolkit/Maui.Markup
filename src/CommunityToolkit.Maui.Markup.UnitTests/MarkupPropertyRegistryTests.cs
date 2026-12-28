@@ -348,6 +348,7 @@ class ToolbarItemWithSource : ToolbarItem
 	}
 }
 
+[GenerateMarkupExtensions]
 class ButtonWithSource : Button
 {
 	public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(ImageSource), typeof(ButtonWithSource));
