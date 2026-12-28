@@ -106,11 +106,33 @@ In addition, we would want a new feature or change to be as clear as possible fo
 
 #### Documentation
 
-Every PR that changes public API or behavior has a docs PR in [MicrosoftDocs/CommunityToolkit](https://github.com/MicrosoftDocs/CommunityToolkit), under `docs/maui/markup/`.
+Every PR that changes public API or behavior has a docs PR in [MicrosoftDocs/CommunityToolkit](https://github.com/MicrosoftDocs/CommunityToolkit), under `docs/maui/markup/`. A fix after which the code does what the docs already say needs no docs PR: write "not needed" and the reason in the PR checklist.
 
-* Open the docs PR as a **draft** and leave it a draft until the release that ships the change is out.
+* **The docs are organized by what developers look for:** one page per control, layout and page type, plus general pages for topics such as bindings, events and styles. Never add a page for a class that only holds extension methods, such as `LabelExtensions`.
+* **Say it in both places.** A method that many controls have goes on its general page and on the page of each control where developers look for it.
+* **Follow the format.** Control pages use the same headings in the same order, and leave out the ones that don't apply. The page about [`Button`](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/controls/button) is the model.
+* **Compile and run every sample that you add or change,** and check that it does what the text says.
+* Open the docs PR as a **draft** and leave it a draft until the release that ships the change is out. Only a PR that corrects the docs of a released version is ready for review right away.
 * Link the docs PR in the PR checklist of [the Pull Request template](.github/PULL_REQUEST_TEMPLATE.md).
 * When the API changes again, update the docs PR in the same round.
+* Reviewers, people and AI alike, review the docs PR together with the code PR.
+* Never use the null-forgiving operator (`!`) in documentation, except to show what not to do. This covers every code sample we publish: docs pages, XML docs, the wiki, READMEs and release notes. Developers copy our samples, and the operator hides a warning instead of handling `null`. Use the element's name, a type pattern or a null check:
+
+```csharp
+// Don't
+((Button)sender!).IsEnabled = false;
+
+// Do - use the name of the element
+SaveButton.IsEnabled = false;
+
+// Do - use a type pattern
+if (sender is Button button)
+{
+    button.IsEnabled = false;
+}
+```
+
+The full rules, with the list of pages, the sections of a page and the rules for samples and text, are in [.github/instructions/docs.instructions.md](.github/instructions/docs.instructions.md).
 
 #### Breaking changes and release notes
 
@@ -129,6 +151,10 @@ Both kinds of PR have a "Breaking changes and release notes" section in their de
 #### Link every issue the PR fixes
 
 List each open issue that your PR fixes in the PR description, one `- Fixes #N` line per issue. GitHub then links the issue and closes it when the PR merges. A partial fix gets `Related to #N`, without a closing keyword. An issue in another repository is `Fixes <owner>/<repo>#N`.
+
+#### Sample pages
+
+Every new or changed Sample page starts with a header: a first `Label` that says in one to three short sentences what the page demonstrates and how to use it. A page that only lists other pages describes that list. See [.github/instructions/sample-pages.instructions.md](.github/instructions/sample-pages.instructions.md).
 
 ## Where to make your changes?
 
@@ -284,13 +310,24 @@ When a feature needs a newer OS version than the library's minimum for that plat
 
 ### Code Formatting
 
-`EnforceCodeStyleInBuild` is on, so style problems fail the build. To format your code, run [`dotnet format`](https://learn.microsoft.com/dotnet/core/tools/dotnet-format) on the sample solution (it contains the Sample and every `src` project) with these diagnostics excluded:
+`EnforceCodeStyleInBuild` is on, so style problems fail the build. A nightly bot runs `eng/format.ps1` and opens a pull request with the result, so you don't have to run it. To format your code yourself, run the script. It runs [`dotnet format`](https://learn.microsoft.com/dotnet/core/tools/dotnet-format) on the sample solution (it contains the Sample and every `src` project), and then puts members in order:
 
 ```bash
-dotnet format samples/CommunityToolkit.Maui.Markup.Sample.slnx --exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064
+pwsh eng/format.ps1           # format every project
+pwsh eng/format.ps1 -Verify   # change nothing; fail if a file needs formatting or reordering
 ```
 
-The exclusion is required because, without it, `dotnet format` applies Roslyn's "Add `[Obsolete]`" code fix for these compiler warnings (see [dotnet/format#1230](https://github.com/dotnet/format/issues/1230)), adding the `[Obsolete]` attribute to every member that uses (CS0612, CS0618, CS1062, CS1064) or overrides (CS0672) an obsolete API. Excluding these diagnostics only affects `dotnet format`; the compiler still reports the warnings when building.
+Please use the script instead of a plain `dotnet format`. The script passes `--exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064 CA1416`. The CS exclusions are required because, without them, `dotnet format` applies Roslyn's "Add `[Obsolete]`" code fix for these compiler warnings (see [dotnet/format#1230](https://github.com/dotnet/format/issues/1230)), adding the `[Obsolete]` attribute to every member that uses (CS0612, CS0618, CS1062, CS1064) or overrides (CS0672) an obsolete API. CA1416 is excluded because `dotnet format` can't fix it, so `-Verify` could never pass. Excluding these diagnostics only affects `dotnet format`; builds still report the warnings.
+
+Build the solution before `-Verify`, or `dotnet format` reports errors for the code that the source generator hasn't written yet. `-Verify` also reports members that the code fix can't move, such as one next to a `#if` or `#pragma` line, until someone puts them in order by hand.
+
+For the member order, the script references `StyleCop.Analyzers` ([eng/member-order.props](eng/member-order.props)) for its own run only and restores the projects without it afterwards. No project references StyleCop, so builds, IDEs and pull request CI don't report its warnings.
+
+### Member order
+
+Write members in order from the start: by kind (fields, constructors, finalizers, delegates, events, enums, interfaces, extension blocks, properties, indexers, conversion operators, operators, methods, nested types), then by access level, static before instance, readonly fields first. The full order, and how to keep members that must not move, are in [Element Positioning](.github/instructions/codestyle.instructions.md#element-positioning).
+
+In a review, don't comment on member order or formatting: the nightly bot fixes them, so they never block a pull request.
 
 ### Comments
 
