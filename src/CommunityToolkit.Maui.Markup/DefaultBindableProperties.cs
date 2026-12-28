@@ -204,6 +204,7 @@ public static class DefaultBindableProperties
 			{ typeof(Frame), static () => Frame.ContentProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
 			{ typeof(FlyoutPage), static () => FlyoutPage.IsPresentedProperty },
+			{ typeof(GradientStop), static () => GradientStop.ColorProperty },
 			{ typeof(GraphicsView), static () => GraphicsView.DrawableProperty },
 			{ typeof(HtmlWebViewSource), static () => HtmlWebViewSource.HtmlProperty },
 			{ typeof(Image), static () => Image.SourceProperty },
@@ -289,6 +290,7 @@ public static class DefaultBindableProperties
 			{ typeof(RefreshView), static () => (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
 			{ typeof(SearchBar), static () => (SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty) },
 			{ typeof(SearchHandler), static () => (SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty) },
+			{ typeof(SelectableItemsView), static () => (SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty) },
 			{ typeof(SwipeGestureRecognizer), static () => (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
 			{ typeof(SwipeItemView), static () => (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
 			{ typeof(TapGestureRecognizer), static () => (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }

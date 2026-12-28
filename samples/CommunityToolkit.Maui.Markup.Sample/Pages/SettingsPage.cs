@@ -1,4 +1,5 @@
 ﻿using Microsoft.Maui.Layouts;
+using static CommunityToolkit.Maui.Markup.MarkupValues;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
@@ -12,42 +13,45 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.ClearLayoutFlags()
 					.LayoutFlags(AbsoluteLayoutFlags.SizeProportional | AbsoluteLayoutFlags.PositionProportional)
 					.LayoutBounds(0.5, 0.5, 0.5, 0.5)
-					.AutomationIsInAccessibleTree(false),
+					.HideFromScreenReader(),
 
 				new Label()
 					.Text("Top Stories To Fetch")
-					.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 0, 1, 40)
 					.TextCenterHorizontal()
 					.TextBottom()
-					.Assign(out Label topNewsStoriesToFetchLabel),
+					.Assign(out var topNewsStoriesToFetchLabel),
 
 				new Entry()
-					.Keyboard(Keyboard.Numeric)
-					.BackgroundColor(Colors.White)
-					.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
-					.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
-					.LayoutBounds(0.5, 45, 0.8, 40)
-					.Behaviors(new NumericValidationBehavior
-					{
-						Flags = ValidationFlags.ValidateOnValueChanged,
-						MinimumValue = SettingsService.MinimumStoriesToFetch,
-						MaximumValue = SettingsService.MaximumStoriesToFetch,
-						ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
-						InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
-					})
-					.TextCenter()
-					.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
-					.BindTwoWay(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch),
+				.Keyboard(Keyboard.Numeric)
+				.BackgroundColor(Colors.White)
+				.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
+				.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)
+				.LayoutBounds(0.5, 45, 0.8, 40)
+				.Behaviors(inheritBindingContext: true, new NumericValidationBehavior
+				{
+					Flags = ValidationFlags.ValidateOnValueChanged,
+					MinimumValue = SettingsService.MinimumStoriesToFetch,
+					MaximumValue = SettingsService.MaximumStoriesToFetch,
+					MaximumDecimalPlaces = 0,
+					ValidStyle = AppStyles.ValidEntryNumericValidationBehaviorStyle,
+					InvalidStyle = AppStyles.InvalidEntryNumericValidationBehaviorStyle,
+				}
+				.Bind(ValidationBehavior.IsNotValidProperty, static (SettingsViewModel vm) => vm.IsStoryCountOutOfRange, static (vm, isOutOfRange) => vm.IsStoryCountOutOfRange = isOutOfRange))
+				.TextCenter()
+				.ScreenReaderName(topNewsStoriesToFetchLabel.Text)
+				.BindTwoWay(Entry.TextProperty, static (SettingsViewModel vm) => vm.NumberOfTopStoriesToFetch),
 
 				new Label()
 					.Text(string.Format(CultureInfo.CurrentUICulture, $"The number must be between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}."))
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 90, 1, 40)
 					.TextCenter()
-					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
-					.Font(size: 12, italic: true)
+					.TextColor(light: StaticResource<Color>("Gray900"), dark: StaticResource<Color>("Gray100"))
+					.Font(size: OnPlatform(12.0, windows: 14), italic: true)
+					.Bind(Label.IsVisibleProperty, static (SettingsViewModel vm) => vm.IsStoryCountOutOfRange)
 					.SemanticHint($"The minimum and maximum possible values for the {topNewsStoriesToFetchLabel.Text} field above."),
 
 				new Label()
@@ -60,7 +64,7 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.LayoutFlags(AbsoluteLayoutFlags.XProportional | AbsoluteLayoutFlags.WidthProportional)
 					.LayoutBounds(0, 135, 1, AbsoluteLayout.AutoSize)
 					.TextCenter()
-					.AppThemeColorBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+					.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 					.Invoke(label => label.GestureRecognizers.Add(new LongPressGestureRecognizer()
 						.BindCommand(static (SettingsViewModel vm) => vm.ResetNumberOfTopStoriesToFetchCommand, mode: BindingMode.OneTime))));
 	}

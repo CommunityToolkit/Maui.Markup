@@ -107,6 +107,7 @@ public class AsyncEventHandlerAnalyzerTests
 	[TestCase("button.OnClicked(async () => await SaveAsync()).OnClicked(SaveAsync).OnClicked(() => SaveAsync());")]
 	[TestCase("webView.Invoke(webView => webView.Navigating += async (_, e) => { e.Cancel = true; await SaveAsync(); });")]
 	[TestCase("webView.Navigating += HandleNavigating;")]
+	[TestCase("new Switch().OnColor(null);")]
 	public async Task Analyze_HandlerThatIsNotLate_ReportsNothing(string call)
 	{
 		// Act & Assert

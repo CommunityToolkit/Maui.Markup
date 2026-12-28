@@ -21,7 +21,7 @@ internal static partial class Demo_ButtonBase_MarkupExtensions
 		return buttonBase;
 	}
 
-	/// <summary>Sets <see cref="global::Demo.ButtonBase.Command"/> and <see cref="global::Demo.ButtonBase.CommandParameter"/>.</summary>
+	/// <summary>Sets <see cref="global::Demo.ButtonBase.Command"/> and <see cref="global::Demo.ButtonBase.CommandParameter"/>. The parameter is set first, so <c>CanExecute</c> never runs without it.</summary>
 	/// <typeparam name="TButtonBase">The type of the <paramref name="buttonBase"/>.</typeparam>
 	/// <param name="buttonBase">The <see cref="global::Demo.ButtonBase"/> to change.</param>
 	/// <param name="command">The value for <see cref="global::Demo.ButtonBase.Command"/>.</param>

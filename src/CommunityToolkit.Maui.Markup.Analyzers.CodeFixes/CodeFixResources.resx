@@ -15,49 +15,103 @@
   <data name="AddHandlerInInvokeTitle" xml:space="preserve">
     <value>Add the async handler with Invoke and +=</value>
   </data>
+  <data name="AddPageTitle" xml:space="preserve">
+    <value>Put the view in a ContentPage</value>
+  </data>
+  <data name="CastResourceTitle" xml:space="preserve">
+    <value>Cast the '{0}' resource to '{1}'</value>
+  </data>
   <data name="ChangeBindingContextTypeTitle" xml:space="preserve">
     <value>Change the binding's type to '{0}'</value>
   </data>
-  <data name="PassSourceTitle" xml:space="preserve">
-    <value>Pass '{0}' as {1}</value>
+  <data name="ChangeStyleTitle" xml:space="preserve">
+    <value>Change the style to 'Style&lt;{0}&gt;'</value>
   </data>
-  <data name="RemoveAsyncTitle" xml:space="preserve">
-    <value>Remove 'async'</value>
+  <data name="CreateStyleTitle" xml:space="preserve">
+    <value>Create '{0}' from '{1}'</value>
   </data>
-  <data name="UseMarkupMethodsTitle" xml:space="preserve">
-    <value>Use Markup methods</value>
+  <data name="FixAllStylesTitle" xml:space="preserve">
+    <value>Fix all of these styles</value>
   </data>
-  <data name="PassSetterTitle" xml:space="preserve">
-    <value>Pass a {0} that writes back</value>
-  </data>
-  <data name="RemoveSetterTitle" xml:space="preserve">
-    <value>Remove the {0}</value>
-  </data>
-  <data name="RemoveSetterAndUseOneWayTitle" xml:space="preserve">
-    <value>Remove the {0} and use {1}: BindingMode.OneWay</value>
-  </data>
-  <data name="UseOneWayTitle" xml:space="preserve">
-    <value>Only read with {0}: BindingMode.OneWay</value>
-  </data>
-  <data name="UseBindTwoWayTitle" xml:space="preserve">
-    <value>Use BindTwoWay</value>
-  </data>
-  <data name="UseBindToOnlyReadTitle" xml:space="preserve">
-    <value>Use Bind to only read</value>
-  </data>
-  <data name="UseBindTitle" xml:space="preserve">
-    <value>Use Bind</value>
-  </data>
-  <data name="UseBindWithSetterTitle" xml:space="preserve">
-    <value>Use Bind with a setter</value>
+  <data name="LeaveOutParentTitle" xml:space="preserve">
+    <value>Leave out the {0}</value>
   </data>
   <data name="MakeSetterAccessibleTitle" xml:space="preserve">
     <value>Make the setter of '{0}' accessible</value>
   </data>
+  <data name="PassCreatedContentTitle" xml:space="preserve">
+    <value>Pass what the function creates</value>
+  </data>
+  <data name="PassSetterTitle" xml:space="preserve">
+    <value>Pass a {0} that writes back</value>
+  </data>
+  <data name="PassSourceTitle" xml:space="preserve">
+    <value>Pass '{0}' as {1}</value>
+  </data>
+  <data name="ReadResourceAsTitle" xml:space="preserve">
+    <value>Read the resource as '{0}'</value>
+  </data>
+  <data name="RemoveAsyncTitle" xml:space="preserve">
+    <value>Remove 'async'</value>
+  </data>
   <data name="RemoveCastTitle" xml:space="preserve">
     <value>Remove the cast</value>
   </data>
+  <data name="RemoveSetterAndUseOneWayTitle" xml:space="preserve">
+    <value>Remove the {0} and use {1}: BindingMode.OneWay</value>
+  </data>
+  <data name="RemoveSetterTitle" xml:space="preserve">
+    <value>Remove the {0}</value>
+  </data>
+  <data name="SetStyleTitle" xml:space="preserve">
+    <value>Set the style</value>
+  </data>
+  <data name="UseAppThemeBindingTitle" xml:space="preserve">
+    <value>Use AppThemeBinding</value>
+  </data>
+  <data name="UseBindTitle" xml:space="preserve">
+    <value>Use Bind</value>
+  </data>
+  <data name="UseBindToOnlyReadTitle" xml:space="preserve">
+    <value>Use Bind to only read</value>
+  </data>
+  <data name="UseBindTwoWayTitle" xml:space="preserve">
+    <value>Use BindTwoWay</value>
+  </data>
+  <data name="UseBindWithSetterTitle" xml:space="preserve">
+    <value>Use Bind with a setter</value>
+  </data>
+  <data name="UseInnerTemplateTitle" xml:space="preserve">
+    <value>Use the template itself</value>
+  </data>
+  <data name="UseItemTemplateSelectorTitle" xml:space="preserve">
+    <value>Use ItemTemplateSelector</value>
+  </data>
+  <data name="UseMarkupMethodsTitle" xml:space="preserve">
+    <value>Use Markup methods</value>
+  </data>
+  <data name="UseMenuFlyoutItemTitle" xml:space="preserve">
+    <value>Use MenuFlyoutItem</value>
+  </data>
+  <data name="UseOneWayTitle" xml:space="preserve">
+    <value>Only read with {0}: BindingMode.OneWay</value>
+  </data>
+  <data name="UseResourceKeyTitle" xml:space="preserve">
+    <value>Use the resource '{0}'</value>
+  </data>
   <data name="UseSelectedItemTitle" xml:space="preserve">
     <value>Bind {0}.SelectedItemProperty</value>
+  </data>
+  <data name="UseStyleTitle" xml:space="preserve">
+    <value>Use '{0}'</value>
+  </data>
+  <data name="UseTemplatePropertyTitle" xml:space="preserve">
+    <value>Use {0}</value>
+  </data>
+  <data name="UseTemplateSelectorTitle" xml:space="preserve">
+    <value>Use TemplateSelector&lt;{0}&gt;</value>
+  </data>
+  <data name="WithoutPropertiesTitle" xml:space="preserve">
+    <value>{0} without {1}</value>
   </data>
 </root>

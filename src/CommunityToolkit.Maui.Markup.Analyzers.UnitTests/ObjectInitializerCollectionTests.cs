@@ -7,16 +7,13 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class ObjectInitializerCollectionTests
 {
-	// Stand-ins for `params` methods that Markup doesn't have yet. The analyzer takes a generated method for Markup's.
+	// A stand-in for a `params` method that Markup doesn't have yet. The analyzer takes a generated method for Markup's.
 	const string paramsMethods = """
 
 		namespace CommunityToolkit.Maui.Markup
 		{
 			static class Stand_Ins
 			{
-				[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-				public static TBrush GradientStops<TBrush>(this TBrush brush, params ReadOnlySpan<GradientStop> stops) where TBrush : GradientBrush { brush.GradientStops = [.. stops]; return brush; }
-
 				[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
 				public static TElement StyleClass<TElement>(this TElement element, params ReadOnlySpan<string> styleClass) where TElement : StyleableElement { element.StyleClass = [.. styleClass]; return element; }
 			}
@@ -41,7 +38,7 @@ public class ObjectInitializerCollectionTests
 						{
 							new Span
 							{
-								Text = "a"
+								Parent = new Label()
 							},
 							b
 						}
@@ -68,7 +65,7 @@ public class ObjectInitializerCollectionTests
 					.FormattedText(
 						new Span
 						{
-							Text = "a"
+							Parent = new Label()
 						},
 						b)
 					.Padding(2);
@@ -413,10 +410,10 @@ public class ObjectInitializerCollectionTests
 		const string code = """
 			class V
 			{
-				object A(Span a, object context) => new Label { FormattedText = new FormattedString { BindingContext = context, Spans = { a } } };
-				object B(Span a) => new Label { FormattedText = new FormattedString { Spans = { a }, StyleId = "s" } };
+				object A(Span a) => new Label { FormattedText = new FormattedString { Parent = a, Spans = { a } } };
+				object B(Span a) => new Label { FormattedText = new FormattedString { Spans = { a }, Parent = a } };
 				object C() => new Label { FormattedText = new FormattedString { Spans = { } } };
-				object D() => new Label { FormattedText = new FormattedString { StyleId = "s" } };
+				object D() => new Label { FormattedText = new FormattedString { Parent = new Span() } };
 				object E() => new Label { StyleClass = [] };
 				object F() => new Label { StyleClass = new List<string>() };
 				object G() => new Label { StyleClass = new string[1] { "a" } };
@@ -437,7 +434,6 @@ public class ObjectInitializerCollectionTests
 	{
 		// Arrange
 		const string code = """
-			class Note : FormattedString;
 			class Paragraph : BindableObject { public IList<Span> Spans { get; } = new List<Span>(); }
 			class Names : List<string> { public void Add(object name) { } }
 			class Card : ContentView
@@ -448,7 +444,6 @@ public class ObjectInitializerCollectionTests
 			}
 			class V
 			{
-				object A(Span a) => new Label { FormattedText = new Note { Spans = { a } } };
 				object B() => new Label { StyleClass = new System.Collections.ObjectModel.ObservableCollection<string> { "a" } };
 				object C(Span a) => new Card { Summary = new Paragraph { Spans = { a } } };
 				object D() => new Card { Tags = new Names { "a" } };
@@ -484,8 +479,7 @@ public class ObjectInitializerCollectionTests
 				object A() => new Card { Tags = new object[] { new object() } };
 				object B(string? name) => new Label { StyleClass = [{|CS8601:name|}] };
 				object C(string? name) => new Label { StyleClass = new List<string> { {|CS8604:name|} } };
-				object D(Span a, Span? b) => new Label { FormattedText = new FormattedString { Spans = { a, b } } };
-				object E(Span a) => new Label { FormattedText = new FormattedString { Spans = { a, new Span { StyleId = a.Parent.ToString() } } } };
+				object E(Span a) => new Label { FormattedText = new FormattedString { Spans = { a, new Span { Parent = a.Parent } } } };
 				object F(Label first) => new Label { StyleClass = [first.Assign(out Label other).Text ?? "", other.BindingContext?.ToString() ?? ""] };
 			}
 			namespace CommunityToolkit.Maui.Markup
@@ -507,8 +501,8 @@ public class ObjectInitializerCollectionTests
 	{
 		// Arrange
 		const string code = """
-			class V { object A(Span a) => new Label { FormattedText = new FormattedString { Spans = { a } } }; }
-			static class Own { public static Label FormattedText(this Label label, int size) => label; }
+			class V { object A() => new Label { StyleClass = ["a"] }; }
+			static class Own { public static Label StyleClass(this Label label, int size) => label; }
 			""";
 
 		// Act & Assert
@@ -516,57 +510,91 @@ public class ObjectInitializerCollectionTests
 	}
 
 	[Test]
-	public async Task Fix_ParamsMethodForTheSpansThemselves_PassesThemToTheLabel()
+	public async Task Fix_NewFormattedStringOfAControl_PassesTheSpansToTheLabel()
 	{
 		// Arrange
-		const string members = """
-
-			namespace CommunityToolkit.Maui.Markup
-			{
-				static class FormattedString_MarkupExtensions
-				{
-					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-					public static TText Spans<TText>(this TText text, params ReadOnlySpan<Span> spans) where TText : FormattedString => text;
-				}
-			}
-			""";
 		const string before = """
-			class V { View A(Span a) => [|new Label|] { FormattedText = [|new FormattedString|] { Spans = { a } } }; }
+			class V { View A(Span a) => [|new Label|] { FormattedText = new FormattedString { Spans = { a } } }; }
 			""";
 		const string after = """
 			class V { View A(Span a) => new Label().FormattedText(a); }
 			""";
 
 		// Act & Assert
-		await VerifyFixAsync(before + members, after + members);
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_NewFormattedStringOfAControlThatKeepsItsInitializer_CallsSpans()
+	{
+		// Arrange
+		const string before = """
+			class Card : ContentView { public FormattedString? FormattedText { get; set; } }
+			class Note : FormattedString;
+			class V
+			{
+				View A(Span a) => new Label { FormattedText = [|new FormattedString|] { Spans = { a } }, Visual = VisualMarker.Default };
+				View B(Span a) => new Label { Visual = VisualMarker.Default, FormattedText = [|new FormattedString|] { Spans = { a } } };
+				View C(Span a) => new Card { FormattedText = [|new FormattedString|] { Spans = { a } } };
+				View D(Span a) => new Label { FormattedText = [|new Note|] { Spans = { a } } };
+				View E(Span a, View b) => [|new Card|] { FormattedText = [|new FormattedString|] { Spans = { a } }, Content = b };
+			}
+			""";
+		const string after = """
+			class Card : ContentView { public FormattedString? FormattedText { get; set; } }
+			class Note : FormattedString;
+			class V
+			{
+				View A(Span a) => new Label { FormattedText = new FormattedString().Spans(a), Visual = VisualMarker.Default };
+				View B(Span a) => new Label { Visual = VisualMarker.Default, FormattedText = new FormattedString().Spans(a) };
+				View C(Span a) => new Card { FormattedText = new FormattedString().Spans(a) };
+				View D(Span a) => new Label { FormattedText = new Note().Spans(a) };
+				View E(Span a, View b) => new Card { FormattedText = new FormattedString().Spans(a) }.Content(b);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_NewFormattedStringOutsideAnInitializer_CallsSpans()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				object A(Span a, Span b) => [|new FormattedString|] { Spans = { a, b } };
+				void B(Label label, Span a) => label.FormattedText = [|new FormattedString|] { Spans = { a } };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				object A(Span a, Span b) => new FormattedString().Spans(a, b);
+				void B(Label label, Span a) => label.FormattedText = new FormattedString().Spans(a);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
 	}
 
 	[Test]
 	public async Task Fix_OnlyElementIsNewWithoutType_WritesItsType()
 	{
 		// Arrange
-		const string members = """
-
-			namespace CommunityToolkit.Maui.Markup
-			{
-				static class MenuFlyoutItem_MarkupExtensions
-				{
-					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-					public static TItem KeyboardAccelerators<TItem>(this TItem item, params ReadOnlySpan<KeyboardAccelerator> accelerators) where TItem : MenuFlyoutItem => item;
-				}
-			}
-			""";
 		const string before = """
 			class V
 			{
-				View A() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" } } } };
-				View B() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" }, new() { Text = "b" } } } };
+				View A() => [|new Label|] { FormattedText = new() { Spans = { new() { Parent = new Label() } } } };
+				View B() => [|new Label|] { FormattedText = new() { Spans = { new() { Parent = new Label() }, new() { Parent = new Label() } } } };
 				View C() => [|new Label|] { FormattedText = new() { Spans = { [|new()|] { FontSize = 12 } } } };
 				Brush D() => [|new LinearGradientBrush|] { GradientStops = [new(Colors.Red, 0)] };
-				object E() => [|new MenuFlyoutItem|] { KeyboardAccelerators = { new() { Key = "A" } } };
-				View H(bool isNew) => [|new Label|] { FormattedText = new() { Spans = { isNew ? new() { Text = "a" } : (new() { Text = "b" }) } } };
-				View J() => [|new Label|] { FormattedText = new() { Spans = { new() { Text = "a" }! } } };
-				View I(int count) => [|new Label|] { FormattedText = new() { Spans = { count switch { 0 => new() { Text = "a" }, _ => new() { Text = "b" } } } } };
+				object E() => [|new MenuFlyoutItem|] { KeyboardAccelerators = { [|new()|] { Key = "A" } } };
+				View H(bool isNew) => [|new Label|] { FormattedText = new() { Spans = { isNew ? new() { Parent = new Label() } : (new() { Parent = new Label() }) } } };
+				View J() => [|new Label|] { FormattedText = new() { Spans = { new() { Parent = new Label() }! } } };
+				View I(int count) => [|new Label|] { FormattedText = new() { Spans = { count switch { 0 => new() { Parent = new Label() }, _ => new() { Parent = new Label() } } } } };
 			Brush F() => [|new LinearGradientBrush|] { GradientStops = new() { new(Colors.Red, 0) } };
 			View G() => [|new Label|]
 			{
@@ -576,7 +604,7 @@ public class ObjectInitializerCollectionTests
 					{
 						new()
 						{
-							Text = "a"
+							Parent = new Label()
 						}
 					}
 				}
@@ -586,26 +614,26 @@ public class ObjectInitializerCollectionTests
 		const string after = """
 			class V
 			{
-				View A() => new Label().FormattedText(new Span() { Text = "a" });
-				View B() => new Label().FormattedText(new() { Text = "a" }, new() { Text = "b" });
+				View A() => new Label().FormattedText(new Span() { Parent = new Label() });
+				View B() => new Label().FormattedText(new() { Parent = new Label() }, new() { Parent = new Label() });
 				View C() => new Label().FormattedText(new Span().FontSize(12));
 				Brush D() => new LinearGradientBrush().GradientStops(new GradientStop(Colors.Red, 0));
-				object E() => new MenuFlyoutItem().KeyboardAccelerators(new KeyboardAccelerator() { Key = "A" });
-				View H(bool isNew) => new Label().FormattedText(isNew ? new Span() { Text = "a" } : (new Span() { Text = "b" }));
-				View J() => new Label().FormattedText(new Span() { Text = "a" }!);
-				View I(int count) => new Label().FormattedText(count switch { 0 => new Span() { Text = "a" }, _ => new Span() { Text = "b" } });
+				object E() => new MenuFlyoutItem().KeyboardAccelerators(new KeyboardAccelerator().Key("A"));
+				View H(bool isNew) => new Label().FormattedText(isNew ? new Span() { Parent = new Label() } : (new Span() { Parent = new Label() }));
+				View J() => new Label().FormattedText(new Span() { Parent = new Label() }!);
+				View I(int count) => new Label().FormattedText(count switch { 0 => new Span() { Parent = new Label() }, _ => new Span() { Parent = new Label() } });
 			Brush F() => new LinearGradientBrush().GradientStops(new GradientStop(Colors.Red, 0));
 			View G() => new Label()
 				.FormattedText(
 					new Span()
 					{
-						Text = "a"
+						Parent = new Label()
 					});
 			}
 			""";
 
 		// Act & Assert
-		await VerifyFixAsync(before + paramsMethods + members, after + paramsMethods + members);
+		await VerifyFixAsync(before + paramsMethods, after + paramsMethods);
 	}
 
 	[Test]
@@ -640,7 +668,7 @@ public class ObjectInitializerCollectionTests
 					FormattedText = new FormattedString
 					{
 						Spans = { a,
-							new Span { Text = "b" } }
+							new Span { Parent = new Label() } }
 					}
 				};
 			}
@@ -659,7 +687,7 @@ public class ObjectInitializerCollectionTests
 					.StyleClass("a", "b");
 				View D(Span a) => new Label()
 					.FormattedText(a,
-						new Span { Text = "b" });
+						new Span { Parent = new Label() });
 			}
 			""";
 
@@ -690,7 +718,7 @@ public class ObjectInitializerCollectionTests
 					{
 						Spans = { new Span
 						{
-							Text = "a"
+							Parent = new Label()
 						}, b }
 					}
 				};
@@ -706,7 +734,7 @@ public class ObjectInitializerCollectionTests
 				View C(Span b) => new Label()
 					.FormattedText(new Span
 					{
-						Text = "a"
+						Parent = new Label()
 					}, b);
 			}
 			""";
@@ -822,15 +850,15 @@ public class ObjectInitializerCollectionTests
 		const string before = """
 			class V
 			{
-				object A(View a) => [|new Card|] { Number = "a", Lines = { new() { Text = "a" } }, Content = a };
-				object B(View a) => [|new Card|] { Number = "a", Notes = new List<Span> { new() { Text = "a" } }, Content = a };
+				object A(View a) => [|new Card|] { Number = "a", Lines = { new() { Parent = new Label() } }, Content = a };
+				object B(View a) => [|new Card|] { Number = "a", Notes = new List<Span> { new() { Parent = new Label() } }, Content = a };
 			}
 			""";
 		const string after = """
 			class V
 			{
-				object A(View a) => new Card { Number = "a" }.Lines(new Span() { Text = "a" }).Content(a);
-				object B(View a) => new Card { Number = "a" }.Notes(new List<Span> { new() { Text = "a" } }).Content(a);
+				object A(View a) => new Card { Number = "a" }.Lines(new Span() { Parent = new Label() }).Content(a);
+				object B(View a) => new Card { Number = "a" }.Notes(new List<Span> { new() { Parent = new Label() } }).Content(a);
 			}
 			""";
 

@@ -20,6 +20,30 @@ sealed class MarkupSetterAttribute(Type declaringType, string propertyName) : At
 
 	// Replaces MAUI's summary of the property, for a row where that summary misleads
 	public string? Description { get; init; }
+
+	// For a property that MAUI marks as never null, although null is its default and works
+	public bool AllowsNull { get; init; }
+}
+
+// An attached property, named by its owner's BindableProperty field. The method calls the owner's Set<Name> method.
+[Conditional("MARKUP_GENERATOR_INPUT")]
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+sealed class MarkupAttachedAttribute(Type ownerType, string fieldName, Type receiverType) : Attribute
+{
+	public Type OwnerType { get; } = ownerType;
+
+	public string FieldName { get; } = fieldName;
+
+	public Type ReceiverType { get; } = receiverType;
+
+	// Only for a name that isn't the owner, without a trailing "Properties", plus the property
+	public string? MethodName { get; init; }
+
+	public string? ReceiverName { get; init; }
+
+	public string? ParameterName { get; init; }
+
+	public string? Description { get; init; }
 }
 
 [Conditional("MARKUP_GENERATOR_INPUT")]

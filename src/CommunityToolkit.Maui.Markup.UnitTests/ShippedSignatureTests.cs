@@ -6,6 +6,50 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 // An app that names an argument must still compile, so each replaced method is called with the parameter names it shipped with in 9.0.0
 class ShippedSignatureTests : BaseMarkupTestFixture
 {
+	// An app can name these arguments once they ship, and three of the methods already shipped before they changed
+	[Test]
+	public void NamedArguments_OfMethodsForEveryElement_Compile()
+	{
+		// Arrange
+		var label = new Label();
+		var border = new Border();
+		var page = new ContentPage();
+
+		// Act
+		label
+			.AutomationId(automationId: "id")
+			.SemanticDescription(description: "description")
+			.SemanticHint(hint: "hint")
+			.BindingContext(bindingContext: null)
+			.ClassId(classId: "class")
+			.StyleId(styleId: "style")
+			.Resources(resources: null)
+			.MaxWidth(maximumWidthRequest: 1)
+			.MaxHeight(maximumHeightRequest: 1)
+			.MaxSize(maximumWidthRequest: 1, maximumHeightRequest: 1)
+			.MaxSize(maximumSizeRequest: 1)
+			.Translation(translationX: 1, translationY: 1)
+			.HorizontalOptions(horizontalOptions: LayoutOptions.Center)
+			.VerticalOptions(verticalOptions: LayoutOptions.Center)
+			.HandlerDisconnectPolicy(disconnectPolicy: HandlerDisconnectPolicy.Manual)
+			.Margin(left: 1, top: 2, right: 3, bottom: 4)
+			.Shadow(shadow: null)
+			.Shadow(brush: Brush.Red, offsetX: 1, offsetY: 2, radius: 3, opacity: 1)
+			.Behaviors(inheritBindingContext: true)
+			.ToolTipText(text: "tip")
+			.HideFromScreenReader(includeChildren: false);
+		border.Padding(left: 1, top: 2, right: 3, bottom: 4);
+		page.Padding(left: 1, top: 2, right: 3, bottom: 4);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.Margin, Is.EqualTo(new Thickness(1, 2, 3, 4)));
+			Assert.That(border.Padding, Is.EqualTo(new Thickness(1, 2, 3, 4)));
+			Assert.That(page.Padding, Is.EqualTo(new Thickness(1, 2, 3, 4)));
+		}
+	}
+
 	[Test]
 	public void NamedArguments_StillCompile()
 	{

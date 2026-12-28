@@ -11,3 +11,8 @@ MCTM010 | Usage    | Warning  | Bind never writes back
 MCTM011 | Usage    | Error    | Async handler for an event that doesn't wait for it
 MCTM012 | Usage    | Warning  | BindTwoWay can't write to the source's property
 MCTM013 | Usage    | Warning  | The control's property can't be bound two-way
+MCTM014 | Usage    | Error    | Template creates a type that its control can't show
+MCTM016 | Usage    | Warning  | Selector lambda creates a new template each time
+MCTM017 | Usage    | Error    | Style for another control
+MCTM021 | Usage    | Error    | StaticResource with a resource of the wrong type
+MCTM023 | Usage    | Error    | Item that .NET MAUI can't show in a menu

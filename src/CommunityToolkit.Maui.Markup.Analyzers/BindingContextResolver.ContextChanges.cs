@@ -142,6 +142,7 @@ sealed partial class BindingContextResolver
 					&& CouldHandlerChangeContext(assignment.Right, search)),
 			AnonymousFunctionExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } } lambda => !symbols.DerivesFrom(semanticModel.GetTypeInfo(creation, cancellationToken).Type, symbols.DataTemplate) && CouldChangeContext(lambda, search),
 			InvocationExpressionSyntax call => (CanReachExistingView(call) && CouldCallChangeContext(call, search))
+				|| IsBindingContextCallOnExistingObject(call)
 				|| AddsHandlerThatCouldChangeContext(call, @event => !IsRaisedAfterPageIsBuilt(@event), search),
 			BaseObjectCreationExpressionSyntax creation => GetsExistingView(creation) && CouldNewObjectChangeContext(creation, search),
 			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, pageTypes, search),
@@ -182,7 +183,7 @@ sealed partial class BindingContextResolver
 
 	// `.Assign(out saveButton)` and `.BindCommand(..., source: this)` don't give the new view another one.
 	static bool OnlyNamesView(InvocationExpressionSyntax call)
-		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" || TypedBindingCall.IsCandidateName(name));
+		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" or bindingContextMethodName || TypedBindingCall.IsCandidateName(name));
 
 	/// <summary>Whether an existing view is in this initializer, or in one inside it, such as <c>Panels = { companyPanel }</c>.</summary>
 	bool PlacesExistingView(InitializerExpressionSyntax initializer)
@@ -238,6 +239,11 @@ sealed partial class BindingContextResolver
 
 		if (symbols.IsMarkupFluentMethod(method))
 		{
+			if (IsNamedBindingContext(call))
+			{
+				return IsBindingContextCallOnExistingObject(call);
+			}
+
 			return !IsHarmlessMarkupCall(call, method, search) || AddsHandlerThatCouldChangeContext(call, @event => CouldBeRaisedBeforePageIsBuilt(@event, search), search);
 		}
 
@@ -390,13 +396,22 @@ sealed partial class BindingContextResolver
 		=> node switch
 		{
 			AnonymousFunctionExpressionSyntax { Parent: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.AddAssignmentExpression } assignment } => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol @event && IsRaisedAfterPageIsBuilt(@event),
-			// Setting IsRefreshing runs the command of a RefreshView, and setting IsChecked that of a CheckBox
-			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Command" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } assignment => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IPropertySymbol { ContainingType: INamedTypeSymbol { Name: not ("RefreshView" or "CheckBox") } owner } && symbols.IsControlsType(owner),
+			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Command" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } assignment => IsCommandThatRunsAfterPageIsBuilt(semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol),
+			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } call } => SetsCommandThatRunsAfterPageIsBuilt(call),
 			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "TapGesture" } } call } => IsMarkupFluentCall(call),
 			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => FindHandledEvent(call) is IEventSymbol @event && IsRaisedAfterPageIsBuilt(@event),
 			ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } => semanticModel.GetTypeInfo(creation, cancellationToken).Type is INamedTypeSymbol { Name: "ToolbarItem" } type && symbols.IsControlsType(type),
 			_ => false
 		};
+
+	bool SetsCommandThatRunsAfterPageIsBuilt(InvocationExpressionSyntax call)
+		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
+			&& symbols.IsMarkupFluentMethod(method)
+			&& IsCommandThatRunsAfterPageIsBuilt(MarkupMethodProperties.FindSetProperties(method, method.ReceiverType as INamedTypeSymbol ?? symbols.BindableObject, symbols).FirstOrDefault());
+
+	// Setting IsRefreshing runs the command of a RefreshView, and setting IsChecked that of a CheckBox
+	bool IsCommandThatRunsAfterPageIsBuilt(ISymbol? command)
+		=> command is IPropertySymbol { ContainingType: INamedTypeSymbol { Name: not ("RefreshView" or "CheckBox") } owner } && symbols.IsControlsType(owner);
 
 	bool CouldHandlerChangeContext(ExpressionSyntax handler, ContextChangeSearch search)
 		=> handler is AnonymousFunctionExpressionSyntax lambda

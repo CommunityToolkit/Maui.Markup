@@ -142,6 +142,7 @@ static class MauiDefaultBindingModes
 		{ "Microsoft.Maui.Controls.FileImageSource", "Microsoft.Maui.Controls.FileImageSource.FileProperty" },
 		{ "Microsoft.Maui.Controls.Frame", "Microsoft.Maui.Controls.Frame.ContentProperty" },
 		{ "Microsoft.Maui.Controls.FlyoutPage", "Microsoft.Maui.Controls.FlyoutPage.IsPresentedProperty" },
+		{ "Microsoft.Maui.Controls.GradientStop", "Microsoft.Maui.Controls.GradientStop.ColorProperty" },
 		{ "Microsoft.Maui.Controls.GraphicsView", "Microsoft.Maui.Controls.GraphicsView.DrawableProperty" },
 		{ "Microsoft.Maui.Controls.HtmlWebViewSource", "Microsoft.Maui.Controls.HtmlWebViewSource.HtmlProperty" },
 		{ "Microsoft.Maui.Controls.Image", "Microsoft.Maui.Controls.Image.SourceProperty" },

@@ -74,6 +74,33 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 				Throws.ArgumentException.With.Message.Contains("DefaultBindableProperties.RegisterForCommand<TBindable>()"));
 		}
 
+		// Two pairs are equally likely, so Markup doesn't choose one without telling the developer
+		[Test]
+		public void BindCommand_CarouselView_ThrowsArgumentException()
+		{
+			// Arrange
+			var carouselView = new CarouselView();
+
+			// Act & Assert
+			Assert.Throws<ArgumentException>(() => carouselView.BindCommand(static (RegistrationViewModel vm) => vm.Command));
+		}
+
+		[Test]
+		public void BindCommand_CollectionView_RunsTheCommandWhenAnItemIsSelected()
+		{
+			// Arrange
+			var receivedParameters = new List<object?>();
+			var viewModel = new RegistrationViewModel { Command = new Command<object?>(receivedParameters.Add) };
+			var collectionView = new CollectionView { SelectionMode = SelectionMode.Single, ItemsSource = new[] { "first" }, BindingContext = viewModel }
+				.BindCommand(static (RegistrationViewModel vm) => vm.Command, parameterGetter: static (RegistrationViewModel vm) => vm.Value);
+
+			// Act
+			collectionView.SelectedItem = "first";
+
+			// Assert
+			Assert.That(receivedParameters, Is.EqualTo(new object?[] { viewModel.Value }));
+		}
+
 		[Test]
 		public void RegisterDefaultBindableCommandProperties()
 		{
@@ -431,6 +458,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInDefaultCase<Frame>(Frame.ContentProperty);
 #pragma warning restore CS0618 // Type or member is obsolete
 			yield return CreateBuiltInDefaultCase<FlyoutPage>(FlyoutPage.IsPresentedProperty);
+			yield return CreateBuiltInDefaultCase<GradientStop>(GradientStop.ColorProperty);
 			yield return CreateBuiltInDefaultCase<GraphicsView>(GraphicsView.DrawableProperty);
 			yield return CreateBuiltInDefaultCase<HtmlWebViewSource>(HtmlWebViewSource.HtmlProperty);
 			yield return CreateBuiltInDefaultCase<Image>(Image.SourceProperty);
@@ -513,6 +541,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInCommandCase<RefreshView>(RefreshView.CommandProperty, RefreshView.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<SelectableItemsView>(SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SwipeGestureRecognizer>(SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SwipeItemView>(SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<TapGestureRecognizer>(TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty);
@@ -553,6 +582,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
 			yield return CreateCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
 			yield return CreateCommandCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty);
+			yield return CreateCommandCase<CollectionView>(SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty);
 			yield return CreateCommandCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty);
 		}
 
@@ -562,6 +592,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateStringPathCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
 			yield return CreateStringPathCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
 			yield return CreateStringPathCommandCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty);
+			yield return CreateStringPathCommandCase<CollectionView>(SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty);
 			yield return CreateStringPathCommandCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty);
 		}
 
@@ -684,7 +715,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests.DefaultBindablePropertiesViews 
 
 	class RegistrationViewModel
 	{
-		public ICommand Command { get; } = new Command(static () => { });
+		public ICommand Command { get; init; } = new Command(static () => { });
 
 		public string Value { get; } = "value";
 	}
