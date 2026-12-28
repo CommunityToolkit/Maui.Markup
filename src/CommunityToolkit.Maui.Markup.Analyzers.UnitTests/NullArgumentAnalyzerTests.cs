@@ -45,6 +45,7 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("label.Behaviors(flag ? behavior : {|#0:null|});", "Behaviors", "behaviors")]
 	[TestCase("label.Behaviors(behavior, flag ? behavior : {|#0:null|});", "Behaviors", "behaviors")]
 	[TestCase("label.Behaviors([flag ? behavior : {|#0:null|}]);", "Behaviors", "behaviors")]
+	[TestCase("label.Behaviors(inheritBindingContext: true, flag ? behavior : {|#0:null|});", "Behaviors", "behaviors")]
 	[TestCase("label.Effects(flag ? effect : {|#0:null|});", "Effects", "effects")]
 	[TestCase("label.Effects(effect, flag ? effect : {|#0:null|});", "Effects", "effects")]
 	[TestCase("label.Effects([flag ? effect : {|#0:null|}]);", "Effects", "effects")]
