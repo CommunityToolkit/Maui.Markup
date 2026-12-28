@@ -103,14 +103,14 @@ public class ObjectInitializerCodeFixTests
 			class V
 			{
 				View A() => [|new RadioButton|] { Visual = VisualMarker.Default, Content = [|new Label|] { Text = "Cat" }, Value = 1 };
-				View B(bool isWide) => [|new Border|] { StrokeThickness = 1, Content = isWide ? new Grid() : new Label() };
+				View B(bool isWide) => [|new Border|] { Visual = VisualMarker.Default, Content = isWide ? new Grid() : new Label() };
 			}
 			""";
 		const string after = """
 			class V
 			{
 				View A() => new RadioButton { Visual = VisualMarker.Default }.Content(new Label().Text("Cat")).Value(1);
-				View B(bool isWide) => new Border { StrokeThickness = 1 }.Content(isWide ? new Grid() : new Label());
+				View B(bool isWide) => new Border { Visual = VisualMarker.Default }.Content(isWide ? new Grid() : new Label());
 			}
 			""";
 
@@ -1516,7 +1516,7 @@ public class ObjectInitializerCodeFixTests
 
 			class V
 			{
-				View A() => [|new Border|] { Shadow = new Shadow { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
+				View A() => [|new Border|] { Shadow = [|new Shadow|] { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
 				View B() => [|new Border|] { Shadow = {|CS8625:null|}, Behaviors = { new Digits() } };
 			}
 			""";
@@ -1525,7 +1525,7 @@ public class ObjectInitializerCodeFixTests
 
 			class V
 			{
-				View A() => new Border().Shadow(new Shadow { Radius = 8 }).MaxWidth(480).CenterHorizontal();
+				View A() => new Border().Shadow(new Shadow().Radius(8)).MaxWidth(480).CenterHorizontal();
 				View B() => new Border().Shadow(null).Behaviors(new Digits());
 			}
 			""";
