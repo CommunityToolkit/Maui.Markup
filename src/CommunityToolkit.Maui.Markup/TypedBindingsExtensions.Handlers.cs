@@ -652,11 +652,11 @@ public static partial class TypedBindingExtensions
 		}
 	}
 
-	// A row has its item before it is on the page and after it left. A Maximum or ItemsSource from the page is at its default then, so a Slider or Picker resets the item's value.
-	// Nobody can edit a control off the page. On a page, an edit always counts, even while a source finds nothing.
+	// A control has its item before its page is in a window and after it left. A Maximum or ItemsSource from an ancestor is at its default then, so a Slider or Picker resets the item's value.
+	// Nobody can edit a control outside a window, so that reset is no edit (dotnet/maui#42334, dotnet/maui#25842). In a window, an edit always counts, even while a source finds nothing.
 	static bool IsWaitingForAnAncestorSource(BindableObject bindable)
 		=> ancestorSources.TryGetValue(bindable, out var sources)
-			&& !IsOnAPage(bindable)
+			&& !IsInAWindow(bindable)
 			&& sources.Values.Any(source => FindAncestorSource(bindable, source) is null);
 
 	static bool TrySkipWrite(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
@@ -695,13 +695,17 @@ public static partial class TypedBindingExtensions
 		void OnBindablePropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
 			if (!ancestorSources.TryGetValue(bindable, out var sources)
-				|| !sources.Keys.Any(property => property != targetProperty && property.PropertyName == e.PropertyName)
-				|| IsWaitingForAnAncestorSource(bindable))
+				|| !sources.Keys.Any(property => property != targetProperty && property.PropertyName == e.PropertyName))
 			{
 				return;
 			}
 
-			CancelShowingSourceAgain(bindable, targetProperty);
+			// Another source may never be found or equal the control's default, so this value can be the last one to arrive.
+			if (!IsWaitingForAnAncestorSource(bindable))
+			{
+				CancelShowingSourceAgain(bindable, targetProperty);
+			}
+
 			ShowSourceAgain(bindable, targetProperty, getBinding);
 
 			if (e.PropertyName == nameof(Picker.ItemsSource))
@@ -761,11 +765,11 @@ public static partial class TypedBindingExtensions
 		}
 	}
 
-	static bool IsOnAPage(BindableObject bindable)
+	static bool IsInAWindow(BindableObject bindable)
 	{
 		for (var element = bindable as Element; element is not null; element = element.RealParent)
 		{
-			if (element is Page or Window)
+			if (element is Window)
 			{
 				return true;
 			}

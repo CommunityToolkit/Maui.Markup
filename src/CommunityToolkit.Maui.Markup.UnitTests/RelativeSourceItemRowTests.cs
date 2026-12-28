@@ -627,7 +627,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		var answer = new Answer();
 		var slider = CreateLimitedSlider(FirstPageValue.Minimum, isBoundWithASetter);
 		slider.BindingContext = answer;
-		_ = new SurveyPage { Content = new VerticalStackLayout { slider } };
+		_ = new Window(new SurveyPage { Content = new VerticalStackLayout { slider } });
 
 		// Act
 		answer.Stars = 80;
@@ -693,6 +693,89 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That((answer.Stars, answer.Choice), Is.EqualTo((50d, "z")));
+	}
+
+	[Test]
+	public async Task PagePoppedFromTheNavigationPage_KeepsTheItemsValuesAndShowsThemWhenPushedAgain([Values] bool isViewModelAboveThePage)
+	{
+		// Arrange
+		var survey = CreateSurveyWithLimitsAndChoices();
+		var answer = CreateAnswerInsideThoseLimits();
+		var row = CreateLimitedRow(survey);
+		row.BindingContext = answer;
+		var page = new SurveyPage { Content = row, BindingContext = isViewModelAboveThePage ? null : survey };
+		var navigation = new NavigationPage(new ContentPage()) { BindingContext = isViewModelAboveThePage ? survey : null };
+		_ = new Window(navigation);
+		await navigation.PushAsync(page, false);
+
+		// Act
+		await navigation.PopAsync(false);
+		if (!isViewModelAboveThePage)
+		{
+			page.BindingContext = null;
+		}
+
+		var itemAfterThePop = (answer.Stars, answer.Choice, answer.Day?.Year);
+		if (!isViewModelAboveThePage)
+		{
+			page.BindingContext = survey;
+		}
+
+		await navigation.PushAsync(page, false);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(itemAfterThePop, Is.EqualTo((80d, "b", 1850)));
+			Assert.That(GetShownValues((Layout)page.Content), Is.EqualTo((80d, 80d, "b", 1850)));
+		}
+	}
+
+	[Test]
+	public async Task PageBuiltBeforeItIsPushed_KeepsTheItemsValuesAndShowsThemOnceItIsPushed()
+	{
+		// Arrange
+		var survey = CreateSurveyWithLimitsAndChoices();
+		var answer = CreateAnswerInsideThoseLimits();
+		var navigation = new NavigationPage(new ContentPage()) { BindingContext = survey };
+		_ = new Window(navigation);
+
+		// Act
+		var row = CreateLimitedRow(survey);
+		var page = new SurveyPage { Content = row };
+		row.BindingContext = answer;
+		var itemBeforeThePush = (answer.Stars, answer.Choice, answer.Day?.Year);
+		await navigation.PushAsync(page, false);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(itemBeforeThePush, Is.EqualTo((80d, "b", 1850)));
+			Assert.That(GetShownValues((Layout)page.Content), Is.EqualTo((80d, 80d, "b", 1850)));
+		}
+	}
+
+	// The second source is found too late or never, and its value equals the control's default, so only the first date can bring back the item's date
+	[Test]
+	public async Task FirstDayArrivesBeforeTheWindowAndASecondAncestorSourceDoesNotChangeTheControl_ShowsTheItemsDate([Values] bool isSecondSourceFound)
+	{
+		// Arrange
+		var answer = new Answer { Day = new DateTime(1850, 1, 1) };
+		var datePicker = new DatePicker()
+			.Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay, source: Relative.AncestorBindingContext<SurveyViewModel>())
+			.Bind(VisualElement.IsEnabledProperty, static (AppViewModel app) => app.CanEdit, source: Relative.AncestorBindingContext<AppViewModel>())
+			.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
+		var page = new SurveyPage { Content = new VerticalStackLayout { datePicker } };
+		datePicker.BindingContext = answer;
+		var navigation = new NavigationPage(new ContentPage()) { BindingContext = isSecondSourceFound ? new AppViewModel() : null };
+		_ = new Window(navigation);
+
+		// Act
+		page.BindingContext = new SurveyViewModel { FirstDay = new DateTime(1850, 1, 1) };
+		await navigation.PushAsync(page, false);
+
+		// Assert
+		Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((1850, 1850)));
 	}
 
 	internal enum LaterHandler
@@ -765,6 +848,28 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 			? datePicker.Bind(DatePicker.DateProperty, static (Answer answer) => answer.Day, static (answer, day) => answer.Day = day)
 			: datePicker.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
 	}
+
+	static SurveyViewModel CreateSurveyWithLimitsAndChoices()
+		=> new() { Maximum = 100, FirstDay = new DateTime(1850, 1, 1), LastDay = DateTime.MaxValue, Choices = ["a", "b"] };
+
+	static Answer CreateAnswerInsideThoseLimits() => new() { Stars = 80, Choice = "b", Day = new DateTime(1850, 1, 1) };
+
+	static VerticalStackLayout CreateLimitedRow(SurveyViewModel survey)
+	{
+		var stepper = new Stepper()
+			.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: Relative.AncestorBindingContext<SurveyViewModel>())
+			.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		return new VerticalStackLayout
+		{
+			CreateLimitedSlider(FirstPageValue.Minimum, isBoundWithASetter: true),
+			stepper,
+			BindChoice(CreatePicker(survey, isRelative: true), isBoundWithASetter: true),
+			CreateLimitedDatePicker(isMinimumBoundFirst: true, isBoundWithASetter: true)
+		};
+	}
+
+	static (double Slider, double Stepper, string? Choice, int? Year) GetShownValues(Layout row)
+		=> (((Slider)row[0]).Value, ((Stepper)row[1]).Value, (string?)((Picker)row[2]).SelectedItem, ((DatePicker)row[3]).Date?.Year);
 
 	static HorizontalStackLayout CreateSurveyRow(bool isBoundWithASetter) =>
 	[
@@ -873,6 +978,11 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public IReadOnlyList<Answer> Answers { get; init; } = [];
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];
+	}
+
+	internal sealed class AppViewModel
+	{
+		public bool CanEdit { get; init; } = true;
 	}
 
 	internal sealed class RatingViewModel : INotifyPropertyChanged

@@ -574,7 +574,7 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		var entry = new Entry { BindingContext = rating }
 			.Bind(Entry.PlaceholderProperty, static (NewsViewModel vm) => vm.Filter, source: Relative.AncestorBindingContext<NewsViewModel>())
 			.BindTwoWay(Entry.TextProperty, static (Rating rating) => rating.Choice);
-		_ = new NewsPage { Content = new VerticalStackLayout { entry } };
+		_ = new Window(new NewsPage { Content = new VerticalStackLayout { entry } });
 
 		// Act
 		entry.Text = "typed";
