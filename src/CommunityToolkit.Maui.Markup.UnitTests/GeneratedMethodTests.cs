@@ -39,7 +39,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		["RightToLeft.TextRight"] = (TextAlignment.Start, null)
 	};
 
-	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
+	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar", "SearchHandler"];
 
 	static IEnumerable<TestCaseData> GeneratedMethods => GetGeneratedMethods().Select(CreateTestCase);
 
@@ -214,8 +214,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(((ITextAlignment)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
-			Assert.That(((ITextAlignment)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
+			Assert.That(((ITextAlignmentElement)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
+			Assert.That(((ITextAlignmentElement)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
 		}
 	}
 
@@ -242,7 +242,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		{
 			var element = CreateElement(pair.Value);
 			pair.Value.MakeGenericMethod(element.GetType()).Invoke(null, [element]);
-			return ((ITextAlignment)element).HorizontalTextAlignment;
+			return ((ITextAlignmentElement)element).HorizontalTextAlignment;
 		}, StringComparer.Ordinal);
 
 		// Assert
@@ -329,6 +329,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			"EntryCell" => new DerivedEntryCell(),
 			nameof(Picker) => new DerivedPicker(),
 			nameof(SearchBar) => new DerivedSearchBar(),
+			nameof(SearchHandler) => new DerivedSearchHandler(),
 			nameof(Layout) or nameof(StackBase) => new DerivedVerticalStackLayout(),
 			nameof(StackLayout) => new DerivedStackLayout(),
 			nameof(FlexLayout) => new DerivedFlexLayout(),
@@ -340,6 +341,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(Button) => new DerivedButton(),
 			nameof(ImageButton) => new DerivedImageButton(),
+			nameof(Span) => new DerivedSpan(),
 			nameof(Label) or nameof(BindableObject) or nameof(Element) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
@@ -376,10 +378,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(object) => new object(),
 		_ when type == typeof(string) => "OpenSans",
 		_ when type == typeof(ImageSource) => ImageSource.FromFile("save.png"),
+		_ when type == typeof(Style) => new Style(typeof(Span)),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
 
 	sealed class DerivedLabel : Label;
+
+	sealed class DerivedSpan : Span;
 
 	sealed class DerivedButton : Button;
 
@@ -394,6 +399,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedPicker : Picker;
 
 	sealed class DerivedSearchBar : SearchBar;
+
+	sealed class DerivedSearchHandler : SearchHandler;
 
 	sealed class DerivedVerticalStackLayout : VerticalStackLayout;
 
