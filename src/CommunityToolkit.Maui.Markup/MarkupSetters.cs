@@ -108,8 +108,8 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary doesn't say when to turn caching off, that Apple's own HTTP cache stays on, or that Windows has no cache
 	Description = "Gets or sets whether .NET MAUI caches a downloaded image. The default value is <see langword=\"true\"/>. With <see langword=\"false\"/>, .NET MAUI doesn't keep the image: use that for an image that changes at the same address. iOS and Mac Catalyst can still show an earlier download, depending on the caching headers that the server sends. .NET MAUI 11 has no cache on Windows.")]
 [assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CacheValidity),
-	// MAUI's summary promises a lifetime that no platform of .NET MAUI 11 reads
-	Description = "Gets or sets how long a cached image stays valid. .NET MAUI 11 ignores it on every platform. For an image that changes at the same address, see <see cref=\"global::Microsoft.Maui.Controls.UriImageSource.CachingEnabled\"/>.")]
+	// MAUI's summary promises a lifetime that .NET MAUI 11 reads only for the icons of map pins
+	Description = "Gets or sets how long a cached image stays valid. .NET MAUI 11 uses it only for the icons of map pins, and ignores it for other images. For an image that changes at the same address, see <see cref=\"global::Microsoft.Maui.Controls.UriImageSource.CachingEnabled\"/>.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]

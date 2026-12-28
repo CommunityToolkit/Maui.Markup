@@ -9,6 +9,8 @@ sealed partial class ImagesPage : BaseContentPage<ImagesViewModel>
 				.Spacing(12)
 				.Padding(16)
 				.Children(
+					new Label().Text("Images from an icon font, the web and a stream, and an animated GIF. Press the heart or the colors, and use the switch to play the GIF."),
+
 					CreateHeading("Icon font"),
 
 					new Image()
