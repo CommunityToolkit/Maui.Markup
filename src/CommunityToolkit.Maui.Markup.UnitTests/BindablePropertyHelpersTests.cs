@@ -86,6 +86,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getTextProperty, "MenuItem", static () => new MenuItem(), MenuItem.TextProperty),
 		new(getTextProperty, "SwipeItem", static () => new SwipeItem(), MenuItem.TextProperty),
 
+		new(getImageSourceProperty, "Button", static () => new Button(), Button.ImageSourceProperty),
 		new(getImageSourceProperty, "Image", static () => new Image(), Image.SourceProperty),
 		new(getImageSourceProperty, "ImageButton", static () => new ImageButton(), ImageButton.SourceProperty),
 

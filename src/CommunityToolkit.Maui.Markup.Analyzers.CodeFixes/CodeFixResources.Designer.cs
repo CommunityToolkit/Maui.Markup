@@ -213,5 +213,95 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Use AppThemeBinding.
+        /// </summary>
+        internal static string UseAppThemeBindingTitle {
+            get {
+                return ResourceManager.GetString("UseAppThemeBindingTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Read the resource as '{0}'.
+        /// </summary>
+        internal static string ReadResourceAsTitle {
+            get {
+                return ResourceManager.GetString("ReadResourceAsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cast the '{0}' resource to '{1}'.
+        /// </summary>
+        internal static string CastResourceTitle {
+            get {
+                return ResourceManager.GetString("CastResourceTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the style.
+        /// </summary>
+        internal static string SetStyleTitle {
+            get {
+                return ResourceManager.GetString("SetStyleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use the resource '{0}'.
+        /// </summary>
+        internal static string UseResourceKeyTitle {
+            get {
+                return ResourceManager.GetString("UseResourceKeyTitle", resourceCulture);
+            }
+        }
+        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Change the style to 'Style&lt;{0}&gt;'.
+        /// </summary>
+        internal static string ChangeStyleTitle {
+            get {
+                return ResourceManager.GetString("ChangeStyleTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Create '{0}' from '{1}'.
+        /// </summary>
+        internal static string CreateStyleTitle {
+            get {
+                return ResourceManager.GetString("CreateStyleTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Use '{0}'.
+        /// </summary>
+        internal static string UseStyleTitle {
+            get {
+                return ResourceManager.GetString("UseStyleTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Fix all of these styles.
+        /// </summary>
+        internal static string FixAllStylesTitle {
+            get {
+                return ResourceManager.GetString("FixAllStylesTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} without {1}.
+        /// </summary>
+        internal static string WithoutPropertiesTitle {
+            get {
+                return ResourceManager.GetString("WithoutPropertiesTitle", resourceCulture);
+            }
+        }
     }
 }

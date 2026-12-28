@@ -11,3 +11,5 @@ MCTM010 | Usage    | Warning  | Bind never writes back
 MCTM011 | Usage    | Error    | Async handler for an event that doesn't wait for it
 MCTM012 | Usage    | Warning  | BindTwoWay can't write to the source's property
 MCTM013 | Usage    | Warning  | The control's property can't be bound two-way
+MCTM017 | Usage    | Error    | Style for another control
+MCTM021 | Usage    | Error    | StaticResource with a resource of the wrong type

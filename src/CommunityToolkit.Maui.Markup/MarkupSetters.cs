@@ -2,6 +2,7 @@ using CommunityToolkit.Maui.Markup;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 
 // Each row is one MAUI property that the build turns into a public Markup method.
+// A Color or Brush property also gets a (light, dark) method, and so does each one that the hand-written TextColor(color) and PlaceholderColor(color) set.
 // The VisualElement, View and ItemsView rows keep the names released in 9.0.0.
 
 [assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.HeightRequest), MethodName = "Height", ReceiverName = "element")]
@@ -92,8 +93,84 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+// Label and Span. MAUI has no summary for FontAutoScalingEnabled, and most of its other summaries here only repeat the name
+[assembly: MarkupSetter(typeof(Label), nameof(Label.CharacterSpacing),
+	Description = "Gets or sets the amount of space added between characters. The default value is 0.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.FontAttributes),
+	// MAUI's summary says "gets" only
+	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.FontAutoScalingEnabled),
+	Description = "Gets or sets whether the font size follows the text size that the user chose in the device settings. The default value is <see langword=\"true\"/>, so pass <see langword=\"false\"/> to turn scaling off.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.FontFamily),
+	Description = "Gets or sets the font, by the name or alias that the app registered with <c>ConfigureFonts</c> or by the name of a system font. The default value is <see langword=\"null\"/>, the platform's default font.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.HorizontalTextAlignment),
+	// MAUI's summary says that it aligns the Text property, but it also aligns spans
+	Description = "Gets or sets the horizontal alignment of the text. The default value is <see cref=\"global::Microsoft.Maui.TextAlignment.Start\"/>.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.LineBreakMode),
+	Description = "Gets or sets how text that doesn't fit on one line is wrapped or cut off. The default value is <see cref=\"global::Microsoft.Maui.LineBreakMode.WordWrap\"/>.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.LineHeight),
+	// MAUI's summary doesn't say what the default is
+	Description = "Gets or sets the multiplier of the default line height, such as 1.5. The default value is -1, which keeps the platform's line height. In .NET MAUI 11 on Android, a label with spans ignores it, so set the <see cref=\"global::Microsoft.Maui.Controls.Span.LineHeight\"/> of each span.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.MaxLines),
+	// MAUI's summary doesn't say what the default is, or that some line break modes show one line
+	Description = "Gets or sets the most lines that the label shows. The default value is -1, which means no limit, except that <see cref=\"global::Microsoft.Maui.LineBreakMode.TailTruncation\"/> then shows one line. In .NET MAUI 11 on Android, iOS and Mac Catalyst, <see cref=\"global::Microsoft.Maui.LineBreakMode.NoWrap\"/>, <see cref=\"global::Microsoft.Maui.LineBreakMode.HeadTruncation\"/> and <see cref=\"global::Microsoft.Maui.LineBreakMode.MiddleTruncation\"/> always show one line.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.TextDecorations),
+	// The .NET MAUI limit in this text: dotnet/maui#42423
+	Description = "Gets or sets whether the text is underlined, struck through, both (<c>TextDecorations.Underline | TextDecorations.Strikethrough</c>) or neither, which is the default. In .NET MAUI 11 on iOS and Mac Catalyst, a label with spans ignores it, so set the <see cref=\"global::Microsoft.Maui.Controls.Span.TextDecorations\"/> of each span.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.TextTransform),
+	// MAUI's summary doesn't say how None and Default differ
+	Description = "Gets or sets whether the text is shown in uppercase or lowercase. <see cref=\"global::Microsoft.Maui.TextTransform.Default\"/>, the default value, and <see cref=\"global::Microsoft.Maui.TextTransform.None\"/> both show a label's <see cref=\"global::Microsoft.Maui.Controls.Label.Text\"/> as written. They differ on a <see cref=\"global::Microsoft.Maui.Controls.Span\"/>.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.VerticalTextAlignment),
+	// MAUI's summary misspells "alignment"
+	Description = "Gets or sets the vertical alignment of the text. The default value is <see cref=\"global::Microsoft.Maui.TextAlignment.Start\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.BackgroundColor),
+	Description = "Gets or sets the color behind the span's text. The default value is <see langword=\"null\"/>, no color of its own.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.CharacterSpacing),
+	Description = "Gets or sets the amount of space added between characters. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.CharacterSpacing\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.FontAttributes),
+	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontAttributes\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.FontAutoScalingEnabled),
+	Description = "Gets or sets whether the font size follows the text size that the user chose in the device settings. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontAutoScalingEnabled\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.FontFamily),
+	Description = "Gets or sets the font, by the name or alias that the app registered with <c>ConfigureFonts</c> or by the name of a system font. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontFamily\"/>, but <see langword=\"null\"/> is the platform's default font.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.LineHeight),
+	// MAUI's summary doesn't say what the default is
+	Description = "Gets or sets the multiplier of the default line height, such as 1.5. In .NET MAUI 11, it has no effect on Windows. The default value is -1, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.LineHeight\"/> on iOS and Mac Catalyst, and the platform's line height on Android.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.TextColor),
+	Description = "Gets or sets the color of the span's text. The default value is <see langword=\"null\"/>, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextColor\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.TextDecorations),
+	// The .NET MAUI limit in this text: dotnet/maui#42423
+	Description = "Gets or sets whether the text is underlined, struck through, both (<c>TextDecorations.Underline | TextDecorations.Strikethrough</c>) or neither. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextDecorations\"/>. In .NET MAUI 11 on iOS and Mac Catalyst, it shows none instead.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.TextTransform),
+	// MAUI's summary doesn't say how None and Default differ
+	Description = "Gets or sets whether the text is shown in uppercase or lowercase. <see cref=\"global::Microsoft.Maui.TextTransform.Default\"/>, the default value, follows the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextTransform\"/>. <see cref=\"global::Microsoft.Maui.TextTransform.None\"/> shows the text as written.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontFamily),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets the font family of the button's text.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontAutoScalingEnabled),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets whether the font of the button's text scales with the text size setting of the operating system. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> too: without it, Android draws no border. The default value, -1, keeps the platform's default border.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.ImageSource),
+	// MAUI's summary says "bitmap", but a font icon works too
+	Description = "Gets or sets the image shown next to the button's text, such as an image file or a font icon, or <see langword=\"null\"/> for no image.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> too: without it, Android draws no border. The default value, -1, keeps the platform's default border.")]
+
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
+
+// Setting null through it would make label.FormattedText(null) ambiguous with the shipped FormattedText(params ReadOnlySpan<Span>)
+[assembly: MarkupSkip(typeof(Label), nameof(Label.FormattedText))]
 
 // Obsolete in .NET MAUI. Strings, because nameof() of an obsolete property fails the build
 [assembly: MarkupSkip(typeof(Layout), "IgnoreSafeArea")]
@@ -104,4 +181,39 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(StackLayout))]
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
+[assembly: GenerateMarkupExtensions(typeof(Label))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(Span))]
+[assembly: GenerateMarkupExtensions(typeof(Button))]
+[assembly: GenerateMarkupExtensions(typeof(ImageButton))]
+// The types below are generated whole too. These rows only replace a MAUI summary that is missing or wrong.
+[assembly: MarkupSetter(typeof(BindableObject), nameof(BindableObject.BindingContext),
+	// MAUI's summary says that the object's properties are the targets of the bindings
+	Description = "Gets or sets the object that this element's bindings read from. Child elements inherit it. To keep an element from inheriting its parent's, set <see langword=\"null\"/> before adding the element to the parent.")]
+[assembly: MarkupSetter(typeof(Element), nameof(Element.StyleId),
+	// MAUI's summary doesn't say what reads it
+	Description = "Gets or sets a value that identifies this element, which a CSS <c>#id</c> selector matches.")]
+[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.Resources),
+	// MAUI's summary doesn't say who sees the dictionary or what null does
+	Description = "Gets or sets the resource dictionary in which this element and its children look keys up. It replaces the current dictionary, and <see langword=\"null\"/> removes it.")]
+[assembly: MarkupSetter(typeof(View), nameof(View.VerticalOptions),
+	// MAUI's summary says "arrange" for "arranged"
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.LayoutOptions\"/> that define how the element gets arranged vertically in a layout cycle.")]
+
+// .NET MAUI sets these itself
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Parent))]
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Handler))]
+
+// The layout's output, not its input
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Frame))]
+
+// .NET MAUI's handlers ignore it, so the method would do nothing
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Visual))]
+
+[assembly: MarkupAttached(typeof(HandlerProperties), nameof(HandlerProperties.DisconnectPolicyProperty), typeof(VisualElement),
+	Description = "Gets or sets whether the handlers of this element and of the elements inside it disconnect automatically. With <c>Manual</c>, call <c>DisconnectHandler()</c> on each of these handlers yourself.")]
+
+[assembly: GenerateMarkupExtensions(typeof(BindableObject))]
+[assembly: GenerateMarkupExtensions(typeof(Element))]
+[assembly: GenerateMarkupExtensions(typeof(VisualElement))]
+[assembly: GenerateMarkupExtensions(typeof(View))]

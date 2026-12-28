@@ -21,7 +21,7 @@ internal static partial class Demo_SearchView_MarkupExtensions
 		return searchView;
 	}
 
-	/// <summary>Sets <see cref="global::Demo.SearchView.ClearCommand"/> and <see cref="global::Demo.SearchView.ClearCommandParameter"/>.</summary>
+	/// <summary>Sets <see cref="global::Demo.SearchView.ClearCommand"/> and <see cref="global::Demo.SearchView.ClearCommandParameter"/>. The parameter is set first, so <c>CanExecute</c> never runs without it.</summary>
 	/// <typeparam name="TSearchView">The type of the <paramref name="searchView"/>.</typeparam>
 	/// <param name="searchView">The <see cref="global::Demo.SearchView"/> to change.</param>
 	/// <param name="clearCommand">The value for <see cref="global::Demo.SearchView.ClearCommand"/>.</param>
@@ -62,7 +62,7 @@ internal static partial class Demo_SearchView_MarkupExtensions
 		return searchView;
 	}
 
-	/// <summary>Sets <see cref="global::Demo.SearchView.Command"/> and <see cref="global::Demo.SearchView.CommandParameter"/>.</summary>
+	/// <summary>Sets <see cref="global::Demo.SearchView.Command"/> and <see cref="global::Demo.SearchView.CommandParameter"/>. The parameter is set first, so <c>CanExecute</c> never runs without it.</summary>
 	/// <typeparam name="TSearchView">The type of the <paramref name="searchView"/>.</typeparam>
 	/// <param name="searchView">The <see cref="global::Demo.SearchView"/> to change.</param>
 	/// <param name="command">The value for <see cref="global::Demo.SearchView.Command"/>.</param>

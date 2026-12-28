@@ -63,4 +63,34 @@
   <data name="UseSelectedItemTitle" xml:space="preserve">
     <value>Bind {0}.SelectedItemProperty</value>
   </data>
+  <data name="UseAppThemeBindingTitle" xml:space="preserve">
+    <value>Use AppThemeBinding</value>
+  </data>
+  <data name="ReadResourceAsTitle" xml:space="preserve">
+    <value>Read the resource as '{0}'</value>
+  </data>
+  <data name="CastResourceTitle" xml:space="preserve">
+    <value>Cast the '{0}' resource to '{1}'</value>
+  </data>
+  <data name="SetStyleTitle" xml:space="preserve">
+    <value>Set the style</value>
+  </data>
+  <data name="UseResourceKeyTitle" xml:space="preserve">
+    <value>Use the resource '{0}'</value>
+  </data>
+  <data name="ChangeStyleTitle" xml:space="preserve">
+    <value>Change the style to 'Style&lt;{0}&gt;'</value>
+  </data>
+  <data name="CreateStyleTitle" xml:space="preserve">
+    <value>Create '{0}' from '{1}'</value>
+  </data>
+  <data name="FixAllStylesTitle" xml:space="preserve">
+    <value>Fix all of these styles</value>
+  </data>
+  <data name="UseStyleTitle" xml:space="preserve">
+    <value>Use '{0}'</value>
+  </data>
+  <data name="WithoutPropertiesTitle" xml:space="preserve">
+    <value>{0} without {1}</value>
+  </data>
 </root>

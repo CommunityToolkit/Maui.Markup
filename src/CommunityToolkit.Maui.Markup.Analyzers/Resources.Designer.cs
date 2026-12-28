@@ -1005,5 +1005,95 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Use .AppThemeBinding({0}.{1}, light, dark)
+        /// </summary>
+        internal static string HiddenPropertyAdviceAppThemeBinding {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceAppThemeBinding", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to StaticResource with a resource of the wrong type.
+        /// </summary>
+        internal static string StaticResourceTypeTitle {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The resource '{0}' is '{1}', not '{2}': {3}.
+        /// </summary>
+        internal static string StaticResourceTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Every definition of this key in the project has a type that the property, or T, can't take. .NET MAUI logs a warning and keeps the property's old value, and StaticResource&lt;T&gt; throws an InvalidCastException..
+        /// </summary>
+        internal static string StaticResourceTypeDescription {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to .NET MAUI ignores it and doesn't set '{0}'.
+        /// </summary>
+        internal static string StaticResourceTypeAdviceIgnored {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeAdviceIgnored", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to StaticResource&lt;{0}&gt; throws an InvalidCastException.
+        /// </summary>
+        internal static string StaticResourceTypeAdviceThrows {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeAdviceThrows", resourceCulture);
+            }
+        }
+        
+
+        /// <summary>
+        ///   Looks up a localized string similar to A Style&lt;Label&gt; is for a Label and the types that derive from it. .NET MAUI applies it to any other element too, and only logs a warning: a property that both have, such as TextColor, usually changes, and a setter for one that the element doesn't have is ignored or throws an exception, which leaves the element with half the style. This rule reports only what the code proves: a style for another type on a Span, and on a control a style for another type that also sets a property the control doesn't have. It reads the type from Style&lt;T&gt; or new Style(typeof(Label)). For a member declared as Style, it reads the value of a readonly field or a property without a setter in this project. It says nothing about any other Style, such as one from a resource. To fix it, use a style for this element. To share one style, declare it as a Style for a type that both derive from, such as new Style&lt;Element&gt;(...) for a Label and a Span, and set only properties that both have..
+        /// </summary>
+        internal static string StyleForAnotherControlDescription {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlDescription", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This style is for '{0}', not for '{1}'. .NET MAUI applies it anyway, but a setter for a property that '{1}' doesn't share with '{0}' is ignored or throws an exception. Use a 'Style&lt;{1}&gt;'..
+        /// </summary>
+        internal static string StyleForAnotherControlMessageFormat {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlMessageFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This style is for '{0}' and sets '{2}', which '{1}' doesn't have. .NET MAUI ignores that setter or throws an exception. Use a 'Style&lt;{1}&gt;'..
+        /// </summary>
+        internal static string StyleForAnotherControlMissingPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlMissingPropertyMessageFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Style for another control.
+        /// </summary>
+        internal static string StyleForAnotherControlTitle {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlTitle", resourceCulture);
+            }
+        }
     }
 }

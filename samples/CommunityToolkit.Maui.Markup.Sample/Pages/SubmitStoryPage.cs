@@ -30,7 +30,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Image().Source("dotnet_bot.png")
 						.Row(Row.Heading, Row.Description).Column(Column.Label)
 						.Size(48)
-						.AutomationIsInAccessibleTree(false),
+						.HideFromScreenReader(),
 
 					CreateLabel("Submit a Story")
 						.Row(Row.Heading).Column(Column.Input)
@@ -46,6 +46,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Entry()
 						.Row(Row.Title).Column(Column.Input)
 						.Placeholder("Such as Show HN: My App")
+						.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 						.ScreenReaderName("Title")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Title, static (vm, title) => vm.Title = title),
 
@@ -62,6 +63,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Entry { Keyboard = Keyboard.Url }
 						.Row(Row.Link).Column(Column.Input)
 						.Placeholder("Paste a link")
+						.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 						.ScreenReaderName("Link")
 						.Bind(Entry.TextProperty, static (SubmitStoryViewModel vm) => vm.Url, static (vm, url) => vm.Url = url),
 
@@ -71,6 +73,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Editor()
 						.Row(Row.Text).Column(Column.Input)
 						.Placeholder("Optional details")
+						.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 						.ScreenReaderName("Text")
 						.MinHeight(100)
 						.Bind(Editor.TextProperty, static (SubmitStoryViewModel vm) => vm.Text, static (vm, text) => vm.Text = text),
@@ -84,11 +87,12 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 
 	static Label CreateLabel(string text) => new Label()
 		.Text(text)
-		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
+		.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark);
 
-	static Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button { CommandParameter = titlePrefix }
+	static Button CreateTitlePrefixButton(string titlePrefix, int column) => new Button()
 		.Row(0).Column(column)
 		.Text(titlePrefix)
+		.CommandParameter(titlePrefix)
 		.Style(AppStyles.ButtonStyle)
 		.BindCommand(static (SubmitStoryViewModel vm) => vm.StartTitleWithCommand, mode: BindingMode.OneTime);
 
