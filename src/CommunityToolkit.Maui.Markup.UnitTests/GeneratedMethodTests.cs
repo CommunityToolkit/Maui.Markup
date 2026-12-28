@@ -312,7 +312,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		.. typeof(VisualElementExtensions).Assembly.GetExportedTypes()
 			.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 			.Where(static method => method.GetCustomAttribute<GeneratedCodeAttribute>()?.Tool is "CommunityToolkit.Maui.Markup.SourceGenerators"
-				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate))) // EventMethodTests covers these
+				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate))) // EventMethodTests and TemplateMethodTests cover these
 				&& method.GetParameters() is not [_, { Name: "light" }, { Name: "dark" }]) // LightDarkMethodTests covers these
 	];
 
@@ -328,7 +328,11 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 		return constraint.Name switch
 		{
-			nameof(ItemsView) => new DerivedCollectionView(),
+			nameof(ItemsView) or nameof(StructuredItemsView) or nameof(SelectableItemsView) or nameof(GroupableItemsView) or nameof(ReorderableItemsView) => new DerivedCollectionView(),
+			nameof(CarouselView) => new DerivedCarouselView(),
+			nameof(IndicatorView) => new DerivedIndicatorView(),
+			nameof(ItemsLayout) or nameof(LinearItemsLayout) => new DerivedLinearItemsLayout(),
+			nameof(GridItemsLayout) => new DerivedGridItemsLayout(),
 			nameof(Editor) => new DerivedEditor(),
 			nameof(Entry) => new DerivedEntry(),
 			"EntryCell" => new DerivedEntryCell(),
@@ -340,8 +344,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(FlexLayout) => new DerivedFlexLayout(),
 			nameof(Grid) => new DerivedGrid(),
 			nameof(ScrollView) => new DerivedScrollView(),
-			nameof(ContentView) => new DerivedContentView(),
-			nameof(ContentPage) => new DerivedContentPage(),
+			nameof(ContentView) or nameof(TemplatedView) => new DerivedContentView(),
+			nameof(ContentPage) or nameof(TemplatedPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(Button) => new DerivedButton(),
@@ -387,6 +391,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
+		_ when type == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
+		_ when type == typeof(IList<object>) => new List<object> { 1 },
 		_ when type == typeof(View) => new Label(),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
@@ -409,6 +415,14 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedImageButton : ImageButton;
 
 	sealed class DerivedCollectionView : CollectionView;
+
+	sealed class DerivedCarouselView : CarouselView;
+
+	sealed class DerivedIndicatorView : IndicatorView;
+
+	sealed class DerivedLinearItemsLayout() : LinearItemsLayout(ItemsLayoutOrientation.Vertical);
+
+	sealed class DerivedGridItemsLayout() : GridItemsLayout(ItemsLayoutOrientation.Vertical);
 
 	sealed class DerivedEditor : Editor;
 

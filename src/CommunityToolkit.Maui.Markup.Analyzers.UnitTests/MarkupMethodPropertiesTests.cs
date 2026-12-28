@@ -109,11 +109,11 @@ public class MarkupMethodPropertiesTests
 
 	static INamedTypeSymbol GetSymbol(Type type) => compilation.GetTypeByMetadataName(type.FullName!)!;
 
-	// Left out: Bind, which sets the type's default property that an app can change, the methods whose caller passes the BindableProperty, and TryGetValue, which is for a ResourceDictionary
+	// Left out: Bind, which sets the type's default property that an app can change, the methods whose caller passes the BindableProperty, the two that set CarouselView.IndicatorView, which can't be read, and TryGetValue, which is for a ResourceDictionary
 	static IEnumerable<MethodInfo> GetMarkupMethods() => typeof(ViewExtensions).Assembly.GetExportedTypes()
 		.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 		.Where(static method => method.IsDefined(typeof(ExtensionAttribute))
-			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign) or nameof(ResourceDictionaryExtensions.TryGetValue))
+			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign) or nameof(ResourceDictionaryExtensions.TryGetValue) or nameof(IndicatorViewExtensions.LinkTo) or nameof(CarouselViewExtensions.IndicatorView))
 			&& !method.Name.StartsWith("Bind", StringComparison.Ordinal)
 			&& !method.ToString()!.Contains(nameof(BindableProperty), StringComparison.Ordinal));
 
@@ -121,7 +121,10 @@ public class MarkupMethodPropertiesTests
 	static bool CanCreate(Type type) => type.IsSubclassOf(typeof(BindableObject))
 		&& type.Namespace is not "Microsoft.Maui.Controls.Compatibility"
 		&& type is { IsAbstract: false, ContainsGenericParameters: false }
-		&& type.GetConstructor(Type.EmptyTypes) is not null;
+		&& (type.GetConstructor(Type.EmptyTypes) is not null || type.IsSubclassOf(typeof(ItemsLayout)));
+
+	// An ItemsLayout needs its orientation
+	static BindableObject Create(Type type) => (BindableObject)(type.IsSubclassOf(typeof(ItemsLayout)) ? Activator.CreateInstance(type, ItemsLayoutOrientation.Vertical) : Activator.CreateInstance(type))!;
 
 	static List<(string Name, Func<BindableObject, (object? Value, bool IsSet)> Read)> GetReadableProperties(Type type)
 	{
@@ -159,7 +162,7 @@ public class MarkupMethodPropertiesTests
 
 	static bool TryRun(MethodInfo method, Type bindableType, List<(string Name, Func<BindableObject, (object? Value, bool IsSet)> Read)> properties, out IReadOnlyList<string> setNames)
 	{
-		var bindable = (BindableObject)Activator.CreateInstance(bindableType)!;
+		var bindable = Create(bindableType);
 
 		// Reading the value also creates the ones that MAUI creates on demand, such as Grid.RowDefinitions
 		var statesBefore = properties.ConvertAll(property => property.Read(bindable));
@@ -186,6 +189,8 @@ public class MarkupMethodPropertiesTests
 				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
 				// A Slider and a Stepper move Value back into the range when a bound changes
 				.Where(name => bindable is not (Slider or Stepper) || name is not nameof(Slider.Value) || method.Name is not (nameof(Slider.Minimum) or nameof(Slider.Maximum) or nameof(SliderExtensions.Range)))
+				// An IndicatorView sets these itself when it gets its items or its template
+				.Where(name => bindable is not IndicatorView || name is not (nameof(IndicatorView.Count) or nameof(IndicatorView.IndicatorLayout)) || method.Name == name)
 		];
 		return true;
 	}
@@ -229,6 +234,8 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(double) => 0.5,
 		var valueType when valueType == typeof(SafeAreaRegions) => SafeAreaRegions.SoftInput,
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
+		// Not 0, which GridItemsLayout.Span ignores
+		var valueType when valueType == typeof(int) => 7,
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
 		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/"),
@@ -242,6 +249,12 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/image.png"),
 		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
+		var valueType when valueType == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
+		var valueType when valueType == typeof(Func<object>) => (Func<object>)(static () => new Label()),
+		var valueType when valueType == typeof(Func<object, DataTemplate>) => (Func<object, DataTemplate>)(static _ => new DataTemplate(static () => new Label())),
+		var valueType when valueType == typeof(IItemsLayout) || valueType == typeof(LinearItemsLayout) => new LinearItemsLayout(ItemsLayoutOrientation.Horizontal),
+		var valueType when valueType == typeof(IndicatorView) => new IndicatorView(),
+		var valueType when valueType == typeof(IList<object>) => new List<object> { "text" },
 		var valueType when valueType == typeof(Span) => new Span(),
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
 		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),

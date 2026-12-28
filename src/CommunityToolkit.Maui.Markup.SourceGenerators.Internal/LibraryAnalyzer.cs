@@ -367,7 +367,13 @@ sealed partial class LibraryAnalyzer
 				attributes,
 				member.ReceiverName);
 
-			setters.Add((member.Type.Name + "Extensions", member.Type, setter with { UsesObsoleteMember = usesObsoleteMember }));
+			setter = setter with { UsesObsoleteMember = usesObsoleteMember };
+			setters.Add((member.Type.Name + "Extensions", member.Type, setter));
+
+			if (values is [LibraryMember { Property: IPropertySymbol property }] && MarkupPropertyRules.IsTemplate(property.Type))
+			{
+				setters.Add((member.Type.Name + "Extensions", member.Type, MarkupPropertyRules.CreateTemplateLambdaSetter(setter, property.Type)));
+			}
 		}
 	}
 

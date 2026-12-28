@@ -65,6 +65,8 @@ static class MarkupMethodProperties
 		("TextCenter", 0) => ["HorizontalTextAlignment", "VerticalTextAlignment"],
 		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
 		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
+		("VerticalList" or "HorizontalList" or "VerticalGrid" or "HorizontalGrid", _) => ["ItemsLayout"],
+		("ItemTemplateSelector", 1) => ["ItemTemplate"],
 		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
 		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
 		("AddSpans", 1) => ["FormattedText"],

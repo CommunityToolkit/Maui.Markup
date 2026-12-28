@@ -20,10 +20,14 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToImagesPage), Order = ToolbarItemOrder.Secondary }.Text("Images"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToTogglesAndRangesPage), Order = ToolbarItemOrder.Secondary }.Text("Toggles and Ranges"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSubmitStoryPage), Order = ToolbarItemOrder.Secondary }.Text("Submit"));
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToTextPage), Order = ToolbarItemOrder.Secondary }.Text("Text"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<StoryFeedPage, StoryFeedViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Story Feed"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<ChatPage, ChatViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Chat"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<OnboardingPage, OnboardingViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Onboarding"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<TextPage, TextViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Text"));
 
 		Content = new RefreshView()
-			.Content(new CollectionView { SelectionMode = SelectionMode.Single }
+			.Content(new CollectionView()
+				.SelectionMode(SelectionMode.Single)
 				.BackgroundColor(Colors.Transparent)
 				.ItemTemplate(new StoryDataTemplate())
 				.OnSelectionChanged(HandleSelectionChanged)
@@ -123,11 +127,8 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		return Shell.Current.GoToAsync(route);
 	});
 
-	Task NavigateToTextPage() => dispatcher.DispatchAsync(() =>
-	{
-		var route = AppShell.GetRoute<TextPage, TextViewModel>();
-		return Shell.Current.GoToAsync(route);
-	});
+	Task NavigateToPage<TPage, TViewModel>() where TPage : BaseContentPage<TViewModel> where TViewModel : BaseViewModel
+		=> dispatcher.DispatchAsync(() => Shell.Current.GoToAsync(AppShell.GetRoute<TPage, TViewModel>()));
 
 	Task NavigateToNewsDetailPage(StoryModel storyModel) => dispatcher.DispatchAsync(() =>
 	{

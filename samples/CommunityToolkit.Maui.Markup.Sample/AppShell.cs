@@ -15,7 +15,10 @@ partial class AppShell : Shell
 		CreateRoutePageMapping<ImagesPage, ImagesViewModel>(),
 		CreateRoutePageMapping<SubmitStoryPage, SubmitStoryViewModel>(),
 		CreateRoutePageMapping<TogglesAndRangesPage, TogglesAndRangesViewModel>(),
-		CreateRoutePageMapping<TextPage, TextViewModel>()
+		CreateRoutePageMapping<TextPage, TextViewModel>(),
+		CreateRoutePageMapping<StoryFeedPage, StoryFeedViewModel>(),
+		CreateRoutePageMapping<ChatPage, ChatViewModel>(),
+		CreateRoutePageMapping<OnboardingPage, OnboardingViewModel>()
 	]).AsReadOnly();
 
 	public AppShell(NewsPage newsPage)
@@ -97,6 +100,21 @@ partial class AppShell : Shell
 			if (typeof(TPage) == typeof(SettingsPage))
 			{
 				return $"//{nameof(NewsPage)}/{nameof(SettingsPage)}";
+			}
+
+			if (typeof(TPage) == typeof(StoryFeedPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(StoryFeedPage)}";
+			}
+
+			if (typeof(TPage) == typeof(ChatPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(ChatPage)}";
+			}
+
+			if (typeof(TPage) == typeof(OnboardingPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(OnboardingPage)}";
 			}
 
 			throw new NotSupportedException($"{typeof(TPage)} Not Implemented in {nameof(pageRouteMappingDictionary)}");

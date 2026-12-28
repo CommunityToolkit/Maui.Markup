@@ -224,6 +224,12 @@ sealed partial class AppControlAnalyzer
 
 			members[declaringType].Add(new(setter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
 
+			if (MarkupPropertyRules.IsTemplate(property.Type))
+			{
+				var lambdaSetter = MarkupPropertyRules.CreateTemplateLambdaSetter(setter, property.Type);
+				members[declaringType].Add(new(lambdaSetter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
+			}
+
 			// Not blocked by IsCovered: Markup's TextColor(color) works for this control too, but its TextColor(light, dark) methods take only MAUI's types
 			if (MarkupPropertyRules.CanHaveLightDarkSetter(property))
 			{

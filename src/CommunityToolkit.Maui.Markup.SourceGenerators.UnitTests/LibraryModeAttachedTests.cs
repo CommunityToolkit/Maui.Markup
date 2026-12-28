@@ -127,6 +127,32 @@ class LibraryModeAttachedTests
 	}
 
 	[Test]
+	public void AttachedTemplate_AlsoEmitsAMethodThatTakesItsLambda()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(
+			"""
+			public static class Cards
+			{
+				public static readonly BindableProperty FrontProperty = BindableProperty.CreateAttached("Front", typeof(DataTemplate), typeof(Cards), null);
+
+				public static void SetFront(BindableObject target, DataTemplate? value) => target.SetValue(FrontProperty, value);
+			}
+			""",
+			"""[assembly: MarkupAttached(typeof(Cards), nameof(Cards.FrontProperty), typeof(View))]""");
+
+		// Act
+		var generated = LibraryModeHost.Generate(source);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(generated, Does.Contain("Cards.SetFront(view, new global::Microsoft.Maui.Controls.DataTemplate(loadTemplate));"));
+			LibraryModeHost.AssertCalls(source, "new Label().CardsFront(() => new Label()).CardsFront(new DataTemplate()).CardsFront(null)");
+		}
+	}
+
+	[Test]
 	public void AttachedAndWholeType_ShareOneClass()
 	{
 		// Arrange

@@ -97,11 +97,18 @@ static class MarkupEmitter
 		foreach (var value in setter.Values)
 		{
 			var propertyCref = setter.Attached?.FieldCref ?? $"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}";
-			var description = setter.ThemedBindableProperty is null ? $"The value for <see cref=\"{propertyCref}\"/>." : DescribeThemeValue(value);
+			var description = value.TemplateTypeName is not null
+				? "Creates the content of the template. .NET MAUI runs it each time it needs new content, so return a new object each time."
+				: setter.ThemedBindableProperty is null ? $"The value for <see cref=\"{propertyCref}\"/>." : DescribeThemeValue(value);
 			source.Append($"\t/// <param name=\"{value.ParameterName}\">{description}</param>\n");
 		}
 
 		source.Append($"\t/// <returns>The same <paramref name=\"{setter.ReceiverName}\"/>, so calls chain.</returns>\n");
+		foreach (var value in setter.Values.Where(static value => value.TemplateTypeName is not null))
+		{
+			source.Append($"\t/// <exception cref=\"global::System.ArgumentNullException\"><paramref name=\"{value.ParameterName}\"/> is <see langword=\"null\"/>.</exception>\n");
+		}
+
 		foreach (var attribute in setter.CopiedAttributes)
 		{
 			source.Append('\t').Append(attribute).Append('\n');
@@ -185,7 +192,10 @@ static class MarkupEmitter
 	static void AppendAttachedCall(StringBuilder source, AttachedPropertyModel attached, MarkupValueModel value, string receiver)
 	{
 		var cast = value.CastTypeName is null ? "" : $"({value.CastTypeName})";
-		source.Append($"\t\t{attached.OwnerTypeName}.{attached.SetMethodName}({receiver}, {cast}{EscapeKeyword(value.ParameterName)});\n");
+		var argument = value.TemplateTypeName is string templateTypeName
+			? $"new {templateTypeName}({EscapeKeyword(value.ParameterName)})"
+			: $"{cast}{EscapeKeyword(value.ParameterName)}";
+		source.Append($"\t\t{attached.OwnerTypeName}.{attached.SetMethodName}({receiver}, {argument});\n");
 	}
 
 	static void AppendAssignments(StringBuilder source, MarkupSetterModel setter, string target, string? themedBindableProperty, string indentation)
@@ -199,8 +209,14 @@ static class MarkupEmitter
 		// The command parameter is set before its command, so that CanExecute sees it
 		foreach (var value in setter.Values.AsImmutableArray().Reverse())
 		{
-			var cast = value.CastTypeName is null ? "" : $"({value.CastTypeName})";
-			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {cast}{EscapeKeyword(value.ParameterName)};\n");
+			var parameter = EscapeKeyword(value.ParameterName);
+			var newValue = value switch
+			{
+				{ TemplateTypeName: string templateTypeName } => $"new {templateTypeName}({parameter})",
+				{ CastTypeName: string castTypeName } => $"({castTypeName}){parameter}",
+				_ => parameter
+			};
+			source.Append($"{indentation}{target}.{EscapeKeyword(value.PropertyName)} = {newValue};\n");
 		}
 	}
 }

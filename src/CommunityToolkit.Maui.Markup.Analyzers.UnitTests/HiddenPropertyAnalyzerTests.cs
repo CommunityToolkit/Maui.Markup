@@ -136,6 +136,7 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("object Create() => new ScrollView().Padding(1).CascadeInputTransparent(true).Handler(null);")]
 	[TestCase("object Create() => new ContentPresenter().Padding(1).CascadeInputTransparent(true).Handler(null);")]
 	[TestCase("object Create() => new StateTrigger().IsActive(true);")]
+	[TestCase("object Create() => new DataTemplate().Set(Label.TextProperty, \"a\").Bind(Label.TextColorProperty, new Binding(\"Color\"));")]
 	[TestCase("class CardList : ScrollView; object Create() => new CardList().Padding(1).CascadeInputTransparent(true);")]
 	public async Task Call_MauiHidesItsOwnProperty_ReportsNothing(string member)
 	{

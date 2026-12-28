@@ -71,6 +71,27 @@ class LibraryModeSnapshotTests
 	}
 
 	[Test]
+	public void TemplateProperty_AlsoTakesALambda()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(
+			"""
+			public class Board : View
+			{
+				/// <summary>Gets or sets the template of each card.</summary>
+				public DataTemplate? CardTemplate { get; set; }
+
+				public ControlTemplate? ControlTemplate { get; set; }
+			}
+			""",
+			"[assembly: GenerateMarkupExtensions(typeof(Board))]");
+
+		// Act & Assert
+		AssertSnapshot(source);
+		LibraryModeHost.AssertCalls(source, "new Board().CardTemplate(() => new Label()).CardTemplate(new DataTemplate(typeof(Label))).CardTemplate(null).ControlTemplate(() => new Label())");
+	}
+
+	[Test]
 	public void WholeType_UsesTheClosedRenames()
 	{
 		// Arrange

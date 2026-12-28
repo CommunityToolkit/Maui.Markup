@@ -174,6 +174,15 @@ static class MarkupPropertyRules
 			ImmutableArray<HidingTypeModel>.Empty);
 	}
 
+	public static bool IsTemplate(ITypeSymbol type) => GetTypeName(type) is "global::Microsoft.Maui.Controls.DataTemplate" or "global::Microsoft.Maui.Controls.ControlTemplate";
+
+	// MAUI's template constructors take the same Func<object>. The lower priority keeps `ItemTemplate(null)` on the method that takes a template.
+	public static MarkupSetterModel CreateTemplateLambdaSetter(MarkupSetterModel setter, ITypeSymbol templateType) => setter with
+	{
+		CopiedAttributes = setter.CopiedAttributes.AsImmutableArray().Add("[global::System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]"),
+		Values = ImmutableArray.Create(new MarkupValueModel(setter.Values.AsImmutableArray().Single().PropertyName, "loadTemplate", "global::System.Func<object>", null, GetTypeName(templateType)))
+	};
+
 	public static MarkupSetterModel CreateLightDarkSetter(INamedTypeSymbol declaringType, string methodName, IPropertySymbol property, MarkupValueModel value, ImmutableArray<string> copiedAttributes, string? shippedReceiverName = null) =>
 		CreateLightDarkSetter(
 			declaringType,

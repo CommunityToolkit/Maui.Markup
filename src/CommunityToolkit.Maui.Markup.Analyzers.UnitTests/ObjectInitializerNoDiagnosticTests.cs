@@ -23,7 +23,7 @@ public class ObjectInitializerNoDiagnosticTests
 				class Digits : Behavior<Border>;
 				object D() => new Label { };
 				object E() => new Grid { Children = { } };
-				object I(ControlTemplate template) => new RadioButton { ControlTemplate = template, Content = "Cat", Value = 1 };
+				object I() => new RadioButton { Visual = VisualMarker.Default, Content = "Cat", Value = 1 };
 			}
 			""";
 
