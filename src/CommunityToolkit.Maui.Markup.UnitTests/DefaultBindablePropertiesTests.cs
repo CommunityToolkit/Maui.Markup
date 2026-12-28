@@ -15,6 +15,23 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		public void GetDefaultBindablePropertyForBuiltInType()
 			=> Assert.That(DefaultBindableProperties.GetDefaultProperty<Label>(), Is.Not.Null);
 
+		// MCTM001 relies on this: it reports a Bind without a targetProperty as if the binding is always created
+		[Test]
+		public void BuiltInDefaultPropertiesNeverDefaultToOneWayToSource()
+		{
+			// Arrange
+			var field = typeof(DefaultBindableProperties).GetNestedType("BuiltInDefaultProperties", System.Reflection.BindingFlags.NonPublic)?.GetField("ByType", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			var table = (Dictionary<Type, Func<BindableProperty>>?)field?.GetValue(null) ?? throw new InvalidOperationException("The default property table was not found");
+
+			// Act
+			var oneWayToSourceTypes = table
+				.Where(static pair => pair.Key.Assembly == typeof(Label).Assembly && pair.Value().DefaultBindingMode is BindingMode.OneWayToSource)
+				.Select(static pair => pair.Key.Name);
+
+			// Assert
+			Assert.That(oneWayToSourceTypes, Is.Empty);
+		}
+
 		[Test]
 		public void GetDefaultBindablePropertyForDerivedType()
 			=> Assert.That(DefaultBindableProperties.GetDefaultProperty<DerivedFromBoxView>(), Is.Not.Null);
@@ -127,13 +144,13 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
-		public void GetDefaultProperty_TitleBar_KeepsControlTemplate()
+		public void GetDefaultProperty_TitleBar_ReturnsTitle()
 		{
 			// Act
 			var defaultProperty = DefaultBindableProperties.GetDefaultProperty<TitleBar>();
 
 			// Assert
-			Assert.That(defaultProperty, Is.SameAs(TemplatedView.ControlTemplateProperty));
+			Assert.That(defaultProperty, Is.SameAs(TitleBar.TitleProperty));
 		}
 
 		[Test]
@@ -249,6 +266,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			{
 				Assert.That(DefaultBindableProperties.GetDefaultProperty<Entry>(), Is.SameAs(Entry.TextProperty));
 				Assert.That(DefaultBindableProperties.GetDefaultProperty<SearchBar>(), Is.SameAs(SearchBar.SearchCommandProperty));
+			});
+		}
+
+		[Test]
+		public void Register_PropertyOfABaseTypeOfShape_LeavesTheBuiltInDefaultsOfShapes()
+		{
+			// Act
+			DefaultBindableProperties.Register(VisualElement.BackgroundProperty);
+
+			// Assert
+			Assert.Multiple(() =>
+			{
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<Polygon>(), Is.SameAs(Polygon.PointsProperty));
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<Ellipse>(), Is.SameAs(Shape.FillProperty));
 			});
 		}
 
@@ -457,6 +488,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInDefaultCase<TextCell>(TextCell.TextProperty);
 #pragma warning restore CS0618 // Type or member is obsolete
 			yield return CreateBuiltInDefaultCase<TemplatedView>(TemplatedView.ControlTemplateProperty);
+			yield return CreateBuiltInDefaultCase<TitleBar>(TitleBar.TitleProperty);
 			yield return CreateBuiltInDefaultCase<TimePicker>(TimePicker.TimeProperty);
 			yield return CreateBuiltInDefaultCase<ToolbarItem>(ToolbarItem.CommandProperty);
 			yield return CreateBuiltInDefaultCase<UriImageSource>(UriImageSource.UriProperty);

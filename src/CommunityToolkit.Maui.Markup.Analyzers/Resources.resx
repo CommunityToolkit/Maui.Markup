@@ -43,13 +43,13 @@
     <value>set on this {0}</value>
   </data>
   <data name="BindingContextTypeDescription" xml:space="preserve">
-    <value>A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.</value>
+    <value>A typed Bind, BindTwoWay, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant.</value>
   </data>
   <data name="BindingContextTypeMessageFormat" xml:space="preserve">
     <value>The {0} takes '{1}', but the BindingContext here is '{2}' ({3}), which can never be '{1}', so the binding throws InvalidOperationException; take '{2}' instead, or pass the '{1}' to bind to as {4}</value>
   </data>
   <data name="TemplateSubclassDescription" xml:space="preserve">
-    <value>A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match.</value>
+    <value>A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindTwoWay, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match.</value>
   </data>
   <data name="TemplateSubclassTitle" xml:space="preserve">
     <value>DataTemplate subclass's typed binding can never take the items it's given</value>
@@ -86,5 +86,245 @@
   </data>
   <data name="ObjectInitializerDescription" xml:space="preserve">
     <value>Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.</value>
+  </data>
+  <data name="ItemItselfSetterMessageFormat" xml:space="preserve">
+    <value>The {0} returns the item itself, which nothing can write back, so this call throws at run time. Remove the {1}.</value>
+  </data>
+  <data name="NothingToWriteBackTitle" xml:space="preserve">
+    <value>Typed binding call throws at run time</value>
+  </data>
+  <data name="NothingToWriteBackDescription" xml:space="preserve">
+    <value>A typed binding call throws at run time when a setter comes with a getter that returns the item itself, when BindTwoWay's lambda doesn't name one property or field of its parameter, or when a Bind or BindTwoWay without a targetProperty finds no default property that takes the bound value.</value>
+  </data>
+  <data name="UnnamedSourcePropertyMessageFormat" xml:space="preserve">
+    <value>BindTwoWay needs a lambda that names one property or field, such as vm =&gt; vm.Name, but this one {0}, so the call throws at run time. {1}</value>
+  </data>
+  <data name="CommandDefaultPropertyMessageFormat" xml:space="preserve">
+    <value>{0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time. {3}</value>
+  </data>
+  <data name="NoDefaultPropertyMessageFormat" xml:space="preserve">
+    <value>{0} has no default property, so this {1} call throws at run time. Name the property to bind.</value>
+  </data>
+  <data name="NameProperty" xml:space="preserve">
+    <value>Name the property to bind.</value>
+  </data>
+  <data name="NameSearchBarProperty" xml:space="preserve">
+    <value>Name the property, such as SearchBar.TextProperty.</value>
+  </data>
+  <data name="NameSearchHandlerProperty" xml:space="preserve">
+    <value>Name the property, such as SearchHandler.QueryProperty.</value>
+  </data>
+  <data name="NameRefreshViewProperty" xml:space="preserve">
+    <value>Name the property, such as RefreshView.IsRefreshingProperty.</value>
+  </data>
+  <data name="ReasonItemItself" xml:space="preserve">
+    <value>returns the item itself</value>
+  </data>
+  <data name="AdviceItemItself" xml:space="preserve">
+    <value>Use Bind to only read it.</value>
+  </data>
+  <data name="ReasonOutside" xml:space="preserve">
+    <value>reads an object from outside the lambda</value>
+  </data>
+  <data name="AdviceOutside" xml:space="preserve">
+    <value>Pass that object as source, or use Bind to only read it.</value>
+  </data>
+  <data name="ReasonConverts" xml:space="preserve">
+    <value>converts '{0}' to {1}</value>
+  </data>
+  <data name="AdviceConverts" xml:space="preserve">
+    <value>Name the property without the conversion, and give convert and convertBack its own type, {0}.</value>
+  </data>
+  <data name="ReasonCalculates" xml:space="preserve">
+    <value>calculates a value</value>
+  </data>
+  <data name="AdviceCalculates" xml:space="preserve">
+    <value>Name the property, and calculate in convert and convertBack.</value>
+  </data>
+  <data name="ReasonIndexer" xml:space="preserve">
+    <value>reads through an indexer</value>
+  </data>
+  <data name="AdviceIndexer" xml:space="preserve">
+    <value>Give the view model a property for it, or pass that object as source.</value>
+  </data>
+  <data name="NeverWritesBackTitle" xml:space="preserve">
+    <value>Bind never writes back</value>
+  </data>
+  <data name="NeverWritesBackDescription" xml:space="preserve">
+    <value>Bind writes back to its source only through the setter that you pass. Without one, what the user enters never reaches the source. BindTwoWay reads and writes the property that its lambda names.</value>
+  </data>
+  <data name="TwoWayByDefaultMessageFormat" xml:space="preserve">
+    <value>{0} is two-way by default, but this {1} has no setter, so a change in the control never reaches {2}. {3}</value>
+  </data>
+  <data name="TwoWayModeMessageFormat" xml:space="preserve">
+    <value>This {0} asks for BindingMode.TwoWay, but has no setter, so a change in the control never reaches {1}. {2}</value>
+  </data>
+  <data name="OneWayToSourceMessageFormat" xml:space="preserve">
+    <value>This {0} asks for BindingMode.OneWayToSource, but has no setter, so it does nothing. {1}</value>
+  </data>
+  <data name="MissingConvertBackMessageFormat" xml:space="preserve">
+    <value>This {0} has a convert but no convertBack, so its setter never runs. Pass a convertBack, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="ReachedMember" xml:space="preserve">
+    <value>'{0}'</value>
+  </data>
+  <data name="ReachedItem" xml:space="preserve">
+    <value>the item</value>
+  </data>
+  <data name="ReachedUnnamed" xml:space="preserve">
+    <value>what the getter reads</value>
+  </data>
+  <data name="UseBindTwoWayAdvice" xml:space="preserve">
+    <value>Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSetterOrOneWayAdvice" xml:space="preserve">
+    <value>Pass a setter, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSourceOrOneWayAdvice" xml:space="preserve">
+    <value>Pass a source object with a property, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSetterAdvice" xml:space="preserve">
+    <value>Pass a setter.</value>
+  </data>
+  <data name="PassSourceAndSetterAdvice" xml:space="preserve">
+    <value>Pass a source object with a property, and a setter.</value>
+  </data>
+  <data name="UnwritableSourceTitle" xml:space="preserve">
+    <value>BindTwoWay can't write to the source's property</value>
+  </data>
+  <data name="UnwritableSourceDescription" xml:space="preserve">
+    <value>BindTwoWay writes the property that its lambda names. When it can't, the control only shows the value, and what the user enters is lost.</value>
+  </data>
+  <data name="UnwritableSourceMessageFormat" xml:space="preserve">
+    <value>BindTwoWay can't write to '{0}': {1}. {2}</value>
+  </data>
+  <data name="ReasonReadOnlyField" xml:space="preserve">
+    <value>the field is readonly</value>
+  </data>
+  <data name="ReasonInitOnlySetter" xml:space="preserve">
+    <value>its setter is init-only</value>
+  </data>
+  <data name="ReasonNoSetter" xml:space="preserve">
+    <value>it has no setter</value>
+  </data>
+  <data name="ReasonRestrictedSetter" xml:space="preserve">
+    <value>its setter is {0}</value>
+  </data>
+  <data name="ControlCannotBindTwoWayTitle" xml:space="preserve">
+    <value>The control's property can't be bound two-way</value>
+  </data>
+  <data name="ControlCannotBindTwoWayDescription" xml:space="preserve">
+    <value>A two-way binding writes back what the user changes. A property that the user can't change never sends anything back, and a read-only property can't show the source's value.</value>
+  </data>
+  <data name="UserCannotChangeMessageFormat" xml:space="preserve">
+    <value>The user can't change {0}, so BindTwoWay has nothing to write back to '{1}'. Use Bind. If your own code changes {0}, use Bind with a setter and mode: BindingMode.TwoWay.</value>
+  </data>
+  <data name="ReadOnlyControlMessageFormat" xml:space="preserve">
+    <value>{0} is read-only, so BindTwoWay never shows '{1}' and overwrites it with the control's value. Use Bind with a setter, which only writes to '{1}'.</value>
+  </data>
+  <data name="UnwritableSourceAdvice" xml:space="preserve">
+    <value>Give it a setter that this code can use, or use Bind to only read it.</value>
+  </data>
+  <data name="UseBindWithSetterAdvice" xml:space="preserve">
+    <value>Use Bind with a setter, or make the setter public or internal.</value>
+  </data>
+  <data name="AdviceRemoveConversion" xml:space="preserve">
+    <value>Name the property without the conversion, such as {0}.</value>
+  </data>
+  <data name="AdviceConvertsDefaultProperty" xml:space="preserve">
+    <value>Name the property without the conversion, pass the control's property, and give convert and convertBack its own type, {0}.</value>
+  </data>
+  <data name="AdviceCalculatesDefaultProperty" xml:space="preserve">
+    <value>Name the property, pass the control's property, and calculate in convert and convertBack.</value>
+  </data>
+  <data name="SourceTypeMessageFormat" xml:space="preserve">
+    <value>BindTwoWay can't write to '{0}': {1} {2}. {3}</value>
+  </data>
+  <data name="ConvertersAdvice" xml:space="preserve">
+    <value>Pass convert and convertBack.</value>
+  </data>
+  <data name="DefaultPropertyConvertersAdvice" xml:space="preserve">
+    <value>Pass the control's property, convert and convertBack.</value>
+  </data>
+  <data name="UseBindAdvice" xml:space="preserve">
+    <value>Use Bind.</value>
+  </data>
+  <data name="PickerNeverWritesBackAdvice" xml:space="preserve">
+    <value>Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PickerSourceAdvice" xml:space="preserve">
+    <value>Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty.</value>
+  </data>
+  <data name="PickerDefaultSourceAdvice" xml:space="preserve">
+    <value>Name another property, such as Picker.SelectedItemProperty, or pass the control's property with convert and convertBack.</value>
+  </data>
+  <data name="PassSetterAndConvertersOrOneWayAdvice" xml:space="preserve">
+    <value>Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSetterAndConvertBackOrOneWayAdvice" xml:space="preserve">
+    <value>Pass a setter and a convertBack, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSetterAndConvertBackAdvice" xml:space="preserve">
+    <value>Pass a setter and a convertBack.</value>
+  </data>
+  <data name="OneWayToSourceByDefaultMessageFormat" xml:space="preserve">
+    <value>{0} only writes to the source by default, but this {1} has no setter, so it does nothing. {2}</value>
+  </data>
+  <data name="UnchangeableDefaultPropertyMessageFormat" xml:space="preserve">
+    <value>{0}'s default property is {1}, which the user can't change, so BindTwoWay has nothing to write back to '{2}'. {3}</value>
+  </data>
+  <data name="NamePropertyOrUseBindAdvice" xml:space="preserve">
+    <value>Name the property to bind, or use Bind.</value>
+  </data>
+  <data name="NameSelectedItemAdvice" xml:space="preserve">
+    <value>Name the property to bind, such as {0}.SelectedItemProperty.</value>
+  </data>
+  <data name="ValueIsNumber" xml:space="preserve">
+    <value>is a number</value>
+  </data>
+  <data name="ValueIsDate" xml:space="preserve">
+    <value>is a date</value>
+  </data>
+  <data name="ValueIsTime" xml:space="preserve">
+    <value>is a time</value>
+  </data>
+  <data name="CommandDefaultPropertyInLibraryMessageFormat" xml:space="preserve">
+    <value>{0}'s default property is {1}, which {4} can't bind to {2}, so the call throws at run time unless the app registers one. {3}</value>
+  </data>
+  <data name="ConvertBackTypeMessageFormat" xml:space="preserve">
+    <value>BindTwoWay can't write to '{0}': convertBack takes {1}, but {2} gives back {3}. Give convert and convertBack the type {3}.</value>
+  </data>
+  <data name="NoDefaultPropertyInLibraryMessageFormat" xml:space="preserve">
+    <value>{0} has no default property, so this {1} call throws at run time unless the app registers one. Name the property to bind.</value>
+  </data>
+  <data name="PassSetterAndConvertersOfTypeAdvice" xml:space="preserve">
+    <value>Pass a setter, and give convert and convertBack the type {0}.</value>
+  </data>
+  <data name="PassSetterAndConvertersOfTypeOrOneWayAdvice" xml:space="preserve">
+    <value>Pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="UnreachableConvertBackMessageFormat" xml:space="preserve">
+    <value>This {0} has a setter, but convertBack takes {1}, while {2} gives back {3}, so a change in the control never reaches {4}. {5}</value>
+  </data>
+  <data name="UnseenSetterMessageFormat" xml:space="preserve">
+    <value>BindTwoWay may not write to '{0}': the build sees no setter that this code can use. {1}</value>
+  </data>
+  <data name="UseBindTwoWayOrConvertersOfTypeAdvice" xml:space="preserve">
+    <value>Use BindTwoWay, pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="ValueIsBool" xml:space="preserve">
+    <value>is a bool</value>
+  </data>
+  <data name="ValueIsText" xml:space="preserve">
+    <value>is text</value>
+  </data>
+  <data name="ConvertersOfTypeAdvice" xml:space="preserve">
+    <value>Give convert and convertBack the type {0}.</value>
+  </data>
+  <data name="ConvertersOfTypeOrOneWayAdvice" xml:space="preserve">
+    <value>Give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay.</value>
+  </data>
+  <data name="PassSetterAndConvertersAdvice" xml:space="preserve">
+    <value>Pass a setter, convert and convertBack.</value>
   </data>
 </root>

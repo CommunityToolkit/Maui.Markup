@@ -27,4 +27,37 @@
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
   </data>
+  <data name="PassSetterTitle" xml:space="preserve">
+    <value>Pass a {0} that writes back</value>
+  </data>
+  <data name="RemoveSetterTitle" xml:space="preserve">
+    <value>Remove the {0}</value>
+  </data>
+  <data name="RemoveSetterAndUseOneWayTitle" xml:space="preserve">
+    <value>Remove the {0} and use {1}: BindingMode.OneWay</value>
+  </data>
+  <data name="UseOneWayTitle" xml:space="preserve">
+    <value>Only read with {0}: BindingMode.OneWay</value>
+  </data>
+  <data name="UseBindTwoWayTitle" xml:space="preserve">
+    <value>Use BindTwoWay</value>
+  </data>
+  <data name="UseBindToOnlyReadTitle" xml:space="preserve">
+    <value>Use Bind to only read</value>
+  </data>
+  <data name="UseBindTitle" xml:space="preserve">
+    <value>Use Bind</value>
+  </data>
+  <data name="UseBindWithSetterTitle" xml:space="preserve">
+    <value>Use Bind with a setter</value>
+  </data>
+  <data name="MakeSetterAccessibleTitle" xml:space="preserve">
+    <value>Make the setter of '{0}' accessible</value>
+  </data>
+  <data name="RemoveCastTitle" xml:space="preserve">
+    <value>Remove the cast</value>
+  </data>
+  <data name="UseSelectedItemTitle" xml:space="preserve">
+    <value>Bind {0}.SelectedItemProperty</value>
+  </data>
 </root>
