@@ -50,14 +50,26 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return false;
 		}
 
-		// Half an initializer is worth it only when the views inside move out of it.
-		if (keptMemberCount > 0 && !calls.Any(static call => call.MethodName is childrenPropertyName or "Content"))
+		// Half an initializer is worth it only when the views inside move out of it. The Content of a RadioButton is often only text.
+		if (keptMemberCount > 0 && !members.Skip(keptMemberCount).Any(HoldsViews))
 		{
 			return false;
 		}
 
 		conversion = new(creation, createdType, keptMemberCount, [.. calls]);
 		return true;
+	}
+
+	bool HoldsViews(ExpressionSyntax member)
+	{
+		if (member is not AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: string name }, Right: ExpressionSyntax value })
+		{
+			return false;
+		}
+
+		var valueType = semanticModel.GetTypeInfo(value, cancellationToken);
+		return name is childrenPropertyName
+			|| (name is "Content" && symbols.DerivesFrom(valueType.Type ?? valueType.ConvertedType, symbols.Element));
 	}
 
 	// The Label's own fix passes the spans to FormattedText(), which couldn't take a FormattedString that a fix had converted first

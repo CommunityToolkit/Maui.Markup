@@ -92,7 +92,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var values = properties.Select(property => CreateNewValue(property.PropertyType, property.GetValue(element))).ToArray();
 
 		// Act
-		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, .. values]);
+		MakeCallableFor(setter, element).Invoke(null, [element, .. values]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -181,7 +181,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var element = CreateElement(generatedMethod);
-		var method = generatedMethod.MakeGenericMethod(element.GetType());
+		var method = MakeCallableFor(generatedMethod, element);
 		var arguments = generatedMethod.GetParameters().Skip(1).Select(parameter => CreateNewValue(parameter.ParameterType, null));
 
 		// Act
@@ -316,10 +316,15 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 				&& method.GetParameters() is not [_, { Name: "light" }, { Name: "dark" }]) // LightDarkMethodTests covers these
 	];
 
+	// The setters of a sealed type aren't generic
+	static MethodInfo MakeCallableFor(MethodInfo method, BindableObject element) => method.IsGenericMethodDefinition ? method.MakeGenericMethod(element.GetType()) : method;
+
 	// A subclass of the constraint, to show that each method keeps the caller's type
 	static BindableObject CreateElement(MethodInfo method)
 	{
-		var constraint = method.GetGenericArguments().Single().GetGenericParameterConstraints().Single();
+		var constraint = method.IsGenericMethodDefinition
+			? method.GetGenericArguments().Single().GetGenericParameterConstraints().Single()
+			: method.GetParameters()[0].ParameterType;
 
 		return constraint.Name switch
 		{
@@ -343,6 +348,16 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ImageButton) => new DerivedImageButton(),
 			nameof(Span) => new DerivedSpan(),
 			nameof(Label) or nameof(BindableObject) or nameof(Element) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
+			nameof(Image) => new DerivedImage(),
+			nameof(FontImageSource) => new DerivedFontImageSource(),
+			nameof(Switch) => new DerivedSwitch(),
+			nameof(CheckBox) => new DerivedCheckBox(),
+			nameof(RadioButton) => new DerivedRadioButton(),
+			nameof(Slider) => new DerivedSlider(),
+			nameof(Stepper) => new DerivedStepper(),
+			nameof(ProgressBar) => new DerivedProgressBar(),
+			nameof(ActivityIndicator) => new DerivedActivityIndicator(),
+			_ when constraint.IsSealed => (BindableObject)Activator.CreateInstance(constraint)!,
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
 	}
@@ -375,10 +390,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(View) => new Label(),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
+		_ when type == typeof(ImageSource) => ImageSource.FromFile("save.png"),
 		_ when type == typeof(object) => new object(),
 		_ when type == typeof(string) => "OpenSans",
 		_ when type == typeof(ImageSource) => ImageSource.FromFile("save.png"),
 		_ when type == typeof(Style) => new Style(typeof(Span)),
+		_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
+		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
 
@@ -410,7 +428,25 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	sealed class DerivedGrid : Grid;
 
+	sealed class DerivedImage : Image;
+
+	sealed class DerivedFontImageSource : FontImageSource;
+
 	sealed class DerivedScrollView : ScrollView;
+
+	sealed class DerivedSwitch : Switch;
+
+	sealed class DerivedCheckBox : CheckBox;
+
+	sealed class DerivedRadioButton : RadioButton;
+
+	sealed class DerivedSlider : Slider;
+
+	sealed class DerivedStepper : Stepper;
+
+	sealed class DerivedProgressBar : ProgressBar;
+
+	sealed class DerivedActivityIndicator : ActivityIndicator;
 
 #pragma warning disable CS0618
 	sealed class DerivedEntryCell : EntryCell;

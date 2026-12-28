@@ -45,6 +45,7 @@ static class MarkupMethodProperties
 		("MaxSize", 1 or 2) => ["MaximumWidthRequest", "MaximumHeightRequest"],
 		("Translation", 2) => ["TranslationX", "TranslationY"],
 		("Anchor", 2) => ["AnchorX", "AnchorY"],
+		("Range", 2) => ["Minimum", "Maximum"],
 		("Scale", 1 or 2) => ["ScaleX", "ScaleY"],
 		// A stack layout has a Spacing property; a Grid has one for rows and one for columns
 		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],
@@ -52,6 +53,7 @@ static class MarkupMethodProperties
 		("Source", 1) => ["Source", "ImageSource"],
 		("Margins", 4) => ["Margin"],
 		("Paddings", 4) => ["Padding"],
+		("SourceFromStream", 1) => ["Source"],
 		("Text", 2) => ["Text", "TextColor"],
 		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
 		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],

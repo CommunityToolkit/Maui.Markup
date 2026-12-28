@@ -360,10 +360,12 @@ public class TypedBindingContextTypePlacingCallTests
 		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the FoldersPage constructor"));
 	}
 
-	// `Content = ...` isn't followed to a ContentPresenter, so `.Content(...)` isn't either.
+	// `Content = ...` isn't followed to a ContentPresenter or a RadioButton, so `.Content(...)` isn't either.
 	[TestCase("new ContentPresenter { Content = LABEL }")]
 	[TestCase("new ContentPresenter().Content(LABEL)")]
-	public async Task Bind_InsideContentPresenter_ReportsNothing(string view)
+	[TestCase("new RadioButton { Content = LABEL }")]
+	[TestCase("new RadioButton().Content(LABEL)")]
+	public async Task Bind_InsideContentPresenterOrRadioButton_ReportsNothing(string view)
 	{
 		// Arrange
 		var code = $$"""
@@ -379,6 +381,28 @@ public class TypedBindingContextTypePlacingCallTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	// OnColor is named like a method that handles an event, such as OnClicked, and Switch has no such event
+	[Test]
+	public async Task Bind_PageWithSwitchOnColor_ReportsTheWrongContextType()
+	{
+		// Arrange
+		const string code = """
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel person)
+				{
+					BindingContext = {|#1:person|};
+					Content = new VerticalStackLayout().Children(
+						new Switch().OnColor(Microsoft.Maui.Graphics.Colors.Green),
+						new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name));
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
 	}
 
 	static string CreatePageWithGeneratedMethod(string constructorStatements, string propertyChangedArgument)

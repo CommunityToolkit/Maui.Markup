@@ -34,7 +34,6 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		new(getFontFamilyProperty, "Button", static () => new Button(), Button.FontFamilyProperty),
 		new(getFontFamilyProperty, "DatePicker", static () => new DatePicker(), DatePicker.FontFamilyProperty),
-		new(getFontFamilyProperty, "FontImageSource", static () => new FontImageSource(), FontImageSource.FontFamilyProperty),
 		new(getFontFamilyProperty, "SearchBar", static () => new SearchBar(), SearchBar.FontFamilyProperty),
 		new(getFontFamilyProperty, "InputView", static () => new Entry(), InputView.FontFamilyProperty),
 		new(getFontFamilyProperty, "Label", static () => new Label(), Label.FontFamilyProperty),

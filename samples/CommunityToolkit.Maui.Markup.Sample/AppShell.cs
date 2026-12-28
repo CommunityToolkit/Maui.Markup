@@ -12,7 +12,9 @@ partial class AppShell : Shell
 		CreateRoutePageMapping<AnyControlPage, AnyControlViewModel>(),
 		CreateRoutePageMapping<LayoutsPage, LayoutsViewModel>(),
 		CreateRoutePageMapping<ButtonsPage, ButtonsViewModel>(),
+		CreateRoutePageMapping<ImagesPage, ImagesViewModel>(),
 		CreateRoutePageMapping<SubmitStoryPage, SubmitStoryViewModel>(),
+		CreateRoutePageMapping<TogglesAndRangesPage, TogglesAndRangesViewModel>(),
 		CreateRoutePageMapping<TextPage, TextViewModel>()
 	]).AsReadOnly();
 
@@ -70,6 +72,16 @@ partial class AppShell : Shell
 			if (typeof(TPage) == typeof(ButtonsPage))
 			{
 				return $"//{nameof(NewsPage)}/{nameof(ButtonsPage)}";
+			}
+
+			if (typeof(TPage) == typeof(ImagesPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(ImagesPage)}";
+			}
+
+			if (typeof(TPage) == typeof(TogglesAndRangesPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(TogglesAndRangesPage)}";
 			}
 
 			if (typeof(TPage) == typeof(SubmitStoryPage))

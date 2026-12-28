@@ -22,7 +22,6 @@ static class BindablePropertyHelpers
 	{
 		Button => Button.FontFamilyProperty,
 		DatePicker => DatePicker.FontFamilyProperty,
-		FontImageSource => FontImageSource.FontFamilyProperty,
 		SearchBar => SearchBar.FontFamilyProperty,
 		InputView => InputView.FontFamilyProperty,
 		Label => Label.FontFamilyProperty,

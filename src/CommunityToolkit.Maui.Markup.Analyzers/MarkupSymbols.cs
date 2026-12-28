@@ -289,8 +289,10 @@ sealed class MarkupSymbols
 			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
 			// A params method adds to its property: AddSpans is not the setter of FormattedText
 			.Where(static method => method is { IsExtensionMethod: true, Parameters: [_, { IsParams: false }] })
-			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
-			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
+			.Select(method => (MethodName: method.Name, ValueType: method.Parameters[1].Type, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
+			// SourceFromStream sets Source, but from another type, so it can't stand in for an assignment as Height does for HeightRequest
+			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal)
+				&& SymbolEqualityComparer.Default.Equals(property.Type, setter.ValueType))
 			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
 			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 
