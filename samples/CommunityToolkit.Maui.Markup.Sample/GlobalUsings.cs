@@ -10,6 +10,7 @@ global using CommunityToolkit.Maui.Markup.Sample.Resources;
 global using CommunityToolkit.Maui.Markup.Sample.Services;
 global using CommunityToolkit.Maui.Markup.Sample.ViewModels;
 global using CommunityToolkit.Maui.Markup.Sample.ViewModels.Base;
+global using CommunityToolkit.Maui.Markup.Sample.Views.Lists;
 global using CommunityToolkit.Maui.Markup.Sample.Views.News;
 global using CommunityToolkit.Mvvm.ComponentModel;
 global using CommunityToolkit.Mvvm.Input;

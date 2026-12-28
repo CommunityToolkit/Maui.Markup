@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Controls.StyleSheets;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -11,13 +12,15 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 // The methods that Markup's build generates from MarkupSetters.cs, found in the DLL so that a new row or a new MAUI control is tested too
 class GeneratedMethodTests : BaseMarkupTestFixture
 {
-	// The methods that don't have the name of the property they set
+	// The methods that don't have the name of the property they set. A Window has the same properties without "Request"
 	static readonly Dictionary<string, string> renamedProperties = new(StringComparer.Ordinal)
 	{
 		["Height"] = nameof(VisualElement.HeightRequest),
 		["Width"] = nameof(VisualElement.WidthRequest),
 		["MinHeight"] = nameof(VisualElement.MinimumHeightRequest),
-		["MinWidth"] = nameof(VisualElement.MinimumWidthRequest)
+		["MinWidth"] = nameof(VisualElement.MinimumWidthRequest),
+		["MaxHeight"] = nameof(VisualElement.MaximumHeightRequest),
+		["MaxWidth"] = nameof(VisualElement.MaximumWidthRequest)
 	};
 
 	// The axis that a text-alignment method doesn't set is null
@@ -37,11 +40,20 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		["RightToLeft.TextRight"] = (TextAlignment.Start, null)
 	};
 
-	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
+	// SelectedItem keeps only a value that is in the list
+	static readonly object listedItem = new();
+
+	static readonly string[] alignedControlNames = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar", "SearchHandler"];
 
 	static IEnumerable<TestCaseData> GeneratedMethods => GetGeneratedMethods().Select(CreateTestCase);
 
 	static IEnumerable<TestCaseData> GeneratedSetters => GetGeneratedSetters().Select(CreateTestCase);
+
+	static IEnumerable<TestCaseData> CommandsWithParameter => GetGeneratedSetters().Where(static setter => setter.GetParameters().Length is 3).Select(CreateTestCase);
+
+	static IEnumerable<TestCaseData> PropertySetters => GetGeneratedSetters()
+		.Where(static method => method.DeclaringType != typeof(HandlerPropertiesExtensions))
+		.Select(CreateTestCase);
 
 	static IEnumerable<TestCaseData> TextAlignmentMethods => GetTextAlignmentMethods().Select(CreateTestCase);
 
@@ -71,7 +83,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		Assert.That(attributes.Where(static attribute => attribute.AttributeType.Name.StartsWith("Markup", StringComparison.Ordinal)), Is.Empty);
 	}
 
-	[TestCaseSource(nameof(GeneratedSetters))]
+	// An attached property isn't a property of the element, so HandlerDisconnectPolicy has a test of its own
+	[TestCaseSource(nameof(PropertySetters))]
 	public void EveryGeneratedSetter_SetsItsProperty(MethodInfo setter)
 	{
 		// Arrange
@@ -83,7 +96,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var values = properties.Select(property => CreateNewValue(property.PropertyType, property.GetValue(element))).ToArray();
 
 		// Act
-		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, .. values]);
+		MakeCallableFor(setter, element).Invoke(null, [element, .. values]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -95,12 +108,84 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		}
 	}
 
+	[Test]
+	public void HandlerDisconnectPolicy_SetsTheAttachedProperty()
+	{
+		// Arrange
+		var label = new DerivedLabel();
+
+		// Act
+		var result = label.HandlerDisconnectPolicy(HandlerDisconnectPolicy.Manual);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result, Is.SameAs(label));
+			Assert.That(HandlerProperties.GetDisconnectPolicy(label), Is.EqualTo(HandlerDisconnectPolicy.Manual));
+		}
+	}
+
+	// MarkupSetters.cs skips these
+	[TestCase("Parent")]
+	[TestCase("Handler")]
+	[TestCase("Frame")]
+	[TestCase("Visual")]
+	public void SkippedProperty_HasNoMethod(string methodName)
+	{
+		// Act
+		var methods = GetGeneratedMethods().Where(method => method.Name == methodName);
+
+		// Assert
+		Assert.That(methods, Is.Empty);
+	}
+
+	[Test]
+	public void StyleId_IsMatchedByACssIdSelector()
+	{
+		// Arrange
+		var label = new Label().StyleId("title");
+		var page = new ContentPage { Content = label };
+
+		// Act
+		page.Resources.Add(StyleSheet.FromString("#title { color: red; }"));
+
+		// Assert
+		Assert.That(label.TextColor, Is.EqualTo(Colors.Red));
+	}
+
+	[Test]
+	public void ResourcesNull_RemovesTheDictionary()
+	{
+		// Arrange
+		var label = new Label().Resources(new ResourceDictionary { { "Key", 1 } });
+
+		// Act
+		label.Resources(null);
+
+		// Assert
+		Assert.That(label.Resources, Is.Empty);
+	}
+
+	[Test]
+	public void BindingContextNull_DoesNotInheritFromTheParent()
+	{
+		// Arrange
+		var label = new Label().BindingContext(null);
+		var layout = new VerticalStackLayout { label };
+
+		// Act
+		layout.BindingContext = new object();
+
+		// Assert
+		Assert.That(label.BindingContext, Is.Null);
+	}
+
 	[TestCaseSource(nameof(GeneratedMethods))]
 	public void EveryGeneratedMethod_ReturnsTheDerivedType(MethodInfo generatedMethod)
 	{
 		// Arrange
 		var element = CreateElement(generatedMethod);
-		var method = generatedMethod.MakeGenericMethod(element.GetType());
+		var method = MakeCallableFor(generatedMethod, element);
 		var arguments = generatedMethod.GetParameters().Skip(1).Select(parameter => CreateNewValue(parameter.ParameterType, null));
 
 		// Act
@@ -133,8 +218,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(((ITextAlignment)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
-			Assert.That(((ITextAlignment)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
+			Assert.That(((ITextAlignmentElement)element).HorizontalTextAlignment, Is.EqualTo(horizontal ?? horizontalBefore));
+			Assert.That(((ITextAlignmentElement)element).VerticalTextAlignment, Is.EqualTo(vertical ?? verticalBefore));
 		}
 	}
 
@@ -161,7 +246,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		{
 			var element = CreateElement(pair.Value);
 			pair.Value.MakeGenericMethod(element.GetType()).Invoke(null, [element]);
-			return ((ITextAlignment)element).HorizontalTextAlignment;
+			return ((ITextAlignmentElement)element).HorizontalTextAlignment;
 		}, StringComparer.Ordinal);
 
 		// Assert
@@ -193,19 +278,21 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		}
 	}
 
-	[Test]
-	public void RemainingItemsThresholdReachedCommand_SetsTheParameterFirst()
+	[TestCaseSource(nameof(CommandsWithParameter))]
+	public void EveryCommandWithItsParameter_SetsTheParameterFirst(MethodInfo setter)
 	{
 		// Arrange
-		var collectionView = new CollectionView();
+		var element = CreateElement(setter);
+		var commandName = setter.Name;
+		var parameterName = $"{commandName}Parameter";
 		var changedProperties = new List<string?>();
-		collectionView.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
+		element.PropertyChanged += (_, e) => changedProperties.Add(e.PropertyName);
 
 		// Act
-		collectionView.RemainingItemsThresholdReachedCommand(new Command(() => { }), "parameter");
+		setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, new Command(() => { }), "parameter"]);
 
 		// Assert
-		Assert.That(changedProperties, Is.EqualTo(new[] { nameof(ItemsView.RemainingItemsThresholdReachedCommandParameter), nameof(ItemsView.RemainingItemsThresholdReachedCommand) }));
+		Assert.That(changedProperties.Where(name => name == commandName || name == parameterName), Is.EqualTo(new[] { parameterName, commandName }));
 	}
 
 	static TestCaseData CreateTestCase(MethodInfo method) => new TestCaseData(method).SetArgDisplayNames(
@@ -229,36 +316,76 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		.. typeof(VisualElementExtensions).Assembly.GetExportedTypes()
 			.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 			.Where(static method => method.GetCustomAttribute<GeneratedCodeAttribute>()?.Tool is "CommunityToolkit.Maui.Markup.SourceGenerators"
-				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate)))) // EventMethodTests covers these
+				&& !method.GetParameters().Any(static parameter => parameter.ParameterType.IsSubclassOf(typeof(Delegate))) // EventMethodTests and TemplateMethodTests cover these
+				&& method.GetParameters() is not [_, { Name: "light" }, { Name: "dark" }]) // LightDarkMethodTests covers these
 	];
+
+	// The setters of a sealed type aren't generic
+	static MethodInfo MakeCallableFor(MethodInfo method, BindableObject element) => method.IsGenericMethodDefinition ? method.MakeGenericMethod(element.GetType()) : method;
 
 	// A subclass of the constraint, to show that each method keeps the caller's type
 	static BindableObject CreateElement(MethodInfo method)
 	{
-		var constraint = method.GetGenericArguments().Single().GetGenericParameterConstraints().Single();
+		var constraint = method.IsGenericMethodDefinition
+			? method.GetGenericArguments().Single().GetGenericParameterConstraints().Single()
+			: method.GetParameters()[0].ParameterType;
 
 		return constraint.Name switch
 		{
-			nameof(ItemsView) => new DerivedCollectionView(),
+			nameof(ItemsView) or nameof(StructuredItemsView) or nameof(SelectableItemsView) or nameof(GroupableItemsView) or nameof(ReorderableItemsView) => new DerivedCollectionView(),
+			nameof(CarouselView) => new DerivedCarouselView(),
+			nameof(IndicatorView) => new DerivedIndicatorView(),
+			nameof(ItemsLayout) or nameof(LinearItemsLayout) => new DerivedLinearItemsLayout(),
+			nameof(GridItemsLayout) => new DerivedGridItemsLayout(),
 			nameof(Editor) => new DerivedEditor(),
 			nameof(Entry) => new DerivedEntry(),
 			"EntryCell" => new DerivedEntryCell(),
 			nameof(Picker) => new DerivedPicker(),
 			nameof(SearchBar) => new DerivedSearchBar(),
+			nameof(DatePicker) => new DerivedDatePicker(),
+			nameof(TimePicker) => new DerivedTimePicker(),
+			nameof(SearchHandler) => new DerivedSearchHandler(),
 			nameof(Layout) or nameof(StackBase) => new DerivedVerticalStackLayout(),
 			nameof(StackLayout) => new DerivedStackLayout(),
 			nameof(FlexLayout) => new DerivedFlexLayout(),
 			nameof(Grid) => new DerivedGrid(),
 			nameof(ScrollView) => new DerivedScrollView(),
-			nameof(ContentView) => new DerivedContentView(),
-			nameof(ContentPage) => new DerivedContentPage(),
+			nameof(ContentView) or nameof(TemplatedView) => new DerivedContentView(),
+			nameof(ContentPage) or nameof(TemplatedPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
 			nameof(WebView) => new DerivedWebView(),
 			nameof(UrlWebViewSource) => new DerivedUrlWebViewSource(),
 			nameof(HtmlWebViewSource) => new DerivedHtmlWebViewSource(),
 			nameof(HybridWebView) => new DerivedHybridWebView(),
-			nameof(Label) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
+			nameof(Application) => new DerivedApplication(),
+			nameof(Window) => new DerivedWindow(),
+			nameof(TitleBar) => new DerivedTitleBar(),
+			nameof(MenuItem) => new DerivedMenuItem(),
+			nameof(ToolbarItem) => new DerivedToolbarItem(),
+			nameof(MenuBarItem) => new DerivedMenuBarItem(),
+			nameof(KeyboardAccelerator) => new DerivedKeyboardAccelerator(),
+			nameof(Button) => new DerivedButton(),
+			nameof(ImageButton) => new DerivedImageButton(),
+			nameof(Span) => new DerivedSpan(),
+			nameof(Label) or nameof(BindableObject) or nameof(Element) or nameof(VisualElement) or nameof(View) => new DerivedLabel(),
+			nameof(Image) => new DerivedImage(),
+			nameof(FontImageSource) => new DerivedFontImageSource(),
+			nameof(Switch) => new DerivedSwitch(),
+			nameof(CheckBox) => new DerivedCheckBox(),
+			nameof(RadioButton) => new DerivedRadioButton(),
+			nameof(Slider) => new DerivedSlider(),
+			nameof(Stepper) => new DerivedStepper(),
+			nameof(ProgressBar) => new DerivedProgressBar(),
+			nameof(ActivityIndicator) => new DerivedActivityIndicator(),
+			nameof(BoxView) => new DerivedBoxView(),
+			nameof(GraphicsView) => new DerivedGraphicsView(),
+			nameof(Shape) => new DerivedShape(),
+			nameof(Shadow) => new DerivedShadow(),
+			nameof(LinearGradientBrush) => new DerivedLinearGradientBrush(),
+			nameof(RadialGradientBrush) => new DerivedRadialGradientBrush(),
+			nameof(GradientStop) => new DerivedGradientStop(),
+			_ when constraint.IsSealed => (BindableObject)Activator.CreateInstance(constraint)!,
 			_ => throw new NotSupportedException($"Add a derived {constraint.Name} to CreateElement")
 		};
 	}
@@ -270,29 +397,76 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			return parameter.Position is 1 ? setter.Name : $"{setter.Name}Parameter";
 		}
 
-		return renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
+		var propertyName = renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
+
+		return setter.DeclaringType == typeof(WindowExtensions) ? propertyName.Replace("Request", "", StringComparison.Ordinal) : propertyName;
 	}
 
 	static object CreateNewValue(Type type, object? currentValue) => type switch
 	{
 		_ when type == typeof(bool) => currentValue is not true,
 		_ when type == typeof(double) => 0.25,
+		_ when type == typeof(float) => 0.25f,
 		_ when type == typeof(int) => 7,
 		_ when type == typeof(string) => "text",
+		_ when type == typeof(LayoutOptions) => LayoutOptions.Center,
+		_ when type == typeof(ResourceDictionary) => new ResourceDictionary(),
+		_ when type == typeof(HandlerDisconnectPolicy) => HandlerDisconnectPolicy.Manual,
+		_ when type == typeof(DateTime?) => new DateTime(2050, 6, 7),
+		_ when type == typeof(TimeSpan?) => new TimeSpan(7, 30, 0),
+		_ when type == typeof(System.Collections.IList) => new[] { "text" },
+		_ when type == typeof(BindingBase) => Binding.Create(static (string item) => item.Length),
 		_ when type.IsEnum => Enum.GetValues(type).Cast<object>().First(value => !value.Equals(currentValue)),
 		_ when type == typeof(Thickness) => new Thickness(1, 2, 3, 4),
 		_ when type == typeof(Color) => Colors.Red,
 		_ when type == typeof(Brush) => new SolidColorBrush(Colors.Red),
 		_ when type == typeof(Geometry) => new RectangleGeometry(),
+		_ when type == typeof(CornerRadius) => new CornerRadius(1, 2, 3, 4),
+		_ when type == typeof(Point) => new Point(0.25, 0.75),
+		_ when type == typeof(IShape) => new RoundRectangle(),
+		_ when type == typeof(IDrawable) => new EmptyDrawable(),
+		_ when type == typeof(Transform) => new RotateTransform(45),
+		_ when type == typeof(DoubleCollection) => new DoubleCollection([4, 2]),
+		_ when type == typeof(PointCollection) => new PointCollection([new Point(1, 2)]),
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
-		_ when type == typeof(View) => new Label(),
+		_ when type == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
+		_ when type == typeof(IList<object>) => new List<object> { 1 },
+		_ when type == typeof(View) || type == typeof(IView) => new Label(),
+		_ when type == typeof(Page) => new ContentPage(),
+		_ when type == typeof(ITitleBar) => new TitleBar(),
+		_ when type == typeof(ImageSource) => ImageSource.FromFile("icon.png"),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(WebViewSource) => new UrlWebViewSource { Url = "https://example.com" },
 		_ when type == typeof(CookieContainer) => new CookieContainer(),
-		_ when type == typeof(object) => new object(),
+		_ when type == typeof(Style) => new Style(typeof(Span)),
+		_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
+		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
+		_ when type == typeof(object) => listedItem,
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
+
+	sealed class EmptyDrawable : IDrawable
+	{
+		public void Draw(ICanvas canvas, RectF dirtyRect) { }
+	}
+
+	sealed class DerivedBoxView : BoxView;
+
+	sealed class DerivedGraphicsView : GraphicsView;
+
+	sealed class DerivedShape : Shape
+	{
+		public override PathF GetPath() => new();
+	}
+
+	sealed class DerivedShadow : Shadow;
+
+	sealed class DerivedLinearGradientBrush : LinearGradientBrush;
+
+	sealed class DerivedRadialGradientBrush : RadialGradientBrush;
+
+	sealed class DerivedGradientStop : GradientStop;
 
 	sealed class DerivedLabel : Label;
 
@@ -304,15 +478,39 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	sealed class DerivedHybridWebView : HybridWebView;
 
+	sealed class DerivedSpan : Span;
+
+	sealed class DerivedButton : Button;
+
+	sealed class DerivedImageButton : ImageButton;
+
 	sealed class DerivedCollectionView : CollectionView;
+
+	sealed class DerivedCarouselView : CarouselView;
+
+	sealed class DerivedIndicatorView : IndicatorView;
+
+	sealed class DerivedLinearItemsLayout() : LinearItemsLayout(ItemsLayoutOrientation.Vertical);
+
+	sealed class DerivedGridItemsLayout() : GridItemsLayout(ItemsLayoutOrientation.Vertical);
 
 	sealed class DerivedEditor : Editor;
 
 	sealed class DerivedEntry : Entry;
 
-	sealed class DerivedPicker : Picker;
+	// Enough items for SelectedIndex to be 7
+	sealed class DerivedPicker : Picker
+	{
+		public DerivedPicker() => ItemsSource = Enumerable.Range(0, 8).Select(static index => index is 7 ? listedItem : new object()).ToList();
+	}
+
+	sealed class DerivedDatePicker : DatePicker;
+
+	sealed class DerivedTimePicker : TimePicker;
 
 	sealed class DerivedSearchBar : SearchBar;
+
+	sealed class DerivedSearchHandler : SearchHandler;
 
 	sealed class DerivedVerticalStackLayout : VerticalStackLayout;
 
@@ -322,7 +520,39 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	sealed class DerivedGrid : Grid;
 
+	sealed class DerivedImage : Image;
+
+	sealed class DerivedFontImageSource : FontImageSource;
+
 	sealed class DerivedScrollView : ScrollView;
+
+	sealed class DerivedApplication : Application;
+
+	sealed class DerivedWindow : Window;
+
+	sealed class DerivedTitleBar : TitleBar;
+
+	sealed class DerivedMenuItem : MenuItem;
+
+	sealed class DerivedToolbarItem : ToolbarItem;
+
+	sealed class DerivedMenuBarItem : MenuBarItem;
+
+	sealed class DerivedKeyboardAccelerator : KeyboardAccelerator;
+
+	sealed class DerivedSwitch : Switch;
+
+	sealed class DerivedCheckBox : CheckBox;
+
+	sealed class DerivedRadioButton : RadioButton;
+
+	sealed class DerivedSlider : Slider;
+
+	sealed class DerivedStepper : Stepper;
+
+	sealed class DerivedProgressBar : ProgressBar;
+
+	sealed class DerivedActivityIndicator : ActivityIndicator;
 
 #pragma warning disable CS0618
 	sealed class DerivedEntryCell : EntryCell;

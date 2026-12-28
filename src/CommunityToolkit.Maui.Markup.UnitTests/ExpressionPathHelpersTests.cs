@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Reflection;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -18,16 +19,33 @@ class ExpressionPathHelpersTests : BaseTestFixture
 	}
 
 	[Test]
-	public void ConvertExpressionToFuncCompilesGetter()
+	public void ConvertExpressionToFuncReturnsAFuncThatReadsTheProperty()
 	{
+		// Arrange
 		var viewModel = new TestViewModel
 		{
 			HeightRequest = 123.45
 		};
 
+		// Act
 		var func = ExpressionPathHelpers.ConvertExpressionToFunc<TestViewModel, double>(static vm => vm.HeightRequest);
 
+		// Assert
 		Assert.That(func(viewModel), Is.EqualTo(123.45));
+	}
+
+	[Test]
+	public void ConvertExpressionToFuncAcceptsOnlyReferenceTypeBindingContexts()
+	{
+		// Arrange
+		var method = typeof(ExpressionPathHelpers).GetMethod(nameof(ExpressionPathHelpers.ConvertExpressionToFunc)) ?? throw new InvalidOperationException("Expected method");
+
+		// Act
+		var attributes = method.GetGenericArguments()[0].GenericParameterAttributes;
+
+		// Assert
+		// A delegate can't call a struct's get method, which takes `this` by reference.
+		Assert.That(attributes.HasFlag(GenericParameterAttributes.ReferenceTypeConstraint), Is.True);
 	}
 
 	[Test]

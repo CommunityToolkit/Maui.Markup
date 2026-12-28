@@ -55,7 +55,7 @@ class CallBindingTests
 			.Select(Describe);
 
 		// Assert
-		Assert.That(uncalledMethods, Is.Empty, "Add a call for each of these methods to Snapshots/CallShapes.txt");
+		Assert.That(uncalledMethods, Is.Empty, "Add a call for each of these methods to Snapshots/CallShapes.txt, or a MarkupSkip row to MarkupSetters.cs for a property that Markup shouldn't have a method for");
 	}
 
 	[Test]
@@ -79,6 +79,7 @@ class CallBindingTests
 
 	// All events have the same overloads, so CallShapes.txt has one event of each kind and EventMethodTests runs every method
 	static bool IsGeneratedEventMethod(IMethodSymbol method) => method is { Parameters: [_, { Type.TypeKind: TypeKind.Delegate }] }
+		&& method.Name.StartsWith("On", StringComparison.Ordinal)
 		&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute");
 
 	static string GetReceiverTypeName(IMethodSymbol method) => method.Parameters[0].Type switch

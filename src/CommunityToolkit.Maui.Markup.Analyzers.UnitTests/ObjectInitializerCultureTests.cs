@@ -55,13 +55,13 @@ public class ObjectInitializerCultureTests(string cultureName)
 		// Arrange
 		var (previousCulture, previousUICulture) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
 		CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(cultureName);
-		const string before = "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; class V { View A(View v) => {|#0:new Border|} { StrokeThickness = 1.5, Padding = 2.5, Content = v }; }";
-		const string after = "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; class V { View A(View v) => new Border { StrokeThickness = 1.5 }.Padding(2.5).Content(v); }";
+		const string before = "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; class V { View A(View v) => {|#0:new Card|} { Elevation = 1.5, Padding = 2.5, Content = v }; } class Card : Border { public double Elevation { get; set; } }";
+		const string after = "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; class V { View A(View v) => new Card { Elevation = 1.5 }.Padding(2.5).Content(v); } class Card : Border { public double Elevation { get; set; } }";
 
 		try
 		{
 			// Act & Assert
-			await VerifyCodeFixAsync(before, Diagnostic().WithLocation(0).WithMessage("Set 'Padding, Content' of 'Border' with Markup methods"), after);
+			await VerifyCodeFixAsync(before, Diagnostic().WithLocation(0).WithMessage("Set 'Padding, Content' of 'Card' with Markup methods"), after);
 		}
 		finally
 		{

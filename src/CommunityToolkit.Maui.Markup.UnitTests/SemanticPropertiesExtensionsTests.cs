@@ -31,4 +31,30 @@ class SemanticPropertiesExtensionsTests : BaseMarkupTestFixture<Label>
 
 		Assert.That(SemanticProperties.GetHint(Bindable), Is.EqualTo(hint));
 	}
+
+	[Test]
+	public void SemanticDescriptionNull_ClearsTheValue()
+	{
+		// Arrange
+		Bindable.SemanticDescription("description");
+
+		// Act
+		Bindable.SemanticDescription(null);
+
+		// Assert
+		Assert.That(SemanticProperties.GetDescription(Bindable), Is.Null);
+	}
+
+	[Test]
+	public void SemanticHintNull_ClearsTheValue()
+	{
+		// Arrange
+		Bindable.SemanticHint("hint");
+
+		// Act
+		Bindable.SemanticHint(null);
+
+		// Assert
+		Assert.That(SemanticProperties.GetHint(Bindable), Is.Null);
+	}
 }
