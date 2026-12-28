@@ -23,6 +23,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 			new ToolbarItem().Text("Shapes").Command(new AsyncRelayCommand(NavigateToShapesPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Pickers").Command(new AsyncRelayCommand(NavigateToPickersPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Desktop").Command(new AsyncRelayCommand(NavigateToDesktopPage)).Order(ToolbarItemOrder.Secondary),
+			new ToolbarItem().Text("Web Views").Command(new AsyncRelayCommand(NavigateToWebViewsPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Submit").Command(new AsyncRelayCommand(NavigateToSubmitStoryPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Story Feed").Command(new AsyncRelayCommand(NavigateToPage<StoryFeedPage, StoryFeedViewModel>)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Chat").Command(new AsyncRelayCommand(NavigateToPage<ChatPage, ChatViewModel>)).Order(ToolbarItemOrder.Secondary),
@@ -140,6 +141,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToPickersPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<PickersPage, PickersViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToWebViewsPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<WebViewsPage, WebViewsViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 

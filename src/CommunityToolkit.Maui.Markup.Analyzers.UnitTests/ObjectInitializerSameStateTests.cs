@@ -408,6 +408,7 @@ public class ObjectInitializerSameStateTests
 			_ when type == typeof(Thickness) => new Thickness(1, 2, 3, 4),
 			_ when type == typeof(Style) => new Style(typeof(VisualElement)),
 			_ when type == typeof(ImageSource) => ImageSource.FromFile("a.png"),
+			_ when type == typeof(WebViewSource) => new UrlWebViewSource { Url = "https://example.com" },
 			_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
 			_ when type == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 			_ when type == typeof(Brush) => new SolidColorBrush(Colors.Teal),
