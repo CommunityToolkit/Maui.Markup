@@ -11,6 +11,8 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 				.Spacing(12)
 				.Padding(16)
 				.Children(
+					new Label().Text("Buttons with borders, icons and commands. Press \"Press me\" or the star to see its name below the first button."),
+
 					CreateHeading("Command with a parameter"),
 
 					new Button()
