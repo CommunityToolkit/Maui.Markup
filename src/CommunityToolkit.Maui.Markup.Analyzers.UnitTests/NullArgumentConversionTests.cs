@@ -5,9 +5,9 @@ using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerif
 
 namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 
-// The methods of these calls aren't in this branch yet: NullArgumentStandInAssembly declares them
+// What a parameter's type doesn't show: .NET MAUI's conversions from a null Color, and from a null item of a Shell
 [TestFixture]
-public class NullArgumentStandInTests
+public class NullArgumentConversionTests
 {
 	const string borderMessage = "A null Color for 'Stroke' crashes the app on Windows, because .NET MAUI makes a brush without a color from it. Choose between brushes: isActive ? Brush.Red : null.";
 	const string shadowMessage = "A null Color for 'Brush' crashes the app on Android, because .NET MAUI makes a brush without a color from it. Choose between brushes: isActive ? Brush.Red : null.";
@@ -22,7 +22,7 @@ public class NullArgumentStandInTests
 	[TestCase("border.Stroke(kind switch { 1 => Colors.Red, _ => {|#0:null|} });", borderMessage)]
 	[TestCase("border.Stroke(flag ? Colors.Red : {|#0:null|}, Colors.Blue);", borderMessage)]
 	[TestCase("border.Stroke(Brush.Red, flag ? Colors.Red : {|#0:null|});", borderMessage)]
-	[TestCase("StandInExtensions.Stroke(border, flag ? Colors.Red : {|#0:null|});", borderMessage)]
+	[TestCase("BorderExtensions.Stroke(border, flag ? Colors.Red : {|#0:null|});", borderMessage)]
 	[TestCase("shadow.Brush(flag ? Colors.Red : {|#0:null|});", shadowMessage)]
 	[TestCase("shadow.Brush(flag ? {|#0:null|} : accent);", shadowMessage)]
 	[TestCase("shadow.Brush(flag ? accent : {|#0:null|}, Colors.Blue);", shadowMessage)]
@@ -32,7 +32,7 @@ public class NullArgumentStandInTests
 		foreach (var nullable in new[] { "enable", "disable" })
 		{
 			// Arrange
-			var test = await CreateTest(CreateSource(statement, nullable), nullable);
+			var test = CreateTest(CreateSource(statement, nullable), nullable);
 			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(message));
 
 			// Act & Assert
@@ -58,7 +58,7 @@ public class NullArgumentStandInTests
 		foreach (var nullable in new[] { "enable", "disable" })
 		{
 			// Arrange
-			var test = await CreateTest(CreateSource(statement, nullable), nullable);
+			var test = CreateTest(CreateSource(statement, nullable), nullable);
 
 			// Act & Assert
 			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
@@ -81,7 +81,7 @@ public class NullArgumentStandInTests
 		foreach (var nullable in new[] { "enable", "disable" })
 		{
 			// Arrange
-			var test = await CreateTest(CreateSource(statement, nullable), nullable);
+			var test = await CreateShellTest(CreateSource(statement, nullable), nullable);
 			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(itemMessage));
 
 			// Act & Assert
@@ -96,18 +96,31 @@ public class NullArgumentStandInTests
 	[TestCase("border.Stroke(flag ? Colors.Red : [|(Color)null|]);", "border.Stroke(flag ? Brush.Red : null);")]
 	[TestCase("border.Stroke(flag\n\t? Colors.Red\n\t: [|null|]).ToString();", "border.Stroke(flag\n\t? Brush.Red\n\t: null).ToString();")]
 	[TestCase("border.Stroke(flag ? Colors.Red : [|null|], flag ? [|null|] : accent);", "border.Stroke(flag ? Brush.Red : null, flag ? null : new SolidColorBrush(accent));")]
-	[TestCase("StandInExtensions.Stroke(border, flag ? Colors.Red : [|null|]);", "StandInExtensions.Stroke(border, flag ? Brush.Red : null);")]
+	[TestCase("BorderExtensions.Stroke(border, flag ? Colors.Red : [|null|]);", "BorderExtensions.Stroke(border, flag ? Brush.Red : null);")]
 	// The app's own Red can be another color than Brush.Red
 	[TestCase("border.Stroke(flag ? AppColors.Red : [|null|]);", "border.Stroke(flag ? new SolidColorBrush(AppColors.Red) : null);")]
-	[TestCase("shell.Items(flag ? new ShellContent() : [|null|]);", "shell.Items(flag ? [new ShellContent()] : []);")]
-	[TestCase("shell.Items(flag ? [|null|] : page);", "shell.Items(flag ? [] : [page]);")]
-	[TestCase("var same = shell.Items({|#0:(ShellContent)null|});", "var same = shell;")]
-	public async Task Fix_NullSide_ChoosesBetweenBrushesOrLists(string before, string after)
+	public async Task Fix_NullColor_ChoosesBetweenBrushes(string before, string after)
 	{
 		foreach (var lineEnding in new[] { "\n", "\r\n" })
 		{
 			// Arrange
-			var test = await CreateTest(CreateSource(before, "disable").ReplaceLineEndings(lineEnding), "disable");
+			var test = CreateTest(CreateSource(before, "disable").ReplaceLineEndings(lineEnding), "disable");
+			test.FixedCode = CreateSource(after, "disable").ReplaceLineEndings(lineEnding);
+
+			// Act & Assert
+			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+		}
+	}
+
+	[TestCase("shell.Items(flag ? new ShellContent() : [|null|]);", "shell.Items(flag ? [new ShellContent()] : []);")]
+	[TestCase("shell.Items(flag ? [|null|] : page);", "shell.Items(flag ? [] : [page]);")]
+	[TestCase("var same = shell.Items({|#0:(ShellContent)null|});", "var same = shell;")]
+	public async Task Fix_NullShellItem_ChoosesBetweenListsOrRemovesTheCall(string before, string after)
+	{
+		foreach (var lineEnding in new[] { "\n", "\r\n" })
+		{
+			// Arrange
+			var test = await CreateShellTest(CreateSource(before, "disable").ReplaceLineEndings(lineEnding), "disable");
 			test.FixedCode = CreateSource(after, "disable").ReplaceLineEndings(lineEnding);
 			// `[|code|]` alone means the first message, and an item of a list has another one
 			if (before.Contains("{|#0:", StringComparison.Ordinal))
@@ -124,7 +137,7 @@ public class NullArgumentStandInTests
 	public async Task FixAll_NullColorsInSeveralCalls_UsesBrushesInAll()
 	{
 		// Arrange
-		var test = await CreateTest(CreateSource("border.Stroke(flag ? Colors.Red : [|null|]);\n\t\tshadow.Brush(flag ? [|null|] : accent);", "disable"), "disable");
+		var test = CreateTest(CreateSource("border.Stroke(flag ? Colors.Red : [|null|]);\n\t\tshadow.Brush(flag ? [|null|] : accent);", "disable"), "disable");
 		test.FixedCode = CreateSource("border.Stroke(flag ? Brush.Red : null);\n\t\tshadow.Brush(flag ? null : new SolidColorBrush(accent));", "disable");
 		test.CodeActionEquivalenceKey = NullArgumentCodeFixProvider.UseBrushEquivalenceKey;
 		test.NumberOfFixAllIterations = 1;
@@ -143,7 +156,7 @@ public class NullArgumentStandInTests
 	{
 		// Arrange
 		var source = CreateSource(statement, "enable");
-		var test = await CreateTest(source, "enable");
+		var test = CreateTest(source, "enable");
 		test.FixedCode = source;
 
 		// Act & Assert
@@ -155,7 +168,7 @@ public class NullArgumentStandInTests
 	{
 		// Arrange
 		var source = CreateSource("border.Stroke(flag ? Colors.Red : [|null|]);", "disable").Replace("class App\n{", "class App\n{\n\tint Brush;", StringComparison.Ordinal);
-		var test = await CreateTest(source, "disable");
+		var test = CreateTest(source, "disable");
 		test.FixedCode = source;
 
 		// Act & Assert
@@ -172,7 +185,7 @@ public class NullArgumentStandInTests
 
 		try
 		{
-			var test = await CreateTest(CreateSource("border.Stroke(flag ? Colors.Indigo : {|#0:null|});", "disable"), "disable");
+			var test = CreateTest(CreateSource("border.Stroke(flag ? Colors.Indigo : {|#0:null|});", "disable"), "disable");
 			test.FixedCode = CreateSource("border.Stroke(flag ? Brush.Indigo : null);", "disable");
 			test.CodeActionVerifier = (action, verifier) => verifier.Equal("Use a brush instead of a Color", action.Title);
 			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(borderMessage));
@@ -218,9 +231,19 @@ public class NullArgumentStandInTests
 	[TestCase("new Border { Stroke = (flag ? Colors.Red : null)! }")]
 	[TestCase("new Border { Stroke = flag ? Brush.Red : (Color)null }")]
 	[TestCase("new Shadow { Brush = flag ? accent : null }")]
+	public async Task ObjectInitializer_WithANullColor_StaysAnInitializer(string creation)
+	{
+		// Arrange
+		var source = CreateInitializerSource(creation);
+		var test = new CSharpCodeFixVerifier<ObjectInitializerAnalyzer, ObjectInitializerCodeFixProvider>.Test { TestCode = source, FixedCode = source };
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	[TestCase("new TabBar { Items = { flag ? new ShellContent() : null } }")]
 	[TestCase("new Shell { Items = { (MenuItem)null } }")]
-	public async Task ObjectInitializer_WhoseCallWouldBeReported_StaysAnInitializer(string creation)
+	public async Task ObjectInitializer_WithANullShellItem_StaysAnInitializer(string creation)
 	{
 		// Arrange
 		var source = CreateInitializerSource(creation);
@@ -242,7 +265,6 @@ public class NullArgumentStandInTests
 			FixedCode = CreateInitializerSource(after),
 			MarkupOptions = MarkupOptions.UseFirstDescriptor
 		};
-		await NullArgumentStandInAssembly.TakeMarkupsPlace(test, TestContext.CurrentContext.CancellationToken);
 
 		// Act & Assert
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
@@ -293,14 +315,17 @@ public class NullArgumentStandInTests
 			}
 			""".ReplaceLineEndings("\n");
 
-	static async Task<Test> CreateTest(string source, string nullable)
+	static Test CreateTest(string source, string nullable) => new()
 	{
-		var test = new Test
-		{
-			TestCode = source,
-			// The compiler's own nullable warnings would be in the way, and the same code runs with "disable", which shows any other compiler error
-			CompilerDiagnostics = nullable is "enable" ? CompilerDiagnostics.None : CompilerDiagnostics.Errors
-		};
+		TestCode = source,
+		// The compiler's own nullable warnings would be in the way, and the same code runs with "disable", which shows any other compiler error
+		CompilerDiagnostics = nullable is "enable" ? CompilerDiagnostics.None : CompilerDiagnostics.Errors
+	};
+
+	// Markup has no Items method for a Shell yet
+	static async Task<Test> CreateShellTest(string source, string nullable)
+	{
+		var test = CreateTest(source, nullable);
 		await NullArgumentStandInAssembly.TakeMarkupsPlace(test, TestContext.CurrentContext.CancellationToken);
 
 		return test;
