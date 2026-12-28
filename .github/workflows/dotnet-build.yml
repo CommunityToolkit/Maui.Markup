@@ -163,6 +163,19 @@ jobs:
       - name: Run Analyzers Unit Tests
         run: dotnet run -c Release --project ${{ env.PathToCommunityToolkitAnalyzersUnitTestCsproj }} --results-directory "${{ runner.temp }}"
 
+      # The trimmer removes a setter without a warning, so only a trimmed app that runs shows that two-way bindings still write back.
+      - name: Run a trimmed and a NativeAOT app with two-way bindings
+        if: runner.os == 'macOS'
+        run: |
+          for kind in Trimmed Aot; do
+            output="$RUNNER_TEMP/trimmed-write-back/$kind"
+            dotnet publish eng/trimmed-write-back/TrimmedWriteBack.csproj -c Release -p:Kind=$kind -o "$output"
+            "$output/TrimmedWriteBack"
+            # No binding names Unbound, so its setter is left only in an app that wasn't trimmed.
+            if grep -aqr --include='TrimmedWriteBack*' set_Unbound "$output"; then echo "The $kind app was not trimmed"; exit 1; fi
+          done
+        shell: bash
+
       # Only collects coverage: the runs above are the unit test gates, so a failure here (a test host crash, for example) neither fails
       # the job nor skips the packages. They also run when the gates failed, so that a failing build still has a coverage report.
       - name: Run Unit Tests with code coverage (Release)

@@ -1,3 +1,4 @@
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -64,14 +65,14 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		});
 	}
 
-	class StaffViewModel
+	class StaffViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = string.Empty;
 	}
 
 	sealed class EmployeeViewModel : StaffViewModel;
 
-	class ViewModelBase
+	class ViewModelBase : KeptAliveViewModel
 	{
 		public string Name { get; set; } = string.Empty;
 	}

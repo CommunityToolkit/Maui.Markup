@@ -48,6 +48,29 @@ class ImageExtensionTests : BaseMarkupTestFixture<Image>
 	}
 
 	[Test]
+	public void Source_Button_SetsImageSource()
+	{
+		// Arrange
+		var button = new Button();
+
+		// Act
+		button.Source(resourceToLoad);
+
+		// Assert
+		Assert.That((button.ImageSource as FileImageSource)?.File, Is.EqualTo(resourceToLoad));
+	}
+
+	[Test]
+	public void Source_ToolbarItem_ThrowsNotSupportedException()
+	{
+		// Arrange
+		var toolbarItem = new ToolbarItem();
+
+		// Act & Assert
+		Assert.That(() => toolbarItem.Source(resourceToLoad), Throws.TypeOf<NotSupportedException>());
+	}
+
+	[Test]
 	public void SupportDerivedFromImage()
 	{
 		Assert.That(new DerivedFromImage()

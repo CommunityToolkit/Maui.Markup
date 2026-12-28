@@ -25,7 +25,7 @@ public class ObjectInitializerSameStateTests
 	const string initializersFileName = "Initializers.cs";
 	const string callsFileName = "Calls.cs";
 
-	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
+	// Each sets one property, but takes a value of another type, no value, or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
 		"CommunityToolkit.Maui.Markup.ElementExtensions.Bold(Microsoft.Maui.Controls.SearchHandler)",
@@ -39,7 +39,12 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream<TImage>(TImage, System.Func<System.IO.Stream?>)",
 		"CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream<TImage>(TImage, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream>>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
-		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)"
+		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Underline<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.Strikethrough<TLabel>(TLabel)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Underline<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.SpanExtensions.Strikethrough<TSpan>(TSpan)",
+		"CommunityToolkit.Maui.Markup.LabelExtensions.AddSpans<TLabel>(TLabel, params System.ReadOnlySpan<Microsoft.Maui.Controls.Span>)"
 	];
 
 	[TestCase(true)]
@@ -129,14 +134,17 @@ public class ObjectInitializerSameStateTests
 			.. layoutOptions.SelectMany(static value => new[] { ("HorizontalOptions", "LayoutOptions." + value), ("VerticalOptions", "LayoutOptions." + value) }),
 			.. textAlignments.SelectMany(static value => new[] { ("HorizontalTextAlignment", "TextAlignment." + value), ("VerticalTextAlignment", "TextAlignment." + value) }),
 			("FontAttributes", "FontAttributes.Bold"),
-			("FontAttributes", "FontAttributes.Italic")
+			("FontAttributes", "FontAttributes.Italic"),
+			("TextTransform", "TextTransform.Uppercase"),
+			("TextTransform", "TextTransform.Lowercase")
 		];
 		(string Property, string ElementType, string Element)[] lists =
 		[
 			("Children", "IView", "new Label()"),
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
-			("Effects", "Effect", "new SampleEffect()")
+			("Effects", "Effect", "new SampleEffect()"),
+			("Spans", "Span", "new Span()")
 		];
 
 		var rows = new List<Row>();
@@ -356,6 +364,7 @@ public class ObjectInitializerSameStateTests
 			_ when type == typeof(Style) => new Style(typeof(VisualElement)),
 			_ when type == typeof(ImageSource) => ImageSource.FromFile("a.png"),
 			_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
+			_ when type == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 			_ when type == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 			_ when type == typeof(View) => new Label(),
 			_ when type == typeof(Page) => new ContentPage(),
