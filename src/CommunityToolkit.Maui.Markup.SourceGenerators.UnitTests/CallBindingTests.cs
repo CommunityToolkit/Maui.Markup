@@ -55,7 +55,7 @@ class CallBindingTests
 			.Select(Describe);
 
 		// Assert
-		Assert.That(uncalledMethods, Is.Empty, "Add a call for each of these methods to Snapshots/CallShapes.txt");
+		Assert.That(uncalledMethods, Is.Empty, "Add a call for each of these methods to Snapshots/CallShapes.txt, or a MarkupSkip row to MarkupSetters.cs for a property that Markup shouldn't have a method for");
 	}
 
 	[Test]

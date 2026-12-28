@@ -22,7 +22,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		if (creation.Initializer is not { Expressions.Count: > 0 } initializer
 			|| HasDirective(creation, initializer)
 			|| semanticModel.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol createdType
-			|| !symbols.DerivesFrom(createdType, symbols.BindableObject))
+			|| !symbols.DerivesFrom(createdType, symbols.BindableObject)
+			|| (symbols.DerivesFrom(createdType, symbols.FormattedString) && IsReplacedByItsOwnersFix(creation)))
 		{
 			return false;
 		}
@@ -52,8 +53,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return false;
 		}
 
-		// Half an initializer is worth it only when the views inside move out of it.
-		if (keptMemberCount > 0 && !calls.Any(static call => call.MethodName is childrenPropertyName or "Content"))
+		// Half an initializer is worth it only when the views inside move out of it. The Content of a RadioButton is often only text.
+		if (keptMemberCount > 0 && !members.Skip(keptMemberCount).Any(HoldsViews))
 		{
 			return false;
 		}
@@ -61,6 +62,25 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		conversion = new(creation, createdType, keptMemberCount, [.. calls]);
 		return true;
 	}
+
+	bool HoldsViews(ExpressionSyntax member)
+	{
+		if (member is not AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: string name }, Right: ExpressionSyntax value })
+		{
+			return false;
+		}
+
+		var valueType = semanticModel.GetTypeInfo(value, cancellationToken);
+		return name is childrenPropertyName
+			|| (name is "Content" && symbols.DerivesFrom(valueType.Type ?? valueType.ConvertedType, symbols.Element));
+	}
+
+	// The Label's own fix passes the spans to FormattedText(), which couldn't take a FormattedString that a fix had converted first
+	bool IsReplacedByItsOwnersFix(BaseObjectCreationExpressionSyntax creation)
+		=> creation.Parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax owner } members } member
+			&& TryFind(owner, out var conversion)
+			&& members.Expressions.IndexOf(member) - conversion.KeptMemberCount is >= 0 and var callIndex
+			&& conversion.Calls[callIndex].Argument is MarkupCallArgument.Elements;
 
 	bool TryGetCall(ExpressionSyntax member, INamedTypeSymbol createdType, out MarkupCall call)
 	{
@@ -125,7 +145,9 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		// The name as written keeps the @ of a property whose name is a keyword.
 		var renamedMethodName = symbols.FindRenamedSetter(property.Name);
 		call = new(renamedMethodName ?? propertyName.Identifier.Text, MarkupCallArgument.Value);
-		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value);
+		return HasValueMethod(createdType, property, renamedMethodName ?? property.Name, value)
+			// .NET MAUI accepts this style in the initializer, and in the method it is an MCTM017 error
+			&& !(property.Name is "Style" && new StyleForAnotherControlFinder(semanticModel, symbols, cancellationToken).Find(value, createdType) is not null);
 	}
 
 	bool TryGetDefinitionsCall(INamedTypeSymbol createdType, IPropertySymbol property, ExpressionSyntax value, out MarkupCall call)
@@ -164,7 +186,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	// Markup has methods for these values, and most of these properties have no method of their own.
 	string? GetConstantMethodName(IPropertySymbol property, ExpressionSyntax value)
 	{
-		if (property.Name is not ("HorizontalOptions" or "VerticalOptions" or "HorizontalTextAlignment" or "VerticalTextAlignment" or "FontAttributes")
+		if (property.Name is not ("HorizontalOptions" or "VerticalOptions" or "HorizontalTextAlignment" or "VerticalTextAlignment" or "FontAttributes" or "TextTransform")
 			|| semanticModel.GetSymbolInfo(value, cancellationToken).Symbol is not IFieldSymbol { IsStatic: true } constant
 			|| !IsSameType(constant.ContainingType, property.Type))
 		{
@@ -190,6 +212,8 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			("VerticalTextAlignment", "End") => "TextBottom",
 			("FontAttributes", "Bold") => "Bold",
 			("FontAttributes", "Italic") => "Italic",
+			("TextTransform", "Uppercase") => "Uppercase",
+			("TextTransform", "Lowercase") => "Lowercase",
 			_ => null
 		};
 	}

@@ -96,9 +96,10 @@ static class MarkupEmitter
 		source.Append($"\t/// <param name=\"{setter.ReceiverName}\">The <see cref=\"{setter.CrefTypeName}\"/> to change.</param>\n");
 		foreach (var value in setter.Values)
 		{
-			var description = value.TemplateTypeName is null
-				? $"The value for <see cref=\"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}\"/>."
-				: "Creates the content of the template. .NET MAUI runs it each time it needs new content, so return a new object each time.";
+			var propertyCref = setter.Attached?.FieldCref ?? $"{setter.CrefTypeName}.{EscapeKeyword(value.PropertyName)}";
+			var description = value.TemplateTypeName is not null
+				? "Creates the content of the template. .NET MAUI runs it each time it needs new content, so return a new object each time."
+				: setter.ThemedBindableProperty is null ? $"The value for <see cref=\"{propertyCref}\"/>." : DescribeThemeValue(value);
 			source.Append($"\t/// <param name=\"{value.ParameterName}\">{description}</param>\n");
 		}
 
@@ -128,9 +129,13 @@ static class MarkupEmitter
 		}
 
 		source.Append("\n\t{\n");
-		if (setter.HidingTypes.IsEmpty)
+		if (setter.Attached is AttachedPropertyModel attached)
 		{
-			AppendAssignments(source, setter, receiver, "\t\t");
+			AppendAttachedCall(source, attached, setter.Values.AsImmutableArray().Single(), receiver);
+		}
+		else if (setter.HidingTypes.IsEmpty)
+		{
+			AppendAssignments(source, setter, receiver, setter.ThemedBindableProperty, "\t\t");
 		}
 		else
 		{
@@ -142,6 +147,16 @@ static class MarkupEmitter
 		{
 			source.Append("#pragma warning restore CS0618\n");
 		}
+	}
+
+	static string DescribeThemeValue(MarkupValueModel value)
+	{
+		var description = $"The value for the {value.ParameterName} theme.";
+		var otherParameterName = value.ParameterName is "light" ? "dark" : "light";
+
+		return value.ParameterTypeName.EndsWith("?", StringComparison.Ordinal)
+			? $"{description} If it is <see langword=\"null\"/>, the property is null in that theme: <paramref name=\"{otherParameterName}\"/> isn't used instead."
+			: description;
 	}
 
 	public static void AppendConstraint(StringBuilder source, string typeParameterName, string declaringTypeName)
@@ -164,17 +179,33 @@ static class MarkupEmitter
 		foreach (var hidingType in setter.HidingTypes)
 		{
 			source.Append($"\t\t\tcase {hidingType.TypeName} hidingControl:\n");
-			AppendAssignments(source, setter, "hidingControl", "\t\t\t\t");
+			var themedBindableProperty = setter.ThemedBindableProperty is null ? null : $"{hidingType.TypeName}.{setter.Values.AsImmutableArray()[0].PropertyName}Property";
+			AppendAssignments(source, setter, "hidingControl", themedBindableProperty, "\t\t\t\t");
 			source.Append("\t\t\t\tbreak;\n");
 		}
 
 		source.Append("\t\t\tdefault:\n");
-		AppendAssignments(source, setter, receiver, "\t\t\t\t");
+		AppendAssignments(source, setter, receiver, setter.ThemedBindableProperty, "\t\t\t\t");
 		source.Append("\t\t\t\tbreak;\n\t\t}\n\n");
 	}
 
-	static void AppendAssignments(StringBuilder source, MarkupSetterModel setter, string target, string indentation)
+	static void AppendAttachedCall(StringBuilder source, AttachedPropertyModel attached, MarkupValueModel value, string receiver)
 	{
+		var cast = value.CastTypeName is null ? "" : $"({value.CastTypeName})";
+		var argument = value.TemplateTypeName is string templateTypeName
+			? $"new {templateTypeName}({EscapeKeyword(value.ParameterName)})"
+			: $"{cast}{EscapeKeyword(value.ParameterName)}";
+		source.Append($"\t\t{attached.OwnerTypeName}.{attached.SetMethodName}({receiver}, {argument});\n");
+	}
+
+	static void AppendAssignments(StringBuilder source, MarkupSetterModel setter, string target, string? themedBindableProperty, string indentation)
+	{
+		if (themedBindableProperty is not null)
+		{
+			source.Append($"{indentation}global::Microsoft.Maui.Controls.BindableObjectExtensions.SetAppTheme({target}, {themedBindableProperty}, light, dark);\n");
+			return;
+		}
+
 		// The command parameter is set before its command, so that CanExecute sees it
 		foreach (var value in setter.Values.AsImmutableArray().Reverse())
 		{

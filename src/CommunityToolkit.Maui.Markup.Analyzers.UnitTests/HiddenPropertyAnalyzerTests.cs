@@ -78,9 +78,6 @@ public class HiddenPropertyAnalyzerTests
 			static class PlannedExtensions
 			{
 				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
-				public static TBindable BindingContext<TBindable>(this TBindable bindable, object? bindingContext) where TBindable : BindableObject { bindable.BindingContext = bindingContext; return bindable; }
-
-				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
 				public static TLayout CascadeInputTransparent<TLayout>(this TLayout layout, bool? value) where TLayout : Microsoft.Maui.Controls.Compatibility.Layout { layout.CascadeInputTransparent = value is true; return layout; }
 
 				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0.0.0")]
@@ -103,9 +100,12 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("object Create() => new Expander().{|#0:Content|}(new Label());", "Markup's Content() sets 'ContentView.Content', not 'Expander.Content'. Use .Set(Expander.ContentProperty, value).")]
 	[TestCase("object Create() => new SettingsExpander().{|#0:Content|}(new Label());", "Markup's Content() sets 'ContentView.Content', not 'Expander.Content'. Use .Set(Expander.ContentProperty, value).")]
 	[TestCase("object Create() => new Popup().{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
+	[TestCase("object Create() => new Popup().{|#0:HorizontalOptions|}(LayoutOptions.Center);", "Markup's HorizontalOptions() sets 'View.HorizontalOptions', not 'Popup.HorizontalOptions'. Use .Set(Popup.HorizontalOptionsProperty, value).")]
 	[TestCase("object Create() => new Popup().{|#0:Bottom|}();", "Markup's Bottom() sets 'View.VerticalOptions', not 'Popup.VerticalOptions'. Use .Set(Popup.VerticalOptionsProperty, value).")]
 	[TestCase("object Create() => new Avatar().{|#0:Height|}(40);", "Markup's Height() sets 'VisualElement.HeightRequest', not 'Avatar.HeightRequest'. Use .Set(Avatar.HeightRequestProperty, value).")]
 	[TestCase("object Create() => new Heading().{|#0:TextColor|}(Colors.Red);", "Markup's TextColor() sets 'Label.TextColor', not 'Heading.TextColor'. Use .Set(Heading.TextColorProperty, value).")]
+	[TestCase("object Create() => new Heading().{|#0:TextColor|}(light: Colors.Black, dark: Colors.White);", "Markup's TextColor() sets 'Label.TextColor', not 'Heading.TextColor'. Use .AppThemeBinding(Heading.TextColorProperty, light, dark).")]
+	[TestCase("object Create() => new Heading().{|#0:TextColor|}(Colors.Black, null);", "Markup's TextColor() sets 'Label.TextColor', not 'Heading.TextColor'. Use .AppThemeBinding(Heading.TextColorProperty, light, dark).")]
 	[TestCase("object Create() => new Heading().{|#0:Text|}(\"Hi\", Colors.Red);", "Markup's Text() sets 'Label.TextColor', not 'Heading.TextColor'. Use .Set(Heading.TextColorProperty, value).")]
 	[TestCase("object Create() => new ReportPage().{|#0:Padding|}(5);", "Markup's Padding() sets 'Page.Padding', not 'ReportPage.Padding'. Use .Set(ReportPage.PaddingProperty, value).")]
 	[TestCase("object Create() => CommunityToolkit.Maui.Markup.ViewExtensions.{|#0:Margin|}(new Popup(), 5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
@@ -296,7 +296,7 @@ public class HiddenPropertyAnalyzerTests
 	{
 		// Act & Assert
 		await VerifyAnalyzerWithGeneratorAsync(
-			usings + attributes + "class Views { object Create() => new SfButton().CornerRadius(8).TextColor(Colors.Red).Title(\"a\"); }" + buttons,
+			usings + attributes + "class Views { object Create() => new SfButton().CornerRadius(8).TextColor(Colors.Red).TextColor(light: Colors.Black, dark: Colors.White).Title(\"a\"); }" + buttons,
 			typeof(GenerateMarkupExtensionsGenerator));
 	}
 
@@ -305,11 +305,12 @@ public class HiddenPropertyAnalyzerTests
 	{
 		// Act & Assert
 		await VerifyAnalyzerWithGeneratorAsync(
-			usings + "[assembly: GenerateMarkupExtensions(typeof(SfChip))]\nclass Views { object Create() => new SfButton().{|#0:CornerRadius|}(8).{|#1:Title|}(\"a\").{|#2:TextColor|}(Colors.Red); object Chip() => new SfChip().CornerRadius(8).Title(\"a\").TextColor(Colors.Red); }" + buttons,
+			usings + "[assembly: GenerateMarkupExtensions(typeof(SfChip))]\nclass Views { object Create() => new SfButton().{|#0:CornerRadius|}(8).{|#1:Title|}(\"a\").{|#2:TextColor|}(Colors.Red).{|#3:TextColor|}(light: Colors.Black, dark: Colors.White); object Chip() => new SfChip().CornerRadius(8).Title(\"a\").TextColor(Colors.Red); }" + buttons,
 			typeof(GenerateMarkupExtensionsGenerator),
 			Diagnostic().WithLocation(0).WithMessage("Markup's CornerRadius() sets 'ButtonBase.CornerRadius', not 'SfButton.CornerRadius'. Use .Set(SfButton.CornerRadiusProperty, value)."),
 			Diagnostic().WithLocation(1).WithMessage("Markup's Title() sets 'ButtonBase.Title', not 'SfButton.Title'. Set the property directly."),
-			Diagnostic().WithLocation(2).WithMessage("Markup's TextColor() sets 'ButtonBase.TextColor', not 'SfButton.TextColor'. Use .Set(SfButton.TextColorProperty, value)."));
+			Diagnostic().WithLocation(2).WithMessage("Markup's TextColor() sets 'ButtonBase.TextColor', not 'SfButton.TextColor'. Use .Set(SfButton.TextColorProperty, value)."),
+			Diagnostic().WithLocation(3).WithMessage("Markup's TextColor() sets 'ButtonBase.TextColor', not 'SfButton.TextColor'. Use .AppThemeBinding(SfButton.TextColorProperty, light, dark)."));
 	}
 
 	[Test]

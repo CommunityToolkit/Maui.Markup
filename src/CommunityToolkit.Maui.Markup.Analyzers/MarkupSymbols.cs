@@ -32,6 +32,7 @@ sealed class MarkupSymbols
 		BindingContext = bindableObject.GetMembers("BindingContext").OfType<IPropertySymbol>().FirstOrDefault();
 
 		Element = GetType($"{controlsNamespace}.Element");
+		VisualElement = GetType($"{controlsNamespace}.VisualElement");
 		ViewInterface = GetType("Microsoft.Maui.IView");
 		Behavior = GetType($"{controlsNamespace}.Behavior");
 		Setter = GetType($"{controlsNamespace}.Setter");
@@ -82,6 +83,7 @@ sealed class MarkupSymbols
 	public IFieldSymbol? BindingContextProperty { get; }
 	public IPropertySymbol? BindingContext { get; }
 	public INamedTypeSymbol? Element { get; }
+	public INamedTypeSymbol? VisualElement { get; }
 	public INamedTypeSymbol? ViewInterface { get; }
 	public INamedTypeSymbol? Behavior { get; }
 	public INamedTypeSymbol? Setter { get; }
@@ -206,13 +208,16 @@ sealed class MarkupSymbols
 				&& attribute.ConstructorArguments is [{ Value: "CommunityToolkit.Maui.Markup.SourceGenerators" }, ..]);
 
 	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
-	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call)
-		=> call.Expression switch
+	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call) => GetMethodName(call)?.StartsWith(eventMethodPrefix, StringComparison.Ordinal) is true;
+
+	/// <summary>Gets the name of the called method from the code alone, so that an analyzer can skip most calls before any semantic work.</summary>
+	public static string? GetMethodName(InvocationExpressionSyntax call)
+		=> (call.Expression switch
 		{
 			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
 			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
 			ExpressionSyntax expression => expression as SimpleNameSyntax
-		} is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith(eventMethodPrefix, StringComparison.Ordinal);
+		})?.Identifier.ValueText;
 
 	/// <summary>Finds the event that a Markup method such as OnClicked adds its handler to.</summary>
 	public IEventSymbol? FindHandledEvent(IMethodSymbol method)
@@ -304,14 +309,17 @@ sealed class MarkupSymbols
 	{
 		var setters = TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
 			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
-			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
-			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
+			// A params method adds to its property: AddSpans is not the setter of FormattedText
+			.Where(static method => method is { IsExtensionMethod: true, Parameters: [_, { IsParams: false }] })
+			.Select(method => (MethodName: method.Name, ValueType: method.Parameters[1].Type, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
 			.ToList();
 		var methodNames = setters.Select(static setter => setter.MethodName).ToImmutableHashSet(StringComparer.Ordinal);
 
 		return setters
-			// VerticalList also sets ItemsLayout, but a value for ItemsLayout belongs in the method with that name
-			.Where(setter => setter.Properties is [IPropertySymbol property] && !methodNames.Contains(property.Name))
+			// VerticalList also sets ItemsLayout, but a value for ItemsLayout belongs in the method with that name.
+			// SourceFromStream sets Source, but from another type, so it can't stand in for an assignment as Height does for HeightRequest.
+			.Where(setter => setter.Properties is [IPropertySymbol property] && !methodNames.Contains(property.Name)
+				&& SymbolEqualityComparer.Default.Equals(property.Type, setter.ValueType))
 			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
 			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 	}

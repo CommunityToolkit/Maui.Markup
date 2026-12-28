@@ -13,13 +13,17 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		BindingContext.PullToRefreshFailed += HandlePullToRefreshFailed;
 		SettingsService.NumberOfTopStoriesToFetchChanged += HandleNumberOfTopStoriesToFetchChanged;
 
-		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSettingsPage) }.Text("Settings"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSettingsPage) }.Text("Settings").AutomationId("Settings"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToAnyControlPage), Order = ToolbarItemOrder.Secondary }.Text("Any Control"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToLayoutsPage), Order = ToolbarItemOrder.Secondary }.Text("Layouts"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToButtonsPage), Order = ToolbarItemOrder.Secondary }.Text("Buttons"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToImagesPage), Order = ToolbarItemOrder.Secondary }.Text("Images"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToTogglesAndRangesPage), Order = ToolbarItemOrder.Secondary }.Text("Toggles and Ranges"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSubmitStoryPage), Order = ToolbarItemOrder.Secondary }.Text("Submit"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<StoryFeedPage, StoryFeedViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Story Feed"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<ChatPage, ChatViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Chat"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<OnboardingPage, OnboardingViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Onboarding"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToPage<TextPage, TextViewModel>), Order = ToolbarItemOrder.Secondary }.Text("Text"));
 
 		Content = new RefreshView()
 			.Content(new CollectionView()
@@ -29,9 +33,9 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 				.OnSelectionChanged(HandleSelectionChanged)
 				.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
 				.AutomationId("NewsCollectionView"))
-			.Bind(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing, static (vm, isRefreshing) => vm.IsListRefreshing = isRefreshing)
+			.BindTwoWay(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing)
 			.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
-			.AppThemeColorBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
+			.AppThemeBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
 			.Assign(out refreshView);
 	}
 
@@ -96,6 +100,24 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToLayoutsPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<LayoutsPage, LayoutsViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToButtonsPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<ButtonsPage, ButtonsViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToImagesPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<ImagesPage, ImagesViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToTogglesAndRangesPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<TogglesAndRangesPage, TogglesAndRangesViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 
