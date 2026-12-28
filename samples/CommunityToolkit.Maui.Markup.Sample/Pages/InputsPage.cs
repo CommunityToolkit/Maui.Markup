@@ -29,7 +29,6 @@ sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 					new Entry()
 						.Placeholder("Press the return key to sign in")
 						.IsPassword(true)
-						.MaxLength(64)
 						.ReturnType(ReturnType.Go)
 						.ClearButtonVisibility(ClearButtonVisibility.WhileEditing)
 						.ScreenReaderName("Password")
@@ -58,6 +57,7 @@ sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 					new Editor()
 						.Placeholder("Write a message")
 						.Keyboard(Keyboard.Chat)
+						.MaxLength(500)
 						.AutoSize(EditorAutoSizeOption.TextChanges)
 						.ScreenReaderName("Message")
 						.BindTwoWay(Editor.TextProperty, static (InputsViewModel vm) => vm.Message)
@@ -69,11 +69,12 @@ sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 
 	static Label CreateHeading(string text) => CreateLabel()
 		.Text(text)
-		.Font(size: 20, bold: true);
+		.Font(size: 20, bold: true)
+		.SemanticHeadingLevel(SemanticHeadingLevel.Level2);
 
 	static Label CreateLabel(string text) => CreateLabel()
 		.Text(text);
 
 	static Label CreateLabel() => new Label()
-		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark);
+		.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark);
 }

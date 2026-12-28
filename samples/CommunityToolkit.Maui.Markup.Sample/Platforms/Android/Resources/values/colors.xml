@@ -2,5 +2,5 @@
 <resources>
     <color name="colorPrimary">#FF6601</color>
     <color name="colorPrimaryDark">#000000</color>
-    <color name="colorAccent">#FF6601</color>
+    <color name="colorAccent">#000000</color>
 </resources>
