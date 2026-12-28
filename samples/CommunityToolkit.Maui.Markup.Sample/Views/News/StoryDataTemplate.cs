@@ -15,14 +15,14 @@ class StoryDataTemplate() : DataTemplate(CreateGrid)
 		.Children(
 			new Label { LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 }
 				.Row(Row.Title).Column(0)
-				.Font(size: 16).AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+				.Font(size: 16).TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 				.Top().Padding(10, 0)
 				.Bind(Label.TextProperty, static (StoryModel m) => m.Title, mode: BindingMode.OneTime)
 				.SemanticHint("The title of the news article."),
 
 			new Label { LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 }
 				.Row(Row.Description).Column(0)
-				.Font(size: 13).AppThemeBinding(Label.TextColorProperty, AppStyles.SecondaryTextColorLight, AppStyles.SecondaryTextColorDark)
+				.Font(size: 13).TextColor(light: AppStyles.SecondaryTextColorLight, dark: AppStyles.SecondaryTextColorDark)
 				.Padding(10, 0)
 				// StoryModel.ToString() returns the description
 				.Bind(Label.TextProperty, static (StoryModel story) => story, mode: BindingMode.OneTime)

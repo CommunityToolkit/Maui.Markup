@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 
-// MCTM001 and MCTM002 read these parameters and type parameters by name, so renaming one without updating the analyzer would silently switch them off.
+// The typed binding analyzers read these parameters and type parameters by name, so renaming one without updating the analyzer would silently switch them off.
 [TestFixture]
 public class TypedBindingParameterNamesTests
 {
@@ -55,14 +55,14 @@ public class TypedBindingParameterNamesTests
 	static List<MethodInfo> GetTypedBindingMethods()
 		=> typeof(TypedBindingExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static)
 			.Concat(typeof(TypedGesturesExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static))
-			.Where(static method => method.Name is "Bind" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture")
+			.Where(static method => method.Name is "Bind" or "BindTwoWay" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture")
 			.ToList();
 
 	static IEnumerable<(bool HasSource, string Description)> GetBindingContextParameterPairs(MethodInfo method)
 	{
 		var parameterNames = method.GetParameters().Select(static parameter => parameter.Name).ToList();
 
-		foreach (var (getterName, sourceName) in new[] { ("getter", "source"), ("parameterGetter", "parameterSource") })
+		foreach (var (getterName, sourceName) in new[] { ("getter", "source"), ("sourceProperty", "source"), ("parameterGetter", "parameterSource") })
 		{
 			if (parameterNames.Contains(getterName, StringComparer.Ordinal))
 			{

@@ -1,4 +1,5 @@
 ﻿using Microsoft.Maui.Layouts;
+using static CommunityToolkit.Maui.Markup.MarkupValues;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
@@ -8,13 +9,15 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 
 	public LayoutsPage(LayoutsViewModel layoutsViewModel) : base(layoutsViewModel, "Layouts")
 	{
+		var topicStyle = new Style<Label>().StaticResource(Label.PaddingProperty, "TopicPadding");
+
 		Content = new ScrollView()
 			.VerticalScrollBarVisibility(ScrollBarVisibility.Never)
 			.Content(new VerticalStackLayout()
 				.Spacing(16)
-				.Padding(16)
+				.Padding(OnIdiom(16, tablet: 32, desktop: 32))
 				.Children(
-					new Label().Text("One row that scrolls sideways").Bold(),
+					new Label().Text("One row that scrolls sideways").StaticResource(VisualElement.StyleProperty, "Headline"),
 
 					new ScrollView()
 						.Orientation(ScrollOrientation.Horizontal)
@@ -22,9 +25,9 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 						.Content(new StackLayout()
 							.Orientation(StackOrientation.Horizontal)
 							.Spacing(8)
-							.Children([.. topics.Select(CreateTopic)])),
+							.Children([.. topics.Select(topic => CreateTopic(topic, topicStyle))])),
 
-					new Label().Text("Two topics in each row").Bold(),
+					new Label().Text("Two topics in each row").StaticResource(VisualElement.StyleProperty, "Headline"),
 
 					new Border { Stroke = Colors.Gray }
 						.Padding(8)
@@ -32,8 +35,8 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 							.Wrap(FlexWrap.Wrap)
 							.JustifyContent(FlexJustify.Start)
 							.AlignItems(FlexAlignItems.Center)
-							.Children([.. topics.Select(static topic => CreateTopic(topic).BasisPercentage(50))]))));
+							.Children([.. topics.Select(topic => CreateTopic(topic, topicStyle).BasisPercentage(50))]))));
 	}
 
-	static Label CreateTopic(string topic) => new Label().Text(topic).Padding(8);
+	static Label CreateTopic(string topic, Style topicStyle) => new Label().Text(topic).Style(topicStyle);
 }

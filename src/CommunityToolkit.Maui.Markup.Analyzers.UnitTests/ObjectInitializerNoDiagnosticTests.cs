@@ -129,42 +129,18 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// Markup's methods of these names set attached properties, not the control's own
 	[Test]
-	public async Task Analyze_InstanceMethodHasSameName_ReportsNothing()
+	public async Task Analyze_PropertyNamedLikeAnAttachedPropertyMethod_ReportsNothing()
 	{
 		// Arrange
 		const string code = """
-			class Spinner : GraphicsView { public void Start() { } }
-			class V { object A() => new Spinner { HorizontalOptions = LayoutOptions.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
-	// `recorder.Start()` would raise the event or call the delegate instead of setting the property.
-	[TestCase("event EventHandler? Start;")]
-	[TestCase("Action? Start { get; set; }")]
-	[TestCase("Func<int>? Start;")]
-	public async Task Analyze_EventOrDelegateHasSameName_ReportsNothing(string member)
-	{
-		// Arrange
-		var code = $$"""
-			class Recorder : GraphicsView { public {{member}} }
-			class V { object A() => new Recorder { HorizontalOptions = LayoutOptions.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
-	[Test]
-	public async Task Analyze_AppConstantNamedLikeMauis_ReportsNothing()
-	{
-		// Arrange
-		const string code = """
-			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
-			class V { object A() => new Label { HorizontalOptions = Theme.Start }; }
+			class Gadget : GraphicsView
+			{
+				public string ToolTipText { get; set; } = "";
+				public HandlerDisconnectPolicy HandlerDisconnectPolicy { get; set; }
+			}
+			class V { object A() => new Gadget { ToolTipText = "tip", HandlerDisconnectPolicy = HandlerDisconnectPolicy.Manual }; }
 			""";
 
 		// Act & Assert

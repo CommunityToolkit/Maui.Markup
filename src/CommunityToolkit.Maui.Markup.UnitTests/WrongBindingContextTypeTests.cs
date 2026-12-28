@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Maui.Markup.UnitTests.Base;
+﻿#pragma warning disable MCTM010 // These tests run the bindings that the analyzer reports, to prove what they do at run time
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -400,6 +401,22 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 
 		// Act & Assert
 		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	[TestCaseSource(nameof(PageHosts))]
+	public void BehaviorInPageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
+	{
+		// Arrange
+		var behavior = new ProbeBehavior().Bind(ProbeBehavior.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);
+		var page = new ContentPage { Content = new Label().Behaviors(inheritBindingContext: true, behavior) };
+
+		// Act & Assert
+		Assert.DoesNotThrow(() => createHost(page));
+	}
+
+	sealed class ProbeBehavior : Behavior<Label>
+	{
+		public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ProbeBehavior));
 	}
 
 	[TestCaseSource(nameof(PageHosts))]
