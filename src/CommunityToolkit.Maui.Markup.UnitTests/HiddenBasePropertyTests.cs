@@ -57,6 +57,31 @@ class HiddenBasePropertyTests : BaseMarkupTestFixture
 		}
 	}
 
+	[Test]
+	public void LightAndDark_SetTheControlsOwnProperty()
+	{
+		// Arrange
+		ButtonBase buttonTypedAsBase = new SfButton();
+
+		// Act
+		SfButton button = new SfButton()
+			.TextColor(light: Colors.Red, dark: Colors.Blue);
+		SfChip chip = new SfChip()
+			.TextColor(light: Colors.Red, dark: Colors.Blue);
+		buttonTypedAsBase
+			.TextColor(light: Colors.Red, dark: Colors.Blue);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(button.GetValue(SfButton.TextColorProperty), Is.EqualTo(Colors.Red));
+			Assert.That(button.GetValue(ButtonBase.TextColorProperty), Is.Null);
+			Assert.That(chip.GetValue(ButtonBase.TextColorProperty), Is.EqualTo(Colors.Red));
+			Assert.That(buttonTypedAsBase.GetValue(SfButton.TextColorProperty), Is.EqualTo(Colors.Red));
+			Assert.That(buttonTypedAsBase.GetValue(ButtonBase.TextColorProperty), Is.Null);
+		}
+	}
+
 	class DerivedFromSfButton : SfButton;
 }
 
