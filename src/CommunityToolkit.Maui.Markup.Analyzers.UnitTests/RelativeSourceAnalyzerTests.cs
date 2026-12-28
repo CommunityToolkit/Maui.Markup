@@ -70,6 +70,47 @@ public class RelativeSourceAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
+	[TestCase("Relative.AncestorBindingContext<CompanyViewModel>()", true)]
+	[TestCase("Relative.AncestorBindingContext<CompanyViewModel>()", false)]
+	[TestCase("company", true)]
+	[TestCase("company", false)]
+	public async Task Bind_SourceNextToBindingContextCall_ReportsNothing(string source, bool isContextSetFirst)
+	{
+		// Arrange
+		var bind = $"Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name, source: {source})";
+		var chain = isContextSetFirst ? $"BindingContext(person).{bind}" : $"{bind}.BindingContext(person)";
+		var code =
+			$$"""
+			class Views
+			{
+				Label Create(PersonViewModel person, CompanyViewModel company) => new Label().{{chain}};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[TestCase(true)]
+	[TestCase(false)]
+	public async Task Bind_NoSourceAfterARelativeSourceAndBindingContextCall_ReportsOnlyThatBinding(bool isContextSetFirst)
+	{
+		// Arrange
+		const string relativeBind = "Bind(Label.TextColorProperty, static (CompanyViewModel vm) => vm.Name, source: Relative.AncestorBindingContext<CompanyViewModel>())";
+		var start = isContextSetFirst ? $"BindingContext({{|#1:person|}}).{relativeBind}" : $"{relativeBind}.BindingContext({{|#1:person|}})";
+		var code =
+			$$"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label().{{start}}
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
 	[Test]
 	public async Task Bind_ViewGetter_AdvisesAncestor()
 	{
