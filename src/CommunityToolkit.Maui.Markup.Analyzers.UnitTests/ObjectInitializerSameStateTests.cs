@@ -28,6 +28,9 @@ public class ObjectInitializerSameStateTests
 	// Each sets one property, but takes a value of another type, no value, or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
+		"CommunityToolkit.Maui.Markup.DatePickerExtensions.Date<TDatePicker>(TDatePicker, System.DateOnly?)",
+		"CommunityToolkit.Maui.Markup.DatePickerExtensions.MaximumDate<TDatePicker>(TDatePicker, System.DateOnly?)",
+		"CommunityToolkit.Maui.Markup.DatePickerExtensions.MinimumDate<TDatePicker>(TDatePicker, System.DateOnly?)",
 		"CommunityToolkit.Maui.Markup.BorderExtensions.RoundRectangle<TBorder>(TBorder, Microsoft.Maui.CornerRadius)",
 		"CommunityToolkit.Maui.Markup.BorderExtensions.StrokeDashArray<TBorder>(TBorder, params double[])",
 		"CommunityToolkit.Maui.Markup.CarouselViewExtensions.HorizontalList<TCarouselView>(TCarouselView, double)",
@@ -39,6 +42,7 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.PickerExtensions.ItemDisplayBinding<TPicker, TItem, TProperty>(TPicker, System.Func<TItem, TProperty>)",
 		"CommunityToolkit.Maui.Markup.PathExtensions.Data(Microsoft.Maui.Controls.Shapes.Path, string)",
 		"CommunityToolkit.Maui.Markup.PolygonExtensions.Points(Microsoft.Maui.Controls.Shapes.Polygon, params Microsoft.Maui.Graphics.Point[])",
 		"CommunityToolkit.Maui.Markup.PolylineExtensions.Points(Microsoft.Maui.Controls.Shapes.Polyline, params Microsoft.Maui.Graphics.Point[])",
@@ -53,6 +57,7 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(TItemsView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplateSelector<TItemsView, TItem>(TItemsView, System.Func<TItem, Microsoft.Maui.Controls.DataTemplate>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
+		"CommunityToolkit.Maui.Markup.TimePickerExtensions.Time<TTimePicker>(TTimePicker, System.TimeOnly?)",
 		"CommunityToolkit.Maui.Markup.ShapeExtensions.StrokeDashArray<TShape>(TShape, params double[])",
 		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToEllipse<TVisualElement>(TVisualElement)",
 		"CommunityToolkit.Maui.Markup.VisualElementClipExtensions.ClipToRoundRectangle<TVisualElement>(TVisualElement, Microsoft.Maui.CornerRadius)",
@@ -167,7 +172,8 @@ public class ObjectInitializerSameStateTests
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
 			("Effects", "Effect", "new SampleEffect()"),
-			("Spans", "Span", "new Span()")
+			("Spans", "Span", "new Span()"),
+			("Items", "String", "\"a\"")
 		];
 
 		var rows = new List<Row>();
@@ -370,6 +376,7 @@ public class ObjectInitializerSameStateTests
 	{
 		(RowDefinitionCollection expectedRows, RowDefinitionCollection actualRows) => expectedRows.Select(static row => row.Height).SequenceEqual(actualRows.Select(static row => row.Height)),
 		(ColumnDefinitionCollection expectedColumns, ColumnDefinitionCollection actualColumns) => expectedColumns.Select(static column => column.Width).SequenceEqual(actualColumns.Select(static column => column.Width)),
+		(IList<string> expectedTexts, IList<string> actualTexts) => expectedTexts.SequenceEqual(actualTexts, StringComparer.Ordinal),
 		(GradientStopCollection expectedStops, GradientStopCollection actualStops) => expectedStops.SequenceEqual(actualStops),
 		_ => Equals(expected, actual)
 			|| (expected is FormattedString expectedText && actual is FormattedString actualText && GetSpanValues(expectedText).SequenceEqual(GetSpanValues(actualText)))

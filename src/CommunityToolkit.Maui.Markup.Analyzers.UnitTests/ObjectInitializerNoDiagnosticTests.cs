@@ -16,9 +16,9 @@ public class ObjectInitializerNoDiagnosticTests
 			{
 				object A() => new ColumnDefinition { Width = 50 };
 				object B() => new Label { Text = "a", Visual = VisualMarker.Default };
-				object C() => new DatePicker { BackgroundColor = Colors.Red, Format = "D", Opacity = 0.5 };
+				object C() => new FlexLayout { BackgroundColor = Colors.Red, Position = FlexPosition.Absolute, Opacity = 0.5 };
 				object F() => new Span { Parent = new Label(), FontSize = 12, FontAttributes = FontAttributes.Bold };
-				object G() => new DatePicker { Format = "D", Opacity = 0.5 };
+				object G() => new FlexLayout { Position = FlexPosition.Absolute, Opacity = 0.5 };
 				object H(View[] views) => new Card { Elevation = 1, Padding = 10, Behaviors = { new Digits() } };
 				class Digits : Behavior<Border>;
 				class Card : Border { public double Elevation { get; set; } }

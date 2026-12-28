@@ -193,6 +193,10 @@ public class MarkupMethodPropertiesTests
 				.Where(name => bindable is not IndicatorView || name is not (nameof(IndicatorView.Count) or nameof(IndicatorView.IndicatorLayout)) || method.Name == name)
 				// A Transform calculates its Value from the other properties
 				.Where(name => bindable is not Transform || name is not "Value")
+				// A DatePicker moves Date back into the range when a bound changes
+				.Where(name => bindable is not DatePicker || name is not nameof(DatePicker.Date) || method.Name is not (nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate) or nameof(DatePickerExtensions.Range)))
+				// A Picker writes its selection again when its items change
+				.Where(name => bindable is not Picker || name is not (nameof(Picker.SelectedIndex) or nameof(Picker.SelectedItem)) || method.Name is not (nameof(Picker.Items) or nameof(Picker.ItemsSource)))
 		];
 		return true;
 	}
@@ -238,6 +242,9 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		// Not 0, which GridItemsLayout.Span ignores
 		var valueType when valueType == typeof(int) => 7,
+		// Inside a DatePicker's default range, because .NET MAUI ignores a bound on the wrong side of the other one
+		var valueType when valueType == typeof(DateTime) => new DateTime(2000, 1, 1),
+		var valueType when valueType == typeof(DateOnly) => new DateOnly(2000, 1, 1),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
 		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/"),
@@ -257,7 +264,8 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
 		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/image.png"),
-		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
+		var valueType when valueType == typeof(IEnumerable) || valueType == typeof(IList) => new[] { "text" },
+		var valueType when valueType == typeof(BindingBase) => Binding.Create(static (string item) => item.Length),
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Func<object>) => (Func<object>)(static () => new Label()),
