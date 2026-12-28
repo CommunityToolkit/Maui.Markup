@@ -1093,8 +1093,9 @@ public class TypedBindingWriteBackCodeFixTests
 		await VerifyCodeFixAsync(code, WriteBack(), Source(fixedArguments), passSetter);
 	}
 
-	[Test]
-	public async Task CodeFix_PassSetterAfterAGetterOnTheLineOfTheCall_IndentsItLikeTheNextArgument()
+	[TestCase("\n")]
+	[TestCase("\r\n")]
+	public async Task CodeFix_PassSetterAfterAGetterOnTheLineOfTheCall_IndentsItLikeTheNextArgument(string lineEnd)
 	{
 		// Arrange
 		string Source(string arguments) => CreateClass(
@@ -1106,13 +1107,13 @@ public class TypedBindingWriteBackCodeFixTests
 				void Create() => new Entry().Bind(Entry.TextProperty, {{arguments}}
 						source: this);
 			}
-			""");
+			""").ReplaceLineEndings(lineEnd);
 
 		var code = Source("{|#0:static (ViewModel p) => p.Name|}, // the query");
 		var fixedCode = Source("static (ViewModel p) => p.Name, // the query\n\t\t\tsetter: static (p, value) => p.Name = value,");
 
 		// Act & Assert
-		await VerifyCodeFixAsync(code, WriteBack(), fixedCode.ReplaceLineEndings(), passSetter);
+		await VerifyCodeFixAsync(code, WriteBack(), fixedCode, passSetter);
 	}
 
 	[TestCase("\n")]
