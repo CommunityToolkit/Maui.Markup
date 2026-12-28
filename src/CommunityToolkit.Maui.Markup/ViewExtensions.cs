@@ -201,8 +201,22 @@
 			return view;
 		}
 
+		/// <summary>Sets <see cref="View.Margin"/> from left, top, right and bottom, like XAML's <c>"0,8,0,0"</c>. To name only some edges, use <see cref="Margins{TView}(TView, double, double, double, double)"/>.</summary>
+		/// <typeparam name="TView">The type of the <paramref name="view"/>.</typeparam>
+		/// <param name="view">The <see cref="View"/> to change.</param>
+		/// <param name="left">The left margin.</param>
+		/// <param name="top">The top margin.</param>
+		/// <param name="right">The right margin.</param>
+		/// <param name="bottom">The bottom margin.</param>
+		/// <returns>The same <paramref name="view"/>, so calls chain.</returns>
+		public static TView Margin<TView>(this TView view, double left, double top, double right, double bottom) where TView : View
+		{
+			view.Margin = new Thickness(left, top, right, bottom);
+			return view;
+		}
+
 		/// <summary>
-		/// Set <see cref="View.Margin"/>
+		/// Set <see cref="View.Margin"/>. The edges that are left out are 0.
 		/// </summary>
 		/// <typeparam name="TView"></typeparam>
 		/// <param name="view"></param>

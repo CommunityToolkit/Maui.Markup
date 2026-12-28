@@ -30,7 +30,7 @@ sealed partial class SubmitStoryPage : BaseContentPage<SubmitStoryViewModel>
 					new Image().Source("dotnet_bot.png")
 						.Row(Row.Heading, Row.Description).Column(Column.Label)
 						.Size(48)
-						.AutomationIsInAccessibleTree(false),
+						.HideFromScreenReader(),
 
 					CreateLabel("Submit a Story")
 						.Row(Row.Heading).Column(Column.Input)

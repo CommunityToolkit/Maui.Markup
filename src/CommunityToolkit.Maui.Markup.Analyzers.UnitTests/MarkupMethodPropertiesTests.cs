@@ -23,6 +23,8 @@ public class MarkupMethodPropertiesTests
 
 	delegate TBindable MethodWithItems<TBindable, TItem>(TBindable bindable, ReadOnlySpan<TItem> items);
 
+	delegate TBindable MethodWithFlagAndItems<TBindable, TItem>(TBindable bindable, bool flag, ReadOnlySpan<TItem> items);
+
 	// ListView and TabbedPage need a dispatcher
 	[OneTimeSetUp]
 	public void SetDispatcherProvider() => DispatcherProvider.SetCurrent(new MockDispatcherProvider());
@@ -198,10 +200,19 @@ public class MarkupMethodPropertiesTests
 			return;
 		}
 
+		// Behaviors(inheritBindingContext, behaviors)
+		if (valueTypes is [Type flagType, { IsByRefLike: true, GenericTypeArguments: [Type flaggedItemType] }] && flagType == typeof(bool))
+		{
+			typeof(MarkupMethodPropertiesTests).GetMethod(nameof(CallWithFlagAndItem), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(method.ReturnType, flaggedItemType).Invoke(null, [method, bindable, CreateValue(flaggedItemType)]);
+			return;
+		}
+
 		method.Invoke(null, [bindable, .. valueTypes.Select(CreateValue)]);
 	}
 
 	// Reflection can't pass a span
+	static void CallWithFlagAndItem<TBindable, TItem>(MethodInfo method, TBindable bindable, TItem item) => method.CreateDelegate<MethodWithFlagAndItems<TBindable, TItem>>()(bindable, false, [item]);
+
 	static void CallWithItem<TBindable, TItem>(MethodInfo method, TBindable bindable, TItem item) => method.CreateDelegate<MethodWithItems<TBindable, TItem>>()(bindable, [item]);
 
 	// A value type that is missing here gets its default value, which is enough unless MAUI creates the property's value on demand.
@@ -229,6 +240,8 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),
 		var valueType when valueType == typeof(DataTemplateSelector) => new LabelTemplateSelector(),
 		var valueType when valueType == typeof(Behavior) => new EmptyBehavior(),
+		var valueType when valueType == typeof(Shadow) => new Shadow(),
+		var valueType when valueType == typeof(ResourceDictionary) => new ResourceDictionary(),
 		var valueType when valueType == typeof(Effect) => Effect.Resolve("Tests.Unknown"),
 		var valueType when valueType.IsSubclassOf(typeof(Delegate)) => CreateEmptyDelegate(valueType),
 		{ IsGenericType: true } valueType when valueType.GetGenericTypeDefinition() == typeof(Style<>) => Activator.CreateInstance(valueType, new Style(valueType.GenericTypeArguments[0]))!,

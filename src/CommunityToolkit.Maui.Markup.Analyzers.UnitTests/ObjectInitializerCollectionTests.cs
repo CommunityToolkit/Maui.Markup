@@ -414,9 +414,9 @@ public class ObjectInitializerCollectionTests
 			class V
 			{
 				object A(Span a, object context) => new Label { FormattedText = new FormattedString { BindingContext = context, Spans = { a } } };
-				object B(Span a) => new Label { FormattedText = new FormattedString { Spans = { a }, StyleId = "s" } };
+				object B(Span a) => new Label { FormattedText = new FormattedString { Spans = { a }, Parent = a } };
 				object C() => new Label { FormattedText = new FormattedString { Spans = { } } };
-				object D() => new Label { FormattedText = new FormattedString { StyleId = "s" } };
+				object D() => new Label { FormattedText = new FormattedString { Parent = new Span() } };
 				object E() => new Label { StyleClass = [] };
 				object F() => new Label { StyleClass = new List<string>() };
 				object G() => new Label { StyleClass = new string[1] { "a" } };
@@ -485,7 +485,7 @@ public class ObjectInitializerCollectionTests
 				object B(string? name) => new Label { StyleClass = [{|CS8601:name|}] };
 				object C(string? name) => new Label { StyleClass = new List<string> { {|CS8604:name|} } };
 				object D(Span a, Span? b) => new Label { FormattedText = new FormattedString { Spans = { a, b } } };
-				object E(Span a) => new Label { FormattedText = new FormattedString { Spans = { a, new Span { StyleId = a.Parent.ToString() } } } };
+				object E(Span a) => new Label { FormattedText = new FormattedString { Spans = { a, new Span { Parent = a.Parent } } } };
 				object F(Label first) => new Label { StyleClass = [first.Assign(out Label other).Text ?? "", other.BindingContext?.ToString() ?? ""] };
 			}
 			namespace CommunityToolkit.Maui.Markup

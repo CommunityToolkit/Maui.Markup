@@ -153,6 +153,11 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return false;
 		}
 
+		if (chain.Calls.FirstOrDefault(IsBindingContextCall) is InvocationExpressionSyntax contextCall)
+		{
+			return TryGetContextOfBindingContextCall(creation, chain, contextCall, createdType, isParent, placingCallIndex is int callIndex ? chain.Calls[callIndex].ArgumentList : creation, out context);
+		}
+
 		if (FindObjectInitializerAssignment(creation, "BindingContext") is AssignmentExpressionSyntax bindingContextAssignment)
 		{
 			if (!symbols.IsBindingContext(semanticModel.GetSymbolInfo(bindingContextAssignment.Left, cancellationToken).Symbol)
@@ -351,7 +356,9 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		}
 
 		var pageType = semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType;
-		if (writerCache.CanChangeBindingContextDuringConstructor(pageType, constructor, cancellationToken) || CouldCallbackChangeContext(pageType))
+		if (facts.BindingContextValue is not ExpressionSyntax bindingContextValue
+			|| CouldChainedCallChangeContext(bindingContextStatement)
+			|| writerCache.CanChangeBindingContextDuringConstructor(pageType, constructor, cancellationToken) || CouldCallbackChangeContext(pageType))
 		{
 			return false;
 		}
@@ -368,32 +375,28 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return false;
 		}
 
-		return TryGetAssignedType(((AssignmentExpressionSyntax)bindingContextStatement.Expression).Right, BindingContextOrigin.Constructor, constructor.Identifier.ValueText, out context);
+		return TryGetAssignedType(bindingContextValue, BindingContextOrigin.Constructor, constructor.Identifier.ValueText, out context);
 	}
 
 	BindingContextWriterCache.ConstructorBindingContextFacts ScanConstructorForBindingContextWrites(ConstructorDeclarationSyntax constructor, BlockSyntax body)
 	{
 		ExpressionStatementSyntax? bindingContextStatement = null;
-		foreach (var assignment in constructor.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+		ExpressionSyntax? bindingContextValue = null;
+		foreach (var write in FindBindingContextWrites(constructor))
 		{
-			if (!IsBindingContextWrite(assignment))
-			{
-				continue;
-			}
-
 			if (bindingContextStatement is not null
-				|| !IsThisMember(assignment.Left)
-				|| !assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-				|| assignment.Parent is not ExpressionStatementSyntax statement
+				|| !write.IsSimpleWriteOfThis
+				|| write.Statement is not ExpressionStatementSyntax statement
 				|| statement.Parent != body)
 			{
-				return new BindingContextWriterCache.ConstructorBindingContextFacts(false, null);
+				return new BindingContextWriterCache.ConstructorBindingContextFacts(false, null, null);
 			}
 
 			bindingContextStatement = statement;
+			bindingContextValue = write.Value;
 		}
 
-		return new BindingContextWriterCache.ConstructorBindingContextFacts(true, bindingContextStatement);
+		return new BindingContextWriterCache.ConstructorBindingContextFacts(true, bindingContextStatement, bindingContextValue);
 	}
 
 	/// <summary>
@@ -471,7 +474,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	ContextParameter? FindContextParameterOfConstructor(ConstructorDeclarationSyntax constructor, int depth)
 	{
 		var statements = constructor.Body?.Statements ?? default;
-		var contextWrites = constructor.DescendantNodes().OfType<AssignmentExpressionSyntax>().Where(IsBindingContextWrite).ToList();
+		var contextWrites = FindBindingContextWrites(constructor).ToList();
 
 		if (contextWrites.Count is 0)
 		{
@@ -482,21 +485,24 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 					: null;
 		}
 
-		if (contextWrites is not [var contextWrite]
+		if (contextWrites is not [{ IsSimpleWriteOfThis: true, Value: ExpressionSyntax value } contextWrite]
 			|| constructor.Initializer is ConstructorInitializerSyntax { RawKind: (int)SyntaxKind.ThisConstructorInitializer }
-			|| !contextWrite.IsKind(SyntaxKind.SimpleAssignmentExpression)
-			|| !IsThisMember(contextWrite.Left)
-			|| !symbols.IsBindingContext(semanticModel.GetSymbolInfo(contextWrite.Left, cancellationToken).Symbol)
-			|| semanticModel.GetSymbolInfo(contextWrite.Right, cancellationToken).Symbol is not IParameterSymbol parameter
+			|| (contextWrite.Expression is AssignmentExpressionSyntax assignment && !symbols.IsBindingContext(semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol))
+			|| semanticModel.GetSymbolInfo(value, cancellationToken).Symbol is not IParameterSymbol parameter
 			|| !IsParameterOf(parameter, constructor)
 			|| IsChangedIn(constructor.Body, parameter))
 		{
 			return null;
 		}
 
-		if (constructor.ExpressionBody?.Expression != contextWrite)
+		if (constructor.ExpressionBody?.Expression != contextWrite.Expression)
 		{
-			if (contextWrite.Parent is not ExpressionStatementSyntax contextStatement || contextStatement.Parent != constructor.Body)
+			if (contextWrite.Statement is not ExpressionStatementSyntax contextStatement || contextStatement.Parent != constructor.Body)
+			{
+				return null;
+			}
+
+			if (CouldChainedCallChangeContext(contextStatement))
 			{
 				return null;
 			}
@@ -934,7 +940,8 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	/// <summary>Whether what this Markup call sets keeps the BindingContext of its object. It doesn't look into the action of <c>Invoke</c>.</summary>
 	bool KeepsContextOfItsObject(InvocationExpressionSyntax call, IMethodSymbol markupMethod, ContextChangeSearch search)
 		// Nothing in the views that a call places can set this object's BindingContext, and searching them for every binding is slow.
-		=> (IsPlacingCall(call) || !(NamesBindingContextPropertyOfItsObject(call) || SetsAttachedPropertyThatCouldChangeContext(call, search)))
+		=> !IsBindingContextCall(call)
+			&& (IsPlacingCall(call) || !(NamesBindingContextPropertyOfItsObject(call) || SetsAttachedPropertyThatCouldChangeContext(call, search)))
 			&& !(symbols.IsGeneratedForApp(markupMethod) && SetsPropertyThatCouldChangeContext(markupMethod, search));
 
 	// The arguments of `.ItemTemplate(...)` or `.Behaviors(...)` can hold other objects. A Markup call in there, such as `new Border().Bind(BindableObject.BindingContextProperty, ...)`, sets the context of its own object.

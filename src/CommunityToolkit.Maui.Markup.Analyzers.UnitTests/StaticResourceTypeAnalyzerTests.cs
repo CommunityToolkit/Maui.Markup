@@ -213,6 +213,9 @@ public class StaticResourceTypeAnalyzerTests
 	[TestCase("""_ = new Grid { Resources = new ResourceDictionary { { "Primary", brush } } }""")]
 	[TestCase("""_ = new Grid { Resources = { { "Primary", brush } } }""")]
 	[TestCase("""_ = new Grid { Resources = { ["Primary"] = brush } }""")]
+	[TestCase("""page.Resources(new ResourceDictionary { { "Primary", brush } })""")]
+	[TestCase("""page.Resources(new() { ["Primary"] = brush })""")]
+	[TestCase("""VisualElementExtensions.Resources(page, new ResourceDictionary { { "Primary", brush } })""")]
 	public async Task StaticResource_WrittenToAnElementsResources_ReportsNothing(string write)
 	{
 		// Arrange
@@ -304,6 +307,23 @@ public class StaticResourceTypeAnalyzerTests
 	{
 		// Act & Assert
 		await VerifyAsync(CreateSource(textColor, brushApp), [CreateRoot("ContentPage", brush)], BrushAsTextColor);
+	}
+
+	[TestCase("""new Grid().Resources(new ResourceDictionary { { "Primary", new SolidColorBrush(Colors.Red) } })""", false)]
+	[TestCase("""new Grid().Resources(new ResourceDictionary { { "Primary", Colors.Red } })""", true)]
+	public async Task StaticResource_AppWideAndResourcesMethodDefinitions_ReportsItWhenNeitherCanBeUsed(string write, bool isElementDefinitionUsable)
+	{
+		// Arrange
+		var members = $$"""
+			{{brushApp}}
+			static class Theme
+			{
+				static void Apply() => {{write}};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAsync(CreateSource(textColor, members), [], isElementDefinitionUsable ? [] : [BrushAsTextColor]);
 	}
 
 	[TestCase("""label.Style(StaticResource<Style>("Headline"));""")]
