@@ -4,6 +4,7 @@ using Microsoft.Maui.Controls.Shapes;
 using Path = Microsoft.Maui.Controls.Shapes.Path;
 
 // Each row is one MAUI property that the build turns into a public Markup method.
+// A Color or Brush property also gets a (light, dark) method, and so does each one that the hand-written TextColor(color) and PlaceholderColor(color) set.
 // The VisualElement, View and ItemsView rows keep the names released in 9.0.0.
 
 [assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.HeightRequest), MethodName = "Height", ReceiverName = "element")]
@@ -41,7 +42,9 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 #pragma warning restore CS0618
 
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.EmptyView), ParameterName = "view")]
-[assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.EmptyViewTemplate), ParameterName = "view")]
+[assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.EmptyViewTemplate), ParameterName = "view",
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.ItemsView.EmptyView\"/>, which is also the binding context of what the template creates.")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.HorizontalScrollBarVisibility), ParameterName = "visibility")]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.ItemsSource))]
 [assembly: MarkupSetter(typeof(ItemsView), nameof(ItemsView.ItemsUpdatingScrollMode), ParameterName = "mode")]
@@ -93,6 +96,193 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.VerticalScrollBarVisibility),
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
+[assembly: MarkupSetter(typeof(StructuredItemsView), nameof(StructuredItemsView.HeaderTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.StructuredItemsView.Header\"/>, which is also the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(StructuredItemsView), nameof(StructuredItemsView.FooterTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.StructuredItemsView.Footer\"/>, which is also the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(GroupableItemsView), nameof(GroupableItemsView.GroupHeaderTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows the header of each group. The group is the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(GroupableItemsView), nameof(GroupableItemsView.GroupFooterTemplate),
+	// MAUI's summary doesn't say what the template's bindings read
+	Description = "Gets or sets the template that shows the footer of each group. The group is the binding context of what the template creates.")]
+[assembly: MarkupSetter(typeof(SelectableItemsView), nameof(SelectableItemsView.SelectionMode),
+	// MAUI's summary doesn't say why a tap does nothing
+	Description = "Gets or sets whether the user can select no items, one item or several. With <see cref=\"global::Microsoft.Maui.Controls.SelectionMode.None\"/>, the default, a tap selects nothing, so <see cref=\"global::Microsoft.Maui.Controls.SelectableItemsView.SelectionChanged\"/> isn't raised.")]
+[assembly: MarkupSetter(typeof(SelectableItemsView), nameof(SelectableItemsView.SelectionChangedCommand),
+	// MAUI's summary doesn't say what the command receives
+	Description = "Gets or sets the command to execute when the selection changes. It receives <see cref=\"global::Microsoft.Maui.Controls.SelectableItemsView.SelectionChangedCommandParameter\"/>, not the selected item, and it also runs when the selection is cleared.")]
+[assembly: MarkupSetter(typeof(SelectableItemsView), nameof(SelectableItemsView.SelectedItems),
+	// MAUI's summary doesn't say what happens to the list
+	Description = "Gets or sets the list of currently selected items when <see cref=\"global::Microsoft.Maui.Controls.SelectableItemsView.SelectionMode\"/> is <see cref=\"global::Microsoft.Maui.Controls.SelectionMode.Multiple\"/>. The view adds the items that the user selects to this list, so an array throws an exception. It follows the changes that you make to an <see cref=\"global::System.Collections.ObjectModel.ObservableCollection{T}\"/> of <see langword=\"object\"/>.")]
+[assembly: MarkupSetter(typeof(IndicatorView), nameof(IndicatorView.Count),
+	// MAUI's summary doesn't say that another property replaces the value
+	Description = "Gets or sets the total number of indicators to display. Setting <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.ItemsSource\"/> replaces it with the number of items.")]
+[assembly: MarkupSetter(typeof(IndicatorView), nameof(IndicatorView.IndicatorTemplate),
+	// MAUI's summary doesn't say that the template can't choose its own background color
+	Description = "Gets or sets the template that shows each indicator. .NET MAUI sets the background color of what the template creates to <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.SelectedIndicatorColor\"/> or <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.IndicatorColor\"/>. The template needs <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.ItemsSource\"/>, which a linked carousel sets; with only <see cref=\"global::Microsoft.Maui.Controls.IndicatorView.Count\"/>, no indicator is shown.")]
+[assembly: MarkupSetter(typeof(TemplatedView), nameof(TemplatedView.CascadeInputTransparent),
+	// For both reasons of the ScrollView.CascadeInputTransparent row
+	Description = "Gets or sets whether the content is also input transparent when this view is. In .NET MAUI 11, an input-transparent <see cref=\"global::Microsoft.Maui.Controls.TemplatedView\"/>, such as a <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/>, also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(TemplatedView), nameof(TemplatedView.ControlTemplate),
+	// MAUI's summary doesn't say which templates get a binding context
+	Description = "Gets or sets the template that draws the view. Only a <see cref=\"global::Microsoft.Maui.Controls.ContentView\"/> gives its binding context to what the template creates. For other views, bind it with <c>BindingBase.Create(static (MyView view) =&gt; view.Title, source: RelativeBindingSource.TemplatedParent)</c>. In a subclass, call <c>this.ControlTemplate(...)</c>.")]
+[assembly: MarkupSetter(typeof(TemplatedPage), nameof(TemplatedPage.ControlTemplate),
+	// MAUI's summary doesn't say that the template gets no binding context
+	Description = "Gets or sets the template that draws the page. What the template creates gets no binding context. Bind it with <c>BindingBase.Create(static (MyPage page) =&gt; page.Title, source: RelativeBindingSource.TemplatedParent)</c>. In a subclass, call <c>this.ControlTemplate(...)</c>.")]
+[assembly: MarkupSetter(typeof(ContentPresenter), nameof(ContentPresenter.CascadeInputTransparent),
+	// For both reasons of the ScrollView.CascadeInputTransparent row
+	Description = "Gets or sets whether the content is also input transparent when the content presenter is. In .NET MAUI 11, an input-transparent content presenter also blocks input to its content, even with <see langword=\"false\"/>. To let input through a container and keep its children interactive, use a <see cref=\"global::Microsoft.Maui.Controls.Layout\"/> instead. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(LinearItemsLayout), nameof(LinearItemsLayout.ItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two items. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.VerticalItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two rows. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.HorizontalItemSpacing),
+	// MAUI's summary doesn't say what a negative value does
+	Description = "Gets or sets the space between two columns. .NET MAUI ignores a negative value.")]
+[assembly: MarkupSetter(typeof(GridItemsLayout), nameof(GridItemsLayout.Span),
+	// MAUI's summary doesn't say what a value below 1 does
+	Description = "Gets or sets the number of columns of a vertical grid, or of rows of a horizontal one. .NET MAUI ignores a value below 1.")]
+
+[assembly: MarkupSetter(typeof(Image), nameof(Image.IsAnimationPlaying),
+	// MAUI's docs say that the default value is true, and don't say that Windows ignores false for some images
+	Description = "Gets or sets whether an animated image, such as a GIF, plays. The default value is <see langword=\"false\"/>: an animated image stands still until this is <see langword=\"true\"/>. In .NET MAUI 11 on Windows, a GIF that isn't one of the app's own image files, for example one from a URI or a stream, plays as soon as it loads.")]
+[assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.FontAutoScalingEnabled),
+	// MAUI has no summary for it
+	Description = "Gets or sets whether the size of the icon follows the text size setting of the operating system. The default value is <see langword=\"false\"/>. Windows ignores it.")]
+[assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.Color),
+	// MAUI's summary doesn't say what null does, and a white icon on a white page is a common surprise
+	Description = "Gets or sets the color of the icon. With <see langword=\"null\"/>, the default, the icon is white, unless the control tints it, as a tab bar does.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.Uri),
+	// MAUI's summary doesn't say that a relative URI is ignored
+	Description = "Gets or sets the address of the image, as an absolute URI. .NET MAUI ignores a relative URI and only logs a warning.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CachingEnabled),
+	// MAUI's summary doesn't say when to turn caching off, that Apple's own HTTP cache stays on, or that Windows has no cache
+	Description = "Gets or sets whether .NET MAUI caches a downloaded image. The default value is <see langword=\"true\"/>. With <see langword=\"false\"/>, .NET MAUI doesn't keep the image: use that for an image that changes at the same address. iOS and Mac Catalyst can still show an earlier download, depending on the caching headers that the server sends. .NET MAUI 11 has no cache on Windows.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CacheValidity),
+	// MAUI's summary promises a lifetime that .NET MAUI 11 reads only for the icons of map pins
+	Description = "Gets or sets how long a cached image stays valid. .NET MAUI 11 uses it only for the icons of map pins, and ignores it for other images. For an image that changes at the same address, see <see cref=\"global::Microsoft.Maui.Controls.UriImageSource.CachingEnabled\"/>.")]
+// Label and Span. MAUI has no summary for FontAutoScalingEnabled, and most of its other summaries here only repeat the name
+[assembly: MarkupSetter(typeof(Label), nameof(Label.CharacterSpacing),
+	Description = "Gets or sets the amount of space added between characters. The default value is 0.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.FontAttributes),
+	// MAUI's summary says "gets" only
+	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.FontAutoScalingEnabled),
+	Description = "Gets or sets whether the font size follows the text size that the user chose in the device settings. The default value is <see langword=\"true\"/>, so pass <see langword=\"false\"/> to turn scaling off.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.FontFamily),
+	Description = "Gets or sets the font, by the name or alias that the app registered with <c>ConfigureFonts</c> or by the name of a system font. The default value is <see langword=\"null\"/>, the platform's default font.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.HorizontalTextAlignment),
+	// MAUI's summary says that it aligns the Text property, but it also aligns spans
+	Description = "Gets or sets the horizontal alignment of the text. The default value is <see cref=\"global::Microsoft.Maui.TextAlignment.Start\"/>.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.LineBreakMode),
+	Description = "Gets or sets how text that doesn't fit on one line is wrapped or cut off. The default value is <see cref=\"global::Microsoft.Maui.LineBreakMode.WordWrap\"/>.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.LineHeight),
+	// MAUI's summary doesn't say what the default is
+	Description = "Gets or sets the multiplier of the default line height, such as 1.5. The default value is -1, which keeps the platform's line height. In .NET MAUI 11 on Android, a label with spans ignores it, so set the <see cref=\"global::Microsoft.Maui.Controls.Span.LineHeight\"/> of each span.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.MaxLines),
+	// MAUI's summary doesn't say what the default is, or that some line break modes show one line
+	Description = "Gets or sets the most lines that the label shows. The default value is -1, which means no limit, except that <see cref=\"global::Microsoft.Maui.LineBreakMode.TailTruncation\"/> then shows one line. In .NET MAUI 11 on Android, iOS and Mac Catalyst, <see cref=\"global::Microsoft.Maui.LineBreakMode.NoWrap\"/>, <see cref=\"global::Microsoft.Maui.LineBreakMode.HeadTruncation\"/> and <see cref=\"global::Microsoft.Maui.LineBreakMode.MiddleTruncation\"/> always show one line.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.TextDecorations),
+	// The .NET MAUI limit in this text: dotnet/maui#42423
+	Description = "Gets or sets whether the text is underlined, struck through, both (<c>TextDecorations.Underline | TextDecorations.Strikethrough</c>) or neither, which is the default. In .NET MAUI 11 on iOS and Mac Catalyst, a label with spans ignores it, so set the <see cref=\"global::Microsoft.Maui.Controls.Span.TextDecorations\"/> of each span.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.TextTransform),
+	// MAUI's summary doesn't say how None and Default differ
+	Description = "Gets or sets whether the text is shown in uppercase or lowercase. <see cref=\"global::Microsoft.Maui.TextTransform.Default\"/>, the default value, and <see cref=\"global::Microsoft.Maui.TextTransform.None\"/> both show a label's <see cref=\"global::Microsoft.Maui.Controls.Label.Text\"/> as written. They differ on a <see cref=\"global::Microsoft.Maui.Controls.Span\"/>.")]
+[assembly: MarkupSetter(typeof(Label), nameof(Label.VerticalTextAlignment),
+	// MAUI's summary misspells "alignment"
+	Description = "Gets or sets the vertical alignment of the text. The default value is <see cref=\"global::Microsoft.Maui.TextAlignment.Start\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.BackgroundColor),
+	Description = "Gets or sets the color behind the span's text. The default value is <see langword=\"null\"/>, no color of its own.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.CharacterSpacing),
+	Description = "Gets or sets the amount of space added between characters. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.CharacterSpacing\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.FontAttributes),
+	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontAttributes\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.FontAutoScalingEnabled),
+	Description = "Gets or sets whether the font size follows the text size that the user chose in the device settings. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontAutoScalingEnabled\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.FontFamily),
+	Description = "Gets or sets the font, by the name or alias that the app registered with <c>ConfigureFonts</c> or by the name of a system font. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.FontFamily\"/>, but <see langword=\"null\"/> is the platform's default font.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.LineHeight),
+	// MAUI's summary doesn't say what the default is
+	Description = "Gets or sets the multiplier of the default line height, such as 1.5. In .NET MAUI 11, it has no effect on Windows. The default value is -1, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.LineHeight\"/> on iOS and Mac Catalyst, and the platform's line height on Android.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.TextColor),
+	Description = "Gets or sets the color of the span's text. The default value is <see langword=\"null\"/>, which uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextColor\"/>.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.TextDecorations),
+	// The .NET MAUI limit in this text: dotnet/maui#42423
+	Description = "Gets or sets whether the text is underlined, struck through, both (<c>TextDecorations.Underline | TextDecorations.Strikethrough</c>) or neither. A span that doesn't set it uses the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextDecorations\"/>. In .NET MAUI 11 on iOS and Mac Catalyst, it shows none instead.")]
+[assembly: MarkupSetter(typeof(Span), nameof(Span.TextTransform),
+	// MAUI's summary doesn't say how None and Default differ
+	Description = "Gets or sets whether the text is shown in uppercase or lowercase. <see cref=\"global::Microsoft.Maui.TextTransform.Default\"/>, the default value, follows the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextTransform\"/>. <see cref=\"global::Microsoft.Maui.TextTransform.None\"/> shows the text as written.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontFamily),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets the font family of the button's text.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontAutoScalingEnabled),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets whether the font of the button's text scales with the text size setting of the operating system. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> too: without it, Android draws no border. The default value, -1, keeps the platform's default border.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.ImageSource),
+	// MAUI's summary says "bitmap", but a font icon works too
+	Description = "Gets or sets the image shown next to the button's text, such as an image file or a font icon, or <see langword=\"null\"/> for no image.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> too: without it, Android draws no border. The default value, -1, keeps the platform's default border.")]
+[assembly: MarkupSetter(typeof(CheckBox), nameof(CheckBox.Command),
+	// MAUI's summary doesn't say that the command also runs when code sets IsChecked
+	Description = "Gets or sets the command that runs every time <see cref=\"global::Microsoft.Maui.Controls.CheckBox.IsChecked\"/> changes, also when code or a binding changes it. The check box is disabled while the command can't run.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.Content),
+	// MAUI's summary doesn't say that Android can't show a view, or that iOS shows only strings and views
+	Description = "Gets or sets the string or <see cref=\"global::Microsoft.Maui.Controls.View\"/> shown next to the radio button's circle. In .NET MAUI 11, Android shows a view as text unless the radio button has a <see cref=\"global::Microsoft.Maui.Controls.TemplatedView.ControlTemplate\"/>. iOS and Mac Catalyst show nothing for other types, such as a number or an enum value.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.BorderColor),
+	// MAUI's summary doesn't say that no platform draws a border without a width
+	Description = "Gets or sets the color of the border around the whole radio button, not of its circle. Set <see cref=\"global::Microsoft.Maui.Controls.RadioButton.BorderWidth\"/> too: without it, no border is drawn.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.BorderWidth),
+	// MAUI's summary doesn't say that no platform draws a border without a color
+	Description = "Gets or sets the width of the border around the whole radio button, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.RadioButton.BorderColor\"/> too: without it, no border is drawn. The default value, -1, means no border.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.FontAutoScalingEnabled),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst ignore it
+	Description = "Gets or sets whether the size of the text follows the text size that the user chose in the device settings. The default value is <see langword=\"true\"/>. In .NET MAUI 11, <see langword=\"false\"/> has no effect on iOS and Mac Catalyst.")]
+[assembly: MarkupSetter(typeof(RadioButton), nameof(RadioButton.Value),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the value that identifies this radio button in its group. When the button is checked, <c>RadioButtonGroup.SelectedValue</c> on the group's layout becomes this value.")]
+[assembly: MarkupSetter(typeof(Slider), nameof(Slider.Minimum),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the lowest value that the slider can select. The default value is 0.")]
+[assembly: MarkupSetter(typeof(Slider), nameof(Slider.Maximum),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets the highest value that the slider can select. The default value is 1.")]
+[assembly: MarkupSetter(typeof(Slider), nameof(Slider.Value),
+	// MAUI's summary doesn't say that a value outside the bounds is moved
+	Description = "Gets or sets the selected value, which always stays between <see cref=\"global::Microsoft.Maui.Controls.Slider.Minimum\"/> and <see cref=\"global::Microsoft.Maui.Controls.Slider.Maximum\"/>. In the default range, 0 to 1, 50 becomes 1. The default value is 0.")]
+[assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Minimum),
+	// MAUI's summary doesn't say that a minimum above the maximum is ignored
+	Description = "Gets or sets the lowest value that the stepper can reach. The default value is 0. .NET MAUI ignores a value above <see cref=\"global::Microsoft.Maui.Controls.Stepper.Maximum\"/>, so use <see cref=\"global::CommunityToolkit.Maui.Markup.StepperExtensions.Range{TStepper}(TStepper, double, double)\"/> to set both bounds.")]
+[assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Maximum),
+	// MAUI's summary doesn't say that a maximum below the minimum is ignored
+	Description = "Gets or sets the highest value that the stepper can reach. The default value is 100. .NET MAUI ignores a value below <see cref=\"global::Microsoft.Maui.Controls.Stepper.Minimum\"/>, so use <see cref=\"global::CommunityToolkit.Maui.Markup.StepperExtensions.Range{TStepper}(TStepper, double, double)\"/> to set both bounds.")]
+[assembly: MarkupSetter(typeof(Stepper), nameof(Stepper.Value),
+	// MAUI's summary doesn't say that a value outside the bounds is moved
+	Description = "Gets or sets the selected value, which always stays between <see cref=\"global::Microsoft.Maui.Controls.Stepper.Minimum\"/> and <see cref=\"global::Microsoft.Maui.Controls.Stepper.Maximum\"/>. The default range is 0 to 100, and the default value is 0.")]
+[assembly: MarkupSetter(typeof(ProgressBar), nameof(ProgressBar.Progress),
+	// MAUI's summary only repeats the name
+	Description = "Gets or sets how much of the bar is filled, from 0 (empty) to 1 (full). A value below 0 becomes 0, and a value above 1 becomes 1. The default value is 0.")]
+[assembly: MarkupSetter(typeof(ProgressBar), nameof(ProgressBar.ProgressColor),
+	// MAUI's summary doesn't say that only the filled part gets the color
+	Description = "Gets or sets the color of the filled part of the bar. The default value is <see langword=\"null\"/>, the platform's default color.")]
+[assembly: MarkupSetter(typeof(ActivityIndicator), nameof(ActivityIndicator.IsRunning),
+	// MAUI's summary doesn't say that an indicator that isn't running is hidden
+	Description = "Gets or sets whether the indicator is shown and spins. The default value is <see langword=\"false\"/>, so a new indicator stays hidden until this is <see langword=\"true\"/>.")]
 
 // Borders, shapes, brushes, shadows and GraphicsView
 // The StrokeDashArray and Points rows are needed: their hand-written params methods also take a value that converts to the property's type, so the typeof lines would skip these setters.
@@ -171,6 +361,12 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
 
+// .NET MAUI creates the layout itself when IndicatorTemplate is set
+[assembly: MarkupSkip(typeof(IndicatorView), nameof(IndicatorView.IndicatorLayout))]
+
+// Setting null through it would make label.FormattedText(null) ambiguous with the shipped FormattedText(params ReadOnlySpan<Span>)
+[assembly: MarkupSkip(typeof(Label), nameof(Label.FormattedText))]
+
 // Obsolete in .NET MAUI. Strings, because nameof() of an obsolete property fails the build
 [assembly: MarkupSkip(typeof(Layout), "IgnoreSafeArea")]
 [assembly: MarkupSkip(typeof(ScrollView), "LayoutAreaOverride")]
@@ -187,7 +383,64 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: GenerateMarkupExtensions(typeof(StackLayout))]
 [assembly: GenerateMarkupExtensions(typeof(FlexLayout))]
 [assembly: GenerateMarkupExtensions(typeof(Grid))]
+[assembly: GenerateMarkupExtensions(typeof(Label))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
+[assembly: GenerateMarkupExtensions(typeof(Span))]
+[assembly: GenerateMarkupExtensions(typeof(Button))]
+[assembly: GenerateMarkupExtensions(typeof(ImageButton))]
+[assembly: GenerateMarkupExtensions(typeof(Image))]
+[assembly: GenerateMarkupExtensions(typeof(FontImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(UriImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(FileImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(Switch))]
+[assembly: GenerateMarkupExtensions(typeof(CheckBox))]
+[assembly: GenerateMarkupExtensions(typeof(RadioButton))]
+[assembly: GenerateMarkupExtensions(typeof(Slider))]
+[assembly: GenerateMarkupExtensions(typeof(Stepper))]
+[assembly: GenerateMarkupExtensions(typeof(ProgressBar))]
+[assembly: GenerateMarkupExtensions(typeof(ActivityIndicator))]
+// The types below are generated whole too. These rows only replace a MAUI summary that is missing or wrong.
+[assembly: MarkupSetter(typeof(BindableObject), nameof(BindableObject.BindingContext),
+	// MAUI's summary says that the object's properties are the targets of the bindings
+	Description = "Gets or sets the object that this element's bindings read from. Child elements inherit it. To keep an element from inheriting its parent's, set <see langword=\"null\"/> before adding the element to the parent.")]
+[assembly: MarkupSetter(typeof(Element), nameof(Element.StyleId),
+	// MAUI's summary doesn't say what reads it
+	Description = "Gets or sets a value that identifies this element, which a CSS <c>#id</c> selector matches.")]
+[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.Resources),
+	// MAUI's summary doesn't say who sees the dictionary or what null does
+	Description = "Gets or sets the resource dictionary in which this element and its children look keys up. It replaces the current dictionary, and <see langword=\"null\"/> removes it.")]
+[assembly: MarkupSetter(typeof(View), nameof(View.VerticalOptions),
+	// MAUI's summary says "arrange" for "arranged"
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.LayoutOptions\"/> that define how the element gets arranged vertically in a layout cycle.")]
+
+// .NET MAUI sets these itself
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Parent))]
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Handler))]
+
+// The layout's output, not its input
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Frame))]
+
+// .NET MAUI's handlers ignore it, so the method would do nothing
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Visual))]
+
+[assembly: MarkupAttached(typeof(HandlerProperties), nameof(HandlerProperties.DisconnectPolicyProperty), typeof(VisualElement),
+	Description = "Gets or sets whether the handlers of this element and of the elements inside it disconnect automatically. With <c>Manual</c>, call <c>DisconnectHandler()</c> on each of these handlers yourself.")]
+
+[assembly: GenerateMarkupExtensions(typeof(BindableObject))]
+[assembly: GenerateMarkupExtensions(typeof(Element))]
+[assembly: GenerateMarkupExtensions(typeof(VisualElement))]
+[assembly: GenerateMarkupExtensions(typeof(View))]
+[assembly: GenerateMarkupExtensions(typeof(StructuredItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(SelectableItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(GroupableItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(ReorderableItemsView))]
+[assembly: GenerateMarkupExtensions(typeof(CarouselView))]
+[assembly: GenerateMarkupExtensions(typeof(IndicatorView))]
+[assembly: GenerateMarkupExtensions(typeof(ItemsLayout))]
+[assembly: GenerateMarkupExtensions(typeof(LinearItemsLayout))]
+[assembly: GenerateMarkupExtensions(typeof(GridItemsLayout))]
+[assembly: GenerateMarkupExtensions(typeof(TemplatedView))]
+[assembly: GenerateMarkupExtensions(typeof(TemplatedPage))]
 [assembly: GenerateMarkupExtensions(typeof(Border))]
 [assembly: GenerateMarkupExtensions(typeof(BoxView))]
 [assembly: GenerateMarkupExtensions(typeof(GraphicsView))]

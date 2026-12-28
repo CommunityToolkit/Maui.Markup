@@ -10,8 +10,12 @@ label.AutomationId("id");
 label.Background(brush);
 label.Background(backgroundBrush: null!);
 label.Background(Brush.Blue);
+label.Background(light: brush, dark: Brush.Blue);
+label.Background(light: Colors.White, dark: Colors.Black);
+label.Background(light: Colors.White, dark: brush);
 label.BackgroundColor(Colors.Red);
 label.BackgroundColor(color: Colors.Red);
+label.BackgroundColor(light: Colors.White, dark: Colors.Black);
 label.Behaviors();
 label.Behaviors(new CommunityToolkit.Maui.Behaviors.TextValidationBehavior());
 label.Clip(geometry);
@@ -88,10 +92,18 @@ collectionView.EmptyView("empty");
 collectionView.EmptyView(view: null!);
 collectionView.EmptyViewTemplate(dataTemplate);
 collectionView.EmptyViewTemplate(view: dataTemplate);
+collectionView.EmptyViewTemplate(default);
 collectionView.HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
 collectionView.HorizontalScrollBarVisibility(visibility: ScrollBarVisibility.Never);
 collectionView.ItemTemplate(dataTemplate);
 collectionView.ItemTemplate(template: dataTemplate);
+collectionView.ItemTemplate(default);
+collectionView.ItemTemplate(() => new Label());
+collectionView.ItemTemplate(CreateRow);
+collectionView.ItemTemplate(templateSelector);
+collectionView.ItemTemplateSelector((ViewModel item) => dataTemplate);
+collectionView.ItemTemplate(new DataTemplate<Label>());
+collectionView.EmptyViewTemplate(() => new Label());
 collectionView.ItemsSource(list);
 collectionView.ItemsSource(itemsSource: list);
 collectionView.ItemsSource(null!);
@@ -112,12 +124,53 @@ collectionView.ScrollBarVisibility(ScrollBarVisibility.Never);
 collectionView.VerticalScrollBarVisibility(ScrollBarVisibility.Never);
 collectionView.VerticalScrollBarVisibility(visibility: ScrollBarVisibility.Never);
 
+// Methods for every element
+label.BindingContext(viewModel);
+label.BindingContext(null);
+label.ClassId("id");
+label.StyleId("id");
+label.Resources(null);
+label.MaxWidth(1);
+label.MaxHeight(1);
+label.MaxSize(1);
+label.MaxSize(1, 2);
+label.Translation(1, 2);
+label.HorizontalOptions(LayoutOptions.Center);
+label.VerticalOptions(LayoutOptions.Center);
+label.HandlerDisconnectPolicy(HandlerDisconnectPolicy.Manual);
+button.AutomationId("id");
+new MenuItem().AutomationId("id");
+new ToolbarItem().AutomationId("id");
+label.Shadow(null);
+label.Shadow(Colors.Red);
+label.Shadow(Brush.Red);
+label.Shadow(new Shadow());
+label.Shadow(Colors.Red, 0, 4);
+label.Shadow(Colors.Red, radius: 8);
+label.Behaviors(true);
+label.Behaviors(true, new CommunityToolkit.Maui.Behaviors.TextValidationBehavior());
+label.Margin(10, 5);
+label.Margin(10, 0, 10, 5);
+page.Padding(10, 0, 10, 5);
+basePage.Padding(10, 0, 10, 5);
+border.Padding(10, 0, 10, 5);
+label.HideFromScreenReader();
+label.HideFromScreenReader(false);
+label.SemanticDescription(null);
+label.SemanticHint(null);
+label.ToolTipText("Open product");
+label.ToolTipText(null);
+
 // BindableLayoutExtensions
 grid.EmptyView("empty");
 grid.EmptyViewTemplate(dataTemplate);
 grid.EmptyViewTemplate(() => new Label());
 grid.ItemTemplate(dataTemplate);
 grid.ItemTemplate(() => new Label());
+grid.ItemTemplate(null);
+grid.ItemTemplate(default);
+grid.EmptyViewTemplate(null);
+grid.EmptyViewTemplate(default);
 stackLayout.ItemTemplateSelector(templateSelector);
 grid.ItemsSource(list);
 grid.ItemsSource(null!);
@@ -131,6 +184,17 @@ label.Text("a", Colors.Red);
 label.Text(text: "a", textColor: null);
 label.TextColor(Colors.Red);
 label.TextColor(null);
+label.TextColor(Colors.Black, Colors.White);
+label.TextColor(light: Colors.Black, dark: Colors.White);
+label.TextColor(null, null);
+myLabel.TextColor(light: Colors.Black, dark: Colors.White);
+button.TextColor(light: Colors.Black, dark: Colors.White);
+entry.TextColor(light: Colors.Black, dark: Colors.White);
+picker.TextColor(light: Colors.Black, dark: Colors.White);
+new DatePicker().TextColor(light: Colors.Black, dark: Colors.White);
+new RadioButton().TextColor(light: Colors.Black, dark: Colors.White);
+new SwipeItem().TextColor(light: Colors.Black, dark: Colors.White);
+new TimePicker().TextColor(light: Colors.Black, dark: Colors.White);
 label.FontSize(12);
 label.FontSize(size: 12);
 span.FontSize(12);
@@ -228,6 +292,117 @@ Columns.Define((ColumnName.First, Auto));
 Columns.Define(Repeat(Star, 4));
 Columns.Define([.. Repeat(Auto, 3), Star]);
 
+// StructuredItemsViewExtensions, SelectableItemsViewExtensions, GroupableItemsViewExtensions, ReorderableItemsViewExtensions
+collectionView.ItemsLayout(new GridItemsLayout(2, ItemsLayoutOrientation.Vertical));
+collectionView.ItemsLayout(LinearItemsLayout.Horizontal);
+collectionView.VerticalList();
+collectionView.VerticalList(8);
+collectionView.HorizontalList(itemSpacing: 8);
+collectionView.VerticalGrid(2);
+collectionView.VerticalGrid(2, 8);
+collectionView.VerticalGrid(span: 2, verticalItemSpacing: 8, horizontalItemSpacing: 4);
+collectionView.HorizontalGrid(2);
+collectionView.HorizontalGrid(2, itemSpacing: 8);
+collectionView.HorizontalGrid(2, 8, 4);
+collectionView.ItemSizingStrategy(ItemSizingStrategy.MeasureFirstItem);
+collectionView.Header("Stories");
+collectionView.Header(new Label());
+collectionView.Header(null);
+collectionView.HeaderTemplate(dataTemplate);
+collectionView.HeaderTemplate(null);
+collectionView.HeaderTemplate(default);
+collectionView.HeaderTemplate(() => new Label());
+collectionView.Footer("End");
+collectionView.Footer(null);
+collectionView.FooterTemplate(dataTemplate);
+collectionView.FooterTemplate(null);
+collectionView.FooterTemplate(default);
+collectionView.FooterTemplate(() => new Label());
+collectionView.SelectionMode(SelectionMode.Single);
+myCollectionView.SelectionMode(SelectionMode.Multiple);
+collectionView.SelectedItem("item");
+collectionView.SelectedItem(null);
+collectionView.SelectedItems(new List<object> { "item" });
+collectionView.SelectedItems(null);
+collectionView.SelectionChangedCommand(command);
+collectionView.SelectionChangedCommand(null);
+collectionView.SelectionChangedCommand(command, "parameter");
+collectionView.SelectionChangedCommandParameter("parameter");
+collectionView.IsGrouped(true);
+collectionView.GroupHeaderTemplate(dataTemplate);
+collectionView.GroupHeaderTemplate(null);
+collectionView.GroupHeaderTemplate(default);
+collectionView.GroupHeaderTemplate(() => new Label());
+collectionView.GroupFooterTemplate(dataTemplate);
+collectionView.GroupFooterTemplate(null);
+collectionView.GroupFooterTemplate(default);
+collectionView.GroupFooterTemplate(() => new Label());
+collectionView.CanReorderItems(true);
+collectionView.CanMixGroups(true);
+
+// ItemsLayoutExtensions, LinearItemsLayoutExtensions, GridItemsLayoutExtensions
+new LinearItemsLayout(ItemsLayoutOrientation.Vertical).ItemSpacing(8);
+new LinearItemsLayout(ItemsLayoutOrientation.Vertical).SnapPointsType(SnapPointsType.Mandatory);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).SnapPointsAlignment(SnapPointsAlignment.Center);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).Span(2);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).VerticalItemSpacing(8);
+new GridItemsLayout(ItemsLayoutOrientation.Vertical).HorizontalItemSpacing(8);
+
+// CarouselViewExtensions
+carouselView.ItemsSource(list);
+carouselView.ItemTemplate(dataTemplate);
+carouselView.ItemsLayout(new LinearItemsLayout(ItemsLayoutOrientation.Vertical));
+carouselView.VerticalList();
+carouselView.HorizontalList(8);
+carouselView.IndicatorView(indicatorView);
+carouselView.Loop(false);
+carouselView.PeekAreaInsets(new Thickness(24, 0));
+carouselView.PeekAreaInsets(24);
+carouselView.IsBounceEnabled(false);
+carouselView.IsSwipeEnabled(false);
+carouselView.IsScrollAnimated(false);
+carouselView.CurrentItem("item");
+carouselView.CurrentItem(null);
+carouselView.Position(1);
+carouselView.CurrentItemChangedCommand(command);
+carouselView.CurrentItemChangedCommand(command, "parameter");
+carouselView.CurrentItemChangedCommandParameter("parameter");
+carouselView.PositionChangedCommand(command);
+carouselView.PositionChangedCommand(command, "parameter");
+carouselView.PositionChangedCommandParameter("parameter");
+
+// IndicatorViewExtensions
+indicatorView.IndicatorsShape(IndicatorShape.Square);
+indicatorView.IndicatorColor(Colors.Gray);
+indicatorView.IndicatorColor(null);
+indicatorView.IndicatorColor(light: Colors.Gray, dark: Colors.White);
+indicatorView.SelectedIndicatorColor(Colors.Black);
+indicatorView.SelectedIndicatorColor(light: Colors.Black, dark: Colors.White);
+indicatorView.IndicatorSize(8);
+indicatorView.MaximumVisible(5);
+indicatorView.HideSingle(false);
+indicatorView.IndicatorTemplate(dataTemplate);
+indicatorView.IndicatorTemplate(null);
+indicatorView.IndicatorTemplate(default);
+indicatorView.IndicatorTemplate(() => new Label());
+indicatorView.Position(1);
+indicatorView.Count(3);
+indicatorView.ItemsSource(list);
+indicatorView.ItemsSource(null);
+indicatorView.LinkTo(carouselView);
+
+// TemplatedViewExtensions, TemplatedPageExtensions, ContentPresenterExtensions
+new ContentView().ControlTemplate(controlTemplate);
+new ContentView().ControlTemplate(null);
+new ContentView().ControlTemplate(default);
+new ContentView().ControlTemplate(() => new ContentPresenter());
+new ContentView().CascadeInputTransparent(false);
+page.ControlTemplate(controlTemplate);
+page.ControlTemplate(null);
+page.ControlTemplate(default);
+page.ControlTemplate(() => new ContentPresenter());
+new ContentPresenter().CascadeInputTransparent(false);
+
 // LayoutExtensions
 grid.Children(new Grid());
 grid.Children([.. views]);
@@ -265,6 +440,7 @@ border.StrokeShape(null);
 border.Stroke(brush);
 border.Stroke(Colors.Gray);
 border.Stroke(null);
+border.Stroke(light: brush, dark: Brush.Blue);
 border.StrokeThickness(1);
 border.StrokeDashArray(4, 2);
 border.StrokeDashArray([4, 2]);
@@ -279,12 +455,14 @@ border.StrokeMiterLimit(4);
 // BoxViewExtensions
 boxView.Color(Colors.Red);
 boxView.Color(null);
+boxView.Color(light: Colors.Black, dark: Colors.White);
 boxView.CornerRadius(8);
 boxView.CornerRadius(8, 8, 0, 0);
 boxView.CornerRadius(new CornerRadius(8, 8, 0, 0));
 boxView.CornerRadius(topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0);
 boxView.Fill(brush);
 boxView.Fill(null);
+boxView.Fill(light: brush, dark: Brush.Blue);
 boxView.Fill().Fill(brush);
 boxView.Fill(brush).Fill();
 
@@ -301,11 +479,13 @@ line.Aspect(Stretch.Uniform);
 line.Fill(brush);
 line.Fill(Colors.Red);
 line.Fill(null);
+line.Fill(light: brush, dark: Brush.Blue);
 line.Fill().Fill(brush);
 line.Fill(brush).Fill();
 line.Stroke(brush);
 line.Stroke(Colors.Teal);
 line.Stroke(null);
+line.Stroke(light: brush, dark: Brush.Blue);
 line.StrokeThickness(2);
 line.StrokeDashArray(4, 2);
 line.StrokeDashArray([4, 2]);
@@ -394,6 +574,7 @@ Gradients.Vertical();
 Gradients.Radial(Colors.Red, Colors.Blue);
 Gradients.Radial(new Point(0.5, 0.5), 0.5, Colors.Red, Colors.Blue);
 solidColorBrush.Color(Colors.Red);
+solidColorBrush.Color(light: Colors.Black, dark: Colors.White);
 linearGradientBrush.StartPoint(0, 0);
 linearGradientBrush.StartPoint(new Point(0, 0));
 linearGradientBrush.EndPoint(1, 0);
@@ -409,6 +590,7 @@ radialGradientBrush.Center(new Point(0.5, 0.5));
 radialGradientBrush.Radius(0.5);
 radialGradientBrush.GradientStop(Colors.Red, 0.5);
 gradientStop.Color(Colors.Red);
+gradientStop.Color(light: Colors.Black, dark: Colors.White);
 gradientStop.Offset(0.5);
 label.Background(Gradients.Vertical(Colors.Red, Colors.Blue));
 
@@ -416,6 +598,7 @@ label.Background(Gradients.Vertical(Colors.Red, Colors.Blue));
 shadow.Brush(brush);
 shadow.Brush(Colors.Black);
 shadow.Brush(null);
+shadow.Brush(light: brush, dark: Brush.Blue);
 shadow.Offset(0, 4);
 shadow.Offset(new Point(0, 4));
 shadow.Opacity(0.3);
@@ -429,6 +612,100 @@ new ScrollView().Orientation(ScrollOrientation.Horizontal);
 new ScrollView().HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
 new ScrollView().VerticalScrollBarVisibility(ScrollBarVisibility.Never);
 new ScrollView().CascadeInputTransparent(false);
+
+// SwitchExtensions
+new Switch().IsToggled(true);
+new Switch().IsToggled(isToggled: true);
+new Switch().OnColor(Colors.Red);
+new Switch().OnColor(light: Colors.Black, dark: Colors.White);
+new Switch().OnColor(onColor: null);
+new Switch().OffColor(Colors.Red);
+new Switch().OffColor(light: Colors.Black, dark: Colors.White);
+new Switch().OffColor(null);
+new Switch().ThumbColor(Colors.Red);
+new Switch().ThumbColor(light: Colors.Black, dark: Colors.White);
+new Switch().ThumbColor(null);
+
+// CheckBoxExtensions
+new CheckBox().IsChecked(true);
+new CheckBox().Color(Colors.Red);
+new CheckBox().Color(light: Colors.Black, dark: Colors.White);
+new CheckBox().Color(null);
+new CheckBox().Command(command);
+new CheckBox().Command(null);
+new CheckBox().Command(command, "terms");
+new CheckBox().Command(command: command, commandParameter: "terms");
+new CheckBox().CommandParameter(1);
+new CheckBox().CommandParameter(commandParameter: null);
+
+// RadioButtonExtensions
+new RadioButton().IsChecked(true);
+new RadioButton().Content("Small");
+new RadioButton().Content(new Label());
+new RadioButton().Content(null);
+new RadioButton().Value(5);
+new RadioButton().Value(null);
+new RadioButton().GroupName("size");
+new RadioButton().GroupName(groupName: null);
+new RadioButton().FontFamily("a");
+new RadioButton().FontFamily(null);
+new RadioButton().FontAttributes(FontAttributes.Bold);
+new RadioButton().FontAutoScalingEnabled(false);
+new RadioButton().CharacterSpacing(1);
+new RadioButton().TextTransform(TextTransform.Uppercase);
+new RadioButton().BorderColor(Colors.Red);
+new RadioButton().BorderColor(light: Colors.Black, dark: Colors.White);
+new RadioButton().BorderColor(null);
+new RadioButton().BorderWidth(1);
+new RadioButton().CornerRadius(1);
+new RadioButton().TextColor(Colors.Red);
+new RadioButton().FontSize(12);
+
+// SliderExtensions
+new Slider().Minimum(1);
+new Slider().Maximum(10);
+new Slider().Value(5);
+new Slider().Range(0, 100);
+new Slider().Range(minimum: 0, maximum: 100);
+new Slider().MinimumTrackColor(Colors.Red);
+new Slider().MinimumTrackColor(light: Colors.Black, dark: Colors.White);
+new Slider().MinimumTrackColor(null);
+new Slider().MaximumTrackColor(Colors.Red);
+new Slider().MaximumTrackColor(light: Colors.Black, dark: Colors.White);
+new Slider().MaximumTrackColor(null);
+new Slider().ThumbColor(Colors.Red);
+new Slider().ThumbColor(light: Colors.Black, dark: Colors.White);
+new Slider().ThumbColor(null);
+new Slider().ThumbImageSource("thumb.png");
+new Slider().ThumbImageSource(null);
+new Slider().DragStartedCommand(command);
+new Slider().DragStartedCommand(null);
+new Slider().DragCompletedCommand(command);
+new Slider().DragCompletedCommand(null);
+
+// StepperExtensions
+new Stepper().Minimum(1);
+new Stepper().Maximum(10);
+new Stepper().Value(5);
+new Stepper().Increment(1);
+new Stepper().Range(1, 10);
+new Stepper().Range(minimum: 1, maximum: 10);
+
+// ProgressBarExtensions, ActivityIndicatorExtensions
+new ProgressBar().Progress(0.5);
+new ProgressBar().ProgressColor(Colors.Red);
+new ProgressBar().ProgressColor(light: Colors.Black, dark: Colors.White);
+new ProgressBar().ProgressColor(null);
+new ActivityIndicator().IsRunning(true);
+new ActivityIndicator().Color(Colors.Red);
+new ActivityIndicator().Color(light: Colors.Black, dark: Colors.White);
+new ActivityIndicator().Color(null);
+
+// RadioButtonGroupExtensions
+stackLayout.RadioButtonGroupName("size");
+grid.RadioButtonGroupName(groupName: "size");
+stackLayout.RadioButtonGroupSelectedValue(5);
+grid.RadioButtonGroupSelectedValue(selectedValue: null);
 
 // SafeAreaElementMarkupExtensions
 grid.SafeAreaEdges(SafeAreaEdges.All);
@@ -450,17 +727,101 @@ label.LayoutBounds(1, 2, new Size(3, 4));
 label.LayoutFlags(AbsoluteLayoutFlags.All);
 label.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.YProportional);
 
+// ButtonExtensions
+button.Text("x");
+button.Source("x");
+button.BorderColor(Colors.Red);
+button.BorderColor(null);
+button.BorderColor(borderColor: Colors.Red);
+button.BorderColor(light: Colors.Black, dark: Colors.White);
+button.BorderWidth(2);
+button.CharacterSpacing(2);
+button.Command(command);
+button.Command(null);
+button.Command(command, viewModel);
+button.Command(null, null);
+button.CommandParameter(viewModel);
+button.CommandParameter(null);
+button.ContentLayout(ImagePosition.Top);
+button.ContentLayout(ImagePosition.Right, 12);
+button.ContentLayout(position: ImagePosition.Bottom, spacing: 4);
+button.ContentLayout(new Button.ButtonContentLayout(ImagePosition.Left, 8));
+button.ContentLayout(contentLayout: new Button.ButtonContentLayout(ImagePosition.Left, 8));
+button.CornerRadius(8);
+button.FontAttributes(FontAttributes.Bold);
+button.FontAutoScalingEnabled(false);
+button.FontFamily("OpenSans");
+button.ImageSource("save.png");
+button.ImageSource(null);
+button.ImageSource(imageSource: "save.png");
+button.LineBreakMode(LineBreakMode.WordWrap);
+button.TextTransform(TextTransform.Uppercase);
+
+// ImageButtonExtensions
+imageButton.Source("x");
+imageButton.BorderColor(Colors.Red);
+imageButton.BorderColor(null);
+imageButton.BorderColor(light: Colors.Black, dark: Colors.White);
+imageButton.BorderWidth(2);
+imageButton.Command(command);
+imageButton.Command(null);
+imageButton.Command(command, viewModel);
+imageButton.Command(null, null);
+imageButton.CommandParameter(viewModel);
+imageButton.CommandParameter(null);
+imageButton.CornerRadius(8);
+
 // ImageExtensions
 image.Aspect(Aspect.Center);
 image.IsOpaque(true);
 image.Source("a.png");
 image.Source(null);
+imageButton.Source("x");
+imageButton.Source(null);
+image.SourceFromStream(() => stream);
+image.SourceFromStream(ct => streamTask);
+image.SourceFromStream(async ct => await streamTask);
+image.SourceFromStream(OpenStream);
+image.SourceFromStream(OpenStreamAsync);
+image.SourceFromStream(openStream: () => stream);
+image.SourceFromStream(openStreamAsync: ct => streamTask);
+CommunityToolkit.Maui.Markup.ImageExtensions.SourceFromStream(image: image, openStream: () => stream);
+imageButton.SourceFromStream(() => stream);
+imageButton.SourceFromStream(ct => streamTask);
+imageButton.SourceFromStream(async ct => await streamTask);
+imageButton.SourceFromStream(OpenStream);
+imageButton.SourceFromStream(OpenStreamAsync);
+imageButton.SourceFromStream(openStream: () => stream);
+imageButton.SourceFromStream(openStreamAsync: ct => streamTask);
+ImageButtonExtensions.SourceFromStream(imageButton: imageButton, openStream: () => stream);
+image.IsAnimationPlaying(true);
+CommunityToolkit.Maui.Markup.ImageExtensions.IsAnimationPlaying(image: image, isAnimationPlaying: true);
+fontImageSource.Glyph("i");
+FontImageSourceExtensions.Glyph(fontImageSource: fontImageSource, glyph: null);
+fontImageSource.FontFamily("Icons");
+fontImageSource.FontFamily(fontFamily: null);
+fontImageSource.Size(24);
+fontImageSource.Size(size: 24);
+fontImageSource.Color(null);
+fontImageSource.Color(light: Colors.Black, dark: Colors.White);
+fontImageSource.Color(color: Colors.Red);
+fontImageSource.FontAutoScalingEnabled(true);
+fontImageSource.FontAutoScalingEnabled(fontAutoScalingEnabled: false);
+uriImageSource.Uri(new Uri("https://example.com/image.png"));
+UriImageSourceExtensions.Uri(uriImageSource: uriImageSource, uri: null);
+uriImageSource.CacheValidity(TimeSpan.FromHours(1));
+uriImageSource.CacheValidity(cacheValidity: TimeSpan.Zero);
+uriImageSource.CachingEnabled(false);
+uriImageSource.CachingEnabled(cachingEnabled: true);
+fileImageSource.File("a.png");
+FileImageSourceExtensions.File(fileImageSource: fileImageSource, file: null);
 
 // PlaceholderExtensions
 entry.Placeholder("a");
 entry.Placeholder("a", Colors.Red);
 entry.Placeholder(text: "a", textColor: Colors.Red);
 entry.PlaceholderColor(Colors.Red);
+entry.PlaceholderColor(light: Colors.Black, dark: Colors.White);
 searchHandler.Placeholder("a");
 searchHandler.Placeholder("a", Colors.Red);
 searchHandler.PlaceholderColor(Colors.Red);
@@ -474,10 +835,23 @@ label.AutomationIsInAccessibleTree(true);
 
 // Other helpers
 label.Assign(out Label assigned);
+label.Assign(out var assigned);
+label.Assign(out View assigned);
+label.Assign(out _);
+label.Assign<Label, View>(out var assigned);
+"text".Assign(out string assigned);
+"text".Assign(out var assigned);
+5.Assign(out int assigned);
+5.Assign(out var assigned);
 label.Invoke(l => l.Text = "a");
 label.FormattedText(new Span());
 label.DynamicResource(Label.TextProperty, "a");
 label.DynamicResources((Label.TextProperty, "a"));
+label.StaticResource(Label.TextColorProperty, "Primary");
+span.StaticResource(Span.TextColorProperty, key: "Primary");
+resources.TryGetValue("Primary", out Color? color);
+resources.TryGetValue("BodySize", out double size);
+resources.TryGetValue<Color>("Primary", out var color);
 builder.UseMauiCommunityToolkitMarkup();
 DefaultBindableProperties.Register(Label.TextProperty);
 DefaultBindableProperties.RegisterForCommand((Button.CommandProperty, Button.CommandParameterProperty));
@@ -499,6 +873,7 @@ markupStyle.AddAppThemeBindings((Label.TextColorProperty, Colors.Black, Colors.W
 markupStyle.ApplyToDerivedTypes(true);
 markupStyle.BasedOn(mauiStyle);
 markupStyle.CanCascade(true);
+markupStyle.StaticResource(Label.TextColorProperty, "Primary");
 
 // BindableObjectExtensions
 label.AppThemeBinding(Label.TextProperty, "light", "dark");
@@ -530,6 +905,11 @@ label.Bind(Label.TextProperty, binding, binding, binding, binding, ((string?, st
 label.Bind(Label.TextProperty, binding, binding, binding, binding, ((string?, string?, string?, string?) values, int parameter) => values.Item1, converterParameter: 1);
 
 // TypedBindingExtensions
+label.Bind(static (ViewModel vm) => vm.Name);
+label.Bind(static (ViewModel vm) => vm.Name, mode: BindingMode.OneWay, stringFormat: "{0}", source: viewModel);
+label.Bind(getter: static (ViewModel vm) => vm.Name, setter: static (ViewModel vm, string? name) => vm.Name = name!);
+label.Bind(static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString());
+label.Bind(static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString(), convertBack: static (string? text) => int.Parse(text!), targetNullValue: "");
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name);
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString());
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count, int parameter) => count.ToString(), converterParameter: 1);
@@ -543,9 +923,37 @@ label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: conv
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, targetNullValue: "");
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, converterParameter: 1, targetNullValue: "");
 button.BindCommand(static (ViewModel vm) => vm.Command);
+collectionView.BindCommand(static (ViewModel vm) => vm.Command);
+
+// DataTemplateExtensions
+dataTemplate.Set(VisualElement.HeightRequestProperty, 40d);
+dataTemplate.Set(property: Label.TextProperty, value: null);
+new DataTemplate<Label>().Set(Label.TextProperty, "a");
+templateSelector.Set(Label.TextProperty, "a");
+dataTemplate.Bind(Label.TextProperty, new Binding("Name"));
+dataTemplate.Bind(targetProperty: Label.TextProperty, binding: null!);
+new DataTemplate<Label>().Bind(Label.TextProperty, new Binding("Name"));
+templateSelector.Bind(Label.TextProperty, new Binding("Name"));
+
+// TemplateSelector
+new TemplateSelector<ViewModel>().Case<ViewModel>(() => new Label());
+new TemplateSelector<ViewModel>().Case<ViewModel>(dataTemplate);
+new TemplateSelector<ViewModel>().Case<ViewModel>(null!);
+new TemplateSelector<ViewModel>().Case<ViewModel>(default!);
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", () => new Label());
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", dataTemplate);
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", null!);
+new TemplateSelector<ViewModel>().When(static item => item.Name is "a", default!);
+new TemplateSelector<ViewModel>().Default(CreateRow);
+new TemplateSelector<ViewModel>().Default(dataTemplate);
+new TemplateSelector<ViewModel>().Default(null!);
+new TemplateSelector<ViewModel>().Default(default!);
 button.BindCommand(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
 button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
 button.BindCommand((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);
+label.BindTwoWay(static (ViewModel vm) => vm.Name);
+label.BindTwoWay(Label.TextProperty, static (ViewModel vm) => vm.Name, source: viewModel);
+label.BindTwoWay(Label.TextProperty, sourceProperty: static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString(), convertBack: static (string? text) => int.Parse(text!));
 label.RemoveTypedBinding(Label.TextProperty);
 
 // Gestures
@@ -617,6 +1025,68 @@ searchBar.TextCenterVertical();
 searchBar.TextBottom();
 searchBar.TextCenter();
 
+// Text, font, Label and Span methods
+label.FormattedText();
+label.FormattedText(span);
+label.FormattedText(null);
+label.Text(null);
+label.AddSpans(span);
+new FormattedString().Spans(span);
+label.FontFamily("a");
+label.FontAttributes(FontAttributes.Bold);
+label.FontAutoScalingEnabled(false);
+label.CharacterSpacing(1);
+label.TextTransform(TextTransform.Uppercase);
+label.TextDecorations(TextDecorations.Underline);
+label.LineHeight(1);
+label.Underline();
+label.Strikethrough();
+label.Hyperlink(new Uri("https://example.com/"));
+span.BackgroundColor(Colors.White, Colors.Black);
+span.TextColor(Colors.White, Colors.Black);
+span.FontFamily("a");
+span.FontAttributes(FontAttributes.Bold);
+span.FontAutoScalingEnabled(false);
+span.CharacterSpacing(1);
+span.TextTransform(TextTransform.Uppercase);
+span.TextDecorations(TextDecorations.Underline);
+span.LineHeight(1);
+span.Underline();
+span.Strikethrough();
+span.Hyperlink(new Uri("https://example.com/"));
+label.HorizontalTextAlignment(TextAlignment.Center);
+label.VerticalTextAlignment(TextAlignment.Center);
+label.LineBreakMode(LineBreakMode.NoWrap);
+label.MaxLines(2);
+label.TextType(TextType.Html);
+span.Text("a");
+span.Text(null);
+span.Text("a", Colors.Red);
+span.TextColor(Colors.Red);
+span.BackgroundColor(Colors.Red);
+span.Style(new Style(typeof(Span)));
+span.Style(new Style<Span>());
+label.Uppercase();
+label.Lowercase();
+span.Uppercase();
+span.Lowercase();
+button.Uppercase();
+button.Lowercase();
+entry.Uppercase();
+entry.Lowercase();
+new RadioButton().Uppercase();
+new RadioButton().Lowercase();
+searchHandler.Uppercase();
+searchHandler.Lowercase();
+searchHandler.TextStart();
+searchHandler.TextCenterHorizontal();
+searchHandler.TextEnd();
+searchHandler.TextJustify();
+searchHandler.TextTop();
+searchHandler.TextCenterVertical();
+searchHandler.TextBottom();
+searchHandler.TextCenter();
+
 // On<Event>: each kind of handler, on an event without data, an event with data, and an event that has no async methods
 button.OnClicked(() => { });
 button.OnClicked(() => viewModel.Command.Execute(null));
@@ -658,6 +1128,8 @@ label.OnBindingContextChanged<Label, string>(ShowContext);
 label.OnBindingContextChanged<Label, string>(LoadContextAsync);
 
 [using CommunityToolkit.Maui.Markup.LeftToRight;]
+searchHandler.TextLeft();
+searchHandler.TextRight();
 label.Left();
 label.Right();
 editor.TextLeft();
@@ -674,6 +1146,8 @@ searchBar.TextLeft();
 searchBar.TextRight();
 
 [using CommunityToolkit.Maui.Markup.RightToLeft;]
+searchHandler.TextLeft();
+searchHandler.TextRight();
 label.Left();
 label.Right();
 editor.TextLeft();
@@ -688,3 +1162,34 @@ picker.TextLeft();
 picker.TextRight();
 searchBar.TextLeft();
 searchBar.TextRight();
+
+[using static CommunityToolkit.Maui.Markup.MarkupValues;]
+// MarkupValues
+OnPlatform(15.0);
+OnPlatform(15.0, iOS: 14);
+OnPlatform(15, iOS: 14);
+OnPlatform(15.0, 14, 13, 12, 11);
+OnPlatform<double>(15, iOS: 14.5);
+OnPlatform("a");
+OnPlatform("a", iOS: "b");
+OnPlatform("a", iOS: null);
+OnPlatform<string?>(null, iOS: "b");
+OnPlatform<ImageSource?>(null, iOS: "a.png");
+OnPlatform<Brush>(Colors.White, android: Colors.Black);
+OnPlatform<View>(label, windows: button);
+OnPlatform(Colors.White, android: Colors.Black);
+OnPlatform(new Thickness(8), macCatalyst: 16);
+OnPlatform(TextAlignment.Start, windows: TextAlignment.End);
+OnPlatform(true, windows: false);
+OnPlatform(15.0, (DevicePlatform.Tizen, 14));
+OnPlatform("a", (DevicePlatform.Tizen, "b"), (DevicePlatform.Create("Web"), "c"));
+OnPlatform("a", (DevicePlatform.Android, null));
+OnIdiom(15.0);
+OnIdiom(15.0, tablet: 20);
+OnIdiom(new Thickness(8), tablet: new Thickness(24));
+OnIdiom("a");
+OnIdiom("a", desktop: "b");
+OnIdiom<string?>(null, desktop: "b");
+StaticResource<Color>("Primary");
+StaticResource<double>(key: "BodySize");
+MarkupValues.StaticResource<Style>("Headline");

@@ -15,6 +15,23 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		public void GetDefaultBindablePropertyForBuiltInType()
 			=> Assert.That(DefaultBindableProperties.GetDefaultProperty<Label>(), Is.Not.Null);
 
+		// MCTM001 relies on this: it reports a Bind without a targetProperty as if the binding is always created
+		[Test]
+		public void BuiltInDefaultPropertiesNeverDefaultToOneWayToSource()
+		{
+			// Arrange
+			var field = typeof(DefaultBindableProperties).GetNestedType("BuiltInDefaultProperties", System.Reflection.BindingFlags.NonPublic)?.GetField("ByType", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+			var table = (Dictionary<Type, Func<BindableProperty>>?)field?.GetValue(null) ?? throw new InvalidOperationException("The default property table was not found");
+
+			// Act
+			var oneWayToSourceTypes = table
+				.Where(static pair => pair.Key.Assembly == typeof(Label).Assembly && pair.Value().DefaultBindingMode is BindingMode.OneWayToSource)
+				.Select(static pair => pair.Key.Name);
+
+			// Assert
+			Assert.That(oneWayToSourceTypes, Is.Empty);
+		}
+
 		[Test]
 		public void GetDefaultBindablePropertyForDerivedType()
 			=> Assert.That(DefaultBindableProperties.GetDefaultProperty<DerivedFromBoxView>(), Is.Not.Null);
@@ -55,6 +72,33 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			Assert.That(
 				static () => DefaultBindableProperties.GetCommandAndCommandParameterProperty<CustomView>(),
 				Throws.ArgumentException.With.Message.Contains("DefaultBindableProperties.RegisterForCommand<TBindable>()"));
+		}
+
+		// Two pairs are equally likely, so Markup doesn't choose one without telling the developer
+		[Test]
+		public void BindCommand_CarouselView_ThrowsArgumentException()
+		{
+			// Arrange
+			var carouselView = new CarouselView();
+
+			// Act & Assert
+			Assert.Throws<ArgumentException>(() => carouselView.BindCommand(static (RegistrationViewModel vm) => vm.Command));
+		}
+
+		[Test]
+		public void BindCommand_CollectionView_RunsTheCommandWhenAnItemIsSelected()
+		{
+			// Arrange
+			var receivedParameters = new List<object?>();
+			var viewModel = new RegistrationViewModel { Command = new Command<object?>(receivedParameters.Add) };
+			var collectionView = new CollectionView { SelectionMode = SelectionMode.Single, ItemsSource = new[] { "first" }, BindingContext = viewModel }
+				.BindCommand(static (RegistrationViewModel vm) => vm.Command, parameterGetter: static (RegistrationViewModel vm) => vm.Value);
+
+			// Act
+			collectionView.SelectedItem = "first";
+
+			// Assert
+			Assert.That(receivedParameters, Is.EqualTo(new object?[] { viewModel.Value }));
 		}
 
 		[Test]
@@ -127,13 +171,13 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 		}
 
 		[Test]
-		public void GetDefaultProperty_TitleBar_KeepsControlTemplate()
+		public void GetDefaultProperty_TitleBar_ReturnsTitle()
 		{
 			// Act
 			var defaultProperty = DefaultBindableProperties.GetDefaultProperty<TitleBar>();
 
 			// Assert
-			Assert.That(defaultProperty, Is.SameAs(TemplatedView.ControlTemplateProperty));
+			Assert.That(defaultProperty, Is.SameAs(TitleBar.TitleProperty));
 		}
 
 		[Test]
@@ -249,6 +293,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			{
 				Assert.That(DefaultBindableProperties.GetDefaultProperty<Entry>(), Is.SameAs(Entry.TextProperty));
 				Assert.That(DefaultBindableProperties.GetDefaultProperty<SearchBar>(), Is.SameAs(SearchBar.SearchCommandProperty));
+			});
+		}
+
+		[Test]
+		public void Register_PropertyOfABaseTypeOfShape_LeavesTheBuiltInDefaultsOfShapes()
+		{
+			// Act
+			DefaultBindableProperties.Register(VisualElement.BackgroundProperty);
+
+			// Assert
+			Assert.Multiple(() =>
+			{
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<Polygon>(), Is.SameAs(Polygon.PointsProperty));
+				Assert.That(DefaultBindableProperties.GetDefaultProperty<Ellipse>(), Is.SameAs(Shape.FillProperty));
 			});
 		}
 
@@ -458,6 +516,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInDefaultCase<TextCell>(TextCell.TextProperty);
 #pragma warning restore CS0618 // Type or member is obsolete
 			yield return CreateBuiltInDefaultCase<TemplatedView>(TemplatedView.ControlTemplateProperty);
+			yield return CreateBuiltInDefaultCase<TitleBar>(TitleBar.TitleProperty);
 			yield return CreateBuiltInDefaultCase<TimePicker>(TimePicker.TimeProperty);
 			yield return CreateBuiltInDefaultCase<ToolbarItem>(ToolbarItem.CommandProperty);
 			yield return CreateBuiltInDefaultCase<UriImageSource>(UriImageSource.UriProperty);
@@ -480,6 +539,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInCommandCase<RefreshView>(RefreshView.CommandProperty, RefreshView.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<SelectableItemsView>(SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SwipeGestureRecognizer>(SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<SwipeItemView>(SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<TapGestureRecognizer>(TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty);
@@ -520,6 +580,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
 			yield return CreateCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
 			yield return CreateCommandCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty);
+			yield return CreateCommandCase<CollectionView>(SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty);
 			yield return CreateCommandCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty);
 		}
 
@@ -529,6 +590,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateStringPathCommandCase<SearchBar>(SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty);
 			yield return CreateStringPathCommandCase<SearchHandler>(SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty);
 			yield return CreateStringPathCommandCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty);
+			yield return CreateStringPathCommandCase<CollectionView>(SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty);
 			yield return CreateStringPathCommandCase<LongPressGestureRecognizer>(LongPressGestureRecognizer.CommandProperty, LongPressGestureRecognizer.CommandParameterProperty);
 		}
 
@@ -651,7 +713,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests.DefaultBindablePropertiesViews 
 
 	class RegistrationViewModel
 	{
-		public ICommand Command { get; } = new Command(static () => { });
+		public ICommand Command { get; init; } = new Command(static () => { });
 
 		public string Value { get; } = "value";
 	}
