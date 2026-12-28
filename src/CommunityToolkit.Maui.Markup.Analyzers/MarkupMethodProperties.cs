@@ -61,6 +61,7 @@ static class MarkupMethodProperties
 		("SourceFromStream", 1) => ["Source"],
 		("Text", 2) => ["Text", "TextColor"],
 		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
+		("SourceFromHtml", 2) => ["Source"],
 		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
 		("Bold" or "Italic", 0) => ["FontAttributes"],
 		("RoundRectangle", 1 or 4) => ["StrokeShape"],

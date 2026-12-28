@@ -1,4 +1,5 @@
 using System.CodeDom.Compiler;
+using System.Net;
 using System.Reflection;
 using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
@@ -353,6 +354,10 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPage) or nameof(TemplatedPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
+			nameof(WebView) => new DerivedWebView(),
+			nameof(UrlWebViewSource) => new DerivedUrlWebViewSource(),
+			nameof(HtmlWebViewSource) => new DerivedHtmlWebViewSource(),
+			nameof(HybridWebView) => new DerivedHybridWebView(),
 			nameof(Application) => new DerivedApplication(),
 			nameof(Window) => new DerivedWindow(),
 			nameof(TitleBar) => new DerivedTitleBar(),
@@ -432,6 +437,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(ImageSource) => ImageSource.FromFile("icon.png"),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
+		_ when type == typeof(WebViewSource) => new UrlWebViewSource { Url = "https://example.com" },
+		_ when type == typeof(CookieContainer) => new CookieContainer(),
 		_ when type == typeof(Style) => new Style(typeof(Span)),
 		_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
 		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
@@ -462,6 +469,14 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedGradientStop : GradientStop;
 
 	sealed class DerivedLabel : Label;
+
+	sealed class DerivedWebView : WebView;
+
+	sealed class DerivedUrlWebViewSource : UrlWebViewSource;
+
+	sealed class DerivedHtmlWebViewSource : HtmlWebViewSource;
+
+	sealed class DerivedHybridWebView : HybridWebView;
 
 	sealed class DerivedSpan : Span;
 
