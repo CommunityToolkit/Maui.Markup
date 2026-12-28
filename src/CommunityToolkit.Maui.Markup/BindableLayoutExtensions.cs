@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Runtime.CompilerServices;
 using ILayout = Microsoft.Maui.ILayout;
 namespace CommunityToolkit.Maui.Markup;
 
@@ -39,6 +40,7 @@ public static class BindableLayoutExtensions
 	/// <param name="layout"></param>
 	/// <param name="loadTemplate"></param>
 	/// <returns>Layout with Empty View Tempalte</returns>
+	[OverloadResolutionPriority(-1)]
 	public static TLayout EmptyViewTemplate<TLayout>(this TLayout layout, Func<object> loadTemplate) where TLayout : BindableObject, ILayout =>
 		layout.EmptyViewTemplate(new DataTemplate(loadTemplate));
 
@@ -75,6 +77,7 @@ public static class BindableLayoutExtensions
 	/// <param name="layout"></param>
 	/// <param name="loadTemplate"></param>
 	/// <returns>Layout with Item Template</returns>
+	[OverloadResolutionPriority(-1)]
 	public static TLayout ItemTemplate<TLayout>(this TLayout layout, Func<object> loadTemplate) where TLayout : BindableObject, ILayout =>
 		layout.ItemTemplate(new DataTemplate(loadTemplate));
 

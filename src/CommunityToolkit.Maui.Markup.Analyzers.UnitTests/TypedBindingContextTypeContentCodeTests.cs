@@ -240,6 +240,7 @@ public class TypedBindingContextTypeContentCodeTests
 	[TestCase("CreateToolbar()", TestName = "Bind_MethodInTheContentReadsAPropertyThatSelectsACompany_ReportsNothing")]
 	[TestCase("new CollectionView { ItemsSource = new[] { \"Contoso\" }, SelectionMode = SelectionMode.Single, SelectionChangedCommand = ShowCompanyCommand, SelectionChangedCommandParameter = new CompanyViewModel(), SelectedItem = \"Contoso\" }", TestName = "Bind_ViewInTheContentGetsACommandPropertyThatShowsACompany_ReportsNothing")]
 	[TestCase("new CheckBox { Command = new Command(OpenCompany), CommandParameter = new CompanyViewModel(), IsChecked = true }", TestName = "Bind_CheckBoxInTheContentRunsItsCommand_ReportsNothing")]
+	[TestCase("new CheckBox().Command(new Command(OpenCompany), new CompanyViewModel()).IsChecked(true)", TestName = "Bind_CheckBoxInTheContentRunsItsCommandFromAFluentCall_ReportsNothing")]
 	[TestCase("new PanelSelector().Panel(companyPanel).SelectFirst()", TestName = "Bind_ControlInTheContentGetsThePanelInAFluentCall_ReportsNothing")]
 	[TestCase("new CompanyStack { Panels = { companyPanel } }.ShowFirst()", TestName = "Bind_ControlInTheContentGetsThePanelInANestedInitializer_ReportsNothing")]
 	[TestCase("new Picker().Invoke(picker => SelectedCompany = new CompanyViewModel())", TestName = "Bind_InvokeInTheContentSetsAPropertyThatShowsACompany_ReportsNothing")]
@@ -272,6 +273,51 @@ public class TypedBindingContextTypeContentCodeTests
 			// Act & Assert
 			await VerifyAnalyzerAsync(CreateSource(page));
 		}
+	}
+
+	[TestCase("new CompanyCard { Command = new Command(OpenCompany) }", TestName = "Bind_CommandOfTheAppsOwnControlShowsACompany_ReportsNothing")]
+	[TestCase("new CompanyCard().Command(new Command(OpenCompany))", TestName = "Bind_GeneratedCommandMethodOfTheAppsOwnControlShowsACompany_ReportsNothing")]
+	public async Task Bind_AppsOwnControlRunsItsCommandAtOnce_ReportsNothing(string view)
+	{
+		// Arrange
+		const string companyCard =
+			"""
+
+			class CompanyCard : Label
+			{
+				public System.Windows.Input.ICommand? Command
+				{
+					get;
+					set
+					{
+						field = value;
+						value?.Execute(null);
+					}
+				}
+			}
+			""";
+		const string generatedMethod =
+			"""
+			#nullable enable
+			using System.CodeDom.Compiler;
+			using System.Windows.Input;
+
+			namespace CommunityToolkit.Maui.Markup;
+
+			static class CompanyCard_MarkupExtensions
+			{
+				[GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+				public static TCompanyCard Command<TCompanyCard>(this TCompanyCard companyCard, ICommand? command) where TCompanyCard : Sample.CompanyCard
+				{
+					companyCard.Command = command;
+					return companyCard;
+				}
+			}
+			""";
+		var page = CreatePage($"BindingContext = viewModel; Content = new VerticalStackLayout {{ {companyPanel}, {view} }};", companyCode);
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(page + companyCard), generatedMethod);
 	}
 
 	[TestCase("CompanyPicker", TestName = "Bind_PropertyInACardSelectsACompany_ReportsNothing")]
@@ -476,6 +522,9 @@ public class TypedBindingContextTypeContentCodeTests
 	}
 
 	[TestCase("ToolbarItems.Add(new ToolbarItem { Command = new Command(OpenCompany) });", TestName = "Bind_ToolbarCommandAddedBeforeTheContent_ReportsError")]
+	[TestCase("ToolbarItems.Add(new ToolbarItem().Command(new Command(OpenCompany)));", TestName = "Bind_ToolbarCommandMethodAddedBeforeTheContent_ReportsError")]
+	[TestCase("this.ToolbarItems(new ToolbarItem().Command(new Command<CompanyViewModel>(_ => OpenCompany()), new CompanyViewModel()));", TestName = "Bind_ToolbarItemsMethodWithACommandAndAParameterBeforeTheContent_ReportsError")]
+	[TestCase("this.MenuBarItems(new MenuBarItem().Text(\"File\").Items(new MenuFlyoutItem().Command(new Command(OpenCompany))));", TestName = "Bind_MenuCommandMethodAddedBeforeTheContent_ReportsError")]
 	[TestCase("ToolbarItems.Add(new ToolbarItem(\"Company\", \"company.png\", OpenCompany));", TestName = "Bind_ToolbarItemCreatedWithAMethodBeforeTheContent_ReportsError")]
 	[TestCase("saveButton.Command = new Command(OpenCompany);", TestName = "Bind_ButtonCommandSetBeforeTheContent_ReportsError")]
 	[TestCase("companies.RefreshFailed += OnShowCompany;", TestName = "Bind_HandlerOfAViewModelEventAddedBeforeTheContent_ReportsError")]

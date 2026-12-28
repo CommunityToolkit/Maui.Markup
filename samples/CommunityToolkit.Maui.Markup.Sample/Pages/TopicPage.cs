@@ -10,6 +10,9 @@ sealed partial class TopicPage : PagesSampleContentPage
 				.Padding(16)
 				.Children(
 					new Label()
+						.Text("A template created this tab for one item of a list. The button selects the last item."),
+
+					new Label()
 						.Bind(Label.TextProperty, static (TopicModel topic) => topic.Summary),
 
 					new Button()

@@ -12,7 +12,7 @@ sealed partial class TopicsTabbedPage : TabbedPage
 	public TopicsTabbedPage()
 	{
 		this.ThemedTabColors()
-			.ItemTemplate(new DataTemplate(CreateTopicTab))
+			.ItemTemplate(CreateTopicTab)
 			.ItemsSource(topics);
 	}
 

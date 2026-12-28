@@ -78,7 +78,9 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 		// Act & Assert
 		ApplicationTestHelpers.PerformAppThemeBasedTest(
 			appTheme,
+#pragma warning disable MCTM101 // AppThemeColorBinding is obsolete, and has to work until .NET 12
 			static () => new Label().AppThemeColorBinding(Label.TextColorProperty, null, Colors.White),
+#pragma warning restore MCTM101
 			label => Assert.That(label.TextColor, Is.EqualTo(appTheme is AppTheme.Dark ? Colors.White : null)));
 	}
 
@@ -176,12 +178,19 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 		}
 	}
 
-	// On a device the app crashes with these pages: https://github.com/dotnet/maui/issues/42438
 	[Test]
-	public void ItemTemplate_NullOnATabbedPage_CreatesPlainPages()
+	public void ItemTemplate_NullOnATabbedPage_Throws()
+	{
+		// Act & Assert
+		Assert.That(static () => new TabbedPage().ItemTemplate((DataTemplate)null!), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("template"));
+	}
+
+	// Why ItemTemplate takes no null: on a device the app crashes with these pages, https://github.com/dotnet/maui/issues/42438
+	[Test]
+	public void ItemsSource_OnATabbedPageWithoutATemplate_CreatesPlainPages()
 	{
 		// Act
-		var tabbedPage = new TabbedPage().ItemTemplate(null!).ItemsSource(new[] { "Inbox" });
+		var tabbedPage = new TabbedPage { ItemTemplate = null }.ItemsSource(new[] { "Inbox" });
 
 		// Assert
 		Assert.That(tabbedPage.Children.Single(), Is.TypeOf<Page>());

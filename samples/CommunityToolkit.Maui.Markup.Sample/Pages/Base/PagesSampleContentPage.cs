@@ -6,6 +6,6 @@ abstract class PagesSampleContentPage : ContentPage
 	{
 		// The default icon color is hard to read on the orange navigation bar
 		this.Title(pageTitle)
-			.AppThemeColorBinding(NavigationPage.IconColorProperty, Colors.Black, Colors.White);
+			.NavigationPageIconColor(light: Colors.Black, dark: Colors.White);
 	}
 }

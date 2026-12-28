@@ -1,4 +1,5 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CommunityToolkit.Maui.Markup;
 
@@ -6,7 +7,8 @@ namespace CommunityToolkit.Maui.Markup;
 /// Style Extensions
 /// </summary>
 /// <typeparam name="T"></typeparam>
-public class Style<T> where T : BindableObject
+[TypeConverter(typeof(StyleTypeConverter))]
+public class Style<T> : IMauiStyleWrapper where T : BindableObject
 {
 	/// <summary>
 	/// Initialize Style
@@ -108,6 +110,22 @@ public class Style<T> where T : BindableObject
 			Add(property, value);
 		}
 
+		return this;
+	}
+
+	/// <summary>Adds a setter whose value is a resource of the app, like <c>{StaticResource}</c> in XAML.</summary>
+	/// <param name="property">The property to set.</param>
+	/// <param name="key">The key of the resource in <c>Application.Current.Resources</c> or in a dictionary merged into it.</param>
+	/// <returns>The same style.</returns>
+	/// <remarks>It reads the resource once, when it's called. The app must exist and its <c>Resources</c> must contain the key by then. A <see cref="ResourceDictionary"/> of styles doesn't find its own keys while it is being built: first add the dictionary with the colors to <c>Resources.MergedDictionaries</c>, then create the one with the styles.</remarks>
+	/// <exception cref="ArgumentNullException"><paramref name="property"/> or <paramref name="key"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">There is no <c>Application.Current</c> yet.</exception>
+	/// <exception cref="KeyNotFoundException">The app has no resource with this key.</exception>
+	public Style<T> StaticResource(BindableProperty property, string key)
+	{
+		ArgumentNullException.ThrowIfNull(property);
+
+		MauiStyle.Setters.Add(property, ResourceLookup.FindInApp(key));
 		return this;
 	}
 

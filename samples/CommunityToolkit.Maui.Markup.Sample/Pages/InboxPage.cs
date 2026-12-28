@@ -4,24 +4,29 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class InboxPage : PagesSampleContentPage
 {
-	enum Row { Messages, MarkAllAsRead, Search }
+	enum Row { Header, Messages, MarkAllAsRead, Search }
 
 	public InboxPage(InboxViewModel inboxViewModel, Action showSearch) : base("Inbox")
 	{
 		this.BindingContext(inboxViewModel)
 			.Content(new Grid()
 				.RowDefinitions(
+					(Row.Header, Auto),
 					(Row.Messages, Star),
 					(Row.MarkAllAsRead, Auto),
 					(Row.Search, Auto))
 				.RowSpacing(12)
 				.Padding(16)
 				.Children(
+					new Label()
+						.Row(Row.Header).Column(0)
+						.Text("The badge on this tab counts the unread messages. Mark them as read to remove it."),
+
 					new CollectionView()
 						.Row(Row.Messages).Column(0)
-						.ItemTemplate(new DataTemplate(static () => new Label()
+						.ItemTemplate(static () => new Label()
 							.Padding(0, 8)
-							.Bind(Label.TextProperty, static (string message) => message)))
+							.Bind(Label.TextProperty, static (string message) => message))
 						.ItemsSource(inboxViewModel.Messages),
 
 					new Button()

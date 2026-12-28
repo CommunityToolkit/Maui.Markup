@@ -16,18 +16,18 @@ sealed partial class LibraryAnalyzer
 		{
 			token.ThrowIfCancellationRequested();
 
-			if (CreateAttachedSetter(ownerType, fieldName, attribute) is MarkupSetterModel setter)
+			foreach (var setter in CreateAttachedSetters(ownerType, fieldName, attribute))
 			{
 				setters.Add((ownerType.Name + "Extensions", ownerType, setter));
 			}
 		}
 	}
 
-	MarkupSetterModel? CreateAttachedSetter(INamedTypeSymbol ownerType, string fieldName, AttributeData attribute)
+	IEnumerable<MarkupSetterModel> CreateAttachedSetters(INamedTypeSymbol ownerType, string fieldName, AttributeData attribute)
 	{
 		if (attribute.ConstructorArguments is not [_, _, { Value: INamedTypeSymbol receiverType }])
 		{
-			return null;
+			return [];
 		}
 
 		if (ownerType.IsUnboundGenericType || receiverType.IsUnboundGenericType)
@@ -94,16 +94,31 @@ sealed partial class LibraryAnalyzer
 			attributes,
 			GetNamedArgument(attribute, "ReceiverName"));
 
-		return setter with
+		setter = setter with
 		{
 			UsesObsoleteMember = obsoleteSymbol is not null,
 			Attached = new(MarkupPropertyRules.GetTypeName(ownerType), setMethodName, $"{cref}.{fieldName}")
 		};
 
-		MarkupSetterModel? Reject(string problem)
+		var valueType = setMethod.Parameters[1].Type;
+		if (MarkupPropertyRules.IsTemplate(valueType))
+		{
+			return [setter, MarkupPropertyRules.CreateTemplateLambdaSetter(setter, valueType)];
+		}
+
+		// The receiver counts here, not the owner, because the receiver holds the value and has to hear of a new theme
+		if (MarkupPropertyRules.IsColorOrBrush(valueType) && MarkupPropertyRules.IsElement(receiverType))
+		{
+			var lightDarkSetter = MarkupPropertyRules.CreateLightDarkSetter(receiverType, methodName, $"{MarkupPropertyRules.GetTypeName(ownerType)}.{fieldName}", $"{cref}.{fieldName}", value, attributes, GetNamedArgument(attribute, "ReceiverName"));
+			return [setter, lightDarkSetter with { UsesObsoleteMember = setter.UsesObsoleteMember }];
+		}
+
+		return [setter];
+
+		MarkupSetterModel[] Reject(string problem)
 		{
 			AddError(attribute, Describe(ownerType, fieldName), problem);
-			return null;
+			return [];
 		}
 	}
 
