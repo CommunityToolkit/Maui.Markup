@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Simplification;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
@@ -36,9 +37,31 @@ public sealed class AppThemeColorBindingCodeFixProvider : CodeFixProvider
 			}
 
 			// Without the type argument of AppThemeColorBinding<Label>(...), because AppThemeBinding has two type parameters
-			var newRoot = root.ReplaceNode(methodName, SyntaxFactory.IdentifierName(replacementName).WithTriviaFrom(methodName));
+			SyntaxNode newName = SyntaxFactory.IdentifierName(replacementName).WithTriviaFrom(methodName);
+			var newRoot = FindColorToName(methodName) is ImplicitObjectCreationExpressionSyntax color
+				? root.ReplaceNodes(new SyntaxNode[] { methodName, color }, (oldNode, _) => oldNode == methodName ? newName : NameColorType(color))
+				: root.ReplaceNode(methodName, newName);
 			context.RegisterCodeFix(CodeAction.Create(CodeFixResources.UseAppThemeBindingTitle, _ => Task.FromResult(context.Document.WithSyntaxRoot(newRoot)), replacementName), diagnostic);
 		}
+	}
+
+	// AppThemeBinding infers the type of its colors, so one of them has to name it
+	static ImplicitObjectCreationExpressionSyntax? FindColorToName(SimpleNameSyntax methodName)
+	{
+		if (methodName.FirstAncestorOrSelf<InvocationExpressionSyntax>()?.ArgumentList.Arguments is not { Count: >= 3 } arguments)
+		{
+			return null;
+		}
+
+		return arguments[arguments.Count - 2].Expression is ImplicitObjectCreationExpressionSyntax color && arguments[arguments.Count - 1].Expression is ImplicitObjectCreationExpressionSyntax
+			? color
+			: null;
+	}
+
+	static ObjectCreationExpressionSyntax NameColorType(ImplicitObjectCreationExpressionSyntax color)
+	{
+		var type = SyntaxFactory.ParseTypeName("global::Microsoft.Maui.Graphics.Color").WithAdditionalAnnotations(Simplifier.Annotation).WithTrailingTrivia(color.NewKeyword.TrailingTrivia);
+		return SyntaxFactory.ObjectCreationExpression(color.NewKeyword.WithTrailingTrivia(SyntaxFactory.Space), type, color.ArgumentList, color.Initializer);
 	}
 
 	static SimpleNameSyntax? FindMethodName(SyntaxNode node) => node switch

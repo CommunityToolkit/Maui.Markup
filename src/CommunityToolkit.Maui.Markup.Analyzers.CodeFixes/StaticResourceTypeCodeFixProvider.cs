@@ -42,7 +42,8 @@ public sealed class StaticResourceTypeCodeFixProvider : CodeFixProvider
 
 			if (GetValue(StaticResourceTypeAnalyzer.ReadAsTypeProperty) is string readAsType && methodName is GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax typeArgument] })
 			{
-				Register(string.Format(CultureInfo.CurrentCulture, CodeFixResources.ReadResourceAsTitle, readAsType), ReadAsResourceTypeEquivalenceKey, typeArgument, SyntaxFactory.ParseTypeName(readAsType).WithTriviaFrom(typeArgument));
+				var title = string.Format(CultureInfo.CurrentCulture, CodeFixResources.ReadResourceAsTitle, readAsType);
+				context.RegisterCodeFix(CodeAction.Create(title, token => ReadAsResourceType(context.Document, root, call, typeArgument, readAsType, token), ReadAsResourceTypeEquivalenceKey), diagnostic);
 			}
 
 			if (GetValue(StaticResourceTypeAnalyzer.CastTypeProperty) is string castType
@@ -72,6 +73,30 @@ public sealed class StaticResourceTypeCodeFixProvider : CodeFixProvider
 		}
 	}
 
+	static async Task<Document> ReadAsResourceType(Document document, SyntaxNode root, InvocationExpressionSyntax call, TypeSyntax typeArgument, string resourceType, CancellationToken token)
+	{
+		var read = document.WithSyntaxRoot(root.ReplaceNode(typeArgument, SyntaxFactory.ParseTypeName(resourceType).WithTriviaFrom(typeArgument)));
+
+		// Where C# infers a type from the call, such as for OnPlatform, the new type can stop the code from compiling
+		return await CountErrors(read, token).ConfigureAwait(false) > await CountErrors(document, token).ConfigureAwait(false)
+			? document.WithSyntaxRoot(root.ReplaceNode(call, CreateCast(call, typeArgument, typeArgument.WithoutTrivia().ToString(), resourceType)))
+			: read;
+	}
+
+	static async Task<int> CountErrors(Document document, CancellationToken token)
+		=> await document.GetSemanticModelAsync(token).ConfigureAwait(false) is SemanticModel semanticModel
+			? semanticModel.GetDiagnostics(cancellationToken: token).Count(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)
+			: 0;
+
+	static ExpressionSyntax CreateCast(InvocationExpressionSyntax call, TypeSyntax typeArgument, string castType, string resourceType)
+	{
+		var read = call.ReplaceNode(typeArgument, SyntaxFactory.ParseTypeName(resourceType).WithTriviaFrom(typeArgument));
+		// `(float)x.ToString()` would cast the string
+		var isUsedAsReceiver = call.Parent is MemberAccessExpressionSyntax or ConditionalAccessExpressionSyntax or ElementAccessExpressionSyntax;
+		var cast = $"({castType}){read.WithoutTrivia()}";
+		return SyntaxFactory.ParseExpression(isUsedAsReceiver ? $"({cast})" : cast).WithTriviaFrom(call);
+	}
+
 	/// <summary>Changes <c>StaticResource&lt;float&gt;(key)</c> to <c>(float)StaticResource&lt;double&gt;(key)</c>, and <c>.StaticResource(property, key)</c> to <c>.Set(property, (float)...)</c>, or to <c>.Add</c> for a <c>Style&lt;T&gt;</c>.</summary>
 	static bool TryCast(InvocationExpressionSyntax call, SimpleNameSyntax methodName, ArgumentSyntax keyArgument, string castType, string resourceType, string? valuesCall, string? setterName, out ExpressionSyntax newCall)
 	{
@@ -79,11 +104,7 @@ public sealed class StaticResourceTypeCodeFixProvider : CodeFixProvider
 
 		if (setterName is null && methodName is GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax typeArgument] })
 		{
-			var read = call.ReplaceNode(typeArgument, SyntaxFactory.ParseTypeName(resourceType).WithTriviaFrom(typeArgument));
-			// `(float)x.ToString()` would cast the string
-			var isUsedAsReceiver = call.Parent is MemberAccessExpressionSyntax or ConditionalAccessExpressionSyntax or ElementAccessExpressionSyntax;
-			var cast = $"({castType}){read.WithoutTrivia()}";
-			newCall = SyntaxFactory.ParseExpression(isUsedAsReceiver ? $"({cast})" : cast).WithTriviaFrom(call);
+			newCall = CreateCast(call, typeArgument, castType, resourceType);
 			return true;
 		}
 

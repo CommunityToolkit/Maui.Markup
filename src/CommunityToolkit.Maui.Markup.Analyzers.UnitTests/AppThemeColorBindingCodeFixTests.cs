@@ -12,6 +12,8 @@ public class AppThemeColorBindingCodeFixTests
 	[TestCase("{|#0:CommunityToolkit.Maui.Markup.BindableObjectExtensions.AppThemeColorBinding(label, Label.TextColorProperty, Colors.Black, Colors.White)|};", "CommunityToolkit.Maui.Markup.BindableObjectExtensions.AppThemeBinding(label, Label.TextColorProperty, Colors.Black, Colors.White);")]
 	[TestCase("new Grid().Children({|#0:new Label().AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White)|});", "new Grid().Children(new Label().AppThemeBinding(Label.TextColorProperty, Colors.Black, Colors.White));")]
 	[TestCase("optionalLabel?{|#0:.AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White)|};", "optionalLabel?.AppThemeBinding(Label.TextColorProperty, Colors.Black, Colors.White);")]
+	[TestCase("{|#0:label.AppThemeColorBinding(Label.TextColorProperty, new(0.1f, 0.2f, 0.3f), new(1f, 1f, 1f))|};", "label.AppThemeBinding(Label.TextColorProperty, new Color(0.1f, 0.2f, 0.3f), new(1f, 1f, 1f));")]
+	[TestCase("{|#0:label.AppThemeColorBinding(Label.TextColorProperty, dark: new(1f, 1f, 1f), light: new(0.1f, 0.2f, 0.3f))|};", "label.AppThemeBinding(Label.TextColorProperty, dark: new Color(1f, 1f, 1f), light: new(0.1f, 0.2f, 0.3f));")]
 	public async Task Fix_ObsoleteCall_CallsAppThemeBinding(string call, string fixedCall)
 	{
 		// Act & Assert

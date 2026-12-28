@@ -34,6 +34,15 @@ public class StaticResourceTypeCodeFixTests
 		await VerifyFixAsync(statement, fixedStatement, StaticResourceTypeCodeFixProvider.ReadAsResourceTypeEquivalenceKey, CreateExpectedThrowsDiagnostic(0, key, resourceType, requestedType));
 	}
 
+	[TestCase("""var padding = OnIdiom(StaticResource<Thickness>({|#0:"Opacity"|}), tablet: new Thickness(24));""", """var padding = OnIdiom((Thickness)StaticResource<double>("Opacity"), tablet: new Thickness(24));""", "Opacity", "double", "Thickness")]
+	[TestCase("""var brush = OnPlatform(StaticResource<Brush>({|#0:"Brand"|}), windows: Brush.Transparent);""", """var brush = OnPlatform((Brush)StaticResource<Color>("Brand"), windows: Brush.Transparent);""", "Brand", "Color", "Brush")]
+	[TestCase("""label.AppThemeBinding(Border.StrokeProperty, StaticResource<Brush>({|#0:"Brand"|}), Brush.White);""", """label.AppThemeBinding(Border.StrokeProperty, (Brush)StaticResource<Color>("Brand"), Brush.White);""", "Brand", "Color", "Brush")]
+	public async Task Fix_ResourceThatConvertsImplicitlyWhereCSharpInfersTheType_CastsIt(string statement, string fixedStatement, string key, string resourceType, string requestedType)
+	{
+		// Act & Assert
+		await VerifyFixAsync(statement, fixedStatement, StaticResourceTypeCodeFixProvider.ReadAsResourceTypeEquivalenceKey, CreateExpectedThrowsDiagnostic(0, key, resourceType, requestedType));
+	}
+
 	[TestCase("""var opacity = StaticResource<float>({|#0:"Opacity"|});""", """var opacity = (float)StaticResource<double>("Opacity");""", "float")]
 	[TestCase("""var text = StaticResource<int>({|#0:"Opacity"|}).ToString();""", """var text = ((int)StaticResource<double>("Opacity")).ToString();""", "int")]
 	public async Task Fix_NumericResourceReadAsANarrowerType_CastsIt(string statement, string fixedStatement, string requestedType)
