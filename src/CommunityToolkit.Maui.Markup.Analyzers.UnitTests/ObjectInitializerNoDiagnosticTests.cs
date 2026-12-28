@@ -15,9 +15,9 @@ public class ObjectInitializerNoDiagnosticTests
 			class V
 			{
 				object A() => new ColumnDefinition { Width = 50 };
-				object B() => new Label { Text = "a", StyleId = "s" };
+				object B() => new Label { Text = "a", Visual = VisualMarker.Default };
 				object C() => new Slider { BackgroundColor = Colors.Red, Maximum = 9, Opacity = 0.5 };
-				object F() => new Span { StyleId = "s", FontSize = 12, FontAttributes = FontAttributes.Bold };
+				object F() => new Span { Parent = new Label(), FontSize = 12, FontAttributes = FontAttributes.Bold };
 				object G() => new Slider { Maximum = 9, Opacity = 0.5 };
 				object H(View[] views) => new Border { StrokeThickness = 1, Padding = 10, Behaviors = { new Digits() } };
 				class Digits : Behavior<Border>;
@@ -129,42 +129,18 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// Markup's methods of these names set attached properties, not the control's own
 	[Test]
-	public async Task Analyze_InstanceMethodHasSameName_ReportsNothing()
+	public async Task Analyze_PropertyNamedLikeAnAttachedPropertyMethod_ReportsNothing()
 	{
 		// Arrange
 		const string code = """
-			class Spinner : GraphicsView { public void Start() { } }
-			class V { object A() => new Spinner { HorizontalOptions = LayoutOptions.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
-	// `recorder.Start()` would raise the event or call the delegate instead of setting the property.
-	[TestCase("event EventHandler? Start;")]
-	[TestCase("Action? Start { get; set; }")]
-	[TestCase("Func<int>? Start;")]
-	public async Task Analyze_EventOrDelegateHasSameName_ReportsNothing(string member)
-	{
-		// Arrange
-		var code = $$"""
-			class Recorder : GraphicsView { public {{member}} }
-			class V { object A() => new Recorder { HorizontalOptions = LayoutOptions.Start }; }
-			""";
-
-		// Act & Assert
-		await VerifyNoDiagnosticAsync(code);
-	}
-
-	[Test]
-	public async Task Analyze_AppConstantNamedLikeMauis_ReportsNothing()
-	{
-		// Arrange
-		const string code = """
-			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
-			class V { object A() => new Label { HorizontalOptions = Theme.Start }; }
+			class Gadget : GraphicsView
+			{
+				public string ToolTipText { get; set; } = "";
+				public HandlerDisconnectPolicy HandlerDisconnectPolicy { get; set; }
+			}
+			class V { object A() => new Gadget { ToolTipText = "tip", HandlerDisconnectPolicy = HandlerDisconnectPolicy.Manual }; }
 			""";
 
 		// Act & Assert
@@ -296,9 +272,9 @@ public class ObjectInitializerNoDiagnosticTests
 			{
 				Label field = new();
 				object A() => new Grid { Children = { new Label().Assign(out Label first), new Label().IsEnabled(first.IsEnabled) } };
-				object B() => new Grid { Children = { new Label().Assign(out field), new Label { Text = field.BindingContext.ToString(), StyleId = "s" } } };
+				object B() => new Grid { Children = { new Label().Assign(out field), new Label { Text = field.BindingContext.ToString(), Visual = VisualMarker.Default } } };
 				object C() => new Grid { Children = { new Label().Assign(out Label first), new Button().Invoke(b => b.IsVisible = first.IsEnabled) } };
-				object D() => new Grid { Children = { new Label().Assign(out Label? first), new Label { StyleId = "s", Text = first?.BindingContext?.ToString() } } };
+				object D() => new Grid { Children = { new Label().Assign(out Label? first), new Label { Visual = VisualMarker.Default, Text = first?.BindingContext?.ToString() } } };
 				object E(Label first) => new Grid { Children = { first, new Button().Invoke(b => { b.IsVisible = first.InputTransparent; }) } };
 			}
 			""";

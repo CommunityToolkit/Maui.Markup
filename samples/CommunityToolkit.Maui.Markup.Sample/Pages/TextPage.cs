@@ -66,7 +66,7 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 						.Text("<b>Bold</b> and <i>italic</i> written as HTML")
 						.TextType(TextType.Html)
 						// Without its own color, HTML text stays black in dark mode on iOS
-						.AppThemeColorBinding(Label.TextColorProperty, Colors.Black, Colors.White),
+						.TextColor(Colors.Black, Colors.White),
 
 					CreateHeading("Upper and lower case"),
 
@@ -91,7 +91,7 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 						.FontSize(14)
 						.TextCenterHorizontal()
 						.Hyperlink(new Uri("https://www.nuget.org/packages/CommunityToolkit.Maui.Markup"))
-						.AppThemeColorBinding(Label.TextColorProperty, lightLinkColor, darkLinkColor)));
+						.TextColor(lightLinkColor, darkLinkColor)));
 	}
 
 	static Label CreateHeading(string text) => new Label()
@@ -111,6 +111,6 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 
 	static Span CreateLink(string text, string url) => new Span()
 		.Text(text)
-		.AppThemeColorBinding(Span.TextColorProperty, lightLinkColor, darkLinkColor)
+		.TextColor(lightLinkColor, darkLinkColor)
 		.Hyperlink(new Uri(url));
 }

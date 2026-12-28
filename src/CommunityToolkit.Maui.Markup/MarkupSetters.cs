@@ -2,6 +2,7 @@ using CommunityToolkit.Maui.Markup;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 
 // Each row is one MAUI property that the build turns into a public Markup method.
+// A Color or Brush property also gets a (light, dark) method, and so does each one that the hand-written TextColor(color) and PlaceholderColor(color) set.
 // The VisualElement, View and ItemsView rows keep the names released in 9.0.0.
 
 [assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.HeightRequest), MethodName = "Height", ReceiverName = "element")]
@@ -143,6 +144,27 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: MarkupSetter(typeof(Span), nameof(Span.TextTransform),
 	// MAUI's summary doesn't say how None and Default differ
 	Description = "Gets or sets whether the text is shown in uppercase or lowercase. <see cref=\"global::Microsoft.Maui.TextTransform.Default\"/>, the default value, follows the label's <see cref=\"global::Microsoft.Maui.Controls.Label.TextTransform\"/>. <see cref=\"global::Microsoft.Maui.TextTransform.None\"/> shows the text as written.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontFamily),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets the font family of the button's text.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.FontAutoScalingEnabled),
+	// MAUI's summary says "entry"
+	Description = "Gets or sets whether the font of the button's text scales with the text size setting of the operating system. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.Button.BorderColor\"/> too: without it, Android draws no border. The default value, -1, keeps the platform's default border.")]
+[assembly: MarkupSetter(typeof(Button), nameof(Button.ImageSource),
+	// MAUI's summary says "bitmap", but a font icon works too
+	Description = "Gets or sets the image shown next to the button's text, such as an image file or a font icon, or <see langword=\"null\"/> for no image.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderColor),
+	// MAUI's summary doesn't say that iOS and Mac Catalyst draw no border without a width
+	Description = "Gets or sets the color of the border. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderWidth\"/> too: without it, iOS and Mac Catalyst draw no border.")]
+[assembly: MarkupSetter(typeof(ImageButton), nameof(ImageButton.BorderWidth),
+	// MAUI's summary doesn't say what the default does, or that Android draws no border without a color
+	Description = "Gets or sets the width of the border, in device-independent units. Set <see cref=\"global::Microsoft.Maui.Controls.ImageButton.BorderColor\"/> too: without it, Android draws no border. The default value, -1, keeps the platform's default border.")]
 
 // .NET MAUI ignores Position when it's set before the layout has a parent
 [assembly: MarkupSkip(typeof(FlexLayout), nameof(FlexLayout.Position))]
@@ -162,3 +184,36 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(Label))]
 [assembly: GenerateMarkupExtensions(typeof(ScrollView))]
 [assembly: GenerateMarkupExtensions(typeof(Span))]
+[assembly: GenerateMarkupExtensions(typeof(Button))]
+[assembly: GenerateMarkupExtensions(typeof(ImageButton))]
+// The types below are generated whole too. These rows only replace a MAUI summary that is missing or wrong.
+[assembly: MarkupSetter(typeof(BindableObject), nameof(BindableObject.BindingContext),
+	// MAUI's summary says that the object's properties are the targets of the bindings
+	Description = "Gets or sets the object that this element's bindings read from. Child elements inherit it. To keep an element from inheriting its parent's, set <see langword=\"null\"/> before adding the element to the parent.")]
+[assembly: MarkupSetter(typeof(Element), nameof(Element.StyleId),
+	// MAUI's summary doesn't say what reads it
+	Description = "Gets or sets a value that identifies this element, which a CSS <c>#id</c> selector matches.")]
+[assembly: MarkupSetter(typeof(VisualElement), nameof(VisualElement.Resources),
+	// MAUI's summary doesn't say who sees the dictionary or what null does
+	Description = "Gets or sets the resource dictionary in which this element and its children look keys up. It replaces the current dictionary, and <see langword=\"null\"/> removes it.")]
+[assembly: MarkupSetter(typeof(View), nameof(View.VerticalOptions),
+	// MAUI's summary says "arrange" for "arranged"
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.LayoutOptions\"/> that define how the element gets arranged vertically in a layout cycle.")]
+
+// .NET MAUI sets these itself
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Parent))]
+[assembly: MarkupSkip(typeof(Element), nameof(Element.Handler))]
+
+// The layout's output, not its input
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Frame))]
+
+// .NET MAUI's handlers ignore it, so the method would do nothing
+[assembly: MarkupSkip(typeof(VisualElement), nameof(VisualElement.Visual))]
+
+[assembly: MarkupAttached(typeof(HandlerProperties), nameof(HandlerProperties.DisconnectPolicyProperty), typeof(VisualElement),
+	Description = "Gets or sets whether the handlers of this element and of the elements inside it disconnect automatically. With <c>Manual</c>, call <c>DisconnectHandler()</c> on each of these handlers yourself.")]
+
+[assembly: GenerateMarkupExtensions(typeof(BindableObject))]
+[assembly: GenerateMarkupExtensions(typeof(Element))]
+[assembly: GenerateMarkupExtensions(typeof(VisualElement))]
+[assembly: GenerateMarkupExtensions(typeof(View))]

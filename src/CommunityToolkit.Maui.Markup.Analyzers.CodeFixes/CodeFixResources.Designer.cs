@@ -79,6 +79,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Make the setter of '{0}' accessible.
+        /// </summary>
+        internal static string MakeSetterAccessibleTitle {
+            get {
+                return ResourceManager.GetString("MakeSetterAccessibleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a {0} that writes back.
+        /// </summary>
+        internal static string PassSetterTitle {
+            get {
+                return ResourceManager.GetString("PassSetterTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Pass '{0}' as {1}.
         /// </summary>
         internal static string PassSourceTitle {
@@ -96,12 +114,142 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the cast.
+        /// </summary>
+        internal static string RemoveCastTitle {
+            get {
+                return ResourceManager.GetString("RemoveCastTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the {0} and use {1}: BindingMode.OneWay.
+        /// </summary>
+        internal static string RemoveSetterAndUseOneWayTitle {
+            get {
+                return ResourceManager.GetString("RemoveSetterAndUseOneWayTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the {0}.
+        /// </summary>
+        internal static string RemoveSetterTitle {
+            get {
+                return ResourceManager.GetString("RemoveSetterTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind.
+        /// </summary>
+        internal static string UseBindTitle {
+            get {
+                return ResourceManager.GetString("UseBindTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind to only read.
+        /// </summary>
+        internal static string UseBindToOnlyReadTitle {
+            get {
+                return ResourceManager.GetString("UseBindToOnlyReadTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use BindTwoWay.
+        /// </summary>
+        internal static string UseBindTwoWayTitle {
+            get {
+                return ResourceManager.GetString("UseBindTwoWayTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind with a setter.
+        /// </summary>
+        internal static string UseBindWithSetterTitle {
+            get {
+                return ResourceManager.GetString("UseBindWithSetterTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Markup methods.
+        /// </summary>
         internal static string UseMarkupMethodsTitle {
             get {
                 return ResourceManager.GetString("UseMarkupMethodsTitle", resourceCulture);
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Only read with {0}: BindingMode.OneWay.
+        /// </summary>
+        internal static string UseOneWayTitle {
+            get {
+                return ResourceManager.GetString("UseOneWayTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Bind {0}.SelectedItemProperty.
+        /// </summary>
+        internal static string UseSelectedItemTitle {
+            get {
+                return ResourceManager.GetString("UseSelectedItemTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use AppThemeBinding.
+        /// </summary>
+        internal static string UseAppThemeBindingTitle {
+            get {
+                return ResourceManager.GetString("UseAppThemeBindingTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Read the resource as '{0}'.
+        /// </summary>
+        internal static string ReadResourceAsTitle {
+            get {
+                return ResourceManager.GetString("ReadResourceAsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Cast the '{0}' resource to '{1}'.
+        /// </summary>
+        internal static string CastResourceTitle {
+            get {
+                return ResourceManager.GetString("CastResourceTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the style.
+        /// </summary>
+        internal static string SetStyleTitle {
+            get {
+                return ResourceManager.GetString("SetStyleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use the resource '{0}'.
+        /// </summary>
+        internal static string UseResourceKeyTitle {
+            get {
+                return ResourceManager.GetString("UseResourceKeyTitle", resourceCulture);
+            }
+        }
+        
+
         /// <summary>
         ///   Looks up a localized string similar to Change the style to 'Style&lt;{0}&gt;'.
         /// </summary>
@@ -110,7 +258,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("ChangeStyleTitle", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Create '{0}' from '{1}'.
         /// </summary>
@@ -119,7 +267,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("CreateStyleTitle", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Use '{0}'.
         /// </summary>
@@ -128,7 +276,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("UseStyleTitle", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Fix all of these styles.
         /// </summary>
@@ -137,7 +285,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("FixAllStylesTitle", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to {0} without {1}.
         /// </summary>
