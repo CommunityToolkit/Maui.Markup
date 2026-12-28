@@ -193,7 +193,6 @@ public class MarkupMethodPropertiesTests
 				.Where(name => bindable is not IndicatorView || name is not (nameof(IndicatorView.Count) or nameof(IndicatorView.IndicatorLayout)) || method.Name == name)
 				// A Transform calculates its Value from the other properties
 				.Where(name => bindable is not Transform || name is not "Value")
-				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
 				// A DatePicker moves Date back into the range when a bound changes
 				.Where(name => bindable is not DatePicker || name is not nameof(DatePicker.Date) || method.Name is not (nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate) or nameof(DatePickerExtensions.Range)))
 				// A Picker writes its selection again when its items change
