@@ -11,7 +11,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 							trackColorLight = Color.FromArgb("#767676"),
 							trackColorDark = Color.FromArgb("#A0A0A0");
 
-	enum Row { Notifications, Terms, TermsMessage, VolumeValue, Volume, Quantity, DeliveryHeading, Delivery, DeliveryValue, Download, DownloadProgress, DownloadValue }
+	enum Row { Header, Notifications, Terms, TermsMessage, VolumeValue, Volume, Quantity, DeliveryHeading, Delivery, DeliveryValue, Download, DownloadProgress, DownloadValue }
 
 	enum Column { Label, Input }
 
@@ -20,6 +20,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 		Content = new ScrollView()
 			.Content(new Grid()
 				.RowDefinitions(
+					(Row.Header, Auto),
 					(Row.Notifications, Auto),
 					(Row.Terms, Auto),
 					(Row.TermsMessage, Auto),
@@ -39,6 +40,9 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 				.ColumnSpacing(12)
 				.Padding(16)
 				.Children(
+					CreateLabel().Text("A switch, a check box, a slider, a stepper and radio buttons. Change them to try them, and press Start Download to see the progress controls.")
+						.Row(Row.Header).Column(Column.Label, Column.Input),
+
 					CreateLabel("Notifications")
 						.Row(Row.Notifications).Column(Column.Label)
 						.CenterVertical(),
