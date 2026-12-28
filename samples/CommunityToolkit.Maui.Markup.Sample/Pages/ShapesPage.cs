@@ -20,6 +20,8 @@ sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 				.Spacing(16)
 				.Padding(16)
 				.Children(
+					new Label().Text("Borders, gradients, clips, shapes and a drawing in C# Markup. Move the slider at the bottom to change the drawing."),
+
 					CreateHeading("Card with a gradient, a shadow and a round picture"),
 
 					new Border { Shadow = new Shadow().Brush(Colors.Black).Offset(0, 4).Radius(8).Opacity(0.3) }
