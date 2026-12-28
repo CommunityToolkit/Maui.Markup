@@ -11,7 +11,7 @@ public static class Relative
 	public static RelativeBindingSource TemplatedParent => RelativeBindingSource.TemplatedParent;
 
 	/// <summary>The nearest parent element of type <typeparamref name="TElement"/> (<c>{RelativeSource AncestorType={x:Type TElement}}</c>).</summary>
-	/// <remarks>Until such a parent exists, the binding shows its default value without an error.</remarks>
+	/// <remarks>Until such a parent exists, the binding shows its default value without an error. While the control isn't in a window and this source finds nothing, the control's two-way Markup bindings don't write to their source.</remarks>
 	/// <typeparam name="TElement">The type of the parent element.</typeparam>
 	/// <param name="level">Which matching parent to use, counting from 1 (the nearest).</param>
 	/// <returns>A source for a Markup bind or for any .NET MAUI binding.</returns>
@@ -20,7 +20,7 @@ public static class Relative
 		=> Create(RelativeBindingSourceMode.FindAncestor, typeof(TElement), level);
 
 	/// <summary>The <see cref="BindableObject.BindingContext"/> of the nearest parent element whose BindingContext is a <typeparamref name="TBindingContext"/>, such as the view model of the page around a <see cref="DataTemplate"/> item.</summary>
-	/// <remarks>Pass the type of the view model, not of the page: for the parent itself use <see cref="Ancestor{TElement}(int)"/>. Until such a BindingContext exists, the binding shows its default value without an error.</remarks>
+	/// <remarks>Pass the type of the view model, not of the page: for the parent itself use <see cref="Ancestor{TElement}(int)"/>. Until such a BindingContext exists, the binding shows its default value without an error. While the control isn't in a window and this source finds nothing, the control's two-way Markup bindings don't write to their source.</remarks>
 	/// <typeparam name="TBindingContext">The type of the BindingContext.</typeparam>
 	/// <param name="level">Which different matching BindingContext to use, counting from 1 (the nearest).</param>
 	/// <returns>A source for a Markup bind or for any .NET MAUI binding.</returns>
