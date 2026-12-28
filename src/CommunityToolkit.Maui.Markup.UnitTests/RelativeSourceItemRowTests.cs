@@ -692,6 +692,82 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void LimitOfThePageDropsAfterAnEditAndStillAllowsIt_NextEditDoesNotWarn([Values] bool isLimitFromAnAncestor, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var page = new SurveyViewModel { Maximum = 20 };
+		var answer = new PlainAnswer { Stars = 10 };
+		var stepper = CreateStepperWithAPageMaximum(page, isLimitFromAnAncestor, isBoundWithASetter);
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		stepper.Value = 5;
+		page.Maximum = 8;
+		stepper.Value = 6;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, stepper.Value), Is.EqualTo((6d, 6d)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	[Test]
+	public void LimitOfThePageDropsBelowAnEdit_WarnsOnce([Values] bool isLimitFromAnAncestor, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var page = new SurveyViewModel { Maximum = 20 };
+		var answer = new PlainAnswer { Stars = 10 };
+		var stepper = CreateStepperWithAPageMaximum(page, isLimitFromAnAncestor, isBoundWithASetter);
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		stepper.Value = 18;
+		page.Maximum = 12;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, stepper.Value), Is.EqualTo((12d, 12d)));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	// 1900-01-01 is the DatePicker's default minimum, so the control can't tell whether the page's limit has arrived
+	[Test]
+	public void FirstDayOfThePageEqualsTheDefault_EditsWarnAtMostOnce([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Day = new DateTime(2026, 1, 5) };
+		var datePicker = new DatePicker()
+			.Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		_ = isBoundWithASetter
+			? datePicker.Bind(DatePicker.DateProperty, static (Answer answer) => answer.Day, static (answer, day) => answer.Day = day)
+			: datePicker.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
+		datePicker.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { FirstDay = new DateTime(1900, 1, 1) }, Content = new VerticalStackLayout { datePicker } });
+
+		// Act
+		for (var day = 10; day < 15; day++)
+		{
+			datePicker.Date = new DateTime(2026, 1, day);
+		}
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(answer.Day, Is.EqualTo(new DateTime(2026, 1, 14)));
+			Assert.That(warnings.Messages, Has.Count.LessThanOrEqualTo(1));
+		}
+	}
+
+	[Test]
 	public void LimitsAndListOfThePageInOneRow_RowComesBackBeforeTheListIsLoadedAgain_KeepsTheItemAndDoesNotWarn([Values] bool isBoundWithASetter, [Values] bool isRecycled)
 	{
 		// Arrange
@@ -865,6 +941,16 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		? picker.Bind(Picker.SelectedItemProperty, static (Answer answer) => answer.Choice, static (answer, choice) => answer.Choice = choice)
 		: picker.BindTwoWay(Picker.SelectedItemProperty, static (Answer answer) => answer.Choice);
 
+	static Stepper CreateStepperWithAPageMaximum(SurveyViewModel page, bool isLimitFromAnAncestor, bool isBoundWithASetter)
+	{
+		BindingSource<SurveyViewModel>? source = isLimitFromAnAncestor ? Relative.AncestorBindingContext<SurveyViewModel>() : page;
+		var stepper = new Stepper().Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source);
+
+		return isBoundWithASetter
+			? stepper.Bind(Stepper.ValueProperty, static (PlainAnswer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+			: stepper.BindTwoWay(Stepper.ValueProperty, static (PlainAnswer answer) => answer.Stars);
+	}
+
 	static Slider CreateLimitedSlider(FirstPageValue firstPageValue, bool isBoundWithASetter)
 	{
 		var slider = new Slider();
@@ -1025,7 +1111,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		public string? Question { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Question))); } }
 		public double Minimum { get; init; }
-		public double Maximum { get; init; } = 1;
+		public double Maximum { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Maximum))); } } = 1;
 		public Color? Accent { get; init; }
 		public bool CanAnswer { get; init; } = true;
 		public DateTime? FirstDay { get; init; }
@@ -1045,6 +1131,11 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public event PropertyChangedEventHandler? PropertyChanged;
 
 		public ObservableCollection<int> Ratings { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Ratings))); } } = [];
+	}
+
+	internal sealed class PlainAnswer
+	{
+		public double Stars { get; set; }
 	}
 
 	internal sealed class Answer : INotifyPropertyChanged

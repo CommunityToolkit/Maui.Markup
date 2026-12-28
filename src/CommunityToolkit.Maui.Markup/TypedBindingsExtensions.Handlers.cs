@@ -616,6 +616,7 @@ public static partial class TypedBindingExtensions
 			}
 
 			writeBackConverter.WarnWhenOutsideControlLimits();
+			writeBackConverter.RememberWrittenValue();
 			setter(sourceObject, sourceValue);
 		};
 
@@ -867,6 +868,7 @@ public static partial class TypedBindingExtensions
 		bool hasLastTargetValue;
 		bool shouldSkipNextSourceWrite;
 		object? valueToWarnAbout;
+		bool isWrittenValue;
 
 		public bool IsShownValue { get; private set; }
 
@@ -893,7 +895,12 @@ public static partial class TypedBindingExtensions
 				lastTypedDecimalText = null;
 			}
 
-			valueToWarnAbout = convertedValue;
+			if (!Equals(valueToWarnAbout, convertedValue))
+			{
+				valueToWarnAbout = convertedValue;
+				isWrittenValue = false;
+			}
+
 			if (!IsWaitingForAnAncestorSource(bindable) && (bindable is DatePicker ? IsOutsideControlLimits(bindable, targetProperty, convertedValue) : !IsLimitStillToCome(bindable)))
 			{
 				WarnWhenOutsideControlLimits();
@@ -905,10 +912,17 @@ public static partial class TypedBindingExtensions
 			return convertedValue;
 		}
 
+		// An item that doesn't raise PropertyChanged never shows the edit again, so the next check would still look at the value before it.
+		public void RememberWrittenValue()
+		{
+			valueToWarnAbout = bindable.GetValue(targetProperty);
+			isWrittenValue = true;
+		}
+
 		// A limit from the page can arrive after the value, so the control replaces the value only then. A DatePicker's new date can then look inside the limits.
 		public void WarnWhenOutsideControlLimits()
 		{
-			if (IsOutsideControlLimits(bindable, targetProperty, valueToWarnAbout) || (bindable is DatePicker && valueToWarnAbout is DateTime && IsLimitStillToCome(bindable)))
+			if (IsOutsideControlLimits(bindable, targetProperty, valueToWarnAbout) || (bindable is DatePicker && !isWrittenValue && valueToWarnAbout is DateTime && IsLimitStillToCome(bindable)))
 			{
 				valueToWarnAbout = null;
 				Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} has a two-way binding to a value outside the control's minimum and maximum. .NET MAUI shows the nearest value the control allows and can write it to the view model. Bind the control's limits first, then set the ones that are not bound, then bind the value. Keep the view model's value between them.");
