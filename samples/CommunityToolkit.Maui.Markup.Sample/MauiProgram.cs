@@ -40,6 +40,7 @@ public class MauiProgram
 		builder.Services.AddTransient<AnyControlPage, AnyControlViewModel>();
 		builder.Services.AddTransient<LayoutsPage, LayoutsViewModel>();
 		builder.Services.AddTransient<ButtonsPage, ButtonsViewModel>();
+		builder.Services.AddTransient<ImagesPage, ImagesViewModel>();
 		builder.Services.AddTransient<SubmitStoryPage, SubmitStoryViewModel>();
 		builder.Services.AddTransient<TextPage, TextViewModel>();
 

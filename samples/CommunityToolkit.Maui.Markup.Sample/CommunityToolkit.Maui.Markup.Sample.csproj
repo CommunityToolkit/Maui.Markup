@@ -57,6 +57,9 @@
     <MauiImage Include="Resources\Images\*" />
     <MauiImage Update="Resources\Images\button_star.svg" BaseSize="20,20" />
     <MauiFont Include="Resources\Fonts\*" />
+
+    <!-- Raw Assets -->
+    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

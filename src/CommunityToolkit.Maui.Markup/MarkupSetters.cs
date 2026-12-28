@@ -93,6 +93,24 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
 
+[assembly: MarkupSetter(typeof(Image), nameof(Image.IsAnimationPlaying),
+	// MAUI's docs say that the default value is true, and don't say that Windows ignores false for some images
+	Description = "Gets or sets whether an animated image, such as a GIF, plays. The default value is <see langword=\"false\"/>: an animated image stands still until this is <see langword=\"true\"/>. In .NET MAUI 11 on Windows, a GIF that isn't one of the app's own image files, for example one from a URI or a stream, plays as soon as it loads.")]
+[assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.FontAutoScalingEnabled),
+	// MAUI has no summary for it
+	Description = "Gets or sets whether the size of the icon follows the text size setting of the operating system. The default value is <see langword=\"false\"/>. Windows ignores it.")]
+[assembly: MarkupSetter(typeof(FontImageSource), nameof(FontImageSource.Color),
+	// MAUI's summary doesn't say what null does, and a white icon on a white page is a common surprise
+	Description = "Gets or sets the color of the icon. With <see langword=\"null\"/>, the default, the icon is white, unless the control tints it, as a tab bar does.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.Uri),
+	// MAUI's summary doesn't say that a relative URI is ignored
+	Description = "Gets or sets the address of the image, as an absolute URI. .NET MAUI ignores a relative URI and only logs a warning.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CachingEnabled),
+	// MAUI's summary doesn't say when to turn caching off, that Apple's own HTTP cache stays on, or that Windows has no cache
+	Description = "Gets or sets whether .NET MAUI caches a downloaded image. The default value is <see langword=\"true\"/>. With <see langword=\"false\"/>, .NET MAUI doesn't keep the image: use that for an image that changes at the same address. iOS and Mac Catalyst can still show an earlier download, depending on the caching headers that the server sends. .NET MAUI 11 has no cache on Windows.")]
+[assembly: MarkupSetter(typeof(UriImageSource), nameof(UriImageSource.CacheValidity),
+	// MAUI's summary promises a lifetime that .NET MAUI 11 reads only for the icons of map pins
+	Description = "Gets or sets how long a cached image stays valid. .NET MAUI 11 uses it only for the icons of map pins, and ignores it for other images. For an image that changes at the same address, see <see cref=\"global::Microsoft.Maui.Controls.UriImageSource.CachingEnabled\"/>.")]
 // Label and Span. MAUI has no summary for FontAutoScalingEnabled, and most of its other summaries here only repeat the name
 [assembly: MarkupSetter(typeof(Label), nameof(Label.CharacterSpacing),
 	Description = "Gets or sets the amount of space added between characters. The default value is 0.")]
@@ -186,6 +204,10 @@ using CommunityToolkit.Maui.Markup.SourceGenerators;
 [assembly: GenerateMarkupExtensions(typeof(Span))]
 [assembly: GenerateMarkupExtensions(typeof(Button))]
 [assembly: GenerateMarkupExtensions(typeof(ImageButton))]
+[assembly: GenerateMarkupExtensions(typeof(Image))]
+[assembly: GenerateMarkupExtensions(typeof(FontImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(UriImageSource))]
+[assembly: GenerateMarkupExtensions(typeof(FileImageSource))]
 // The types below are generated whole too. These rows only replace a MAUI summary that is missing or wrong.
 [assembly: MarkupSetter(typeof(BindableObject), nameof(BindableObject.BindingContext),
 	// MAUI's summary says that the object's properties are the targets of the bindings
