@@ -269,6 +269,7 @@ public class StyleForAnotherControlCodeFixTests
 	[TestCase("static readonly Style<Label> labelStyle = new(Label.FontSizeProperty, 12d); static HomePage() => labelStyle.ApplyToDerivedTypes(true).CanCascade(true); Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("static readonly Style<Label> labelStyle = new(Label.FontSizeProperty, 12d); static HomePage() => labelStyle.MauiStyle.CanCascade = true; Span span = new Span().Style([|labelStyle|]);")]
 	[TestCase("static Style<Label> labelStyle = new(Label.FontSizeProperty, 12d); static void Reset() => HomePage.labelStyle = new(Label.FontSizeProperty, 24d); Span span = new Span().Style([|labelStyle|]);")]
+	[TestCase("static void Build() { Style<Label> redStyle; var labelStyle = new Style<Label>(Label.FontSizeProperty, 12d); redStyle = labelStyle.Add(Label.TextColorProperty, Colors.Red); var span = new Span().Style([|labelStyle|]); }")]
 	public async Task Fix_StyleChangedAfterItsDeclaration_IsNotOffered(string members)
 	{
 		// Act & Assert

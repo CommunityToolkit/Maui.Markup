@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Composition;
 using System.Globalization;
 using Microsoft.CodeAnalysis;
@@ -127,7 +127,7 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 			switch (expression.Parent)
 			{
 				case AssignmentExpressionSyntax assignment:
-					return assignment.Left == expression;
+					return isCalled || assignment.Left == expression;
 				case ConditionalAccessExpressionSyntax conditionalAccess when conditionalAccess.Expression == expression:
 					return true;
 				case InvocationExpressionSyntax invocation when invocation.Expression == expression:
@@ -222,7 +222,8 @@ public sealed class StyleForAnotherControlCodeFixProvider : CodeFixProvider
 			if (document is null
 				|| await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not SyntaxNode root
 				|| await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not SemanticModel semanticModel
-				|| await solution.GetDocument(documentChanges.Key)!.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not SemanticModel originalModel
+				|| solution.GetDocument(documentChanges.Key) is not Document originalDocument
+				|| await originalDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not SemanticModel originalModel
 				|| !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols)
 				|| HasNewErrors(originalModel, semanticModel, cancellationToken))
 			{
