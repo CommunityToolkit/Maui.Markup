@@ -18,6 +18,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToLayoutsPage), Order = ToolbarItemOrder.Secondary }.Text("Layouts"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToButtonsPage), Order = ToolbarItemOrder.Secondary }.Text("Buttons"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToImagesPage), Order = ToolbarItemOrder.Secondary }.Text("Images"));
+		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToTogglesAndRangesPage), Order = ToolbarItemOrder.Secondary }.Text("Toggles and Ranges"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToSubmitStoryPage), Order = ToolbarItemOrder.Secondary }.Text("Submit"));
 		ToolbarItems.Add(new ToolbarItem { Command = new AsyncRelayCommand(NavigateToTextPage), Order = ToolbarItemOrder.Secondary }.Text("Text"));
 
@@ -107,6 +108,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToImagesPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<ImagesPage, ImagesViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToTogglesAndRangesPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<TogglesAndRangesPage, TogglesAndRangesViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 

@@ -184,6 +184,8 @@ public class MarkupMethodPropertiesTests
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name || (method.Name, name) is (nameof(LabelExtensions.AddSpans), "FormattedText"))
 				// MAUI works out IsEnabled again whenever a command or its parameter changes
 				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
+				// A Slider and a Stepper move Value back into the range when a bound changes
+				.Where(name => bindable is not (Slider or Stepper) || name is not nameof(Slider.Value) || method.Name is not (nameof(Slider.Minimum) or nameof(Slider.Maximum) or nameof(SliderExtensions.Range)))
 		];
 		return true;
 	}
