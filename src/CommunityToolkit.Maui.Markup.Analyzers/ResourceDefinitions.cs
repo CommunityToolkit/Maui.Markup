@@ -137,7 +137,7 @@ sealed class ResourceDefinitions
 	static ExpressionSyntax? FindConditionalReceiver(SyntaxNode member)
 		=> member.Ancestors().OfType<ConditionalAccessExpressionSyntax>().FirstOrDefault(access => access.WhenNotNull.Span.Contains(member.Span))?.Expression;
 
-	/// <summary>Whether the code writes to the <c>Resources</c> of a VisualElement, which only that element's calls read.</summary>
+	/// <summary>Whether the code writes to the <c>Resources</c> of a VisualElement, directly or with Markup's <c>Resources</c> method, which only that element's calls read.</summary>
 	bool IsElementResources(SyntaxNode? dictionary, SemanticModel semanticModel, CancellationToken cancellationToken)
 	{
 		switch (dictionary)
@@ -150,6 +150,9 @@ sealed class ResourceDefinitions
 				return IsElementResources(assignment.Left, semanticModel, cancellationToken);
 			case BaseObjectCreationExpressionSyntax { Parent: AssignmentExpressionSyntax assignment }:
 				return IsElementResources(assignment.Left, semanticModel, cancellationToken);
+			case BaseObjectCreationExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax invocation } }
+				when IsMarkupResourcesCall(invocation, semanticModel, cancellationToken):
+				return true;
 			case ExpressionSyntax expression:
 				return semanticModel.GetSymbolInfo(expression, cancellationToken).Symbol is IPropertySymbol { Name: "Resources" } property
 					&& SymbolEqualityComparer.Default.Equals(property.ContainingType, visualElement);
@@ -157,6 +160,10 @@ sealed class ResourceDefinitions
 				return false;
 		}
 	}
+
+	bool IsMarkupResourcesCall(InvocationExpressionSyntax invocation, SemanticModel semanticModel, CancellationToken cancellationToken)
+		=> semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { Name: "Resources" } method
+			&& SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, symbols.MarkupAssembly);
 
 	/// <returns>The <c>Add</c> or indexer that the code calls, or null when it writes to another kind of dictionary.</returns>
 	ISymbol? FindWriter(SyntaxNode member, SemanticModel semanticModel, CancellationToken cancellationToken)
