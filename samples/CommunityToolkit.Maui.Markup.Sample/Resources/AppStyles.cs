@@ -14,9 +14,15 @@ public partial class AppStyles : ResourceDictionary
 
 	public AppStyles()
 	{
-		// all the colors and styles are being accessed directly except the below two
+		// Pages use the other colors and styles directly
 		Add(NavigationPageStyle);
 		Add(ShellStyle);
+		Add(ContentPageStyle);
+		Add(DefaultLabelStyle);
+		Add("Gray900", Color.FromArgb("212121"));
+		Add("Gray100", Color.FromArgb("E1E1E1"));
+		Add("Headline", new Style<Label>(Label.FontAttributesProperty, FontAttributes.Bold));
+		Add("TopicPadding", new Thickness(8));
 	}
 
 	public static Color BlackColor { get; } = Color.FromArgb("#000000");
@@ -46,6 +52,15 @@ public partial class AppStyles : ResourceDictionary
 
 	public static Style ArticleLayoutStyle { get; } = new Style<FlexLayout>()
 														.AddAppThemeBinding(FlexLayout.BackgroundColorProperty, lightOrange, darkOrange);
+
+	// Page and text belong together: when the theme changes, Android keeps the first default color of a page and of a label
+	public static Style ContentPageStyle { get; } = new Style<ContentPage>()
+														.AddAppThemeBinding(ContentPage.BackgroundColorProperty, pageBackgroundColorLight, pageBackgroundColorDark)
+														.ApplyToDerivedTypes(true);
+
+	public static Style DefaultLabelStyle { get; } = new Style<Label>()
+														.AddAppThemeBinding(Label.TextColorProperty, BlackColor, PrimaryTextColorDark)
+														.ApplyToDerivedTypes(true);
 
 	public static Style NavigationPageStyle { get; } = new Style<NavigationPage>()
 														.AddAppThemeBinding(NavigationPage.BarTextColorProperty, BlackColor, whiteColor)

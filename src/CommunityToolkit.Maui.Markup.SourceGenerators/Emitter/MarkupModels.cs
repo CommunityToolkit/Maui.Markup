@@ -3,7 +3,8 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 // Only strings, booleans, numbers and EquatableArray<T>: a symbol or syntax node here would keep old compilations alive and defeat caching
 sealed record MarkupClassModel(string ClassName, string Accessibility, string DeclaringTypeName, string CrefTypeName, bool NeedsClassDocumentation, EquatableArray<MarkupSetterModel> Setters);
 
-sealed record MarkupSetterModel(string MethodName, string DeclaringTypeName, string CrefTypeName, string? TypeParameterName, string ReceiverName, string Summary, EquatableArray<string> CopiedAttributes, EquatableArray<MarkupValueModel> Values, EquatableArray<HidingTypeModel> HidingTypes, bool UsesObsoleteMember = false);
+// ThemedBindableProperty: for a (light, dark) method, the C# expression of the BindableProperty that it sets. An attached property's owner is another type than the receiver.
+sealed record MarkupSetterModel(string MethodName, string DeclaringTypeName, string CrefTypeName, string? TypeParameterName, string ReceiverName, string Summary, EquatableArray<string> CopiedAttributes, EquatableArray<MarkupValueModel> Values, EquatableArray<HidingTypeModel> HidingTypes, bool UsesObsoleteMember = false, string? ThemedBindableProperty = null);
 
 // InheritanceDepth puts the most derived control first in the type tests
 sealed record HidingTypeModel(string TypeName, int InheritanceDepth);

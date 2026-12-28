@@ -761,7 +761,9 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 
 			ApplicationTestHelpers.PerformAppThemeBasedTest(
 				appTheme,
+#pragma warning disable MCTM101 // AppThemeColorBinding is obsolete, and has to work until .NET 12
 				() => new Label().AppThemeColorBinding(Label.TextColorProperty, Colors.Purple, Colors.Orange),
+#pragma warning restore MCTM101
 				label => Assert.That(label.TextColor, Is.EqualTo(expectedColor)));
 		}
 

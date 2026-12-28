@@ -213,14 +213,23 @@ sealed partial class AppControlAnalyzer
 		foreach (var (property, isBlocked, hidingTypes) in HiddenProperties.Resolve(declarations[name], Qualifies))
 		{
 			var declaringType = property.ContainingType;
+			var value = MarkupPropertyRules.CreateValue(property, compilation);
+			var attributes = MarkupPropertyRules.GetPlatformAttributes(property, declaringType);
 			var setter = MarkupPropertyRules.CreateSetter(
 				declaringType,
 				name,
-				[MarkupPropertyRules.CreateValue(property, compilation)],
+				[value],
 				MarkupPropertyRules.CreateSummary(MarkupPropertyRules.GetCref(declaringType), name, SourceDocumentation.GetSummary(property, token)),
-				MarkupPropertyRules.GetPlatformAttributes(property, declaringType));
+				attributes);
 
 			members[declaringType].Add(new(setter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
+
+			// Not blocked by IsCovered: Markup's TextColor(color) works for this control too, but its TextColor(light, dark) methods take only MAUI's types
+			if (MarkupPropertyRules.CanHaveLightDarkSetter(property))
+			{
+				var lightDarkSetter = MarkupPropertyRules.CreateLightDarkSetter(declaringType, name, property, value, attributes);
+				members[declaringType].Add(new(lightDarkSetter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked));
+			}
 		}
 	}
 

@@ -640,6 +640,7 @@ public class ObjectInitializerCodeFixTests
 				async Task<View> A() => [|new Grid|] { Padding = await P(), Children = { await L(), [|new Label|] { Text = await T() } } };
 				View C() => [|new Grid|] { Children = { new Entry().Assign(out Entry entry), new Button().Text(entry.Text).Invoke(b => b.Clicked += (_, _) => entry.IsEnabled = !entry.IsEnabled) } };
 				View B() => [|new Grid|] { Children = { [|new Label|] { Text = "a" }.Assign(out Label first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text) } };
+				View D() => [|new Grid|] { Children = { [|new Label|] { Text = "a" }.Assign(out var first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text) } };
 				Task<double> P() => Task.FromResult(1d);
 				Task<Label> L() => Task.FromResult(new Label());
 				Task<string> T() => Task.FromResult("");
@@ -651,6 +652,7 @@ public class ObjectInitializerCodeFixTests
 				async Task<View> A() => new Grid().Padding(await P()).Children(await L(), new Label().Text(await T()));
 				View C() => new Grid().Children(new Entry().Assign(out Entry entry), new Button().Text(entry.Text).Invoke(b => b.Clicked += (_, _) => entry.IsEnabled = !entry.IsEnabled));
 				View B() => new Grid().Children(new Label().Text("a").Assign(out Label first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text));
+				View D() => new Grid().Children(new Label().Text("a").Assign(out var first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text));
 				Task<double> P() => Task.FromResult(1d);
 				Task<Label> L() => Task.FromResult(new Label());
 				Task<string> T() => Task.FromResult("");

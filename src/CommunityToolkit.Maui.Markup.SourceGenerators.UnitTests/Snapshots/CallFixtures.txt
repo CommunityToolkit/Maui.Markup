@@ -7,6 +7,7 @@ global using CommunityToolkit.Maui.Markup;
 global using Microsoft.Maui;
 global using Microsoft.Maui.Controls;
 global using Microsoft.Maui.Controls.Shapes;
+global using Microsoft.Maui.Devices;
 global using Microsoft.Maui.Graphics;
 global using Microsoft.Maui.Hosting;
 global using Microsoft.Maui.Layouts;
@@ -52,6 +53,7 @@ static partial class Calls
 	static readonly ContentPage page = new();
 	static readonly Page basePage = page;
 	static readonly Span span = new();
+	static readonly ResourceDictionary resources = [];
 	static readonly SearchHandler searchHandler = new();
 	static readonly Border border = new();
 	static readonly BoxView boxView = new();
