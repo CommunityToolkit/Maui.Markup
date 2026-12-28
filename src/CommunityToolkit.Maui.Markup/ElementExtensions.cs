@@ -26,7 +26,20 @@ public static partial class ElementExtensions
 	/// <inheritdoc cref="Padding{TVisualElement}(TVisualElement, double, double)" />
 	public static Page Padding(this Page paddingElement, double horizontalSize, double verticalSize) => SetPadding(paddingElement, new Thickness(horizontalSize, verticalSize));
 
-	/// <summary>Set Padding.</summary>
+	/// <summary>Sets <see cref="IPadding.Padding"/> from left, top, right and bottom. To name only some edges, use <see cref="Paddings{TVisualElement}(TVisualElement, double, double, double, double)"/>.</summary>
+	/// <typeparam name="TVisualElement">The <see cref="VisualElement"/> type implementing <see cref="IPadding"/>.</typeparam>
+	/// <param name="paddingElement">Element on which to set padding.</param>
+	/// <param name="left">Left padding.</param>
+	/// <param name="top">Top padding.</param>
+	/// <param name="right">Right padding.</param>
+	/// <param name="bottom">Bottom padding.</param>
+	/// <returns>Element with added Padding.</returns>
+	public static TVisualElement Padding<TVisualElement>(this TVisualElement paddingElement, double left, double top, double right, double bottom) where TVisualElement : VisualElement, IPadding => SetPadding(paddingElement, new Thickness(left, top, right, bottom));
+
+	/// <inheritdoc cref="Padding{TVisualElement}(TVisualElement, double, double, double, double)" />
+	public static Page Padding(this Page paddingElement, double left, double top, double right, double bottom) => SetPadding(paddingElement, new Thickness(left, top, right, bottom));
+
+	/// <summary>Set Padding. The edges that are left out are 0.</summary>
 	/// <typeparam name="TVisualElement">The <see cref="VisualElement"/> type implementing <see cref="IPadding"/>.</typeparam>
 	/// <param name="paddingElement">Element on which to set padding.</param>
 	/// <param name="left">Left padding.</param>

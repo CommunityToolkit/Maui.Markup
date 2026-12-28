@@ -22,7 +22,6 @@ static class BindablePropertyHelpers
 	{
 		Button => Button.FontFamilyProperty,
 		DatePicker => DatePicker.FontFamilyProperty,
-		FontImageSource => FontImageSource.FontFamilyProperty,
 		SearchBar => SearchBar.FontFamilyProperty,
 		InputView => InputView.FontFamilyProperty,
 		Label => Label.FontFamilyProperty,
@@ -91,6 +90,8 @@ static class BindablePropertyHelpers
 
 	public static BindableProperty GetImageSourceProperty(BindableObject bindable) => bindable switch
 	{
+		// Button has no public Source property, so a class that derives from it can register its own
+		Button => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Source) ?? Button.ImageSourceProperty,
 		Image => Image.SourceProperty,
 		ImageButton => ImageButton.SourceProperty,
 		// MenuItem has no public Source property, so a class that derives from it can register its own

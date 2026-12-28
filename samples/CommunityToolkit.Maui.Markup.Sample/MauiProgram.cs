@@ -41,7 +41,16 @@ public class MauiProgram
 		builder.Services.AddTransient<AnyControlPage, AnyControlViewModel>();
 		builder.Services.AddTransient<LayoutsPage, LayoutsViewModel>();
 		builder.Services.AddTransient<DesktopPage, DesktopViewModel>();
+		builder.Services.AddTransient<ButtonsPage, ButtonsViewModel>();
+		builder.Services.AddTransient<ImagesPage, ImagesViewModel>();
+		builder.Services.AddTransient<TogglesAndRangesPage, TogglesAndRangesViewModel>();
+		builder.Services.AddTransient<ShapesPage, ShapesViewModel>();
+		builder.Services.AddTransient<PickersPage, PickersViewModel>();
 		builder.Services.AddTransient<SubmitStoryPage, SubmitStoryViewModel>();
+		builder.Services.AddTransient<StoryFeedPage, StoryFeedViewModel>();
+		builder.Services.AddTransient<ChatPage, ChatViewModel>();
+		builder.Services.AddTransient<OnboardingPage, OnboardingViewModel>();
+		builder.Services.AddTransient<TextPage, TextViewModel>();
 
 		// C# Hot Reload Handler
 		builder.Services.AddSingleton<ICommunityToolkitHotReloadHandler, HotReloadHandler>();

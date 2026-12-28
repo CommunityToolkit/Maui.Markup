@@ -240,6 +240,7 @@ public class TypedBindingContextTypeContentCodeTests
 	[TestCase("CreateToolbar()", TestName = "Bind_MethodInTheContentReadsAPropertyThatSelectsACompany_ReportsNothing")]
 	[TestCase("new CollectionView { ItemsSource = new[] { \"Contoso\" }, SelectionMode = SelectionMode.Single, SelectionChangedCommand = ShowCompanyCommand, SelectionChangedCommandParameter = new CompanyViewModel(), SelectedItem = \"Contoso\" }", TestName = "Bind_ViewInTheContentGetsACommandPropertyThatShowsACompany_ReportsNothing")]
 	[TestCase("new CheckBox { Command = new Command(OpenCompany), CommandParameter = new CompanyViewModel(), IsChecked = true }", TestName = "Bind_CheckBoxInTheContentRunsItsCommand_ReportsNothing")]
+	[TestCase("new CheckBox().Command(new Command(OpenCompany), new CompanyViewModel()).IsChecked(true)", TestName = "Bind_CheckBoxInTheContentRunsItsCommandFromAFluentCall_ReportsNothing")]
 	[TestCase("new PanelSelector().Panel(companyPanel).SelectFirst()", TestName = "Bind_ControlInTheContentGetsThePanelInAFluentCall_ReportsNothing")]
 	[TestCase("new CompanyStack { Panels = { companyPanel } }.ShowFirst()", TestName = "Bind_ControlInTheContentGetsThePanelInANestedInitializer_ReportsNothing")]
 	[TestCase("new Picker().Invoke(picker => SelectedCompany = new CompanyViewModel())", TestName = "Bind_InvokeInTheContentSetsAPropertyThatShowsACompany_ReportsNothing")]

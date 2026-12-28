@@ -33,6 +33,7 @@ sealed class MarkupSymbols
 		BindingContext = bindableObject.GetMembers("BindingContext").OfType<IPropertySymbol>().FirstOrDefault();
 
 		Element = GetType($"{controlsNamespace}.Element");
+		VisualElement = GetType($"{controlsNamespace}.VisualElement");
 		ViewInterface = GetType("Microsoft.Maui.IView");
 		Behavior = GetType($"{controlsNamespace}.Behavior");
 		Setter = GetType($"{controlsNamespace}.Setter");
@@ -46,6 +47,8 @@ sealed class MarkupSymbols
 		GenericItemsView = GetType($"{controlsNamespace}.ItemsView`1");
 		BindableLayout = GetType($"{controlsNamespace}.BindableLayout");
 		DataTemplate = GetType($"{controlsNamespace}.DataTemplate");
+		DataTemplateSelector = GetType($"{controlsNamespace}.DataTemplateSelector");
+		ControlTemplate = GetType($"{controlsNamespace}.ControlTemplate");
 		FormattedString = GetType($"{controlsNamespace}.FormattedString");
 
 		Grid = GetType($"{controlsNamespace}.Grid");
@@ -56,6 +59,9 @@ sealed class MarkupSymbols
 		GridLengths = GridLength is null ? null : GetType("System.ReadOnlySpan`1")?.Construct(GridLength);
 
 		MarkupStyle = GetType($"{markupNamespace}.Style`1");
+		TemplateOfContentType = GetType($"{markupNamespace}.DataTemplate`1");
+		TemplateSelector = GetType($"{markupNamespace}.TemplateSelector`1");
+		FuncDataTemplateSelector = GetType($"{markupNamespace}.FuncDataTemplateSelector`1");
 		CanCallParamsSpan = compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp13 };
 
 		GenericEnumerable = compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
@@ -85,6 +91,7 @@ sealed class MarkupSymbols
 	public IFieldSymbol? BindingContextProperty { get; }
 	public IPropertySymbol? BindingContext { get; }
 	public INamedTypeSymbol? Element { get; }
+	public INamedTypeSymbol? VisualElement { get; }
 	public INamedTypeSymbol? ViewInterface { get; }
 	public INamedTypeSymbol? Behavior { get; }
 	public INamedTypeSymbol? Setter { get; }
@@ -98,6 +105,8 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? GenericItemsView { get; }
 	public INamedTypeSymbol? BindableLayout { get; }
 	public INamedTypeSymbol? DataTemplate { get; }
+	public INamedTypeSymbol? DataTemplateSelector { get; }
+	public INamedTypeSymbol? ControlTemplate { get; }
 	public INamedTypeSymbol? FormattedString { get; }
 	public INamedTypeSymbol? Grid { get; }
 	public INamedTypeSymbol? RowDefinition { get; }
@@ -106,6 +115,9 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? GridRowsColumns { get; }
 	public INamedTypeSymbol? GridLengths { get; }
 	public INamedTypeSymbol? MarkupStyle { get; }
+	public INamedTypeSymbol? TemplateOfContentType { get; }
+	public INamedTypeSymbol? TemplateSelector { get; }
+	public INamedTypeSymbol? FuncDataTemplateSelector { get; }
 	public bool CanCallParamsSpan { get; }
 	public INamedTypeSymbol GenericEnumerable { get; }
 	public INamedTypeSymbol Enumerable { get; }
@@ -176,6 +188,17 @@ sealed class MarkupSymbols
 
 	public bool IsMarkupStyle(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, MarkupStyle);
 
+	/// <summary>Whether this is Markup's <c>DataTemplate&lt;TTemplateContent&gt;</c>.</summary>
+	public bool IsTemplateOfContentType(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, TemplateOfContentType);
+
+	public bool IsDataTemplateOrControlTemplate(ITypeSymbol? type)
+		=> type is not null && (SymbolEqualityComparer.Default.Equals(type, DataTemplate) || SymbolEqualityComparer.Default.Equals(type, ControlTemplate));
+
+	/// <summary>Whether this is Markup's <c>TemplateSelector&lt;TItem&gt;</c>.</summary>
+	public bool IsTemplateSelector(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, TemplateSelector);
+
+	public INamedTypeSymbol? FindControlsType(string name) => GetType($"{controlsNamespace}.{name}");
+
 	public bool IsDeclaredInThisProject(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Compilation.Assembly);
 
 	public bool IsControlsType(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, ControlsAssembly);
@@ -198,13 +221,16 @@ sealed class MarkupSymbols
 				&& attribute.ConstructorArguments is [{ Value: "CommunityToolkit.Maui.Markup.SourceGenerators" }, ..]);
 
 	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
-	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call)
-		=> call.Expression switch
+	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call) => GetMethodName(call)?.StartsWith(eventMethodPrefix, StringComparison.Ordinal) is true;
+
+	/// <summary>Gets the name of the called method from the code alone, so that an analyzer can skip most calls before any semantic work.</summary>
+	public static string? GetMethodName(InvocationExpressionSyntax call)
+		=> (call.Expression switch
 		{
 			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
 			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
 			ExpressionSyntax expression => expression as SimpleNameSyntax
-		} is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith(eventMethodPrefix, StringComparison.Ordinal);
+		})?.Identifier.ValueText;
 
 	/// <summary>Finds the event that a Markup method such as OnClicked adds its handler to.</summary>
 	public IEventSymbol? FindHandledEvent(IMethodSymbol method)
@@ -293,13 +319,24 @@ sealed class MarkupSymbols
 			: [];
 
 	ImmutableDictionary<string, string> FindRenamedSetters()
-		=> TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
+	{
+		var setters = TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
 			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
-			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
-			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
-			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
+			// A params method adds to its property: AddSpans is not the setter of FormattedText
+			.Where(static method => method is { IsExtensionMethod: true, Parameters: [_, { IsParams: false }] })
+			.Select(method => (MethodName: method.Name, ValueType: method.Parameters[1].Type, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
+			.ToList();
+		var methodNames = setters.Select(static setter => setter.MethodName).ToImmutableHashSet(StringComparer.Ordinal);
+
+		return setters
+			// VerticalList also sets ItemsLayout, but a value for ItemsLayout belongs in the method with that name.
+			// SourceFromStream sets Source, but from another type, so it can't stand in for an assignment as Height does for HeightRequest.
+			// RoundRectangle(cornerRadius) takes another type than StrokeShape, so it is a shorthand too.
+			.Where(setter => setter.Properties is [IPropertySymbol property] && !methodNames.Contains(property.Name)
+				&& SymbolEqualityComparer.Default.Equals(property.Type, setter.ValueType))
 			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
 			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
+	}
 
 	static string GetQualifiedDisplayName(ITypeSymbol type)
 		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);

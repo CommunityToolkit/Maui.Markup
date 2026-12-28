@@ -42,11 +42,23 @@ Here are some brief examples showing how common tasks can be achieved through th
 
 ### Bindings
 
-C# Markup allows us to define the binding fluently and therefore chain multiple methods together to reduce the verbosity of our code:
+C# Markup allows us to define the binding fluently and therefore chain multiple methods together to reduce the verbosity of our code.
+
+* `Bind` reads, and writes only through the `setter` you pass.
+* `BindTwoWay` reads and writes the property that its lambda names.
 
 ```csharp
+// Only reads
+new Label()
+    .Bind(Label.TextProperty, static (ViewModel vm) => vm.Title);
+
+// Reads and writes RegistrationCode
 new Entry()
-    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty);
+    .BindTwoWay(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode);
+
+// Writes through the setter, which does more than write back
+new Entry()
+    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text?.Trim() ?? string.Empty);
 ```
 
 For further details on the possible options for the `Bind` method refer to the [bindings documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/bindings).
@@ -72,6 +84,20 @@ new Button()
 ```
 
 For further details refer to the [events documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/events).
+
+### Theme, platform and resource values
+
+A color takes a light and a dark value. `OnPlatform`, `OnIdiom` and `StaticResource` work in every Markup method, like the XAML extensions with these names:
+
+```csharp
+using static CommunityToolkit.Maui.Markup.MarkupValues;
+
+new Label()
+    .TextColor(light: Colors.Black, dark: Colors.White)
+    .FontSize(OnPlatform(15.0, iOS: 14))
+    .Padding(OnIdiom(8, tablet: 24))
+    .Background(StaticResource<Color>("Primary"));
+```
 
 ### In-depth example
 
@@ -107,7 +133,7 @@ class SampleContentPage : ContentPage
                     .TextColor(Colors.Black)
                     .Height(44)
                     .Margin(5, 5)
-                    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty));
+                    .BindTwoWay(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode));
     }
 
     enum Row { TextEntry }
