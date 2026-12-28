@@ -7,8 +7,8 @@
     folder, path separator and the /_/ prefix of a deterministic (CI) build. Each report is rewritten first, so that ReportGenerator
     reads it the same way everywhere:
     * Every file path becomes repository-relative (src/<Project>/...).
-    * Generated files (src/<Project>/obj/<Configuration>/<TargetFramework>/...) are listed under src/<Project>/obj/generated/,
-      without the checkout path that MAUI's binding source generator puts in its file names.
+    * Generated files (src/<Project>/obj/<Configuration>/<TargetFramework>/...) are listed under src/<Project>/obj/generated/.
+      MAUI's binding source generator puts a hash in its file names that differs by checkout folder, so the hash is left out.
     * Each source file becomes one class, named after its path, that lists each line once (the most hits, the best branch
       coverage). The tools name nested, generic and file-local classes differently, and ReportGenerator merges by class.
     Reports of several test runs are merged line by line: a line counts as covered when any test run covered it.
@@ -71,9 +71,10 @@ $invariant = [System.Globalization.CultureInfo]::InvariantCulture
 # name too (~/src/CommunityToolkit.Maui.Markup/src/CommunityToolkit.Maui.Markup/...).
 $repositoryPathPattern = [regex]'^(?:.*/)?(src/CommunityToolkit\.Maui\.Markup[^/]*/.*)$'
 $generatedPathPattern = [regex]'^(src/[^/]+/obj)/[^/]+/net\d+\.\d+(?:-[a-z]+[\d.]*)?/(.*)$'
-# MAUI's binding source generator names its files after the source file's full path ('-Users-me-repo-src-CommunityToolkit.Maui.Markup-...',
-# 'D--a-Maui-Maui-src-CommunityToolkit.Maui.Markup-...'); greedy, because the checkout path can contain '-src-CommunityToolkit.Maui.Markup' too.
-$checkoutInFileNamePattern = [regex]'(^|/)[^/]*-src-(CommunityToolkit\.Maui\.Markup)'
+# MAUI's binding source generator names a binding's file BindingSourceGen-<hash>-<line>-<column>.g.cs. The hash includes the source file's full
+# path, so with it the report would count the same binding once per checkout folder. Without it, two files of a project that have a binding at
+# the same line and column would share one name.
+$sourcePathHashInFileNamePattern = [regex]'(^|/)BindingSourceGen-[0-9a-f]+-(\d+-\d+\.g\.cs)$'
 $conditionCoveragePattern = [regex]'\((\d+)/(\d+)\)'
 
 function ConvertTo-RepositoryPath {
@@ -90,7 +91,7 @@ function ConvertTo-RepositoryPath {
         $path = $match.Groups[1].Value
         $generated = $generatedPathPattern.Match($path)
         if ($generated.Success) {
-            $path = "$($generated.Groups[1].Value)/generated/$($checkoutInFileNamePattern.Replace($generated.Groups[2].Value, '$1src-$2'))"
+            $path = "$($generated.Groups[1].Value)/generated/$($sourcePathHashInFileNamePattern.Replace($generated.Groups[2].Value, '$1BindingSourceGen-$2'))"
         }
 
         return $path
@@ -108,6 +109,7 @@ function ConvertTo-FileCobertura {
 
     $packages = [ordered]@{}
     $unmapped = New-Object System.Collections.Generic.HashSet[string]
+    $originalNames = @{}
     foreach ($package in $document.SelectNodes('/coverage/packages/package')) {
         $name = $package.GetAttribute('name')
         if (-not $packages.Contains($name)) {
@@ -122,6 +124,13 @@ function ConvertTo-FileCobertura {
                 continue
             }
 
+            # One input comes from one checkout folder, so two names for one file there are two bindings that the report counts as one.
+            $originalName = ($class.GetAttribute('filename') -split '[\\/]')[-1]
+            if ($originalNames.ContainsKey($file) -and $originalNames[$file] -cne $originalName) {
+                Write-Warning "$($Path): $($originalNames[$file]) and $originalName are different bindings but count as one file, $file."
+            }
+
+            $originalNames[$file] = $originalName
             if (-not $files.ContainsKey($file)) {
                 $files[$file] = @{}
             }

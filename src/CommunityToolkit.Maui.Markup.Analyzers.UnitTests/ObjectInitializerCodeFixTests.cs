@@ -237,6 +237,47 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ButtonWithIconBorderAndCommand_CallsButtonMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View Create(System.Windows.Input.ICommand saveCommand, object item) => [|new Button|]
+				{
+					Text = "Save",
+					CornerRadius = 8,
+					BorderWidth = 2,
+					BorderColor = Colors.Red,
+					ImageSource = "save.png",
+					ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 8),
+					LineBreakMode = LineBreakMode.TailTruncation,
+					Command = saveCommand,
+					CommandParameter = item
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View Create(System.Windows.Input.ICommand saveCommand, object item) => new Button()
+					.Text("Save")
+					.CornerRadius(8)
+					.BorderWidth(2)
+					.BorderColor(Colors.Red)
+					.ImageSource("save.png")
+					.ContentLayout(new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 8))
+					.LineBreakMode(LineBreakMode.TailTruncation)
+					.Command(saveCommand)
+					.CommandParameter(item);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_SwipeItemTextColor_CallsTextColor()
 	{
 		// Arrange
@@ -262,9 +303,9 @@ public class ObjectInitializerCodeFixTests
 				{
 					Content = [|new Grid|]
 					{
-						StyleId = "1",
+						Visual = VisualMarker.Default,
 
-						BindingContext = CreateContext(
+						Frame = CreateContext(
 							(Row.Title, 20),
 							(Row.Body, Star)),
 
@@ -287,7 +328,7 @@ public class ObjectInitializerCodeFixTests
 					};
 				}
 
-				static object CreateContext(params (Row Name, GridLength Height)[] rows) => rows;
+				static Microsoft.Maui.Graphics.Rect CreateContext(params (Row Name, GridLength Height)[] rows) => default;
 				enum Row { Title, Body }
 			}
 			""";
@@ -298,9 +339,9 @@ public class ObjectInitializerCodeFixTests
 				{
 					Content = new Grid
 					{
-						StyleId = "1",
+						Visual = VisualMarker.Default,
 
-						BindingContext = CreateContext(
+						Frame = CreateContext(
 							(Row.Title, 20),
 							(Row.Body, Star))
 					}
@@ -317,7 +358,7 @@ public class ObjectInitializerCodeFixTests
 							.Row(Row.Body));
 				}
 
-				static object CreateContext(params (Row Name, GridLength Height)[] rows) => rows;
+				static Microsoft.Maui.Graphics.Rect CreateContext(params (Row Name, GridLength Height)[] rows) => default;
 				enum Row { Title, Body }
 			}
 			""";
@@ -337,7 +378,7 @@ public class ObjectInitializerCodeFixTests
 				static Border Card(View content) => [|new()|] { Padding = 8, Content = content };
 				static Grid CreateGrid() => [|new()|]
 				{
-					StyleId = "1",
+					Visual = VisualMarker.Default,
 
 					Children =
 					{
@@ -360,7 +401,7 @@ public class ObjectInitializerCodeFixTests
 				static Border Card(View content) => new Border().Padding(8).Content(content);
 				static Grid CreateGrid() => new Grid()
 				{
-					StyleId = "1"
+					Visual = VisualMarker.Default
 				}
 				.Children(
 					new Label());
@@ -512,7 +553,7 @@ public class ObjectInitializerCodeFixTests
 										StrokeThickness = 1,
 										Content = [|new Grid|]
 										{
-											BindingContext = 2,
+											Visual = VisualMarker.Default,
 											Children =
 											{
 												[|new Label|] { Text = "b" }
@@ -547,7 +588,7 @@ public class ObjectInitializerCodeFixTests
 									}
 									.Content(new Grid
 									{
-										BindingContext = 2
+										Visual = VisualMarker.Default
 									}
 									.Children(
 										new Label().Text("b")
@@ -599,7 +640,7 @@ public class ObjectInitializerCodeFixTests
 
 				View D() => [|new Grid|]
 				{
-					StyleId = "4", // stays
+					Visual = VisualMarker.Default, // stays
 					// moves
 					Padding = 4, // also moves
 					Children =
@@ -640,7 +681,7 @@ public class ObjectInitializerCodeFixTests
 
 				View D() => new Grid
 				{
-					StyleId = "4" // stays
+					Visual = VisualMarker.Default // stays
 				}
 				// moves
 				.Padding(4) // also moves
@@ -665,7 +706,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => [|new Grid|]
 				{
-					StyleId = "1",
+					Visual = VisualMarker.Default,
 					Children =
 					{
 						[|new Label|]
@@ -690,7 +731,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => new Grid
 				{
-					StyleId = "1"
+					Visual = VisualMarker.Default
 				}
 				.Children(
 					new Label()
@@ -719,6 +760,7 @@ public class ObjectInitializerCodeFixTests
 				async Task<View> A() => [|new Grid|] { Padding = await P(), Children = { await L(), [|new Label|] { Text = await T() } } };
 				View C() => [|new Grid|] { Children = { new Entry().Assign(out Entry entry), new Button().Text(entry.Text).Invoke(b => b.Clicked += (_, _) => entry.IsEnabled = !entry.IsEnabled) } };
 				View B() => [|new Grid|] { Children = { [|new Label|] { Text = "a" }.Assign(out Label first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text) } };
+				View D() => [|new Grid|] { Children = { [|new Label|] { Text = "a" }.Assign(out var first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text) } };
 				Task<double> P() => Task.FromResult(1d);
 				Task<Label> L() => Task.FromResult(new Label());
 				Task<string> T() => Task.FromResult("");
@@ -730,6 +772,7 @@ public class ObjectInitializerCodeFixTests
 				async Task<View> A() => new Grid().Padding(await P()).Children(await L(), new Label().Text(await T()));
 				View C() => new Grid().Children(new Entry().Assign(out Entry entry), new Button().Text(entry.Text).Invoke(b => b.Clicked += (_, _) => entry.IsEnabled = !entry.IsEnabled));
 				View B() => new Grid().Children(new Label().Text("a").Assign(out Label first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text));
+				View D() => new Grid().Children(new Label().Text("a").Assign(out var first), new Entry().Bind(Entry.TextProperty, source: first, getter: static (Label l) => l.Text));
 				Task<double> P() => Task.FromResult(1d);
 				Task<Label> L() => Task.FromResult(new Label());
 				Task<string> T() => Task.FromResult("");
@@ -1042,7 +1085,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => [|new Grid|]
 				{
-					StyleId = "10", BindingContext = 10, Padding = 4, Margin = 3,
+					Visual = VisualMarker.Default, Frame = default, Padding = 4, Margin = 3,
 					Opacity = 1,
 					Children = { new Label() }
 				}
@@ -1050,7 +1093,7 @@ public class ObjectInitializerCodeFixTests
 
 				View B() => [|new Grid|]
 				{
-					StyleId = "10", /* inside */ Padding = 4, // both
+					Visual = VisualMarker.Default, /* inside */ Padding = 4, // both
 					Children = { new Label() }
 				};
 			}
@@ -1060,7 +1103,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				View A() => new Grid
 				{
-					StyleId = "10", BindingContext = 10
+					Visual = VisualMarker.Default, Frame = default
 				}
 				.Padding(4).Margin(3)
 				.Opacity(1)
@@ -1069,7 +1112,7 @@ public class ObjectInitializerCodeFixTests
 
 				View B() => new Grid
 				{
-					StyleId = "10"
+					Visual = VisualMarker.Default
 				}
 				/* inside */ .Padding(4) // both
 				.Children(new Label());
@@ -1087,12 +1130,12 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A() => [|new Grid|] { StyleId = "10",
+				View A() => [|new Grid|] { Visual = VisualMarker.Default,
 					Children = { new Label() } };
 
 				View B() => [|new Grid|]
 				{
-					StyleId = "10",
+					Visual = VisualMarker.Default,
 					Children = { new Label() } };
 
 				View C(View v) => [|new Border|] { StrokeThickness = 1,
@@ -1103,13 +1146,13 @@ public class ObjectInitializerCodeFixTests
 		const string after = """
 			class V
 			{
-				View A() => new Grid { StyleId = "10"
+				View A() => new Grid { Visual = VisualMarker.Default
 				}
 				.Children(new Label());
 
 				View B() => new Grid
 				{
-					StyleId = "10"
+					Visual = VisualMarker.Default
 				}
 				.Children(new Label());
 
@@ -1253,6 +1296,72 @@ public class ObjectInitializerCodeFixTests
 		await VerifyFixAsync(before, after);
 	}
 
+	// Start() isn't the property's method here, so the call names the property
+	[TestCase("public void Start() { }")]
+	[TestCase("public event EventHandler? Start;")]
+	[TestCase("public Action? Start { get; set; }")]
+	[TestCase("public Func<int>? Start;")]
+	public async Task Fix_MemberNamedLikeTheValueMethod_CallsThePropertyMethod(string member)
+	{
+		// Arrange
+		var before = $$"""
+			class Recorder : GraphicsView { {{member}} }
+			class V { object A() => [|new Recorder|] { HorizontalOptions = LayoutOptions.Start }; }
+			""";
+		var after = $$"""
+			class Recorder : GraphicsView { {{member}} }
+			class V { object A() => new Recorder().HorizontalOptions(LayoutOptions.Start); }
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	// Start() would set LayoutOptions.Start, and the app's Start is LayoutOptions.End
+	[Test]
+	public async Task Fix_AppConstantNamedLikeMauis_PassesTheConstant()
+	{
+		// Arrange
+		const string before = """
+			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
+			class V { object A() => [|new Label|] { HorizontalOptions = Theme.Start }; }
+			""";
+		const string after = """
+			static class Theme { public static readonly LayoutOptions Start = LayoutOptions.End; }
+			class V { object A() => new Label().HorizontalOptions(Theme.Start); }
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_MethodsForEveryElement_Compiles()
+	{
+		// Arrange
+		const string before = """
+			class Digits : Behavior<Border>;
+
+			class V
+			{
+				View A() => [|new Border|] { Shadow = new Shadow { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
+				View B() => [|new Border|] { Shadow = {|CS8625:null|}, Behaviors = { new Digits() } };
+			}
+			""";
+		const string after = """
+			class Digits : Behavior<Border>;
+
+			class V
+			{
+				View A() => new Border().Shadow(new Shadow { Radius = 8 }).MaxWidth(480).CenterHorizontal();
+				View B() => new Border().Shadow(null).Behaviors(new Digits());
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
 	[Test]
 	public async Task Fix_ChildReadsNothingFromParent_CallsChildren()
 	{
@@ -1262,7 +1371,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				class ViewModel { public bool IsEnabled { get; set; } }
 				View A(ViewModel vm) => [|new Grid|] { Children = { new Label().Assign(out Label first), [|new Button|] { IsEnabled = vm.IsEnabled }.Invoke(b => b.IsEnabled = first.IsVisible), new Label().Invoke(l => l.Text = l.IsEnabled.ToString()) } };
-				View B() => [|new Grid|] { Children = { new Label().Assign(out Label first), new Button { BindingContext = this.BindingContext }, new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled) } };
+				View B() => [|new Grid|] { Children = { new Label().Assign(out Label first), [|new Button|] { BindingContext = this.BindingContext }, new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled) } };
 			}
 			""";
 		const string after = """
@@ -1270,7 +1379,7 @@ public class ObjectInitializerCodeFixTests
 			{
 				class ViewModel { public bool IsEnabled { get; set; } }
 				View A(ViewModel vm) => new Grid().Children(new Label().Assign(out Label first), new Button().IsEnabled(vm.IsEnabled).Invoke(b => b.IsEnabled = first.IsVisible), new Label().Invoke(l => l.Text = l.IsEnabled.ToString()));
-				View B() => new Grid().Children(new Label().Assign(out Label first), new Button { BindingContext = this.BindingContext }, new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled));
+				View B() => new Grid().Children(new Label().Assign(out Label first), new Button().BindingContext(this.BindingContext), new Button().Invoke(b => b.Clicked += (_, _) => first.IsEnabled = !first.IsEnabled));
 			}
 			""";
 
@@ -1312,6 +1421,130 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ImageSourceWhenMarkupHasStreamMethods_CallsSource()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Image|] { Source = "a.png" };
+				View B() => [|new ImageButton|] { Source = "b.png" };
+				object C() => [|new Card|] { Source = "c" };
+			}
+			class Card : ContentView { public string? Source { get; set; } }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class Card_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCard Source<TCard>(this TCard card, string? source) where TCard : Card { card.Source = source; return card; }
+				}
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Image().Source("a.png");
+				View B() => new ImageButton().Source("b.png");
+				object C() => new Card().Source("c");
+			}
+			class Card : ContentView { public string? Source { get; set; } }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class Card_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCard Source<TCard>(this TCard card, string? source) where TCard : Card { card.Source = source; return card; }
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_ImageSources_CallsTheirMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(string url) => [|new Image|]
+				{
+					Aspect = Aspect.AspectFill,
+					Source = [|new UriImageSource|] { Uri = new Uri(url), CachingEnabled = false }
+				};
+				View B() => [|new ImageButton|]
+				{
+					Source = [|new FontImageSource|] { Glyph = "i", FontFamily = "Icons", Size = 24, Color = Colors.Red }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(string url) => new Image()
+					.Aspect(Aspect.AspectFill)
+					.Source(new UriImageSource().Uri(new Uri(url)).CachingEnabled(false));
+				View B() => new ImageButton()
+					.Source(new FontImageSource().Glyph("i").FontFamily("Icons").Size(24).Color(Colors.Red));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TextPropertiesOfALabelAndASpan_CallsTheirMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Label|] { Text = "a", MaxLines = 2, LineBreakMode = LineBreakMode.TailTruncation, TextDecorations = TextDecorations.Underline, TextTransform = TextTransform.Uppercase };
+				Span B(Style style) => [|new Span|] { Text = "a", TextColor = Colors.Red, TextDecorations = TextDecorations.Underline, Style = style };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Label().Text("a").MaxLines(2).LineBreakMode(LineBreakMode.TailTruncation).TextDecorations(TextDecorations.Underline).Uppercase();
+				Span B(Style style) => new Span().Text("a").TextColor(Colors.Red).TextDecorations(TextDecorations.Underline).Style(style);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TextTransformConstants_CallsUppercaseAndLowercase()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new Button|] { Text = "a", TextTransform = TextTransform.Uppercase };
+				View B() => [|new Entry|] { Text = "a", TextTransform = TextTransform.Lowercase };
+				View C(TextTransform transform) => [|new Label|] { Text = "a", TextTransform = transform };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new Button().Text("a").Uppercase();
+				View B() => new Entry().Text("a").Lowercase();
+				View C(TextTransform transform) => new Label().Text("a").TextTransform(transform);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_TextAlignmentValues_CallsTextAlignmentMethods()
 	{
 		// Arrange
@@ -1323,8 +1556,8 @@ public class ObjectInitializerCodeFixTests
 				View B() => [|new Label|] { Text = "Welcome", FontSize = 24, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
 				View C() => [|new Caption|] { HorizontalTextAlignment = TextAlignment.End, VerticalTextAlignment = TextAlignment.End };
 				View D() => [|new Caption|] { HorizontalTextAlignment = TextAlignment.Justify };
-				View E(TextAlignment alignment) => new Label { HorizontalTextAlignment = alignment };
-				View F() => new Label { VerticalTextAlignment = TextAlignment.Justify };
+				View E(TextAlignment alignment) => [|new Label|] { HorizontalTextAlignment = alignment };
+				View F() => [|new Label|] { VerticalTextAlignment = TextAlignment.Justify };
 			}
 			""";
 		const string after = """
@@ -1335,8 +1568,8 @@ public class ObjectInitializerCodeFixTests
 				View B() => new Label().Text("Welcome").FontSize(24).TextCenterHorizontal().TextCenterVertical();
 				View C() => new Caption().TextEnd().TextBottom();
 				View D() => new Caption().TextJustify();
-				View E(TextAlignment alignment) => new Label { HorizontalTextAlignment = alignment };
-				View F() => new Label { VerticalTextAlignment = TextAlignment.Justify };
+				View E(TextAlignment alignment) => new Label().HorizontalTextAlignment(alignment);
+				View F() => new Label().VerticalTextAlignment(TextAlignment.Justify);
 			}
 			""";
 

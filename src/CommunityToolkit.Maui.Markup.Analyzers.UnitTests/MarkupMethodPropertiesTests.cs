@@ -23,6 +23,8 @@ public class MarkupMethodPropertiesTests
 
 	delegate TBindable MethodWithItems<TBindable, TItem>(TBindable bindable, ReadOnlySpan<TItem> items);
 
+	delegate TBindable MethodWithFlagAndItems<TBindable, TItem>(TBindable bindable, bool flag, ReadOnlySpan<TItem> items);
+
 	// ListView and TabbedPage need a dispatcher
 	[OneTimeSetUp]
 	public void SetDispatcherProvider() => DispatcherProvider.SetCurrent(new MockDispatcherProvider());
@@ -107,11 +109,11 @@ public class MarkupMethodPropertiesTests
 
 	static INamedTypeSymbol GetSymbol(Type type) => compilation.GetTypeByMetadataName(type.FullName!)!;
 
-	// Left out: Bind, which sets the type's default property that an app can change, and the methods whose caller passes the BindableProperty
+	// Left out: Bind, which sets the type's default property that an app can change, the methods whose caller passes the BindableProperty, and TryGetValue, which is for a ResourceDictionary
 	static IEnumerable<MethodInfo> GetMarkupMethods() => typeof(ViewExtensions).Assembly.GetExportedTypes()
 		.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 		.Where(static method => method.IsDefined(typeof(ExtensionAttribute))
-			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign))
+			&& method.Name is not (nameof(AppBuilderExtensions.UseMauiCommunityToolkitMarkup) or nameof(ObjectExtensions.Assign) or nameof(ResourceDictionaryExtensions.TryGetValue))
 			&& !method.Name.StartsWith("Bind", StringComparison.Ordinal)
 			&& !method.ToString()!.Contains(nameof(BindableProperty), StringComparison.Ordinal));
 
@@ -179,7 +181,7 @@ public class MarkupMethodPropertiesTests
 				.Select(static property => property.Name)
 				.Distinct(StringComparer.Ordinal)
 				// A Label clears its FormattedText when Text is set, and the other way round
-				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name)
+				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name || (method.Name, name) is (nameof(LabelExtensions.AddSpans), "FormattedText"))
 				// MAUI works out IsEnabled again whenever a command or its parameter changes
 				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
 				// A Slider and a Stepper move Value back into the range when a bound changes
@@ -202,10 +204,19 @@ public class MarkupMethodPropertiesTests
 			return;
 		}
 
+		// Behaviors(inheritBindingContext, behaviors)
+		if (valueTypes is [Type flagType, { IsByRefLike: true, GenericTypeArguments: [Type flaggedItemType] }] && flagType == typeof(bool))
+		{
+			typeof(MarkupMethodPropertiesTests).GetMethod(nameof(CallWithFlagAndItem), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(method.ReturnType, flaggedItemType).Invoke(null, [method, bindable, CreateValue(flaggedItemType)]);
+			return;
+		}
+
 		method.Invoke(null, [bindable, .. valueTypes.Select(CreateValue)]);
 	}
 
 	// Reflection can't pass a span
+	static void CallWithFlagAndItem<TBindable, TItem>(MethodInfo method, TBindable bindable, TItem item) => method.CreateDelegate<MethodWithFlagAndItems<TBindable, TItem>>()(bindable, false, [item]);
+
 	static void CallWithItem<TBindable, TItem>(MethodInfo method, TBindable bindable, TItem item) => method.CreateDelegate<MethodWithItems<TBindable, TItem>>()(bindable, [item]);
 
 	// A value type that is missing here gets its default value, which is enough unless MAUI creates the property's value on demand.
@@ -220,12 +231,15 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(SafeAreaEdges) => new SafeAreaEdges(SafeAreaRegions.SoftInput),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
+		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/"),
 		var valueType when valueType == typeof(RowDefinitionCollection) => new RowDefinitionCollection(),
 		var valueType when valueType == typeof(ColumnDefinitionCollection) => new ColumnDefinitionCollection(),
 		var valueType when valueType == typeof(Brush) => new SolidColorBrush(Colors.Teal),
 		var valueType when valueType == typeof(Geometry) => new RectangleGeometry(),
 		var valueType when valueType == typeof(ImageSource) => ImageSource.FromFile("a.png"),
+		var valueType when valueType == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Right, 7),
 		var valueType when valueType == typeof(ICommand) => new Command(static () => { }),
+		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/image.png"),
 		var valueType when valueType == typeof(IEnumerable) => new[] { "text" },
 		var valueType when valueType == typeof(DataTemplate) => new DataTemplate(static () => new Label()),
 		var valueType when valueType == typeof(Span) => new Span(),
@@ -233,6 +247,8 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(Style) => new Style(typeof(VisualElement)),
 		var valueType when valueType == typeof(DataTemplateSelector) => new LabelTemplateSelector(),
 		var valueType when valueType == typeof(Behavior) => new EmptyBehavior(),
+		var valueType when valueType == typeof(Shadow) => new Shadow(),
+		var valueType when valueType == typeof(ResourceDictionary) => new ResourceDictionary(),
 		var valueType when valueType == typeof(Effect) => Effect.Resolve("Tests.Unknown"),
 		var valueType when valueType.IsSubclassOf(typeof(Delegate)) => CreateEmptyDelegate(valueType),
 		{ IsGenericType: true } valueType when valueType.GetGenericTypeDefinition() == typeof(Style<>) => Activator.CreateInstance(valueType, new Style(valueType.GenericTypeArguments[0]))!,

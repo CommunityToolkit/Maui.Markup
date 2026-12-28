@@ -33,7 +33,7 @@ public static class TypedGesturesExtensions
 	}
 
 	/// <summary>Add a <see cref="SwipeGestureRecognizer"/> and bind to its Command and (optionally) CommandParameter properties</summary>
-	/// <remarks>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads. A <c>parameterSetter</c>, or a <c>parameterBindingMode</c> of <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/>, throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <remarks>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads, and a <c>parameterSetter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TGestureElement BindSwipeGesture<TGestureElement, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TGestureElement gestureElement,
@@ -51,7 +51,7 @@ public static class TypedGesturesExtensions
 		where TCommandBindingContext : class
 		where TParameterBindingContext : class
 	{
-		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(parameterGetter, parameterSetter, parameterBindingMode);
+		ExpressionPathHelpers.ThrowIfIdentityGetterHasSetter(parameterGetter, parameterSetter);
 
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var parameterGetterFunc = parameterGetter switch
@@ -162,7 +162,7 @@ public static class TypedGesturesExtensions
 	}
 
 	/// <summary>Adds a <see cref="TapGestureRecognizer"/> and bind its Command and (optionally) CommandParameter properties</summary>
-	/// <remarks>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads. A <c>parameterSetter</c>, or a <c>parameterBindingMode</c> of <see cref="BindingMode.TwoWay"/> or <see cref="BindingMode.OneWayToSource"/>, throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <remarks>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads, and a <c>parameterSetter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TGestureElement BindTapGesture<TGestureElement, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TGestureElement gestureElement,
@@ -179,7 +179,7 @@ public static class TypedGesturesExtensions
 		where TCommandBindingContext : class
 		where TParameterBindingContext : class
 	{
-		ExpressionPathHelpers.ThrowIfIdentityGetterWritesBack(parameterGetter, parameterSetter, parameterBindingMode);
+		ExpressionPathHelpers.ThrowIfIdentityGetterHasSetter(parameterGetter, parameterSetter);
 
 		var getterFunc = ExpressionPathHelpers.ConvertExpressionToFunc(getter);
 		var parameterGetterFunc = parameterGetter switch

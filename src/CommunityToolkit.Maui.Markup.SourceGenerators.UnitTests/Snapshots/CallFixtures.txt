@@ -7,10 +7,12 @@ global using CommunityToolkit.Maui.Markup;
 global using Microsoft.Maui;
 global using Microsoft.Maui.Controls;
 global using Microsoft.Maui.Controls.Shapes;
+global using Microsoft.Maui.Devices;
 global using Microsoft.Maui.Graphics;
 global using Microsoft.Maui.Hosting;
 global using Microsoft.Maui.Layouts;
 global using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+global using static Microsoft.Maui.Controls.Button.ButtonContentLayout;
 global using Font = Microsoft.Maui.Font;
 global using Path = Microsoft.Maui.Controls.Shapes.Path;
 
@@ -32,6 +34,7 @@ static partial class Calls
 	static readonly Label label = new();
 	static readonly MyLabel myLabel = new();
 	static readonly Button button = new();
+	static readonly ImageButton imageButton = new();
 	static readonly Entry entry = new();
 	static readonly Editor editor = new();
 #pragma warning disable CS0618
@@ -44,6 +47,11 @@ static partial class Calls
 	static readonly Picker picker = new();
 	static readonly SearchBar searchBar = new();
 	static readonly Image image = new();
+	static readonly FontImageSource fontImageSource = new();
+	static readonly UriImageSource uriImageSource = new();
+	static readonly FileImageSource fileImageSource = new();
+	static readonly System.IO.Stream stream = System.IO.Stream.Null;
+	static readonly Task<System.IO.Stream> streamTask = Task.FromResult(stream);
 	static readonly Grid grid = new();
 	static readonly FlexLayout flexLayout = new();
 	static readonly VerticalStackLayout stackLayout = new();
@@ -52,6 +60,7 @@ static partial class Calls
 	static readonly ContentPage page = new();
 	static readonly Page basePage = page;
 	static readonly Span span = new();
+	static readonly ResourceDictionary resources = [];
 	static readonly SearchHandler searchHandler = new();
 	static readonly Border border = new();
 	static readonly BoxView boxView = new();
@@ -72,6 +81,8 @@ static partial class Calls
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
 
 	static Task LoadAsync() => Task.CompletedTask;
+	static System.IO.Stream? OpenStream() => stream;
+	static Task<System.IO.Stream> OpenStreamAsync(System.Threading.CancellationToken token) => streamTask;
 	static void HandleClicked(object? sender, EventArgs e) { }
 	static void HandleTextChanged(object? sender, TextChangedEventArgs e) { }
 	static void ShowContext(Label sender, string context) { }

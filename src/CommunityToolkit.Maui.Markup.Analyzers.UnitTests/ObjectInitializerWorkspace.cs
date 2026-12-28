@@ -25,11 +25,14 @@ static class ObjectInitializerWorkspace
 
 	/// <summary>Runs Fix All once over the whole solution, as an IDE does, and applies it to the workspace.</summary>
 	public static Task FixAllAsync(Workspace workspace)
-		=> ApplyFixAllAsync(workspace.CurrentSolution.Projects.First().Documents.First(), FixAllScope.Solution, workspace);
+		=> FixAllAsync(workspace, new ObjectInitializerAnalyzer(), new ObjectInitializerCodeFixProvider(), ObjectInitializerCodeFixProvider.UseMarkupMethodsEquivalenceKey);
+
+	public static Task FixAllAsync(Workspace workspace, DiagnosticAnalyzer analyzer, CodeFixProvider fixer, string equivalenceKey)
+		=> ApplyFixAllAsync(workspace.CurrentSolution.Projects.First().Documents.First(), FixAllScope.Solution, workspace, analyzer, fixer, equivalenceKey);
 
 	/// <summary>Runs Fix All over one document, and applies it to the workspace.</summary>
 	public static async Task FixDocumentAsync(Document document, Workspace workspace)
-		=> await ApplyFixAllAsync(document, FixAllScope.Document, workspace);
+		=> await ApplyFixAllAsync(document, FixAllScope.Document, workspace, new ObjectInitializerAnalyzer(), new ObjectInitializerCodeFixProvider(), ObjectInitializerCodeFixProvider.UseMarkupMethodsEquivalenceKey);
 
 	public static async Task<AdhocWorkspace> CreateAsync(params SourceText[] files)
 	{
@@ -62,33 +65,35 @@ static class ObjectInitializerWorkspace
 		Assert.That(workspace.TryApplyChanges(project.Solution), Is.True);
 	}
 
-	public static async Task<IEnumerable<Diagnostic>> GetObjectInitializerDiagnosticsAsync(Project project)
+	public static Task<IEnumerable<Diagnostic>> GetObjectInitializerDiagnosticsAsync(Project project) => GetDiagnosticsAsync(project, new ObjectInitializerAnalyzer());
+
+	static async Task<IEnumerable<Diagnostic>> GetDiagnosticsAsync(Project project, DiagnosticAnalyzer analyzer)
 	{
 		var compilation = await project.GetCompilationAsync(TestContext.CurrentContext.CancellationToken) ?? throw new InvalidOperationException($"{project.Name} has no compilation");
 
-		return await compilation.WithAnalyzers([new ObjectInitializerAnalyzer()]).GetAnalyzerDiagnosticsAsync(TestContext.CurrentContext.CancellationToken);
+		return await compilation.WithAnalyzers([analyzer]).GetAnalyzerDiagnosticsAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
-	static async Task ApplyFixAllAsync(Document document, FixAllScope scope, Workspace workspace)
+	static async Task ApplyFixAllAsync(Document document, FixAllScope scope, Workspace workspace, DiagnosticAnalyzer analyzer, CodeFixProvider fixer, string equivalenceKey)
 	{
 		var cancellationToken = TestContext.CurrentContext.CancellationToken;
 
-		var fixer = new ObjectInitializerCodeFixProvider();
-		var fixAllContext = new FixAllContext(document, fixer, scope, ObjectInitializerCodeFixProvider.UseMarkupMethodsEquivalenceKey, fixer.FixableDiagnosticIds, new AnalyzerDiagnosticProvider(), cancellationToken);
-		var fixAll = await fixer.GetFixAllProvider().GetFixAsync(fixAllContext) ?? throw new InvalidOperationException("Nothing to fix");
+		var fixAllContext = new FixAllContext(document, fixer, scope, equivalenceKey, fixer.FixableDiagnosticIds, new AnalyzerDiagnosticProvider(analyzer), cancellationToken);
+		var fixAllProvider = fixer.GetFixAllProvider() ?? throw new InvalidOperationException("No Fix All");
+		var fixAll = await fixAllProvider.GetFixAsync(fixAllContext) ?? throw new InvalidOperationException("Nothing to fix");
 		var operations = await fixAll.GetOperationsAsync(document.Project.Solution, new Progress<CodeAnalysisProgress>(), cancellationToken);
 
 		Assert.That(workspace.TryApplyChanges(operations.OfType<ApplyChangesOperation>().Single().ChangedSolution), Is.True);
 	}
 
-	sealed class AnalyzerDiagnosticProvider : FixAllContext.DiagnosticProvider
+	sealed class AnalyzerDiagnosticProvider(DiagnosticAnalyzer analyzer) : FixAllContext.DiagnosticProvider
 	{
-		public override Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken) => GetObjectInitializerDiagnosticsAsync(project);
+		public override Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken) => GetDiagnosticsAsync(project, analyzer);
 
 		public override async Task<IEnumerable<Diagnostic>> GetDocumentDiagnosticsAsync(Document document, CancellationToken cancellationToken)
 		{
 			var syntaxTree = await document.GetSyntaxTreeAsync(cancellationToken);
-			return (await GetObjectInitializerDiagnosticsAsync(document.Project)).Where(diagnostic => diagnostic.Location.SourceTree == syntaxTree);
+			return (await GetDiagnosticsAsync(document.Project, analyzer)).Where(diagnostic => diagnostic.Location.SourceTree == syntaxTree);
 		}
 
 		public override Task<IEnumerable<Diagnostic>> GetProjectDiagnosticsAsync(Project project, CancellationToken cancellationToken) => Task.FromResult<IEnumerable<Diagnostic>>([]);
