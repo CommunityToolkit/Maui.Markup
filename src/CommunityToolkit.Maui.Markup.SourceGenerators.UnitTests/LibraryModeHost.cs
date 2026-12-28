@@ -10,25 +10,18 @@ using MarkupLibraryGenerator = LibraryMode::CommunityToolkit.Maui.Markup.SourceG
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 
-sealed class InMemoryAdditionalText(string path, string text) : AdditionalText
-{
-	public override string Path => path;
-
-	public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text, Encoding.UTF8);
-}
-
 // Compiles source the way Markup's own build does, with the library-mode generator
 static class LibraryModeHost
 {
 	public const string EmptyDocumentation = "<doc><members></members></doc>";
 
-	// Diagnose, so that a cref that doesn't resolve is reported, as in a build that writes the documentation file
-	public static CSharpParseOptions ParseOptions { get; } = new(LanguageVersion.Preview, DocumentationMode.Diagnose);
-
 	static readonly ImmutableArray<MetadataReference> references =
 	[
 		.. GeneratorTestHost.References.Where(static reference => Path.GetFileName(reference.Display) is not "CommunityToolkit.Maui.Markup.dll")
 	];
+
+	// Diagnose, so that a cref that doesn't resolve is reported, as in a build that writes the documentation file
+	public static CSharpParseOptions ParseOptions { get; } = new(LanguageVersion.Preview, DocumentationMode.Diagnose);
 
 	public static string Source(string declarations, string assemblyAttributes = "") =>
 		$$"""
@@ -139,4 +132,10 @@ static class LibraryModeHost
 
 	static bool IsGenerated(Diagnostic diagnostic, GeneratorRunResult result) =>
 		result.GeneratedSources.Any(generated => generated.SyntaxTree == diagnostic.Location.SourceTree);
+}
+sealed class InMemoryAdditionalText(string path, string text) : AdditionalText
+{
+	public override string Path => path;
+
+	public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text, Encoding.UTF8);
 }

@@ -76,6 +76,19 @@ static class MarkupEmitter
 
 	public static string EscapeKeyword(string identifier) => SyntaxFacts.GetKeywordKind(identifier) is SyntaxKind.None ? identifier : "@" + identifier;
 
+	public static void AppendConstraint(StringBuilder source, string typeParameterName, string declaringTypeName)
+	{
+		var constraint = $"\n\t\twhere {typeParameterName} : {declaringTypeName}";
+
+		// Without annotations, one constraint accepts both DataGridBase<string> and DataGridBase<string?>
+		if (declaringTypeName.IndexOf('<') >= 0)
+		{
+			constraint = $"\n#nullable disable annotations{constraint}\n#nullable enable annotations";
+		}
+
+		source.Append(constraint);
+	}
+
 	static void AppendSetter(StringBuilder source, MarkupSetterModel setter)
 	{
 		var receiverType = setter.TypeParameterName ?? setter.DeclaringTypeName;
@@ -134,19 +147,6 @@ static class MarkupEmitter
 		{
 			source.Append("#pragma warning restore CS0618\n");
 		}
-	}
-
-	public static void AppendConstraint(StringBuilder source, string typeParameterName, string declaringTypeName)
-	{
-		var constraint = $"\n\t\twhere {typeParameterName} : {declaringTypeName}";
-
-		// Without annotations, one constraint accepts both DataGridBase<string> and DataGridBase<string?>
-		if (declaringTypeName.IndexOf('<') >= 0)
-		{
-			constraint = $"\n#nullable disable annotations{constraint}\n#nullable enable annotations";
-		}
-
-		source.Append(constraint);
 	}
 
 	// A control that hides this property with `new` would otherwise keep its own value unchanged

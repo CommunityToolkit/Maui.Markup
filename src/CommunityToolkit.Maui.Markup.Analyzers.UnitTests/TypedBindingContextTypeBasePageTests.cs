@@ -26,6 +26,213 @@ public class TypedBindingContextTypeBasePageTests
 		}
 		""";
 
+	[TestCaseSource(nameof(ReportedBasePages))]
+	public async Task Bind_ContextSetByABasePage_ReportsError(string basePages, string page)
+	{
+		// Arrange
+		var expected = CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages), expected);
+	}
+
+	[Test]
+	public async Task Bind_TwoLevelsInOneFile_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			abstract class BasePage<TViewModel>(TViewModel viewModel) : BasePage(viewModel)
+				where TViewModel : class
+			{
+				public new TViewModel BindingContext => (TViewModel)base.BindingContext;
+			}
+
+			abstract class BasePage : ContentPage
+			{
+				protected BasePage(object? viewModel = null)
+				{
+					BindingContext = viewModel;
+					if (string.IsNullOrWhiteSpace(Title))
+					{
+						Title = GetType().Name;
+					}
+				}
+			}
+
+			class HomePage : BasePage<PersonViewModel>
+			{
+				public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
+				{
+					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name) };
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
+	}
+
+	[TestCaseSource(nameof(SilentBasePages))]
+	public async Task Bind_BasePageCodeThatIsCorrect_ReportsNothing(string basePages, string page)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages + managerViewModel));
+	}
+
+	[Test]
+	public async Task Bind_PackageLocatorPropertyInTheBasePage_ReportsNothing()
+	{
+		// Arrange
+		const string basePages =
+			"""
+			using Package;
+
+			abstract class BasePage<TViewModel>(TViewModel viewModel) : BasePage(viewModel)
+				where TViewModel : class
+			{
+				public new TViewModel BindingContext => (TViewModel)base.BindingContext;
+			}
+
+			abstract class BasePage : ContentPage
+			{
+				protected BasePage(object? viewModel = null)
+				{
+					BindingContext = viewModel;
+					Shell.SetNavBarIsVisible(this, false);
+					SetValue(PackageLocator.AutoWireProperty, new CompanyViewModel());
+				}
+			}
+			""";
+
+		const string page =
+			"""
+			using Package;
+
+			class HomePage : BasePage<PersonViewModel>
+			{
+				public HomePage(PersonViewModel viewModel) : base(viewModel)
+				{
+					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
+				}
+			}
+			""";
+
+		const string packageCode =
+			"""
+			using System;
+			using Microsoft.Maui.Controls;
+
+			namespace Package;
+
+			public static class PackageLocator
+			{
+				public static readonly BindableProperty AutoWireProperty = BindableProperty.CreateAttached("AutoWire", typeof(object), typeof(PackageLocator), null, propertyChanged: static (view, _, newValue) => view.BindingContext = newValue);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
+	}
+
+	[Test]
+	public async Task Bind_BasePageFromAPackage_ReportsNothing()
+	{
+		// Arrange
+		const string basePages =
+			"""
+			using Package;
+
+			abstract class BasePage<T>(T viewModel) : BasePage(viewModel, static viewModel => new CompanyViewModel())
+				where T : class;
+			""";
+
+		const string page =
+			"""
+			using Package;
+
+			class HomePage : BasePage<PersonViewModel>
+			{
+				public HomePage(PersonViewModel viewModel) : base(viewModel)
+				{
+					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
+				}
+			}
+			""";
+
+		const string packageCode =
+			"""
+			using System;
+			using Microsoft.Maui.Controls;
+
+			namespace Package;
+
+			public abstract class BasePage : ContentPage
+			{
+				protected BasePage(object? viewModel, Func<object?, object> map)
+				{
+					BindingContext = map(viewModel);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
+	}
+
+	[Test]
+	public async Task Bind_MiddlePageFromAPackage_ReportsNothing()
+	{
+		// Arrange
+		const string basePages =
+			"""
+			using Package;
+
+			abstract class BasePage<T>(T viewModel) : MiddlePage(viewModel, new CompanyViewModel())
+				where T : class;
+			""";
+
+		const string page =
+			"""
+			using Package;
+
+			class HomePage : BasePage<PersonViewModel>
+			{
+				public HomePage(PersonViewModel viewModel) : base(viewModel)
+				{
+					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
+				}
+			}
+			""";
+
+		const string packageCode =
+			"""
+			using System;
+			using Microsoft.Maui.Controls;
+
+			namespace Package;
+
+			public abstract class RootPage : ContentPage
+			{
+				protected RootPage(object? viewModel)
+				{
+					BindingContext = viewModel;
+				}
+			}
+
+			public abstract class MiddlePage : RootPage
+			{
+				protected MiddlePage(object? viewModel, object replacement) : base(viewModel)
+				{
+					BindingContext = replacement;
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
+	}
+
 	static IEnumerable<TestCaseData> ReportedBasePages()
 	{
 		yield return new TestCaseData("""
@@ -445,53 +652,6 @@ public class TypedBindingContextTypeBasePageTests
 			}
 		}
 		""").SetName("Bind_HarmlessOwnProperty_ReportsError");
-	}
-
-	[TestCaseSource(nameof(ReportedBasePages))]
-	public async Task Bind_ContextSetByABasePage_ReportsError(string basePages, string page)
-	{
-		// Arrange
-		var expected = CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor");
-
-		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages), expected);
-	}
-
-	[Test]
-	public async Task Bind_TwoLevelsInOneFile_ReportsError()
-	{
-		// Arrange
-		const string code =
-			"""
-			abstract class BasePage<TViewModel>(TViewModel viewModel) : BasePage(viewModel)
-				where TViewModel : class
-			{
-				public new TViewModel BindingContext => (TViewModel)base.BindingContext;
-			}
-
-			abstract class BasePage : ContentPage
-			{
-				protected BasePage(object? viewModel = null)
-				{
-					BindingContext = viewModel;
-					if (string.IsNullOrWhiteSpace(Title))
-					{
-						Title = GetType().Name;
-					}
-				}
-			}
-
-			class HomePage : BasePage<PersonViewModel>
-			{
-				public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
-				{
-					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name) };
-				}
-			}
-			""";
-
-		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
 	}
 
 	static IEnumerable<TestCaseData> SilentBasePages()
@@ -1622,166 +1782,6 @@ public class TypedBindingContextTypeBasePageTests
 			}
 		}
 		""").SetName("Bind_TitleComesFromAnAppMethod_ReportsNothing");
-	}
-
-	[TestCaseSource(nameof(SilentBasePages))]
-	public async Task Bind_BasePageCodeThatIsCorrect_ReportsNothing(string basePages, string page)
-	{
-		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages + managerViewModel));
-	}
-
-	[Test]
-	public async Task Bind_PackageLocatorPropertyInTheBasePage_ReportsNothing()
-	{
-		// Arrange
-		const string basePages =
-			"""
-			using Package;
-
-			abstract class BasePage<TViewModel>(TViewModel viewModel) : BasePage(viewModel)
-				where TViewModel : class
-			{
-				public new TViewModel BindingContext => (TViewModel)base.BindingContext;
-			}
-
-			abstract class BasePage : ContentPage
-			{
-				protected BasePage(object? viewModel = null)
-				{
-					BindingContext = viewModel;
-					Shell.SetNavBarIsVisible(this, false);
-					SetValue(PackageLocator.AutoWireProperty, new CompanyViewModel());
-				}
-			}
-			""";
-
-		const string page =
-			"""
-			using Package;
-
-			class HomePage : BasePage<PersonViewModel>
-			{
-				public HomePage(PersonViewModel viewModel) : base(viewModel)
-				{
-					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
-				}
-			}
-			""";
-
-		const string packageCode =
-			"""
-			using System;
-			using Microsoft.Maui.Controls;
-
-			namespace Package;
-
-			public static class PackageLocator
-			{
-				public static readonly BindableProperty AutoWireProperty = BindableProperty.CreateAttached("AutoWire", typeof(object), typeof(PackageLocator), null, propertyChanged: static (view, _, newValue) => view.BindingContext = newValue);
-			}
-			""";
-
-		// Act & Assert
-		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
-	}
-
-	[Test]
-	public async Task Bind_BasePageFromAPackage_ReportsNothing()
-	{
-		// Arrange
-		const string basePages =
-			"""
-			using Package;
-
-			abstract class BasePage<T>(T viewModel) : BasePage(viewModel, static viewModel => new CompanyViewModel())
-				where T : class;
-			""";
-
-		const string page =
-			"""
-			using Package;
-
-			class HomePage : BasePage<PersonViewModel>
-			{
-				public HomePage(PersonViewModel viewModel) : base(viewModel)
-				{
-					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
-				}
-			}
-			""";
-
-		const string packageCode =
-			"""
-			using System;
-			using Microsoft.Maui.Controls;
-
-			namespace Package;
-
-			public abstract class BasePage : ContentPage
-			{
-				protected BasePage(object? viewModel, Func<object?, object> map)
-				{
-					BindingContext = map(viewModel);
-				}
-			}
-			""";
-
-		// Act & Assert
-		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
-	}
-
-	[Test]
-	public async Task Bind_MiddlePageFromAPackage_ReportsNothing()
-	{
-		// Arrange
-		const string basePages =
-			"""
-			using Package;
-
-			abstract class BasePage<T>(T viewModel) : MiddlePage(viewModel, new CompanyViewModel())
-				where T : class;
-			""";
-
-		const string page =
-			"""
-			using Package;
-
-			class HomePage : BasePage<PersonViewModel>
-			{
-				public HomePage(PersonViewModel viewModel) : base(viewModel)
-				{
-					Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
-				}
-			}
-			""";
-
-		const string packageCode =
-			"""
-			using System;
-			using Microsoft.Maui.Controls;
-
-			namespace Package;
-
-			public abstract class RootPage : ContentPage
-			{
-				protected RootPage(object? viewModel)
-				{
-					BindingContext = viewModel;
-				}
-			}
-
-			public abstract class MiddlePage : RootPage
-			{
-				protected MiddlePage(object? viewModel, object replacement) : base(viewModel)
-				{
-					BindingContext = replacement;
-				}
-			}
-			""";
-
-		// Act & Assert
-		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
 	}
 
 	static string CreateBasePageFile(string basePages) => CreateOtherSource(baseFileUsings + basePages + TypedBindingContextTypePageSetupTests.Locator);

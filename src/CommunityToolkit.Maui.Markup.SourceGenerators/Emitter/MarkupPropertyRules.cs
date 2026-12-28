@@ -161,6 +161,9 @@ static class MarkupPropertyRules
 		_ => false
 	};
 
+	public static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
+		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
+
 	static bool IsAttribute(AttributeData attribute, string namespaceName, string typeName) =>
 		attribute.AttributeClass is INamedTypeSymbol attributeClass && attributeClass.Name == typeName && attributeClass.ContainingNamespace.ToDisplayString() == namespaceName;
 
@@ -169,9 +172,6 @@ static class MarkupPropertyRules
 		.Any(static attribute => IsAttribute(attribute, "System.Diagnostics.CodeAnalysis", "AllowNullAttribute"));
 
 	static bool IsMauiWindow(INamedTypeSymbol type) => type.Name is "Window" && type.ContainingNamespace.ToDisplayString() is "Microsoft.Maui.Controls";
-
-	public static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
-		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
 
 	// [Obsolete(error: true)] is an error that the generated file's #pragma can't suppress
 	static bool IsObsoleteError(ISymbol symbol) => symbol.GetAttributes()

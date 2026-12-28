@@ -53,6 +53,67 @@ sealed class LibraryAnalyzer
 		return new(classes, textAlignmentTypes, eventTypes, analyzer.diagnostics.ToImmutableArray());
 	}
 
+	// MAUI has a TableSectionBase<Cell> and a TableSectionBase<TableSection>, and one class can't have the same method for both
+	static bool HasWidestTypeArguments(INamedTypeSymbol type) =>
+		type.TypeParameters.Zip(type.TypeArguments, static (parameter, argument) => parameter.ConstraintTypes.Contains(argument, SymbolEqualityComparer.Default)).All(static isConstraint => isConstraint);
+
+	static IEnumerable<IEventSymbol> GetPublicEvents(INamedTypeSymbol type) => type.GetMembers().OfType<IEventSymbol>()
+		.Where(static eventSymbol => eventSymbol is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsOverride: false }
+			&& GetArgsType(eventSymbol) is not null
+			&& !MarkupPropertyRules.IsObsolete(eventSymbol)
+			&& !MarkupPropertyRules.IsNeverBrowsable(eventSymbol))
+		.OrderBy(static eventSymbol => eventSymbol.Name, StringComparer.Ordinal);
+
+	static ITypeSymbol? GetArgsType(IEventSymbol eventSymbol) =>
+		eventSymbol.Type is INamedTypeSymbol { DelegateInvokeMethod: { ReturnsVoid: true, Parameters: [{ Type.SpecialType: SpecialType.System_Object }, IParameterSymbol args] } } ? args.Type : null;
+
+	static bool HasData(ITypeSymbol argsType)
+	{
+		for (var type = argsType; type is not null; type = type.BaseType)
+		{
+			if (type.GetMembers().Any(static member => member is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, IsStatic: false }))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// A cref doesn't find an inherited member through the derived type
+	static string GetDeclaringCref(INamedTypeSymbol type, string propertyName) => MarkupPropertyRules.GetCref(
+		GetBaseTypes(type).Prepend(type).FirstOrDefault(declaringType => !declaringType.GetMembers(propertyName).IsEmpty) ?? type);
+
+	static bool Implements(INamedTypeSymbol type, INamedTypeSymbol interfaceType) => type.AllInterfaces.Contains(interfaceType, SymbolEqualityComparer.Default);
+
+	static IEnumerable<INamedTypeSymbol> GetPublicClasses(INamespaceSymbol namespaceSymbol) => namespaceSymbol.GetTypeMembers()
+		.Where(static type => type is { TypeKind: TypeKind.Class, DeclaredAccessibility: Accessibility.Public })
+		.Concat(namespaceSymbol.GetNamespaceMembers().SelectMany(GetPublicClasses));
+
+	static string Describe(INamedTypeSymbol type, string memberName) => $"{type.ToDisplayString()}.{memberName}";
+
+	static bool IsSameType(INamedTypeSymbol first, INamedTypeSymbol second) => SymbolEqualityComparer.Default.Equals(first, second);
+
+	static IEnumerable<INamedTypeSymbol> GetBaseTypes(INamedTypeSymbol type)
+	{
+		for (var baseType = type.BaseType; baseType is not null && baseType.SpecialType is not SpecialType.System_Object; baseType = baseType.BaseType)
+		{
+			yield return baseType;
+		}
+	}
+
+	static ISymbol? FindHiddenMember(INamedTypeSymbol type, string name) => GetBaseTypes(type)
+		.SelectMany(baseType => baseType.GetMembers(name))
+		.FirstOrDefault(static member => member.DeclaredAccessibility is Accessibility.Public);
+
+	static string? GetNamedArgument(AttributeData attribute, string name) =>
+		attribute.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
+
+	static string? GetObsoleteMessage(ISymbol? symbol) => symbol?.GetAttributes()
+		.Where(static attribute => attribute.AttributeClass?.ToDisplayString() is "System.ObsoleteAttribute")
+		.Select(static attribute => attribute.ConstructorArguments is [{ Value: string message }, ..] ? message : null)
+		.FirstOrDefault();
+
 	void ReadAttributes()
 	{
 		foreach (var attribute in compilation.Assembly.GetAttributes())
@@ -256,10 +317,6 @@ sealed class LibraryAnalyzer
 			.OrderBy(static type => type.Name, StringComparer.Ordinal);
 	}
 
-	// MAUI has a TableSectionBase<Cell> and a TableSectionBase<TableSection>, and one class can't have the same method for both
-	static bool HasWidestTypeArguments(INamedTypeSymbol type) =>
-		type.TypeParameters.Zip(type.TypeArguments, static (parameter, argument) => parameter.ConstraintTypes.Contains(argument, SymbolEqualityComparer.Default)).All(static isConstraint => isConstraint);
-
 	EventModel CreateEvent(INamedTypeSymbol type, IEventSymbol eventSymbol)
 	{
 		var argsType = GetArgsType(eventSymbol) ?? throw new InvalidOperationException($"{eventSymbol} has no event args");
@@ -275,42 +332,9 @@ sealed class LibraryAnalyzer
 			MarkupPropertyRules.GetPlatformAttributes(eventSymbol, type));
 	}
 
-	static IEnumerable<IEventSymbol> GetPublicEvents(INamedTypeSymbol type) => type.GetMembers().OfType<IEventSymbol>()
-		.Where(static eventSymbol => eventSymbol is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsOverride: false }
-			&& GetArgsType(eventSymbol) is not null
-			&& !MarkupPropertyRules.IsObsolete(eventSymbol)
-			&& !MarkupPropertyRules.IsNeverBrowsable(eventSymbol))
-		.OrderBy(static eventSymbol => eventSymbol.Name, StringComparer.Ordinal);
-
-	static ITypeSymbol? GetArgsType(IEventSymbol eventSymbol) =>
-		eventSymbol.Type is INamedTypeSymbol { DelegateInvokeMethod: { ReturnsVoid: true, Parameters: [{ Type.SpecialType: SpecialType.System_Object }, IParameterSymbol args] } } ? args.Type : null;
-
-	static bool HasData(ITypeSymbol argsType)
-	{
-		for (var type = argsType; type is not null; type = type.BaseType)
-		{
-			if (type.GetMembers().Any(static member => member is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, IsStatic: false }))
-			{
-				return true;
-			}
-		}
-
-		return false;
-	}
-
 	// A class can have parts in several files, and only one of them may document it
 	bool NeedsClassDocumentation(string className) =>
 		compilation.Assembly.GetTypeByMetadataName($"{markupNamespaceName}.{className}") is null && documentedClasses.Add(className);
-
-	// A cref doesn't find an inherited member through the derived type
-	static string GetDeclaringCref(INamedTypeSymbol type, string propertyName) => MarkupPropertyRules.GetCref(
-		GetBaseTypes(type).Prepend(type).FirstOrDefault(declaringType => !declaringType.GetMembers(propertyName).IsEmpty) ?? type);
-
-	static bool Implements(INamedTypeSymbol type, INamedTypeSymbol interfaceType) => type.AllInterfaces.Contains(interfaceType, SymbolEqualityComparer.Default);
-
-	static IEnumerable<INamedTypeSymbol> GetPublicClasses(INamespaceSymbol namespaceSymbol) => namespaceSymbol.GetTypeMembers()
-		.Where(static type => type is { TypeKind: TypeKind.Class, DeclaredAccessibility: Accessibility.Public })
-		.Concat(namespaceSymbol.GetNamespaceMembers().SelectMany(GetPublicClasses));
 
 	// The names come from the member that the method is named after; each value has the names of its own member
 	void AddSetter(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters, LibraryMember member, string summary, params LibraryMember[] values)
@@ -416,30 +440,6 @@ sealed class LibraryAnalyzer
 			reference?.Span ?? default,
 			ImmutableArray.Create(subject, problem)));
 	}
-
-	static string Describe(INamedTypeSymbol type, string memberName) => $"{type.ToDisplayString()}.{memberName}";
-
-	static bool IsSameType(INamedTypeSymbol first, INamedTypeSymbol second) => SymbolEqualityComparer.Default.Equals(first, second);
-
-	static IEnumerable<INamedTypeSymbol> GetBaseTypes(INamedTypeSymbol type)
-	{
-		for (var baseType = type.BaseType; baseType is not null && baseType.SpecialType is not SpecialType.System_Object; baseType = baseType.BaseType)
-		{
-			yield return baseType;
-		}
-	}
-
-	static ISymbol? FindHiddenMember(INamedTypeSymbol type, string name) => GetBaseTypes(type)
-		.SelectMany(baseType => baseType.GetMembers(name))
-		.FirstOrDefault(static member => member.DeclaredAccessibility is Accessibility.Public);
-
-	static string? GetNamedArgument(AttributeData attribute, string name) =>
-		attribute.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
-
-	static string? GetObsoleteMessage(ISymbol? symbol) => symbol?.GetAttributes()
-		.Where(static attribute => attribute.AttributeClass?.ToDisplayString() is "System.ObsoleteAttribute")
-		.Select(static attribute => attribute.ConstructorArguments is [{ Value: string message }, ..] ? message : null)
-		.FirstOrDefault();
 
 	sealed record LibraryMember(INamedTypeSymbol Type, IPropertySymbol Property, string MethodName, string? ReceiverName, string? ParameterName, AttributeData Attribute);
 }

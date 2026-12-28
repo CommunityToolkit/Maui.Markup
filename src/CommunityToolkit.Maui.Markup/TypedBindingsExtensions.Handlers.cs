@@ -463,6 +463,17 @@ public static partial class TypedBindingExtensions
 		bool CanConvertBack { get; }
 	}
 
+	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
+	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
+	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
+	{
+		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
+			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
+		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
+			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
+		_ => false
+	};
+
 	sealed class TypedBindingFuncConverter<TSource, TDest, TParam>(
 		Func<TSource?, TParam?, TDest>? convert,
 		Func<TDest?, TParam?, TSource>? convertBack) : IValueConverter, ITypedBindingFuncConverter
@@ -511,17 +522,6 @@ public static partial class TypedBindingExtensions
 		public override string? ToString() => new FuncConverter<TSource, TDest, TParam>(convert, convertBack).ToString();
 	}
 
-	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
-	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
-	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
-	{
-		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
-			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
-		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
-			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
-		_ => false
-	};
-
 	// MAUI writes back every target change, including the value it just displayed; 9.0.0 never did, so a StringFormat or
 	// TargetNullValue would change the source. This converter recognizes that value and failed ConvertBack calls and skips the write.
 	sealed class WriteBackConverter<TSource>(BindableObject bindable, BindableProperty targetProperty, IValueConverter? converter, string? stringFormat, object? targetNullValue, object? fallbackValue) : IValueConverter
@@ -532,6 +532,9 @@ public static partial class TypedBindingExtensions
 
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
+
+		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
+			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
 
 		// Earlier releases showed FallbackValue for UnsetValue, and formatted TargetNullValue, on bindings that write back; MAUI does neither.
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -598,8 +601,58 @@ public static partial class TypedBindingExtensions
 			}
 		}
 
-		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
-			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
+		public bool ConsumeSkipRequest()
+		{
+			var shouldSkip = shouldSkipNextSourceWrite;
+			shouldSkipNextSourceWrite = false;
+
+			return shouldSkip;
+		}
+
+		public override string? ToString() => converter?.ToString();
+
+		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
+		// Both cultures parse the text because each can accept a minus sign that the other rejects.
+		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
+		{
+			parsedValue = default;
+
+			if (!DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
+			{
+				return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+					&& decimal.TryParse(text, NumberStyles.Number, shownFormat, out parsedValue);
+			}
+
+			const NumberStyles numberWithoutGroupSeparators = NumberStyles.Number & ~NumberStyles.AllowThousands;
+
+			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& (decimal.TryParse(text.Replace(typedFormat.NumberDecimalSeparator, shownFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, shownFormat, out parsedValue)
+					|| decimal.TryParse(text.Replace(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, typedFormat, out parsedValue));
+		}
+
+		// The app can change its cultures after the text was typed. Once the separators match, "0.0" can still read as 0, but the next key would make it 005.
+		static bool DoesTypedTextStillReadAs(string typedText, decimal sourceValue)
+		{
+			var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
+			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
+
+			return DoDecimalSeparatorsDiffer(shownFormat, typedFormat)
+				&& TryParseTypedDecimal(typedText, shownFormat, typedFormat, out var typedValue)
+				&& typedValue == sourceValue;
+		}
+
+		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)
+			=> !string.Equals(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal);
+
+		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
+		// (current culture), anything else IFormattable with the UI culture.
+		static string? ConvertToTargetText(object value) => value switch
+		{
+			sbyte or byte or short or ushort or int or uint or long or ulong or char or float or double or bool => System.Convert.ToString(value, CultureInfo.CurrentCulture),
+			IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentUICulture),
+			_ => value.ToString()
+		};
 
 		// MAUI shows decimal and DateTime with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
 		// They are the only types MAUI both shows in the UI culture and can parse back, so every other type keeps MAUI's parse.
@@ -641,50 +694,6 @@ public static partial class TypedBindingExtensions
 			return parsedValue;
 		}
 
-		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
-		// Both cultures parse the text because each can accept a minus sign that the other rejects.
-		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
-		{
-			parsedValue = default;
-
-			if (!DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
-			{
-				return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-					&& decimal.TryParse(text, NumberStyles.Number, shownFormat, out parsedValue);
-			}
-
-			const NumberStyles numberWithoutGroupSeparators = NumberStyles.Number & ~NumberStyles.AllowThousands;
-
-			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				&& (decimal.TryParse(text.Replace(typedFormat.NumberDecimalSeparator, shownFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, shownFormat, out parsedValue)
-					|| decimal.TryParse(text.Replace(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, typedFormat, out parsedValue));
-		}
-
-		// The app can change its cultures after the text was typed. Once the separators match, "0.0" can still read as 0, but the next key would make it 005.
-		static bool DoesTypedTextStillReadAs(string typedText, decimal sourceValue)
-		{
-			var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
-			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
-
-			return DoDecimalSeparatorsDiffer(shownFormat, typedFormat)
-				&& TryParseTypedDecimal(typedText, shownFormat, typedFormat, out var typedValue)
-				&& typedValue == sourceValue;
-		}
-
-		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)
-			=> !string.Equals(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal);
-
-		public bool ConsumeSkipRequest()
-		{
-			var shouldSkip = shouldSkipNextSourceWrite;
-			shouldSkipNextSourceWrite = false;
-
-			return shouldSkip;
-		}
-
-		public override string? ToString() => converter?.ToString();
-
 		// Mirrors BindingBase.GetSourceValue, which applies StringFormat after this converter.
 		object? ApplyStringFormat(object? convertedValue)
 		{
@@ -723,14 +732,5 @@ public static partial class TypedBindingExtensions
 					&& expectedTargetValue is not null and not string
 					&& string.Equals(targetText, ConvertToTargetText(expectedTargetValue), StringComparison.Ordinal));
 		}
-
-		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
-		// (current culture), anything else IFormattable with the UI culture.
-		static string? ConvertToTargetText(object value) => value switch
-		{
-			sbyte or byte or short or ushort or int or uint or long or ulong or char or float or double or bool => System.Convert.ToString(value, CultureInfo.CurrentCulture),
-			IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentUICulture),
-			_ => value.ToString()
-		};
 	}
 }

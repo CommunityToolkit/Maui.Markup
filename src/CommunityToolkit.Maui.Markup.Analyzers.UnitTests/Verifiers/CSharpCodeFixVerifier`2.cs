@@ -75,25 +75,6 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await VerifyWithReferencedAssemblyAsync(test, referencedAssemblySource);
 	}
 
-	static async Task VerifyWithReferencedAssemblyAsync(Test test, string referencedAssemblySource, string assemblyName = "Package")
-	{
-		var cancellationToken = TestContext.CurrentContext.CancellationToken;
-
-		var referenceAssemblies = await test.ReferenceAssemblies.ResolveAsync(LanguageNames.CSharp, cancellationToken);
-		var package = CSharpCompilation.Create(
-			assemblyName,
-			[CSharpSyntaxTree.ParseText(referencedAssemblySource, cancellationToken: cancellationToken)],
-			[.. referenceAssemblies, .. test.TestState.AdditionalReferences],
-			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-
-		using var packageStream = new MemoryStream();
-		var emitResult = package.Emit(packageStream, cancellationToken: cancellationToken);
-		Assert.That(emitResult.Success, Is.True, string.Join(Environment.NewLine, emitResult.Diagnostics));
-
-		test.TestState.AdditionalReferences.Add(MetadataReference.CreateFromImage(packageStream.ToArray()));
-		await test.RunAsync(cancellationToken);
-	}
-
 	/// <summary>Verifies the analyzer on a project that references another one of its solution, as the editor shows it: by its source, not as an assembly.</summary>
 	public static async Task VerifyAnalyzerWithReferencedProjectAsync(string source, string referencedSource)
 	{
@@ -208,5 +189,24 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 
 		test.ExpectedDiagnostics.AddRange(expected);
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	static async Task VerifyWithReferencedAssemblyAsync(Test test, string referencedAssemblySource, string assemblyName = "Package")
+	{
+		var cancellationToken = TestContext.CurrentContext.CancellationToken;
+
+		var referenceAssemblies = await test.ReferenceAssemblies.ResolveAsync(LanguageNames.CSharp, cancellationToken);
+		var package = CSharpCompilation.Create(
+			assemblyName,
+			[CSharpSyntaxTree.ParseText(referencedAssemblySource, cancellationToken: cancellationToken)],
+			[.. referenceAssemblies, .. test.TestState.AdditionalReferences],
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+		using var packageStream = new MemoryStream();
+		var emitResult = package.Emit(packageStream, cancellationToken: cancellationToken);
+		Assert.That(emitResult.Success, Is.True, string.Join(Environment.NewLine, emitResult.Diagnostics));
+
+		test.TestState.AdditionalReferences.Add(MetadataReference.CreateFromImage(packageStream.ToArray()));
+		await test.RunAsync(cancellationToken);
 	}
 }

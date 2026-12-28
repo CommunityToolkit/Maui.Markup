@@ -8,6 +8,23 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>Reads the row heights or column widths from the value that an initializer gives to a Grid's RowDefinitions or ColumnDefinitions.</summary>
 sealed class GridDefinitionsReader(SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 {
+	/// <summary>Gets the list in <c>{ a, b }</c>, <c>[a, b]</c>, <c>new RowDefinitionCollection { a, b }</c> and <c>new RowDefinitionCollection(a, b)</c>.</summary>
+	public static CollectionElements? FindList(ExpressionSyntax value) => value switch
+	{
+		InitializerExpressionSyntax list => new(list.Expressions, list.Expressions.GetSeparators(), list.OpenBraceToken, list.CloseBraceToken),
+		BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList: ArgumentListSyntax list }
+			=> new([.. list.Arguments.Select(static argument => argument.Expression)], list.Arguments.GetSeparators(), list.OpenParenToken, list.CloseParenToken),
+		_ => CollectionElements.TryGet(value, out var elements) ? elements : null
+	};
+
+	/// <summary>Finds the length in <c>new RowDefinition { Height = length }</c> and <c>new RowDefinition(length)</c>.</summary>
+	public static ExpressionSyntax? FindLength(ExpressionSyntax definition) => definition switch
+	{
+		BaseObjectCreationExpressionSyntax { Initializer.Expressions: [AssignmentExpressionSyntax { Right: ExpressionSyntax length }] } => length,
+		BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [ArgumentSyntax { Expression: ExpressionSyntax length }] } => length,
+		_ => null
+	};
+
 	/// <summary>Whether the value is <c>Rows.Define(...)</c> or <c>Columns.Define(...)</c>, whose arguments the Markup method takes as they are.</summary>
 	public bool TryGetDefineCall(ExpressionSyntax value, [NotNullWhen(true)] out InvocationExpressionSyntax? call, [NotNullWhen(true)] out IMethodSymbol? method)
 	{
@@ -29,22 +46,14 @@ sealed class GridDefinitionsReader(SemanticModel semanticModel, MarkupSymbols sy
 		return lengths.Count > 0 && lengths.Count == definitions.Count;
 	}
 
-	/// <summary>Gets the list in <c>{ a, b }</c>, <c>[a, b]</c>, <c>new RowDefinitionCollection { a, b }</c> and <c>new RowDefinitionCollection(a, b)</c>.</summary>
-	public static CollectionElements? FindList(ExpressionSyntax value) => value switch
-	{
-		InitializerExpressionSyntax list => new(list.Expressions, list.Expressions.GetSeparators(), list.OpenBraceToken, list.CloseBraceToken),
-		BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList: ArgumentListSyntax list }
-			=> new([.. list.Arguments.Select(static argument => argument.Expression)], list.Arguments.GetSeparators(), list.OpenParenToken, list.CloseParenToken),
-		_ => CollectionElements.TryGet(value, out var elements) ? elements : null
-	};
+	static bool HasCommentsOnlyIn(SyntaxNode node, SyntaxNode inner) => GetCommentsInside(node).All(comment => inner.Span.Contains(comment.Span));
 
-	/// <summary>Finds the length in <c>new RowDefinition { Height = length }</c> and <c>new RowDefinition(length)</c>.</summary>
-	public static ExpressionSyntax? FindLength(ExpressionSyntax definition) => definition switch
-	{
-		BaseObjectCreationExpressionSyntax { Initializer.Expressions: [AssignmentExpressionSyntax { Right: ExpressionSyntax length }] } => length,
-		BaseObjectCreationExpressionSyntax { ArgumentList.Arguments: [ArgumentSyntax { Expression: ExpressionSyntax length }] } => length,
-		_ => null
-	};
+	static bool HasCommentInFrontOf(SyntaxNode node, SyntaxNode inner) => GetCommentsInside(node).Any(comment => comment.SpanStart < inner.SpanStart);
+
+	static bool HasCommentInside(SyntaxNode node) => GetCommentsInside(node).Any();
+
+	static IEnumerable<SyntaxTrivia> GetCommentsInside(SyntaxNode node)
+		=> node.DescendantTrivia().Where(trivia => node.Span.Contains(trivia.Span) && trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia);
 
 	ExpressionSyntax? GetLength(ExpressionSyntax element)
 	{
@@ -112,13 +121,4 @@ sealed class GridDefinitionsReader(SemanticModel semanticModel, MarkupSymbols sy
 			&& (SymbolEqualityComparer.Default.Equals(type, symbols.GridRowsColumns) || IsGridLength(type));
 
 	bool IsGridLength(ITypeSymbol? type) => SymbolEqualityComparer.Default.Equals(type, symbols.GridLength);
-
-	static bool HasCommentsOnlyIn(SyntaxNode node, SyntaxNode inner) => GetCommentsInside(node).All(comment => inner.Span.Contains(comment.Span));
-
-	static bool HasCommentInFrontOf(SyntaxNode node, SyntaxNode inner) => GetCommentsInside(node).Any(comment => comment.SpanStart < inner.SpanStart);
-
-	static bool HasCommentInside(SyntaxNode node) => GetCommentsInside(node).Any();
-
-	static IEnumerable<SyntaxTrivia> GetCommentsInside(SyntaxNode node)
-		=> node.DescendantTrivia().Where(trivia => node.Span.Contains(trivia.Span) && trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia);
 }

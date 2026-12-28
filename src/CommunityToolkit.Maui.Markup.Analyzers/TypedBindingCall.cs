@@ -70,6 +70,41 @@ static class TypedBindingCall
 		return uses;
 	}
 
+	public static ArgumentSyntax? FindArgument(InvocationExpressionSyntax invocation, IMethodSymbol method, string parameterName)
+		=> FindArgument(invocation.ArgumentList, method, parameterName);
+
+	public static ArgumentSyntax? FindArgument(ArgumentListSyntax argumentList, IMethodSymbol method, string parameterName)
+	{
+		var parameters = method.Parameters;
+		var arguments = argumentList.Arguments;
+
+		for (var position = 0; position < arguments.Count; position++)
+		{
+			var argument = arguments[position];
+			if (argument.NameColon is NameColonSyntax nameColon)
+			{
+				if (string.Equals(nameColon.Name.Identifier.ValueText, parameterName, StringComparison.Ordinal))
+				{
+					return argument;
+				}
+
+				continue;
+			}
+
+			if (position < parameters.Length && string.Equals(parameters[position].Name, parameterName, StringComparison.Ordinal))
+			{
+				return argument;
+			}
+		}
+
+		return null;
+	}
+
+	public static bool IsNullOrDefaultLiteral(ExpressionSyntax expression)
+		=> expression.IsKind(SyntaxKind.NullLiteralExpression)
+			|| expression.IsKind(SyntaxKind.DefaultLiteralExpression)
+			|| expression is DefaultExpressionSyntax;
+
 	/// <summary>
 	/// Whether Markup creates this binding at run time, and so checks its BindingContext. It creates none when the mode is OneWayToSource and nothing can write back.
 	/// A mode or target property the code doesn't settle counts as "not created", because the diagnostic is an error by default.
@@ -146,41 +181,6 @@ static class TypedBindingCall
 		return modeArgument is null
 			|| (modeArgument.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Default" or "OneWay" or "TwoWay" or "OneTime" });
 	}
-
-	public static ArgumentSyntax? FindArgument(InvocationExpressionSyntax invocation, IMethodSymbol method, string parameterName)
-		=> FindArgument(invocation.ArgumentList, method, parameterName);
-
-	public static ArgumentSyntax? FindArgument(ArgumentListSyntax argumentList, IMethodSymbol method, string parameterName)
-	{
-		var parameters = method.Parameters;
-		var arguments = argumentList.Arguments;
-
-		for (var position = 0; position < arguments.Count; position++)
-		{
-			var argument = arguments[position];
-			if (argument.NameColon is NameColonSyntax nameColon)
-			{
-				if (string.Equals(nameColon.Name.Identifier.ValueText, parameterName, StringComparison.Ordinal))
-				{
-					return argument;
-				}
-
-				continue;
-			}
-
-			if (position < parameters.Length && string.Equals(parameters[position].Name, parameterName, StringComparison.Ordinal))
-			{
-				return argument;
-			}
-		}
-
-		return null;
-	}
-
-	public static bool IsNullOrDefaultLiteral(ExpressionSyntax expression)
-		=> expression.IsKind(SyntaxKind.NullLiteralExpression)
-			|| expression.IsKind(SyntaxKind.DefaultLiteralExpression)
-			|| expression is DefaultExpressionSyntax;
 
 	static bool IsBindingContextTarget(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 		=> FindArgument(invocation, method, "targetProperty") is ArgumentSyntax targetArgument

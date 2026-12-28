@@ -25,6 +25,17 @@ public class ObjectInitializerSameStateTests
 	const string initializersFileName = "Initializers.cs";
 	const string callsFileName = "Calls.cs";
 
+	const string supportSource =
+		"""
+		public class SampleBehavior : Microsoft.Maui.Controls.Behavior<Microsoft.Maui.Controls.VisualElement>;
+		public class SampleEffect : Microsoft.Maui.Controls.RoutingEffect;
+		public static class Sample
+		{
+			public static System.Func<System.Type, object> Create = null!;
+			public static T Get<T>() => (T)Create(typeof(T));
+		}
+		""";
+
 	// Each sets one property, but takes a value of another type or stands next to a second method that fits.
 	static readonly string[] settersThatTheFixNeverWrites =
 	[
@@ -97,19 +108,6 @@ public class ObjectInitializerSameStateTests
 			DispatcherProvider.SetCurrent(previousDispatcherProvider);
 		}
 	}
-
-	const string supportSource =
-		"""
-		public class SampleBehavior : Microsoft.Maui.Controls.Behavior<Microsoft.Maui.Controls.VisualElement>;
-		public class SampleEffect : Microsoft.Maui.Controls.RoutingEffect;
-		public static class Sample
-		{
-			public static System.Func<System.Type, object> Create = null!;
-			public static T Get<T>() => (T)Create(typeof(T));
-		}
-		""";
-
-	sealed record Row(string Name, string Creation);
 
 	static List<Row> CreateRows(Compilation compilation)
 	{
@@ -362,6 +360,8 @@ public class ObjectInitializerSameStateTests
 			_ => null
 		};
 	}
+
+	sealed record Row(string Name, string Creation);
 
 	sealed class InlineDispatcherProvider : IDispatcherProvider
 	{

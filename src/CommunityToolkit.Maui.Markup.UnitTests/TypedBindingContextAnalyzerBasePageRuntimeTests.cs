@@ -8,6 +8,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 /// <summary>The cases whose BindingContext a base page sets.</summary>
 partial class TypedBindingContextAnalyzerRuntimeTests
 {
+	[TestCaseSource(nameof(BasePageMatchingContextCases))]
+	public void MatchingContext_LabelEndsWithThePersonContext(Func<Label> createLabel)
+	{
+		// Act
+		var label = createLabel();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(label.BindingContext, Is.TypeOf<PersonViewModel>());
+			Assert.That(label.Text, Is.EqualTo("Ada"));
+		});
+	}
+
 	static IEnumerable<TestCaseData> BasePagePositiveCases()
 	{
 		yield return Case("BasePageSetsSafeAreaAndDefaultTitle", static () => _ = new BasePageSetsSafeAreaAndDefaultTitleHomePage(new PersonViewModel()));
@@ -83,20 +97,6 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		yield return new TestCaseData((Func<Label>)(static () => new BasePageSetsSafeAreaAndDefaultTitleWithMatchingGetterHomePage(new PersonViewModel { Name = "Ada" }).Label)).SetName("MatchingContext_BasePageSetsSafeAreaAndDefaultTitleWithMatchingGetter_LabelEndsWithThePersonContext");
 		yield return new TestCaseData((Func<Label>)(static () => new TwoLevelsWithMatchingGetterHomePage(new PersonViewModel { Name = "Ada" }).Label)).SetName("MatchingContext_TwoLevelsWithMatchingGetter_LabelEndsWithThePersonContext");
 		yield return new TestCaseData((Func<Label>)(static () => new BasePageSetsItAfterAttachingWithMatchingGetterHomePage(new PersonViewModel { Name = "Ada" }).Label)).SetName("MatchingContext_BasePageSetsItAfterAttachingWithMatchingGetter_LabelEndsWithThePersonContext");
-	}
-
-	[TestCaseSource(nameof(BasePageMatchingContextCases))]
-	public void MatchingContext_LabelEndsWithThePersonContext(Func<Label> createLabel)
-	{
-		// Act
-		var label = createLabel();
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(label.BindingContext, Is.TypeOf<PersonViewModel>());
-			Assert.That(label.Text, Is.EqualTo("Ada"));
-		});
 	}
 
 	class ManagerViewModel
@@ -1628,12 +1628,12 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 
 	abstract class TwoLevelsOverrideCallsALocatorBasePage : ContentPage
 	{
+		bool isAttached;
+
 		protected TwoLevelsOverrideCallsALocatorBasePage(object? viewModel = null)
 		{
 			BindingContext = viewModel;
 		}
-
-		bool isAttached;
 
 		protected override void OnBindingContextChanged()
 		{

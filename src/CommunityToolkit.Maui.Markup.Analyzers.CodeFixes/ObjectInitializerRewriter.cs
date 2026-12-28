@@ -98,6 +98,205 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 		_ => []
 	};
 
+	// The collection goes, with its type name and however many braces, so only the comments of what goes stay.
+	static ArgumentListSyntax CreateElementArguments(CollectionElements collection, IReadOnlyList<ExpressionSyntax> arguments, ExpressionSyntax value, IEnumerable<SyntaxTrivia> beforeValue, bool startsLine, string elementIndentation, string braceIndentation)
+	{
+		var (first, last) = (collection.Expressions[0], collection.Expressions[collection.Expressions.Count - 1]);
+		var tokens = value.DescendantTokens().ToList();
+		var beforeElements = beforeValue
+			.Concat(tokens.Where(token => token.Span.End <= first.SpanStart).SelectMany(GetAllTrivia))
+			.Concat(first.GetLeadingTrivia());
+		var afterElements = last.GetTrailingTrivia()
+			.Concat(tokens.Where(token => token.SpanStart >= last.Span.End).SelectMany(token => token == tokens[tokens.Count - 1] ? token.LeadingTrivia : GetAllTrivia(token)));
+
+		var keptBefore = KeepComments(beforeElements, elementIndentation);
+		// The line breaks belonged to the braces that go, and only a comment still needs one.
+		if (!startsLine && !keptBefore.Exists(IsComment))
+		{
+			keptBefore.Clear();
+		}
+
+		if (keptBefore.Count > 0)
+		{
+			keptBefore.Add(IsLineBreak(keptBefore[keptBefore.Count - 1]) ? SyntaxFactory.Whitespace(elementIndentation) : SyntaxFactory.Space);
+		}
+
+		var keptAfter = KeepComments(afterElements, elementIndentation);
+		if (keptAfter.Count > 0 && IsLineBreak(keptAfter[keptAfter.Count - 1]))
+		{
+			keptAfter.Add(SyntaxFactory.Whitespace(braceIndentation));
+		}
+
+		return CreateArgumentList(keptBefore, CreateSeparatedArguments(arguments, collection.Separators), keptAfter);
+	}
+
+	// A comment inside a length moves with it.
+	static bool HasCommentAroundElements(ExpressionSyntax value, CollectionElements list)
+		=> value.DescendantTrivia().Any(trivia => IsComment(trivia)
+			&& value.Span.Contains(trivia.Span)
+			&& !list.Expressions.Any(element => element.Span.Contains(trivia.Span)))
+			|| value.GetLeadingTrivia().Any(IsComment);
+
+	/// <summary>Keeps the comments and, after each line that has one, its line break. A comment that starts a line gets <paramref name="indentation"/>.</summary>
+	static List<SyntaxTrivia> KeepComments(IEnumerable<SyntaxTrivia> trivia, string indentation)
+	{
+		var result = new List<SyntaxTrivia>();
+		var isAtLineStart = false;
+		foreach (var item in trivia)
+		{
+			if (IsComment(item))
+			{
+				result.AddRange([isAtLineStart ? SyntaxFactory.Whitespace(indentation) : SyntaxFactory.Space, item]);
+				isAtLineStart = item.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia);
+			}
+			else if (IsLineBreak(item) && !isAtLineStart)
+			{
+				result.Add(item);
+				isAtLineStart = true;
+			}
+		}
+
+		return result;
+	}
+
+	static ObjectCreationExpressionSyntax KeepFirstMembers(ObjectCreationExpressionSyntax creation, int keptMemberCount, SyntaxTriviaList beforeCloseBrace)
+	{
+		var initializer = creation.Initializer!;
+		var keptMembers = SyntaxFactory.SeparatedList(initializer.Expressions.Take(keptMemberCount), initializer.Expressions.GetSeparators().Take(keptMemberCount - 1));
+
+		return creation.WithInitializer(initializer
+			.WithExpressions(keptMembers)
+			.WithCloseBraceToken(SyntaxFactory.Token(beforeCloseBrace, SyntaxKind.CloseBraceToken, [])));
+	}
+
+	static ExpressionSyntax AddCall(ExpressionSyntax receiver, IEnumerable<SyntaxTrivia> beforeDot, string methodName, ArgumentListSyntax arguments)
+		=> SyntaxFactory.InvocationExpression(
+			SyntaxFactory.MemberAccessExpression(
+				SyntaxKind.SimpleMemberAccessExpression,
+				receiver,
+				SyntaxFactory.Token([.. beforeDot], SyntaxKind.DotToken, []),
+				SyntaxFactory.IdentifierName(SyntaxFactory.ParseToken(methodName))),
+			arguments);
+
+	static List<SyntaxTrivia> GetTriviaBeforeValue(AssignmentExpressionSyntax assignment)
+		=> [.. assignment.Left.GetTrailingTrivia(), .. GetAllTrivia(assignment.OperatorToken)];
+
+	static ArgumentListSyntax CreateArguments(AssignmentExpressionSyntax assignment, MarkupCallArgument argument)
+	{
+		var beforeValue = GetTriviaBeforeValue(assignment);
+		return argument is MarkupCallArgument.Value
+			? CreateArgumentList([.. beforeValue, .. assignment.Right.GetLeadingTrivia()], [SyntaxFactory.Argument(assignment.Right.WithoutTrivia())], [])
+			: CreateArgumentList([], [], [.. beforeValue.SkipWhile(IsSpace), .. assignment.Right.GetLeadingTrivia()]);
+	}
+
+	static ArgumentListSyntax CreateElementArguments(InitializerExpressionSyntax collection, IEnumerable<SyntaxTrivia> beforeOpenBrace)
+	{
+		var elements = collection.Expressions;
+		List<SyntaxTrivia> beforeElements = [.. beforeOpenBrace, .. GetTriviaLeftBy(collection.OpenBraceToken), .. elements[0].GetLeadingTrivia()];
+
+		return CreateArgumentList(beforeElements, CreateSeparatedArguments(elements, elements.GetSeparators()), GetTriviaBeforeCloseBrace(collection));
+	}
+
+	// The trivia before the first element and after the last one goes inside the parentheses.
+	static SeparatedSyntaxList<ArgumentSyntax> CreateSeparatedArguments(IReadOnlyList<ExpressionSyntax> elements, IEnumerable<SyntaxToken> separators)
+		=> SyntaxFactory.SeparatedList(
+			elements.Select((element, index) => SyntaxFactory.Argument(index switch
+			{
+				_ when elements.Count is 1 => element.WithoutTrivia(),
+				0 => element.WithoutLeadingTrivia(),
+				_ when index == elements.Count - 1 => element.WithoutTrailingTrivia(),
+				_ => element
+			})),
+			separators.Take(elements.Count - 1));
+
+	static ArgumentListSyntax CreateArgumentList(IEnumerable<SyntaxTrivia> afterOpenParenthesis, SeparatedSyntaxList<ArgumentSyntax> arguments, IReadOnlyCollection<SyntaxTrivia> beforeCloseParenthesis)
+	{
+		var (lineEnd, nextLines) = SplitAfterFirstLineBreak(RemoveBlankLines(afterOpenParenthesis, null));
+		if (nextLines.Count > 0 && arguments.Count > 0)
+		{
+			arguments = arguments.Replace(arguments[0], arguments[0].WithLeadingTrivia(nextLines));
+		}
+
+		return SyntaxFactory.ArgumentList(
+			SyntaxFactory.Token([], SyntaxKind.OpenParenToken, [.. nextLines.Count is 0 ? lineEnd.SkipWhile(IsSpace) : lineEnd]),
+			arguments,
+			SyntaxFactory.Token(beforeCloseParenthesis.Any(IsComment) ? [.. beforeCloseParenthesis] : [], SyntaxKind.CloseParenToken, []));
+	}
+
+	/// <summary>Everything between the last member and the closing brace.</summary>
+	static List<SyntaxTrivia> GetTriviaBeforeCloseBrace(InitializerExpressionSyntax initializer)
+	{
+		var members = initializer.Expressions;
+		return [.. members.Last().GetTrailingTrivia(), .. members.SeparatorCount == members.Count ? GetAllTrivia(members.GetSeparator(members.Count - 1)) : [], .. initializer.CloseBraceToken.LeadingTrivia];
+	}
+
+	/// <summary>What stays when a brace goes: nothing when it is alone on its line, which goes with it.</summary>
+	static IEnumerable<SyntaxTrivia> GetTriviaLeftBy(SyntaxToken brace)
+	{
+		var trivia = GetAllTrivia(brace);
+		return IsFirstOnLine(brace) && brace.TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia) && !trivia.Any(IsComment) ? [] : trivia;
+	}
+
+	static IEnumerable<SyntaxTrivia> GetAllTrivia(SyntaxToken token) => token.LeadingTrivia.Concat(token.TrailingTrivia);
+
+	/// <summary>Keeps the comments and one line break of what stood between two members, because chains have no blank lines.</summary>
+	static List<SyntaxTrivia> RemoveBlankLines(IEnumerable<SyntaxTrivia> trivia, string? newIndentation)
+	{
+		var gap = trivia.ToList();
+		var firstLineBreak = gap.FindIndex(IsLineBreak);
+
+		if (!gap.Exists(IsComment))
+		{
+			return firstLineBreak < 0 ? [] : [gap[firstLineBreak], .. newIndentation is null ? gap.Skip(gap.FindLastIndex(IsLineBreak) + 1) : [SyntaxFactory.Whitespace(newIndentation)]];
+		}
+
+		if (firstLineBreak < 0)
+		{
+			return [SyntaxFactory.Space, .. gap.SkipWhile(IsSpace)];
+		}
+
+		if (!gap.Take(firstLineBreak).Any(IsComment))
+		{
+			gap.RemoveRange(0, firstLineBreak);
+		}
+
+		return newIndentation is null ? gap : [.. Indent(gap, newIndentation, isAtLineStart: false)];
+	}
+
+	static IEnumerable<SyntaxTrivia> Indent(IEnumerable<SyntaxTrivia> trivia, string newIndentation, bool isAtLineStart)
+	{
+		foreach (var item in trivia)
+		{
+			yield return isAtLineStart && IsSpace(item) ? SyntaxFactory.Whitespace(newIndentation) : item;
+			isAtLineStart = EndsLine(item);
+		}
+
+		if (isAtLineStart)
+		{
+			yield return SyntaxFactory.Whitespace(newIndentation);
+		}
+	}
+
+	static List<SyntaxTrivia> TrimAfterLastComment(List<SyntaxTrivia> trivia) => trivia.GetRange(0, trivia.FindLastIndex(IsComment) + 1);
+
+	static (IReadOnlyList<SyntaxTrivia> LineEnd, IReadOnlyList<SyntaxTrivia> NextLines) SplitAfterFirstLineBreak(List<SyntaxTrivia> trivia)
+	{
+		var count = trivia.FindIndex(IsLineBreak) + 1;
+		return count is 0 ? (trivia, []) : (trivia.GetRange(0, count), trivia.GetRange(count, trivia.Count - count));
+	}
+
+	static bool IsFirstOnLine(SyntaxToken token)
+		=> token.LeadingTrivia.Any(SyntaxKind.EndOfLineTrivia) || token.GetPreviousToken().TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia);
+
+	static bool EndsLine(SyntaxTrivia trivia) => IsLineBreak(trivia) || trivia.IsDirective || trivia.IsKind(SyntaxKind.DisabledTextTrivia);
+
+	static bool IsLineBreak(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.EndOfLineTrivia);
+
+	static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia);
+
+	static bool IsComment(SyntaxTrivia trivia)
+		=> trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia;
+
 	// The calls that already follow the initializer line up with the new ones.
 	void AlignFollowingCalls(InitializerConversion conversion)
 	{
@@ -259,38 +458,6 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			.MoveLinesOf(CreateElementArguments(collection, arguments, assignment.Right, GetTriviaBeforeValue(assignment), startsLine, elementIndentation, braceIndentation));
 	}
 
-	// The collection goes, with its type name and however many braces, so only the comments of what goes stay.
-	static ArgumentListSyntax CreateElementArguments(CollectionElements collection, IReadOnlyList<ExpressionSyntax> arguments, ExpressionSyntax value, IEnumerable<SyntaxTrivia> beforeValue, bool startsLine, string elementIndentation, string braceIndentation)
-	{
-		var (first, last) = (collection.Expressions[0], collection.Expressions[collection.Expressions.Count - 1]);
-		var tokens = value.DescendantTokens().ToList();
-		var beforeElements = beforeValue
-			.Concat(tokens.Where(token => token.Span.End <= first.SpanStart).SelectMany(GetAllTrivia))
-			.Concat(first.GetLeadingTrivia());
-		var afterElements = last.GetTrailingTrivia()
-			.Concat(tokens.Where(token => token.SpanStart >= last.Span.End).SelectMany(token => token == tokens[tokens.Count - 1] ? token.LeadingTrivia : GetAllTrivia(token)));
-
-		var keptBefore = KeepComments(beforeElements, elementIndentation);
-		// The line breaks belonged to the braces that go, and only a comment still needs one.
-		if (!startsLine && !keptBefore.Exists(IsComment))
-		{
-			keptBefore.Clear();
-		}
-
-		if (keptBefore.Count > 0)
-		{
-			keptBefore.Add(IsLineBreak(keptBefore[keptBefore.Count - 1]) ? SyntaxFactory.Whitespace(elementIndentation) : SyntaxFactory.Space);
-		}
-
-		var keptAfter = KeepComments(afterElements, elementIndentation);
-		if (keptAfter.Count > 0 && IsLineBreak(keptAfter[keptAfter.Count - 1]))
-		{
-			keptAfter.Add(SyntaxFactory.Whitespace(braceIndentation));
-		}
-
-		return CreateArgumentList(keptBefore, CreateSeparatedArguments(arguments, collection.Separators), keptAfter);
-	}
-
 	/// <summary>Writes the lengths on one line, because they are much shorter than the definitions. A list with a comment, or one that is too long for a line, keeps its lines.</summary>
 	ArgumentListSyntax CreateLengthArguments(AssignmentExpressionSyntax assignment, AssignmentExpressionSyntax originalMember, IReadOnlyList<ExpressionSyntax> lengths)
 	{
@@ -332,13 +499,6 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 			? new Alignment(GetLineIndentation(originalLength.GetFirstToken()), GetLineIndentation(originalDefinition.GetFirstToken()), StartsLine: false).MoveLinesOf(length)
 			: length;
 
-	// A comment inside a length moves with it.
-	static bool HasCommentAroundElements(ExpressionSyntax value, CollectionElements list)
-		=> value.DescendantTrivia().Any(trivia => IsComment(trivia)
-			&& value.Span.Contains(trivia.Span)
-			&& !list.Expressions.Any(element => element.Span.Contains(trivia.Span)))
-			|| value.GetLeadingTrivia().Any(IsComment);
-
 	/// <summary>Moves the arguments of <c>Rows.Define(...)</c> as they are.</summary>
 	ArgumentListSyntax MoveArguments(AssignmentExpressionSyntax assignment, AssignmentExpressionSyntax originalMember)
 	{
@@ -354,28 +514,6 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 		return CreateArgumentList(afterOpen, arguments, beforeClose);
 	}
 
-	/// <summary>Keeps the comments and, after each line that has one, its line break. A comment that starts a line gets <paramref name="indentation"/>.</summary>
-	static List<SyntaxTrivia> KeepComments(IEnumerable<SyntaxTrivia> trivia, string indentation)
-	{
-		var result = new List<SyntaxTrivia>();
-		var isAtLineStart = false;
-		foreach (var item in trivia)
-		{
-			if (IsComment(item))
-			{
-				result.AddRange([isAtLineStart ? SyntaxFactory.Whitespace(indentation) : SyntaxFactory.Space, item]);
-				isAtLineStart = item.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia);
-			}
-			else if (IsLineBreak(item) && !isAtLineStart)
-			{
-				result.Add(item);
-				isAtLineStart = true;
-			}
-		}
-
-		return result;
-	}
-
 	ObjectCreationExpressionSyntax AddTypeName(BaseObjectCreationExpressionSyntax creation, INamedTypeSymbol createdType, int position)
 		=> creation as ObjectCreationExpressionSyntax
 			?? SyntaxFactory.ObjectCreationExpression(
@@ -383,132 +521,6 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 				SyntaxFactory.ParseTypeName(createdType.WithNullableAnnotation(NullableAnnotation.None).ToMinimalDisplayString(semanticModel, position)),
 				creation.ArgumentList,
 				creation.Initializer);
-
-	static ObjectCreationExpressionSyntax KeepFirstMembers(ObjectCreationExpressionSyntax creation, int keptMemberCount, SyntaxTriviaList beforeCloseBrace)
-	{
-		var initializer = creation.Initializer!;
-		var keptMembers = SyntaxFactory.SeparatedList(initializer.Expressions.Take(keptMemberCount), initializer.Expressions.GetSeparators().Take(keptMemberCount - 1));
-
-		return creation.WithInitializer(initializer
-			.WithExpressions(keptMembers)
-			.WithCloseBraceToken(SyntaxFactory.Token(beforeCloseBrace, SyntaxKind.CloseBraceToken, [])));
-	}
-
-	static ExpressionSyntax AddCall(ExpressionSyntax receiver, IEnumerable<SyntaxTrivia> beforeDot, string methodName, ArgumentListSyntax arguments)
-		=> SyntaxFactory.InvocationExpression(
-			SyntaxFactory.MemberAccessExpression(
-				SyntaxKind.SimpleMemberAccessExpression,
-				receiver,
-				SyntaxFactory.Token([.. beforeDot], SyntaxKind.DotToken, []),
-				SyntaxFactory.IdentifierName(SyntaxFactory.ParseToken(methodName))),
-			arguments);
-
-	static List<SyntaxTrivia> GetTriviaBeforeValue(AssignmentExpressionSyntax assignment)
-		=> [.. assignment.Left.GetTrailingTrivia(), .. GetAllTrivia(assignment.OperatorToken)];
-
-	static ArgumentListSyntax CreateArguments(AssignmentExpressionSyntax assignment, MarkupCallArgument argument)
-	{
-		var beforeValue = GetTriviaBeforeValue(assignment);
-		return argument is MarkupCallArgument.Value
-			? CreateArgumentList([.. beforeValue, .. assignment.Right.GetLeadingTrivia()], [SyntaxFactory.Argument(assignment.Right.WithoutTrivia())], [])
-			: CreateArgumentList([], [], [.. beforeValue.SkipWhile(IsSpace), .. assignment.Right.GetLeadingTrivia()]);
-	}
-
-	static ArgumentListSyntax CreateElementArguments(InitializerExpressionSyntax collection, IEnumerable<SyntaxTrivia> beforeOpenBrace)
-	{
-		var elements = collection.Expressions;
-		List<SyntaxTrivia> beforeElements = [.. beforeOpenBrace, .. GetTriviaLeftBy(collection.OpenBraceToken), .. elements[0].GetLeadingTrivia()];
-
-		return CreateArgumentList(beforeElements, CreateSeparatedArguments(elements, elements.GetSeparators()), GetTriviaBeforeCloseBrace(collection));
-	}
-
-	// The trivia before the first element and after the last one goes inside the parentheses.
-	static SeparatedSyntaxList<ArgumentSyntax> CreateSeparatedArguments(IReadOnlyList<ExpressionSyntax> elements, IEnumerable<SyntaxToken> separators)
-		=> SyntaxFactory.SeparatedList(
-			elements.Select((element, index) => SyntaxFactory.Argument(index switch
-			{
-				_ when elements.Count is 1 => element.WithoutTrivia(),
-				0 => element.WithoutLeadingTrivia(),
-				_ when index == elements.Count - 1 => element.WithoutTrailingTrivia(),
-				_ => element
-			})),
-			separators.Take(elements.Count - 1));
-
-	static ArgumentListSyntax CreateArgumentList(IEnumerable<SyntaxTrivia> afterOpenParenthesis, SeparatedSyntaxList<ArgumentSyntax> arguments, IReadOnlyCollection<SyntaxTrivia> beforeCloseParenthesis)
-	{
-		var (lineEnd, nextLines) = SplitAfterFirstLineBreak(RemoveBlankLines(afterOpenParenthesis, null));
-		if (nextLines.Count > 0 && arguments.Count > 0)
-		{
-			arguments = arguments.Replace(arguments[0], arguments[0].WithLeadingTrivia(nextLines));
-		}
-
-		return SyntaxFactory.ArgumentList(
-			SyntaxFactory.Token([], SyntaxKind.OpenParenToken, [.. nextLines.Count is 0 ? lineEnd.SkipWhile(IsSpace) : lineEnd]),
-			arguments,
-			SyntaxFactory.Token(beforeCloseParenthesis.Any(IsComment) ? [.. beforeCloseParenthesis] : [], SyntaxKind.CloseParenToken, []));
-	}
-
-	/// <summary>Everything between the last member and the closing brace.</summary>
-	static List<SyntaxTrivia> GetTriviaBeforeCloseBrace(InitializerExpressionSyntax initializer)
-	{
-		var members = initializer.Expressions;
-		return [.. members.Last().GetTrailingTrivia(), .. members.SeparatorCount == members.Count ? GetAllTrivia(members.GetSeparator(members.Count - 1)) : [], .. initializer.CloseBraceToken.LeadingTrivia];
-	}
-
-	/// <summary>What stays when a brace goes: nothing when it is alone on its line, which goes with it.</summary>
-	static IEnumerable<SyntaxTrivia> GetTriviaLeftBy(SyntaxToken brace)
-	{
-		var trivia = GetAllTrivia(brace);
-		return IsFirstOnLine(brace) && brace.TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia) && !trivia.Any(IsComment) ? [] : trivia;
-	}
-
-	static IEnumerable<SyntaxTrivia> GetAllTrivia(SyntaxToken token) => token.LeadingTrivia.Concat(token.TrailingTrivia);
-
-	/// <summary>Keeps the comments and one line break of what stood between two members, because chains have no blank lines.</summary>
-	static List<SyntaxTrivia> RemoveBlankLines(IEnumerable<SyntaxTrivia> trivia, string? newIndentation)
-	{
-		var gap = trivia.ToList();
-		var firstLineBreak = gap.FindIndex(IsLineBreak);
-
-		if (!gap.Exists(IsComment))
-		{
-			return firstLineBreak < 0 ? [] : [gap[firstLineBreak], .. newIndentation is null ? gap.Skip(gap.FindLastIndex(IsLineBreak) + 1) : [SyntaxFactory.Whitespace(newIndentation)]];
-		}
-
-		if (firstLineBreak < 0)
-		{
-			return [SyntaxFactory.Space, .. gap.SkipWhile(IsSpace)];
-		}
-
-		if (!gap.Take(firstLineBreak).Any(IsComment))
-		{
-			gap.RemoveRange(0, firstLineBreak);
-		}
-
-		return newIndentation is null ? gap : [.. Indent(gap, newIndentation, isAtLineStart: false)];
-	}
-
-	static IEnumerable<SyntaxTrivia> Indent(IEnumerable<SyntaxTrivia> trivia, string newIndentation, bool isAtLineStart)
-	{
-		foreach (var item in trivia)
-		{
-			yield return isAtLineStart && IsSpace(item) ? SyntaxFactory.Whitespace(newIndentation) : item;
-			isAtLineStart = EndsLine(item);
-		}
-
-		if (isAtLineStart)
-		{
-			yield return SyntaxFactory.Whitespace(newIndentation);
-		}
-	}
-
-	static List<SyntaxTrivia> TrimAfterLastComment(List<SyntaxTrivia> trivia) => trivia.GetRange(0, trivia.FindLastIndex(IsComment) + 1);
-
-	static (IReadOnlyList<SyntaxTrivia> LineEnd, IReadOnlyList<SyntaxTrivia> NextLines) SplitAfterFirstLineBreak(List<SyntaxTrivia> trivia)
-	{
-		var count = trivia.FindIndex(IsLineBreak) + 1;
-		return count is 0 ? (trivia, []) : (trivia.GetRange(0, count), trivia.GetRange(count, trivia.Count - count));
-	}
 
 	bool IsFollowedByCallOnNewLine(BaseObjectCreationExpressionSyntax creation)
 		=> FluentChain.FromRoot(creation).Calls is [var firstCall, ..] && followingCalls.TryGetValue(firstCall, out var alignment) && alignment.StartsLine;
@@ -524,18 +536,6 @@ sealed class ObjectInitializerRewriter : CSharpSyntaxRewriter
 		var line = text.ToString(text.Lines.GetLineFromPosition(token.SpanStart).Span);
 		return line.Substring(0, line.Length - line.TrimStart().Length);
 	}
-
-	static bool IsFirstOnLine(SyntaxToken token)
-		=> token.LeadingTrivia.Any(SyntaxKind.EndOfLineTrivia) || token.GetPreviousToken().TrailingTrivia.Any(SyntaxKind.EndOfLineTrivia);
-
-	static bool EndsLine(SyntaxTrivia trivia) => IsLineBreak(trivia) || trivia.IsDirective || trivia.IsKind(SyntaxKind.DisabledTextTrivia);
-
-	static bool IsLineBreak(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.EndOfLineTrivia);
-
-	static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia);
-
-	static bool IsComment(SyntaxTrivia trivia)
-		=> trivia.Kind() is SyntaxKind.SingleLineCommentTrivia or SyntaxKind.MultiLineCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia;
 
 	/// <summary>How far the lines of a call move.</summary>
 	readonly record struct Alignment(string OldIndentation, string NewIndentation, bool StartsLine)

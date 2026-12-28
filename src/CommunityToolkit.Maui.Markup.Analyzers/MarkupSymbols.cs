@@ -115,6 +115,28 @@ sealed class MarkupSymbols
 		return symbols is not null;
 	}
 
+	public static string GetDisplayName(ITypeSymbol? type)
+		=> type?.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? string.Empty;
+
+	// An app and the API it calls often both have a Story, and "'Story' can never be 'Story'" would not say which one to change.
+	public static (string First, string Second) GetDistinctDisplayNames(ITypeSymbol first, ITypeSymbol second)
+	{
+		var (firstName, secondName) = (GetDisplayName(first), GetDisplayName(second));
+
+		return string.Equals(firstName, secondName, StringComparison.Ordinal)
+			? (GetQualifiedDisplayName(first), GetQualifiedDisplayName(second))
+			: (firstName, secondName);
+	}
+
+	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
+	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call)
+		=> call.Expression switch
+		{
+			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
+			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
+			ExpressionSyntax expression => expression as SimpleNameSyntax
+		} is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith(eventMethodPrefix, StringComparison.Ordinal);
+
 	// MAUI 11.0.20 defaults every other OneWayToSource property through CreateReadOnly, which has no public setter, so a binding that Markup creates always sets a property with one.
 	public bool IsControlsPropertyThatNeverDefaultsToOneWayToSource(IFieldSymbol field)
 	{
@@ -136,19 +158,6 @@ sealed class MarkupSymbols
 		}
 
 		return false;
-	}
-
-	public static string GetDisplayName(ITypeSymbol? type)
-		=> type?.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? string.Empty;
-
-	// An app and the API it calls often both have a Story, and "'Story' can never be 'Story'" would not say which one to change.
-	public static (string First, string Second) GetDistinctDisplayNames(ITypeSymbol first, ITypeSymbol second)
-	{
-		var (firstName, secondName) = (GetDisplayName(first), GetDisplayName(second));
-
-		return string.Equals(firstName, secondName, StringComparison.Ordinal)
-			? (GetQualifiedDisplayName(first), GetQualifiedDisplayName(second))
-			: (firstName, secondName);
 	}
 
 	public bool IsTypedBindingExtensionsType(INamedTypeSymbol type)
@@ -184,15 +193,6 @@ sealed class MarkupSymbols
 			&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute"
 				&& attribute.ConstructorArguments is [{ Value: "CommunityToolkit.Maui.Markup.SourceGenerators" }, ..]);
 
-	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
-	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call)
-		=> call.Expression switch
-		{
-			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
-			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
-			ExpressionSyntax expression => expression as SimpleNameSyntax
-		} is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith(eventMethodPrefix, StringComparison.Ordinal);
-
 	/// <summary>Finds the event that a Markup method such as OnClicked adds its handler to.</summary>
 	public IEventSymbol? FindHandledEvent(IMethodSymbol method)
 	{
@@ -224,12 +224,6 @@ sealed class MarkupSymbols
 
 	/// <summary>Finds the Markup method that sets a property under another name, such as Height for HeightRequest.</summary>
 	public string? FindRenamedSetter(string propertyName) => renamedSetters.Value.TryGetValue(propertyName, out var methodName) ? methodName : null;
-
-	static bool ReturnsItsReceiver(IMethodSymbol method)
-	{
-		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
-		return unreducedMethod.Parameters.Length > 0 && SymbolEqualityComparer.Default.Equals(unreducedMethod.ReturnType, unreducedMethod.Parameters[0].Type);
-	}
 
 	public bool IsMarkupMethod(IMethodSymbol method, INamedTypeSymbol? containingType, string name)
 		=> containingType is not null
@@ -273,20 +267,17 @@ sealed class MarkupSymbols
 			&& string.Equals(field.Name, "ItemsSourceProperty", StringComparison.Ordinal)
 			&& (IsDeclaredBy(field, ItemsView) || IsDeclaredBy(field, GenericItemsView) || IsDeclaredBy(field, BindableLayout));
 
+	static bool ReturnsItsReceiver(IMethodSymbol method)
+	{
+		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
+		return unreducedMethod.Parameters.Length > 0 && SymbolEqualityComparer.Default.Equals(unreducedMethod.ReturnType, unreducedMethod.Parameters[0].Type);
+	}
+
 	// The generator writes each registered field into this class. When a referenced library has one too, what it registers is unknown.
 	static ImmutableHashSet<string> FindRegisteredFieldNames(Compilation compilation)
 		=> compilation.GetTypesByMetadataName($"{markupNamespace}.MarkupPropertyRegistrations") is [INamedTypeSymbol registrations]
 			? [.. registrations.DeclaringSyntaxReferences.SelectMany(static declaration => declaration.GetSyntax().DescendantNodes()).OfType<MemberAccessExpressionSyntax>().Select(static field => field.ToString())]
 			: [];
-
-	ImmutableDictionary<string, string> FindRenamedSetters()
-		=> TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
-			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
-			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
-			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
-			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
-			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
-			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 
 	static string GetQualifiedDisplayName(ITypeSymbol type)
 		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
@@ -312,6 +303,15 @@ sealed class MarkupSymbols
 			|| string.Equals(name, $"{markupNamespace}.LeftToRight", StringComparison.Ordinal)
 			|| string.Equals(name, $"{markupNamespace}.RightToLeft", StringComparison.Ordinal);
 	}
+
+	ImmutableDictionary<string, string> FindRenamedSetters()
+		=> TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
+			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
+			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
+			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
+			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
+			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
+			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 
 	INamedTypeSymbol? GetType(string metadataName) => Compilation.GetTypeByMetadataName(metadataName);
 }

@@ -5,6 +5,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 /// <summary>More cases whose BindingContext a base page sets.</summary>
 partial class TypedBindingContextAnalyzerRuntimeTests
 {
+	[TestCaseSource(nameof(BasePageShapeMatchingContextCases))]
+	public void MatchingContext_LabelEndsWithTheViewModelPassedIn(Func<Label> createLabel, Type viewModelType)
+	{
+		// Act
+		var label = createLabel();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(label.BindingContext, Is.TypeOf(viewModelType));
+			Assert.That(label.Text, Is.EqualTo("Ada"));
+		});
+	}
+
 	static IEnumerable<TestCaseData> BasePageShapePositiveCases()
 	{
 		yield return Case("GenericMiddlePageSetsTheContext", static () => _ = new GenericMiddlePageSetsTheContextHomePage(new PersonViewModel()));
@@ -50,20 +64,6 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		yield return new TestCaseData((Func<Label>)(static () => new SharedProjectBasePageHomePage(new PersonViewModel { Name = "Ada" }).Label), typeof(PersonViewModel)).SetName("MatchingContext_SharedProjectBasePage_LabelEndsWithTheViewModelPassedIn");
 	}
 
-	[TestCaseSource(nameof(BasePageShapeMatchingContextCases))]
-	public void MatchingContext_LabelEndsWithTheViewModelPassedIn(Func<Label> createLabel, Type viewModelType)
-	{
-		// Act
-		var label = createLabel();
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(label.BindingContext, Is.TypeOf(viewModelType));
-			Assert.That(label.Text, Is.EqualTo("Ada"));
-		});
-	}
-
 	class StaffViewModel
 	{
 		public string Name { get; set; } = string.Empty;
@@ -80,6 +80,8 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 
 #pragma warning disable MCTM001
 	interface IGenericMiddlePageSetsTheContextAnalytics;
+
+	interface IGenericMiddlePageOfThreeLevelsAnalytics;
 
 	abstract class GenericMiddlePageSetsTheContextBasePage : ContentPage
 	{
@@ -110,8 +112,6 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 			Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
 		}
 	}
-
-	interface IGenericMiddlePageOfThreeLevelsAnalytics;
 
 	abstract class GenericMiddlePageOfThreeLevelsBasePage : ContentPage
 	{

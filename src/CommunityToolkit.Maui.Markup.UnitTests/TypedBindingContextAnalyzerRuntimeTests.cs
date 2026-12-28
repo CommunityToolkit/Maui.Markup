@@ -514,6 +514,40 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 
 	static TestCaseData ReplacedContextCase(string name, Func<Label> createLabel) => new TestCaseData(createLabel).SetName($"ReplacedContext_{name}_LabelEndsWithTheMatchingContext");
 
+	internal static class ViewModelLocator
+	{
+		public static readonly BindableProperty AutoWireProperty = BindableProperty.CreateAttached("AutoWire", typeof(bool), typeof(ViewModelLocator), false, propertyChanged: static (view, _, _) => Attach(view));
+
+		public static readonly BindableProperty ViewModelProperty = BindableProperty.CreateAttached("ViewModel", typeof(object), typeof(ViewModelLocator), null, propertyChanged: static (view, _, newValue) => view.BindingContext = newValue);
+
+		public static void SetAutoWire(BindableObject view, bool value) => view.SetValue(AutoWireProperty, value);
+
+		public static void Attach(BindableObject view)
+		{
+			// Without the check, attaching from a BindingContext change would recurse forever.
+			if (view.BindingContext is not CompanyViewModel)
+			{
+				view.BindingContext = new CompanyViewModel();
+			}
+		}
+
+		public static object Resolve(object? viewModel) => new CompanyViewModel();
+
+		public static void Replace(ref object? viewModel) => viewModel = new CompanyViewModel();
+
+		public static void Create(out object? viewModel) => viewModel = new CompanyViewModel();
+	}
+
+	static class AppShell
+	{
+		public static void SetNavBarIsVisible(BindableObject page, bool isVisible) => ViewModelLocator.Attach(page);
+	}
+
+	static class Keys
+	{
+		public static readonly BindablePropertyKey WiredPropertyKey = BindableProperty.CreateAttachedReadOnly("Wired", typeof(bool), typeof(Keys), false, propertyChanged: static (view, _, _) => ViewModelLocator.Attach(view));
+	}
+
 	sealed class LocatorOverridePage : ContentPage
 	{
 		public LocatorOverridePage(PersonViewModel viewModel)
@@ -907,40 +941,6 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 				ViewModelLocator.Attach(this);
 			}
 		}
-	}
-
-	static class AppShell
-	{
-		public static void SetNavBarIsVisible(BindableObject page, bool isVisible) => ViewModelLocator.Attach(page);
-	}
-
-	static class Keys
-	{
-		public static readonly BindablePropertyKey WiredPropertyKey = BindableProperty.CreateAttachedReadOnly("Wired", typeof(bool), typeof(Keys), false, propertyChanged: static (view, _, _) => ViewModelLocator.Attach(view));
-	}
-
-	internal static class ViewModelLocator
-	{
-		public static readonly BindableProperty AutoWireProperty = BindableProperty.CreateAttached("AutoWire", typeof(bool), typeof(ViewModelLocator), false, propertyChanged: static (view, _, _) => Attach(view));
-
-		public static readonly BindableProperty ViewModelProperty = BindableProperty.CreateAttached("ViewModel", typeof(object), typeof(ViewModelLocator), null, propertyChanged: static (view, _, newValue) => view.BindingContext = newValue);
-
-		public static void SetAutoWire(BindableObject view, bool value) => view.SetValue(AutoWireProperty, value);
-
-		public static void Attach(BindableObject view)
-		{
-			// Without the check, attaching from a BindingContext change would recurse forever.
-			if (view.BindingContext is not CompanyViewModel)
-			{
-				view.BindingContext = new CompanyViewModel();
-			}
-		}
-
-		public static object Resolve(object? viewModel) => new CompanyViewModel();
-
-		public static void Replace(ref object? viewModel) => viewModel = new CompanyViewModel();
-
-		public static void Create(out object? viewModel) => viewModel = new CompanyViewModel();
 	}
 
 	sealed class CompanyCard : ContentView

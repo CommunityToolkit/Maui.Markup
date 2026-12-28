@@ -821,9 +821,6 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	static string CreateHundredMatchingBindings()
-		=> string.Join(",\n\t\t\t\t", Enumerable.Repeat("new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)", 100));
-
 	[Test]
 	public async Task Bind_BaseConstructorSetsUnrelatedBindingContextFromParameter_ReportsError()
 	{
@@ -1293,4 +1290,7 @@ public class TypedBindingContextTypeAnalyzerTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
+
+	static string CreateHundredMatchingBindings()
+		=> string.Join(",\n\t\t\t\t", Enumerable.Repeat("new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)", 100));
 }

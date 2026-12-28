@@ -45,19 +45,6 @@ sealed class FluentChain
 			? StripParentheses(memberAccess.Expression)
 			: null;
 
-	public int IndexOf(InvocationExpressionSyntax call)
-	{
-		for (var index = 0; index < Calls.Count; index++)
-		{
-			if (Calls[index] == call)
-			{
-				return index;
-			}
-		}
-
-		return -1;
-	}
-
 	public static ExpressionSyntax StripParentheses(ExpressionSyntax expression)
 	{
 		while (expression is ParenthesizedExpressionSyntax parenthesized)
@@ -78,6 +65,19 @@ sealed class FluentChain
 		}
 
 		return outermostExpression.Parent;
+	}
+
+	public int IndexOf(InvocationExpressionSyntax call)
+	{
+		for (var index = 0; index < Calls.Count; index++)
+		{
+			if (Calls[index] == call)
+			{
+				return index;
+			}
+		}
+
+		return -1;
 	}
 
 	static ExpressionSyntax CollectCallsBelow(InvocationExpressionSyntax call, List<InvocationExpressionSyntax> calls)

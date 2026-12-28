@@ -537,6 +537,18 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	static bool CanReturn(StatementSyntax statement)
 		=> statement.DescendantNodesAndSelf(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).Any(static node => node is ReturnStatementSyntax);
 
+	static bool IsNameOf(InvocationExpressionSyntax invocation)
+		=> invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
+
+	// A local function declared after the binding can still run before it.
+	static bool IsInLocalFunctionOf(SyntaxNode methodBody, SyntaxNode reference)
+		=> reference.Ancestors().TakeWhile(ancestor => ancestor != methodBody).Any(static ancestor => ancestor is LocalFunctionStatementSyntax);
+
+	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
+		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
+			? initializer.Expressions.OfType<AssignmentExpressionSyntax>().FirstOrDefault(assignment => assignment.Left is IdentifierNameSyntax name && string.Equals(name.Identifier.ValueText, memberName, StringComparison.Ordinal))
+			: null;
+
 	bool IsChangedIn(BlockSyntax? body, IParameterSymbol parameter)
 		=> body is not null && !(semanticModel.AnalyzeDataFlow(body) is DataFlowAnalysis { Succeeded: true } dataFlow && !dataFlow.WrittenInside.Contains(parameter, SymbolEqualityComparer.Default));
 
@@ -548,9 +560,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		=> assembly is not null
 			&& (SymbolEqualityComparer.Default.Equals(assembly, symbols.ControlsAssembly)
 				|| assembly.Name is "System.Runtime" or "System.Private.CoreLib" or "System.Collections" or "System.Linq" or "System.ObjectModel" or "netstandard" or "mscorlib" or "Microsoft.Maui" or "Microsoft.Maui.Controls.Xaml" or "Microsoft.Maui.Graphics");
-
-	static bool IsNameOf(InvocationExpressionSyntax invocation)
-		=> invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
 
 	bool TryGetContextOfLocal(IdentifierNameSyntax identifier, FluentChain chain, int bindingCallIndex, out ProvenBindingContext context)
 	{
@@ -647,10 +656,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		return TryGetAssignedType(assignedBindingContext, BindingContextOrigin.SetOnLocal, local.Name, out context);
 	}
-
-	// A local function declared after the binding can still run before it.
-	static bool IsInLocalFunctionOf(SyntaxNode methodBody, SyntaxNode reference)
-		=> reference.Ancestors().TakeWhile(ancestor => ancestor != methodBody).Any(static ancestor => ancestor is LocalFunctionStatementSyntax);
 
 	bool IsHarmlessLocalReference(IdentifierNameSyntax reference)
 	{
@@ -1038,11 +1043,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		return false;
 	}
-
-	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
-		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
-			? initializer.Expressions.OfType<AssignmentExpressionSyntax>().FirstOrDefault(assignment => assignment.Left is IdentifierNameSyntax name && string.Equals(name.Identifier.ValueText, memberName, StringComparison.Ordinal))
-			: null;
 
 	bool TryGetAssignedType(ExpressionSyntax value, BindingContextOrigin origin, string ownerName, out ProvenBindingContext context)
 	{

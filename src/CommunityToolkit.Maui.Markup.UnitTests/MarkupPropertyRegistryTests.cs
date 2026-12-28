@@ -7,6 +7,13 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
+static class AccentedControlState
+{
+	public static bool IsAppRunning { get; set; }
+
+	public static bool IsInitialized { get; set; }
+}
+
 class MarkupPropertyRegistryTests : BaseMarkupTestFixture
 {
 	[Test]
@@ -376,13 +383,6 @@ class SearchImage : View, IPlaceholder, Microsoft.Maui.IImage
 	void IImageSourcePart.UpdateIsLoading(bool isLoading)
 	{
 	}
-}
-
-static class AccentedControlState
-{
-	public static bool IsAppRunning { get; set; }
-
-	public static bool IsInitialized { get; set; }
 }
 
 // Its static fields read the running app, so anything that touches them while the app launches crashes it

@@ -19,6 +19,18 @@ public sealed class ObjectInitializerCodeFixProvider : CodeFixProvider
 	// The batch fixer drops a fix that overlaps another one, and a page's initializers are nested.
 	public override FixAllProvider GetFixAllProvider() => FixAllProvider.Create(FixOnEveryPlatformAsync);
 
+	public override Task RegisterCodeFixesAsync(CodeFixContext context)
+	{
+		context.RegisterCodeFix(
+			CodeAction.Create(
+				CodeFixResources.UseMarkupMethodsTitle,
+				async cancellationToken => await ChangeAsync(context.Document, await GetChangesAsync(context.Document, context.Diagnostics, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false),
+				UseMarkupMethodsEquivalenceKey),
+			context.Diagnostics);
+
+		return Task.CompletedTask;
+	}
+
 	// In an app for several platforms, each file is in one project per platform. Roslyn writes conflict markers when their fixes differ, so each project gets the changes of all of them.
 	static async Task<Document?> FixOnEveryPlatformAsync(FixAllContext context, Document document, ImmutableArray<Diagnostic> diagnostics)
 	{
@@ -31,18 +43,6 @@ public sealed class ObjectInitializerCodeFixProvider : CodeFixProvider
 		}
 
 		return await ChangeAsync(document, changes, context.CancellationToken).ConfigureAwait(false);
-	}
-
-	public override Task RegisterCodeFixesAsync(CodeFixContext context)
-	{
-		context.RegisterCodeFix(
-			CodeAction.Create(
-				CodeFixResources.UseMarkupMethodsTitle,
-				async cancellationToken => await ChangeAsync(context.Document, await GetChangesAsync(context.Document, context.Diagnostics, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false),
-				UseMarkupMethodsEquivalenceKey),
-			context.Diagnostics);
-
-		return Task.CompletedTask;
 	}
 
 	static async Task<Document> ChangeAsync(Document document, ImmutableArray<TextChange> changes, CancellationToken cancellationToken)

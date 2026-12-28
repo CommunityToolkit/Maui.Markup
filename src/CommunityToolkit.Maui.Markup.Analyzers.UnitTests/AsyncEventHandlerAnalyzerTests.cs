@@ -143,13 +143,6 @@ public class AsyncEventHandlerAnalyzerTests
 			CreatePage("hybridWebView.Invoke(hybridWebView => hybridWebView.WebViewInitializing += async (_, _) => await SaveAsync());"));
 	}
 
-	sealed class CultureScope : IDisposable
-	{
-		readonly System.Globalization.CultureInfo previous = System.Globalization.CultureInfo.CurrentCulture, previousUI = System.Globalization.CultureInfo.CurrentUICulture;
-		public CultureScope(string name) => System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = new(name);
-		public void Dispose() { System.Globalization.CultureInfo.CurrentCulture = previous; System.Globalization.CultureInfo.CurrentUICulture = previousUI; }
-	}
-
 	// The analyzer knows these events only by their missing async overloads, so a forgotten one would become a build error in apps
 	[Test]
 	public void OnEventMethods_WithoutAsyncOverload_AreTheEventsThatNeedTheirAnswerAtOnce()
@@ -172,5 +165,12 @@ public class AsyncEventHandlerAnalyzerTests
 			"WindowExtensions.OnBackgrounding",
 			"ApplicationExtensions.OnModalPopping"
 		}));
+	}
+
+	sealed class CultureScope : IDisposable
+	{
+		readonly System.Globalization.CultureInfo previous = System.Globalization.CultureInfo.CurrentCulture, previousUI = System.Globalization.CultureInfo.CurrentUICulture;
+		public CultureScope(string name) => System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.CurrentUICulture = new(name);
+		public void Dispose() { System.Globalization.CultureInfo.CurrentCulture = previous; System.Globalization.CultureInfo.CurrentUICulture = previousUI; }
 	}
 }

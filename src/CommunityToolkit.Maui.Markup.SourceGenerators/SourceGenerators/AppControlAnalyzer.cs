@@ -163,6 +163,23 @@ sealed partial class AppControlAnalyzer
 				[.. namedType.TypeArguments.Select(static _ => NullableAnnotation.None)]);
 	}
 
+	static ImmutableArray<HidingTypeModel> CreateHidingTypes(ImmutableArray<INamedTypeSymbol> hidingTypes) =>
+		[.. hidingTypes.Select(static type => new HidingTypeModel(MarkupPropertyRules.GetTypeName(type), GetDepth(type)))];
+
+	static int GetDepth(INamedTypeSymbol type)
+	{
+		var depth = 0;
+		for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+		{
+			depth++;
+		}
+
+		return depth;
+	}
+
+	// The full name, so that two controls with the same simple name don't share a class
+	static string GetClassName(INamedTypeSymbol type) => GetIdentifier(type) + "_MarkupExtensions";
+
 	ImmutableArray<ControlContribution> GetContributions()
 	{
 		foreach (var name in declarations.Keys.Where(CanHaveMethod))
@@ -270,23 +287,6 @@ sealed partial class AppControlAnalyzer
 			}
 		}
 	}
-
-	static ImmutableArray<HidingTypeModel> CreateHidingTypes(ImmutableArray<INamedTypeSymbol> hidingTypes) =>
-		[.. hidingTypes.Select(static type => new HidingTypeModel(MarkupPropertyRules.GetTypeName(type), GetDepth(type)))];
-
-	static int GetDepth(INamedTypeSymbol type)
-	{
-		var depth = 0;
-		for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
-		{
-			depth++;
-		}
-
-		return depth;
-	}
-
-	// The full name, so that two controls with the same simple name don't share a class
-	static string GetClassName(INamedTypeSymbol type) => GetIdentifier(type) + "_MarkupExtensions";
 
 	// A UI library that opts in the same type and grants InternalsVisibleTo already provides the class
 	bool IsProvidedByAnotherAssembly(string className) => compilation.GetTypesByMetadataName("CommunityToolkit.Maui.Markup." + className)

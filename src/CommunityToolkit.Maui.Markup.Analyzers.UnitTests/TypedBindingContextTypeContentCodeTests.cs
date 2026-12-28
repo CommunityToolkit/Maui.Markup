@@ -233,6 +233,27 @@ public class TypedBindingContextTypeContentCodeTests
 
 		""";
 
+	const string toolkitBehavior =
+		"""
+		using System.Windows.Input;
+		using Microsoft.Maui.Controls;
+
+		namespace CommunityToolkit.Maui.Behaviors;
+
+		public class EventToCommandBehavior : Behavior<VisualElement>
+		{
+			public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), typeof(EventToCommandBehavior));
+
+			public string? EventName { get; set; }
+
+			public ICommand? Command
+			{
+				get => (ICommand?)GetValue(CommandProperty);
+				set => SetValue(CommandProperty, value);
+			}
+		}
+		""";
+
 	[TestCase("CreateCompanyPicker()", TestName = "Bind_MethodInTheContentSelectsACompany_ReportsNothing")]
 	[TestCase("CreateCompanyHeader()", TestName = "Bind_MethodInTheContentShowsACompany_ReportsNothing")]
 	[TestCase("this.CreateCompanyPicker()", TestName = "Bind_MethodCalledOnThisInTheContentSelectsACompany_ReportsNothing")]
@@ -512,27 +533,6 @@ public class TypedBindingContextTypeContentCodeTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(page), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the HomePage constructor"));
 	}
-
-	const string toolkitBehavior =
-		"""
-		using System.Windows.Input;
-		using Microsoft.Maui.Controls;
-
-		namespace CommunityToolkit.Maui.Behaviors;
-
-		public class EventToCommandBehavior : Behavior<VisualElement>
-		{
-			public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), typeof(EventToCommandBehavior));
-
-			public string? EventName { get; set; }
-
-			public ICommand? Command
-			{
-				get => (ICommand?)GetValue(CommandProperty);
-				set => SetValue(CommandProperty, value);
-			}
-		}
-		""";
 
 	[Test]
 	public async Task Bind_BoundBehaviorOfTheMauiToolkit_ReportsError()
