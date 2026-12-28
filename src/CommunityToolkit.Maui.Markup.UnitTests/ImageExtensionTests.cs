@@ -61,13 +61,13 @@ class ImageExtensionTests : BaseMarkupTestFixture<Image>
 	}
 
 	[Test]
-	public void Source_ToolbarItem_ThrowsNotSupportedException()
+	public void Source_ImageSourcePartWithoutImageProperty_ThrowsNotSupportedException()
 	{
 		// Arrange
-		var toolbarItem = new ToolbarItem();
+		var imageSourcePart = new ImageSourcePartWithoutProperty();
 
 		// Act & Assert
-		Assert.That(() => toolbarItem.Source(resourceToLoad), Throws.TypeOf<NotSupportedException>());
+		Assert.That(() => imageSourcePart.Source(resourceToLoad), Throws.TypeOf<NotSupportedException>());
 	}
 
 	[Test]
@@ -84,4 +84,13 @@ class ImageExtensionTests : BaseMarkupTestFixture<Image>
 	{
 
 	}
+}
+
+sealed class ImageSourcePartWithoutProperty : View, IImageSourcePart
+{
+	IImageSource? IImageSourcePart.Source => null;
+
+	bool IImageSourcePart.IsAnimationPlaying => false;
+
+	void IImageSourcePart.UpdateIsLoading(bool isLoading) { }
 }

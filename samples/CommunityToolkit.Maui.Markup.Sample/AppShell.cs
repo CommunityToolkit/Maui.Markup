@@ -13,6 +13,7 @@ partial class AppShell : Shell
 		CreateRoutePageMapping<LayoutsPage, LayoutsViewModel>(),
 		CreateRoutePageMapping<ButtonsPage, ButtonsViewModel>(),
 		CreateRoutePageMapping<ImagesPage, ImagesViewModel>(),
+		CreateRoutePageMapping<DesktopPage, DesktopViewModel>(),
 		CreateRoutePageMapping<SubmitStoryPage, SubmitStoryViewModel>(),
 		CreateRoutePageMapping<TogglesAndRangesPage, TogglesAndRangesViewModel>(),
 		CreateRoutePageMapping<TextPage, TextViewModel>(),
@@ -72,6 +73,11 @@ partial class AppShell : Shell
 			if (typeof(TPage) == typeof(LayoutsPage))
 			{
 				return $"//{nameof(NewsPage)}/{nameof(LayoutsPage)}";
+			}
+
+			if (typeof(TPage) == typeof(DesktopPage))
+			{
+				return $"//{nameof(NewsPage)}/{nameof(DesktopPage)}";
 			}
 
 			if (typeof(TPage) == typeof(ButtonsPage))

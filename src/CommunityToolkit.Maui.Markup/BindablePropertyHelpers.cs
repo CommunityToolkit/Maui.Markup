@@ -94,6 +94,8 @@ static class BindablePropertyHelpers
 		Button => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Source) ?? Button.ImageSourceProperty,
 		Image => Image.SourceProperty,
 		ImageButton => ImageButton.SourceProperty,
+		// MenuItem has no public Source property, so a class that derives from it can register its own
+		MenuItem => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Source) ?? MenuItem.IconImageSourceProperty,
 		_ => MarkupPropertyRegistry.Find(bindable, RegisteredPropertyNames.Source) ?? throw CreateUnsupportedException(bindable, "Source")
 	};
 

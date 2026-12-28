@@ -90,6 +90,9 @@
   <data name="UseMarkupMethodsTitle" xml:space="preserve">
     <value>Use Markup methods</value>
   </data>
+  <data name="UseMenuFlyoutItemTitle" xml:space="preserve">
+    <value>Use MenuFlyoutItem</value>
+  </data>
   <data name="UseOneWayTitle" xml:space="preserve">
     <value>Only read with {0}: BindingMode.OneWay</value>
   </data>

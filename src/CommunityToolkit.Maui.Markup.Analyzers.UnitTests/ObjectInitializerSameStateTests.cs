@@ -172,6 +172,10 @@ public class ObjectInitializerSameStateTests
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
 			("Effects", "Effect", "new SampleEffect()"),
+			("KeyboardAccelerators", "KeyboardAccelerator", "new KeyboardAccelerator()"),
+			("MenuBarItems", "MenuBarItem", "new MenuBarItem()"),
+			("PassthroughElements", "IView", "new Label()"),
+			("ToolbarItems", "ToolbarItem", "new ToolbarItem()"),
 			("Spans", "Span", "new Span()"),
 			("Items", "String", "\"a\"")
 		];

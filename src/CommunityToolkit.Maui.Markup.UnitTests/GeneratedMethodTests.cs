@@ -11,7 +11,7 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 // The methods that Markup's build generates from MarkupSetters.cs, found in the DLL so that a new row or a new MAUI control is tested too
 class GeneratedMethodTests : BaseMarkupTestFixture
 {
-	// The methods that don't have the name of the property they set
+	// The methods that don't have the name of the property they set. A Window has the same properties without "Request"
 	static readonly Dictionary<string, string> renamedProperties = new(StringComparer.Ordinal)
 	{
 		["Height"] = nameof(VisualElement.HeightRequest),
@@ -353,6 +353,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ContentPage) or nameof(TemplatedPage) => new DerivedContentPage(),
 			nameof(Border) => new DerivedBorder(),
 			nameof(ContentPresenter) => new DerivedContentPresenter(),
+			nameof(Application) => new DerivedApplication(),
+			nameof(Window) => new DerivedWindow(),
+			nameof(TitleBar) => new DerivedTitleBar(),
+			nameof(MenuItem) => new DerivedMenuItem(),
+			nameof(ToolbarItem) => new DerivedToolbarItem(),
+			nameof(MenuBarItem) => new DerivedMenuBarItem(),
+			nameof(KeyboardAccelerator) => new DerivedKeyboardAccelerator(),
 			nameof(Button) => new DerivedButton(),
 			nameof(ImageButton) => new DerivedImageButton(),
 			nameof(Span) => new DerivedSpan(),
@@ -385,7 +392,9 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			return parameter.Position is 1 ? setter.Name : $"{setter.Name}Parameter";
 		}
 
-		return renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
+		var propertyName = renamedProperties.GetValueOrDefault(setter.Name, setter.Name);
+
+		return setter.DeclaringType == typeof(WindowExtensions) ? propertyName.Replace("Request", "", StringComparison.Ordinal) : propertyName;
 	}
 
 	static object CreateNewValue(Type type, object? currentValue) => type switch
@@ -417,12 +426,12 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(DataTemplate) => new DataTemplate(),
 		_ when type == typeof(ControlTemplate) => new ControlTemplate(static () => new Label()),
 		_ when type == typeof(IList<object>) => new List<object> { 1 },
-		_ when type == typeof(View) => new Label(),
+		_ when type == typeof(View) || type == typeof(IView) => new Label(),
+		_ when type == typeof(Page) => new ContentPage(),
+		_ when type == typeof(ITitleBar) => new TitleBar(),
+		_ when type == typeof(ImageSource) => ImageSource.FromFile("icon.png"),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
-		_ when type == typeof(ImageSource) => ImageSource.FromFile("save.png"),
-		_ when type == typeof(string) => "OpenSans",
-		_ when type == typeof(ImageSource) => ImageSource.FromFile("save.png"),
 		_ when type == typeof(Style) => new Style(typeof(Span)),
 		_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
 		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
@@ -501,6 +510,20 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 	sealed class DerivedFontImageSource : FontImageSource;
 
 	sealed class DerivedScrollView : ScrollView;
+
+	sealed class DerivedApplication : Application;
+
+	sealed class DerivedWindow : Window;
+
+	sealed class DerivedTitleBar : TitleBar;
+
+	sealed class DerivedMenuItem : MenuItem;
+
+	sealed class DerivedToolbarItem : ToolbarItem;
+
+	sealed class DerivedMenuBarItem : MenuBarItem;
+
+	sealed class DerivedKeyboardAccelerator : KeyboardAccelerator;
 
 	sealed class DerivedSwitch : Switch;
 

@@ -339,6 +339,12 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
         
+        internal static string UseMenuFlyoutItemTitle {
+            get {
+                return ResourceManager.GetString("UseMenuFlyoutItemTitle", resourceCulture);
+            }
+        }
+        
         /// <summary>
         ///   Looks up a localized string similar to Use TemplateSelector&lt;{0}&gt;.
         /// </summary>

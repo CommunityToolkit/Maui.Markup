@@ -6,6 +6,8 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>Knows which properties of its receiver a Markup method sets.</summary>
 static class MarkupMethodProperties
 {
+	const string requestSuffix = "Request";
+
 	/// <returns>The properties, as original definitions, or none for a method that sets something else, such as an attached property.</returns>
 	public static ImmutableArray<IPropertySymbol> FindSetProperties(IMethodSymbol method, INamedTypeSymbol receiverType, MarkupSymbols symbols)
 	{
@@ -17,10 +19,12 @@ static class MarkupMethodProperties
 		}
 
 		var isForInterface = constraintTypes.Any(static type => type.TypeKind is TypeKind.Interface);
-		var properties = FindProperties(GetPropertyNames(method, symbols));
+		var names = GetPropertyNames(method, symbols);
 
-		// Size sets WidthRequest and HeightRequest on a VisualElement, but Size on a FontImageSource
-		return properties.IsEmpty ? FindProperties([method.Name]) : properties;
+		// MinWidth sets MinimumWidthRequest on a VisualElement, but MinimumWidth on a Window. Size also sets Size on a FontImageSource
+		return FindProperties(names) is { IsEmpty: false } properties ? properties
+			: FindProperties([.. names.Select(GetNameOnWindow)]) is { IsEmpty: false } windowProperties ? windowProperties
+			: FindProperties([method.Name]);
 
 		ImmutableArray<IPropertySymbol> FindProperties(ImmutableArray<string> names)
 			=> [.. names.Select(name => FindProperty(constraintClass, name) ?? (isForInterface ? FindLookedUpProperty(name) : null)).OfType<IPropertySymbol>()];
@@ -50,8 +54,8 @@ static class MarkupMethodProperties
 		("Scale", 1 or 2) => ["ScaleX", "ScaleY"],
 		// A stack layout has a Spacing property; a Grid has one for rows and one for columns
 		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],
-		// Image and ImageButton have a Source property; on a Button, Source sets ImageSource
-		("Source", 1) => ["Source", "ImageSource"],
+		// Image and ImageButton have a Source property; on a Button or a menu item, Source sets another one
+		("Source", 1) => ["Source", "ImageSource", "IconImageSource"],
 		("Margins", 4) => ["Margin"],
 		("Paddings", 4) => ["Padding"],
 		("SourceFromStream", 1) => ["Source"],
@@ -76,6 +80,9 @@ static class MarkupMethodProperties
 		("Hyperlink", 1) => ["TextDecorations", "GestureRecognizers"],
 		_ => [method.Name]
 	};
+
+	static string GetNameOnWindow(string visualElementPropertyName)
+		=> visualElementPropertyName.EndsWith(requestSuffix, StringComparison.Ordinal) ? visualElementPropertyName.Substring(0, visualElementPropertyName.Length - requestSuffix.Length) : visualElementPropertyName;
 
 	static int GetValueCount(IMethodSymbol method) => method.ReducedFrom is null ? method.Parameters.Length - 1 : method.Parameters.Length;
 
