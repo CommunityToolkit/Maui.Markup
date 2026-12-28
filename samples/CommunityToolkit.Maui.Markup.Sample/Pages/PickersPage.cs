@@ -4,7 +4,7 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 {
-	enum Row { Destination, RoomSize, Arrival, WakeUpCall, ChooseDate, Summary }
+	enum Row { Header, Destination, RoomSize, Arrival, WakeUpCall, ChooseDate, Summary }
 
 	enum Column { Label, Input }
 
@@ -15,6 +15,7 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 		Content = new ScrollView()
 			.Content(new Grid()
 				.RowDefinitions(
+					(Row.Header, Auto),
 					(Row.Destination, Auto),
 					(Row.RoomSize, Auto),
 					(Row.Arrival, Auto),
@@ -28,6 +29,9 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 				.ColumnSpacing(12)
 				.Padding(16)
 				.Children(
+					CreateLabel().Text("A small booking form with two pickers, a date picker and a time picker. Change them to see the booking below.")
+						.Row(Row.Header).Column(Column.Label, Column.Input),
+
 					CreateLabel("Destination")
 						.Row(Row.Destination).Column(Column.Label)
 						.CenterVertical(),
