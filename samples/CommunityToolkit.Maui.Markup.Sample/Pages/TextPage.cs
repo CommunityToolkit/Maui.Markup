@@ -14,6 +14,8 @@ sealed partial class TextPage : BaseContentPage<TextViewModel>
 				.Spacing(10)
 				.Padding(16)
 				.Children(
+					new Label().Text("Fonts, spacing, truncation, alignment, letter case, spans, HTML text and links. Tap a link to open it in the browser."),
+
 					CreateHeading("Fonts"),
 
 					new Label().Text("Bold and italic at once").FontAttributes(FontAttributes.Bold | FontAttributes.Italic),

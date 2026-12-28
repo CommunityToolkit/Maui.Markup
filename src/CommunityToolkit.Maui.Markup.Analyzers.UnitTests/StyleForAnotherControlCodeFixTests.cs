@@ -33,9 +33,9 @@ public class StyleForAnotherControlCodeFixTests
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
-	static async Task VerifyNoFixAsync(string members, string types = "")
+	static async Task VerifyNoFixAsync(string members, string types = "", string baseType = "ContentPage")
 	{
-		var source = $"class HomePage : ContentPage\n{{\n\t{members}\n}}\n{types}";
+		var source = $"class HomePage : {baseType}\n{{\n\t{members}\n}}\n{types}";
 		await VerifyAsync(source, source, null);
 	}
 
@@ -262,6 +262,46 @@ public class StyleForAnotherControlCodeFixTests
 	{
 		// Act & Assert
 		await VerifyNoFixAsync(members);
+	}
+
+	[TestCase("static void Build(bool isImportant) { var hintStyle = new Style<Label>(Label.FontSizeProperty, 12d); if (isImportant) { hintStyle.Add(Label.TextColorProperty, Colors.Red); } var span = new Span().Style([|hintStyle|]); }")]
+	[TestCase("static void Build(Style baseStyle) { var captionStyle = new Style<Label>(Label.FontSizeProperty, 12d); captionStyle.BasedOn(baseStyle); var span = new Span().Style([|captionStyle|]); }")]
+	[TestCase("static readonly Style<Label> labelStyle = new(Label.FontSizeProperty, 12d); static HomePage() => labelStyle.ApplyToDerivedTypes(true).CanCascade(true); Span span = new Span().Style([|labelStyle|]);")]
+	[TestCase("static readonly Style<Label> labelStyle = new(Label.FontSizeProperty, 12d); static HomePage() => labelStyle.MauiStyle.CanCascade = true; Span span = new Span().Style([|labelStyle|]);")]
+	[TestCase("static Style<Label> labelStyle = new(Label.FontSizeProperty, 12d); static void Reset() => HomePage.labelStyle = new(Label.FontSizeProperty, 24d); Span span = new Span().Style([|labelStyle|]);")]
+	public async Task Fix_StyleChangedAfterItsDeclaration_IsNotOffered(string members)
+	{
+		// Act & Assert
+		await VerifyNoFixAsync(members);
+	}
+
+	[Test]
+	public async Task Fix_SharedStyleChangedInAnotherFile_IsNotOffered()
+	{
+		// Arrange
+		const string page = "class HomePage : ContentPage { Span span = new Span().Style([|AppStyles.LabelStyle|]); }";
+		const string styles = "static class AppStyles { public static Style<Label> LabelStyle { get; } = new(Label.FontSizeProperty, 12d); }";
+		const string app = "class App { App() => AppStyles.LabelStyle.Add(Label.TextColorProperty, Colors.Red); }";
+
+		// Act & Assert
+		await VerifyAsync(page, page, null, (styles, styles), (app, app));
+	}
+
+	[Test]
+	public async Task Fix_CallHasItsOwnStyleWithTheNewName_IsNotOffered()
+	{
+		// Act & Assert
+		await VerifyNoFixAsync(
+			"static readonly Style SpanStyle = new Style<Span>(); Span span = new Span().Style([|LabelStyle|]);",
+			"class BasePage : ContentPage { protected static readonly Style LabelStyle = new Style<Label>(Label.FontSizeProperty, 12d); }",
+			"BasePage");
+	}
+
+	[Test]
+	public async Task Fix_CopyWouldClashWithALocalOfABlockBelow_IsNotOffered()
+	{
+		// Act & Assert
+		await VerifyNoFixAsync("static void Build() { var labelStyle = new Style<Label>(Label.FontSizeProperty, 12d); var span = new Span().Style([|labelStyle|]); { var spanStyle = 1; } }");
 	}
 
 	[Test]
