@@ -50,6 +50,152 @@ public class TypedBindingContextTypeContextChangeTests
 		}
 		""";
 
+	[TestCaseSource(nameof(NullConditionalAndTupleWrites))]
+	public async Task Bind_ContextWrittenWithNullConditionalOrTuple_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(PageSettersAndExtensionProperties))]
+	public async Task Bind_PageSetterOrExtensionPropertyWritesTheContext_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(ChildrenGivenTheirContextByTheApp))]
+	public async Task Bind_ChildGivenItsContextByTheApp_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(OverridesThatAttachALocator))]
+	public async Task Bind_PageOverrideAttachesALocator_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(HandlersAddedBeforeTheContext))]
+	public async Task Bind_HandlerAddedBeforeTheContext_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(ControlsThatAttachALocator))]
+	public async Task Bind_AppControlAttachesALocator_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(BehaviorsThatSetTheContextOfTheirView))]
+	public async Task Bind_AppBehaviorSetsTheContextOfItsView_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(StylesThatTurnOnALocator))]
+	public async Task Bind_StyleTurnsOnALocator_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(BaseConstructorsThatReplaceTheParameter))]
+	public async Task Bind_BaseConstructorReplacesTheParameter_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(BasePagesThatDoNotKeepTheContext))]
+	public async Task Bind_BasePageDoesNotKeepTheContext_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCaseSource(nameof(PagesThatDoNotKeepTheirContentOrContext))]
+	public async Task Bind_PageDoesNotKeepItsContentOrContext_ReportsNothing(string code)
+	{
+		// Act & Assert
+		await VerifyNothingIsReported(code);
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task Bind_LocatorsAndSettersInCultureWithDotlessI_ReportsNothing(string cultureName)
+	{
+		// Arrange
+		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
+		var shapes = ChildrenGivenTheirContextByTheApp()
+			.Concat(PageSettersAndExtensionProperties())
+			.Concat(StylesThatTurnOnALocator())
+			.Concat(ControlsThatAttachALocator())
+			.Select(static testCase => (string)(testCase.Arguments[0] ?? string.Empty))
+			.ToList();
+
+		foreach (var code in shapes)
+		{
+			// Act & Assert
+			await VerifyNothingIsReported(code);
+		}
+	}
+
+	[TestCaseSource(nameof(UnfinishedCode))]
+	public async Task Bind_UnfinishedCode_DoesNotThrow(string code)
+	{
+		// Arrange
+		var test = new Test
+		{
+			TestCode = CreateSource(code),
+			CompilerDiagnostics = CompilerDiagnostics.None
+		};
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	// The constructor is still being typed, but its base call already passes the view model on, so the report is right.
+	[Test]
+	public async Task Bind_BaseConstructorWithABaseCallButNoBody_ReportsError()
+	{
+		// Arrange
+		var test = new Test
+		{
+			TestCode = CreateSource(
+				"""
+				class HomePage : BasePage
+				{
+					public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
+					{
+						Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+					}
+				}
+
+				abstract class RootPage : ContentPage
+				{
+					protected RootPage(object viewModel) => BindingContext = viewModel;
+				}
+
+				abstract class BasePage : RootPage
+				{
+					protected BasePage(object viewModel) : base(viewModel)
+				}
+				"""),
+			CompilerDiagnostics = CompilerDiagnostics.None
+		};
+		test.ExpectedDiagnostics.Add(CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the RootPage constructor"));
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	static IEnumerable<TestCaseData> NullConditionalAndTupleWrites()
 	{
 		yield return new TestCaseData(CreatePageWithMembers(
@@ -610,152 +756,6 @@ public class TypedBindingContextTypeContextChangeTests
 				public BasePage(PersonViewModel viewModel) { BindingContext = viewModel; }
 			}
 			""").SetName("Bind_ParameterOfAnotherConstructor_DoesNotThrow");
-	}
-
-	[TestCaseSource(nameof(NullConditionalAndTupleWrites))]
-	public async Task Bind_ContextWrittenWithNullConditionalOrTuple_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(PageSettersAndExtensionProperties))]
-	public async Task Bind_PageSetterOrExtensionPropertyWritesTheContext_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(ChildrenGivenTheirContextByTheApp))]
-	public async Task Bind_ChildGivenItsContextByTheApp_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(OverridesThatAttachALocator))]
-	public async Task Bind_PageOverrideAttachesALocator_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(HandlersAddedBeforeTheContext))]
-	public async Task Bind_HandlerAddedBeforeTheContext_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(ControlsThatAttachALocator))]
-	public async Task Bind_AppControlAttachesALocator_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(BehaviorsThatSetTheContextOfTheirView))]
-	public async Task Bind_AppBehaviorSetsTheContextOfItsView_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(StylesThatTurnOnALocator))]
-	public async Task Bind_StyleTurnsOnALocator_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(BaseConstructorsThatReplaceTheParameter))]
-	public async Task Bind_BaseConstructorReplacesTheParameter_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(BasePagesThatDoNotKeepTheContext))]
-	public async Task Bind_BasePageDoesNotKeepTheContext_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCaseSource(nameof(PagesThatDoNotKeepTheirContentOrContext))]
-	public async Task Bind_PageDoesNotKeepItsContentOrContext_ReportsNothing(string code)
-	{
-		// Act & Assert
-		await VerifyNothingIsReported(code);
-	}
-
-	[TestCase("tr-TR")]
-	[TestCase("az-Latn-AZ")]
-	public async Task Bind_LocatorsAndSettersInCultureWithDotlessI_ReportsNothing(string cultureName)
-	{
-		// Arrange
-		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
-		var shapes = ChildrenGivenTheirContextByTheApp()
-			.Concat(PageSettersAndExtensionProperties())
-			.Concat(StylesThatTurnOnALocator())
-			.Concat(ControlsThatAttachALocator())
-			.Select(static testCase => (string)(testCase.Arguments[0] ?? string.Empty))
-			.ToList();
-
-		foreach (var code in shapes)
-		{
-			// Act & Assert
-			await VerifyNothingIsReported(code);
-		}
-	}
-
-	[TestCaseSource(nameof(UnfinishedCode))]
-	public async Task Bind_UnfinishedCode_DoesNotThrow(string code)
-	{
-		// Arrange
-		var test = new Test
-		{
-			TestCode = CreateSource(code),
-			CompilerDiagnostics = CompilerDiagnostics.None
-		};
-
-		// Act & Assert
-		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
-	}
-
-	// The constructor is still being typed, but its base call already passes the view model on, so the report is right.
-	[Test]
-	public async Task Bind_BaseConstructorWithABaseCallButNoBody_ReportsError()
-	{
-		// Arrange
-		var test = new Test
-		{
-			TestCode = CreateSource(
-				"""
-				class HomePage : BasePage
-				{
-					public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
-					{
-						Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
-					}
-				}
-
-				abstract class RootPage : ContentPage
-				{
-					protected RootPage(object viewModel) => BindingContext = viewModel;
-				}
-
-				abstract class BasePage : RootPage
-				{
-					protected BasePage(object viewModel) : base(viewModel)
-				}
-				"""),
-			CompilerDiagnostics = CompilerDiagnostics.None
-		};
-		test.ExpectedDiagnostics.Add(CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the RootPage constructor"));
-
-		// Act & Assert
-		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
 	static async Task VerifyNothingIsReported(string code)

@@ -107,15 +107,6 @@ class TypedBindingDefaultPropertyTests : BaseMarkupTestFixture
 		Assert.That(exception?.Message, Does.Contain(nameof(AppControl)).And.Contain("pass the property to bind as the targetProperty"));
 	}
 
-	static IEnumerable<TestCaseData> BindsThatGiveACommandPropertyAnotherValue()
-	{
-		yield return Case("RefreshView", "Command", static () => new RefreshView().Bind(static (DefaultViewModel vm) => vm.IsBusy));
-		yield return Case("SearchBar", "SearchCommand", static () => new SearchBar().Bind(static (DefaultViewModel vm) => vm.Text));
-		yield return Case("ConvertToText", "Command", static () => new Button().Bind(static (DefaultViewModel vm) => vm.Progress, convert: static (double progress) => $"{progress}"));
-
-		static TestCaseData Case(string name, string propertyName, Action bind) => new TestCaseData(propertyName, bind).SetArgDisplayNames(name);
-	}
-
 	[TestCaseSource(nameof(BindsThatGiveACommandPropertyAnotherValue))]
 	public void BindAValueThatIsNoCommandToADefaultCommandPropertyThrowsArgumentException(string propertyName, Action bind)
 	{
@@ -341,6 +332,15 @@ class TypedBindingDefaultPropertyTests : BaseMarkupTestFixture
 			Assert.That(nullLabel.Text, Is.EqualTo("null value"));
 			Assert.That(missingOwnerLabel.Text, Is.EqualTo("fallback value"));
 		});
+	}
+
+	static IEnumerable<TestCaseData> BindsThatGiveACommandPropertyAnotherValue()
+	{
+		yield return Case("RefreshView", "Command", static () => new RefreshView().Bind(static (DefaultViewModel vm) => vm.IsBusy));
+		yield return Case("SearchBar", "SearchCommand", static () => new SearchBar().Bind(static (DefaultViewModel vm) => vm.Text));
+		yield return Case("ConvertToText", "Command", static () => new Button().Bind(static (DefaultViewModel vm) => vm.Progress, convert: static (double progress) => $"{progress}"));
+
+		static TestCaseData Case(string name, string propertyName, Action bind) => new TestCaseData(propertyName, bind).SetArgDisplayNames(name);
 	}
 
 	sealed class BorderlessEntry : Entry;

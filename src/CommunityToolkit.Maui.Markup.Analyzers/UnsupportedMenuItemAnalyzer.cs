@@ -171,13 +171,53 @@ public sealed class UnsupportedMenuItemAnalyzer : DiagnosticAnalyzer
 			}
 		}
 
+		static bool Implements(ITypeSymbol type, INamedTypeSymbol? interfaceType) => type.AllInterfaces.Any(candidate => SymbolEqualityComparer.Default.Equals(candidate, interfaceType));
+
+		static bool IsWrittenTo(ExpressionSyntax name)
+		{
+			// `(item, other) = ...` writes to each part of the tuple
+			var target = name;
+			while (target.Parent is ParenthesizedExpressionSyntax or PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } or ArgumentSyntax { Parent: TupleExpressionSyntax })
+			{
+				target = target.Parent is ArgumentSyntax { Parent: TupleExpressionSyntax tuple } ? tuple : (ExpressionSyntax)target.Parent;
+			}
+
+			return target.Parent switch
+			{
+				AssignmentExpressionSyntax assignment => assignment.Left == target,
+				ArgumentSyntax argument => argument.RefKindKeyword.Kind() is SyntaxKind.RefKeyword or SyntaxKind.OutKeyword,
+				RefExpressionSyntax => true,
+				_ => false
+			};
+		}
+
+		static IOperation? GetFirstArgument(IInvocationOperation call) => call.Arguments.FirstOrDefault(static argument => argument.Parameter?.Ordinal is 0)?.Value;
+
+		static IOperation? Unconvert(IOperation? value) => value is IConversionOperation { OperatorMethod: null } conversion ? Unconvert(conversion.Operand) : value;
+
+		static IEnumerable<IOperation> FindReturnedValues(IOperation operation)
+		{
+			foreach (var child in operation.ChildOperations)
+			{
+				if (child is IReturnOperation { ReturnedValue: IOperation returnedValue })
+				{
+					yield return returnedValue;
+				}
+				else if (child is not (IAnonymousFunctionOperation or ILocalFunctionOperation))
+				{
+					foreach (var found in FindReturnedValues(child))
+					{
+						yield return found;
+					}
+				}
+			}
+		}
+
 		bool IsUnsupported(ITypeSymbol? type)
 			=> type is not null
 				&& symbols.IsControlsType(type)
 				&& Implements(type, symbols.MenuElement)
 				&& !Implements(type, symbols.MenuFlyoutItemInterface);
-
-		static bool Implements(ITypeSymbol type, INamedTypeSymbol? interfaceType) => type.AllInterfaces.Any(candidate => SymbolEqualityComparer.Default.Equals(candidate, interfaceType));
 
 		/// <summary>Finds the value that a local is declared with, when nothing writes to the local again.</summary>
 		IOperation? FindOnlyValue(ILocalReferenceOperation reference)
@@ -203,28 +243,6 @@ public sealed class UnsupportedMenuItemAnalyzer : DiagnosticAnalyzer
 					&& SymbolEqualityComparer.Default.Equals(semanticModel.GetSymbolInfo(name, cancellationToken).Symbol, local));
 		}
 
-		static bool IsWrittenTo(ExpressionSyntax name)
-		{
-			// `(item, other) = ...` writes to each part of the tuple
-			var target = name;
-			while (target.Parent is ParenthesizedExpressionSyntax or PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } or ArgumentSyntax { Parent: TupleExpressionSyntax })
-			{
-				target = target.Parent is ArgumentSyntax { Parent: TupleExpressionSyntax tuple } ? tuple : (ExpressionSyntax)target.Parent;
-			}
-
-			return target.Parent switch
-			{
-				AssignmentExpressionSyntax assignment => assignment.Left == target,
-				ArgumentSyntax argument => argument.RefKindKeyword.Kind() is SyntaxKind.RefKeyword or SyntaxKind.OutKeyword,
-				RefExpressionSyntax => true,
-				_ => false
-			};
-		}
-
-		static IOperation? GetFirstArgument(IInvocationOperation call) => call.Arguments.FirstOrDefault(static argument => argument.Parameter?.Ordinal is 0)?.Value;
-
-		static IOperation? Unconvert(IOperation? value) => value is IConversionOperation { OperatorMethod: null } conversion ? Unconvert(conversion.Operand) : value;
-
 		bool IsEnumerableMethod(IInvocationOperation call, params ReadOnlySpan<string> names)
 		{
 			foreach (var name in names)
@@ -236,24 +254,6 @@ public sealed class UnsupportedMenuItemAnalyzer : DiagnosticAnalyzer
 			}
 
 			return false;
-		}
-
-		static IEnumerable<IOperation> FindReturnedValues(IOperation operation)
-		{
-			foreach (var child in operation.ChildOperations)
-			{
-				if (child is IReturnOperation { ReturnedValue: IOperation returnedValue })
-				{
-					yield return returnedValue;
-				}
-				else if (child is not (IAnonymousFunctionOperation or ILocalFunctionOperation))
-				{
-					foreach (var found in FindReturnedValues(child))
-					{
-						yield return found;
-					}
-				}
-			}
 		}
 	}
 }

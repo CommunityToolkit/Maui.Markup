@@ -33,6 +33,20 @@ static class MarkupMethodProperties
 		IPropertySymbol? FindLookedUpProperty(string name) => FindProperty(FindMauiType(receiverType, symbols), name) ?? symbols.FindRegisteredProperty(receiverType, name);
 	}
 
+	/// <summary>Finds the public property with this name on a type or its base types.</summary>
+	public static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
+	{
+		for (var current = type; current is not null; current = current.BaseType)
+		{
+			if (current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(static property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsOverride: false }) is IPropertySymbol property)
+			{
+				return property.OriginalDefinition;
+			}
+		}
+
+		return null;
+	}
+
 	// Only the methods that aren't named after the one property they set. A test runs every Markup method and fails when one is missing here.
 	static ImmutableArray<string> GetPropertyNames(IMethodSymbol method, MarkupSymbols symbols) => (method.Name, GetValueCount(method)) switch
 	{
@@ -96,19 +110,5 @@ static class MarkupMethodProperties
 		}
 
 		return current;
-	}
-
-	/// <summary>Finds the public property with this name on a type or its base types.</summary>
-	public static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
-	{
-		for (var current = type; current is not null; current = current.BaseType)
-		{
-			if (current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(static property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, IsOverride: false }) is IPropertySymbol property)
-			{
-				return property.OriginalDefinition;
-			}
-		}
-
-		return null;
 	}
 }

@@ -23,6 +23,50 @@ public class TypedBindingContextTypeContextKeptTests
 		}
 		""";
 
+	[TestCaseSource(nameof(PagesThatKeepTheirContext))]
+	public async Task Bind_PageCodeKeepsTheContext_ReportsError(string code)
+	{
+		// Act & Assert
+		await VerifyPageIsReported(code);
+	}
+
+	[TestCaseSource(nameof(BasePagesThatKeepTheContext))]
+	public async Task Bind_BasePageCodeKeepsTheContext_ReportsError(string basePage)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class HomePage : BasePage
+			{
+				public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
+				{
+					Content = {{wrongLabel}};
+				}
+			}
+
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code + basePage), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
+	}
+
+	[TestCase("tr-TR")]
+	[TestCase("az-Latn-AZ")]
+	public async Task Bind_HarmlessCodeInCultureWithDotlessI_ReportsError(string cultureName)
+	{
+		// Arrange
+		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
+		var shapes = PagesThatKeepTheirContext()
+			.Select(static testCase => (string)(testCase.Arguments[0] ?? string.Empty))
+			.ToList();
+
+		foreach (var code in shapes)
+		{
+			// Act & Assert
+			await VerifyPageIsReported(code);
+		}
+	}
+
 	static IEnumerable<TestCaseData> PagesThatKeepTheirContext()
 	{
 		yield return new TestCaseData(CreatePage(string.Empty, string.Empty,
@@ -198,50 +242,6 @@ public class TypedBindingContextTypeContextKeptTests
 				string CreateTitle() => $"Home {StyleId}";
 			}
 			""").SetName("Bind_BasePageTakesItsTitleFromItsOwnMethod_ReportsError");
-	}
-
-	[TestCaseSource(nameof(PagesThatKeepTheirContext))]
-	public async Task Bind_PageCodeKeepsTheContext_ReportsError(string code)
-	{
-		// Act & Assert
-		await VerifyPageIsReported(code);
-	}
-
-	[TestCaseSource(nameof(BasePagesThatKeepTheContext))]
-	public async Task Bind_BasePageCodeKeepsTheContext_ReportsError(string basePage)
-	{
-		// Arrange
-		var code =
-			$$"""
-			class HomePage : BasePage
-			{
-				public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
-				{
-					Content = {{wrongLabel}};
-				}
-			}
-
-			""";
-
-		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(code + basePage), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
-	}
-
-	[TestCase("tr-TR")]
-	[TestCase("az-Latn-AZ")]
-	public async Task Bind_HarmlessCodeInCultureWithDotlessI_ReportsError(string cultureName)
-	{
-		// Arrange
-		using var culture = new TypedBindingContextTypeCultureTests.CultureScope(cultureName);
-		var shapes = PagesThatKeepTheirContext()
-			.Select(static testCase => (string)(testCase.Arguments[0] ?? string.Empty))
-			.ToList();
-
-		foreach (var code in shapes)
-		{
-			// Act & Assert
-			await VerifyPageIsReported(code);
-		}
 	}
 
 	static async Task VerifyPageIsReported(string code)

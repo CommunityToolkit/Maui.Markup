@@ -72,9 +72,6 @@ sealed class ResourceDefinitions
 		}
 	}
 
-	// .NET MAUI's XAML source generator writes a page's resources through a variable, which hides that they are the page's own. The XAML file says the same, with its root
-	static bool IsGeneratedFromXaml(SyntaxTree tree) => tree.FilePath.EndsWith(".xsg.cs", StringComparison.OrdinalIgnoreCase);
-
 	public ImmutableArray<ResourceDefinition> Find(string key, CancellationToken cancellationToken)
 	{
 		if (definitions.TryGetValue(key, out var found))
@@ -88,6 +85,9 @@ sealed class ResourceDefinitions
 
 		return definitions.GetOrAdd(key, found);
 	}
+
+	// .NET MAUI's XAML source generator writes a page's resources through a variable, which hides that they are the page's own. The XAML file says the same, with its root
+	static bool IsGeneratedFromXaml(SyntaxTree tree) => tree.FilePath.EndsWith(".xsg.cs", StringComparison.OrdinalIgnoreCase);
 
 	/// <returns>Null when the C# code writes to another kind of dictionary.</returns>
 	ResourceDefinition? Resolve(CandidateDefinition candidate, CancellationToken cancellationToken)

@@ -20,32 +20,20 @@ public class TypedBindingContextTypeBindingContextCallTests
 		}
 		""";
 
-	// The page's own context is a PersonViewModel, so each of these reports an error without its BindingContext call
-	static IEnumerable<TestCaseData> CorrectCode()
-	{
-		yield return CreateCase("BindingContextBeforeBind", $"Content = new Label().BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
-		yield return CreateCase("BindingContextAfterBind", $"Content = {companyLabel}.BindingContext(company);");
-		yield return CreateCase("BindingContextOfParent", $"Content = new VerticalStackLayout {{ {companyLabel} }}.BindingContext(company);");
-		yield return CreateCase("BindingContextOfParentBeforeChildren", $"Content = new VerticalStackLayout().BindingContext(company).Children({companyLabel});");
-		yield return CreateCase("BindingContextOfGrandparent", $"Content = new Border {{ Content = new VerticalStackLayout {{ {companyLabel} }} }}.BindingContext(company);");
-		yield return CreateCase("ThisBindingContextReplacesTheAssignment", $"this.BindingContext(company); Content = {companyLabel};");
-		yield return CreateCase("ThisBindingContextInAChain", $"this.BindingContext(company).Padding(12); Content = {companyLabel};");
-		yield return CreateCase("BindingContextOfALocal", "var label = new Label { BindingContext = person }; label.BindingContext(company); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
-		yield return CreateCase("BindingContextOfAnExistingView", "var label = new Label(); label.BindingContext = person; label.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
-		yield return CreateCase("BindingContextCalledInAMethod", $"SwapContext(company); Content = {companyLabel};", "void SwapContext(CompanyViewModel company) => this.BindingContext(company);");
-		yield return CreateCase("BindingContextCalledInAnOverride", $"Content = {companyLabel};", "protected override void OnBindingContextChanged() { base.OnBindingContextChanged(); if (BindingContext is PersonViewModel) { this.BindingContext(new CompanyViewModel()); } }");
-		yield return CreateCase("InitializerAndCall", "Content = new Label { BindingContext = person }.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
-		yield return CreateCase("NullArgument", "Content = new Label().BindingContext(null).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
-	}
+	const string pageExtensions =
+		"""
 
-	// The analyzer doesn't follow the context to these bindings, so it reports nothing with or without the call
-	static IEnumerable<TestCaseData> CorrectCodeWithAnUnknownContext()
-	{
-		yield return CreateCase("BindingContextAfterTheBindOfALocal", "var label = new Label(); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).BindingContext(company); Content = label;");
-		yield return CreateCase("BehaviorWithInheritedContext", "Content = new Entry().BindingContext(company).Behaviors(true, new NameBehavior().Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
-		yield return CreateCase("BehaviorWithoutInheritedContext", "Content = new Entry().Behaviors(false, new NameBehavior().Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
-		yield return CreateCase("BehaviorWithItsOwnContext", "Content = new Entry().Behaviors(new NameBehavior().BindingContext(company).Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
-	}
+		static class PageExtensions
+		{
+			public static ContentPage UseCompany(this ContentPage page, CompanyViewModel company)
+			{
+				page.BindingContext = company;
+				return page;
+			}
+
+			public static void SwapContext(ContentPage page) => page.BindingContext = null;
+		}
+		""";
 
 	[TestCaseSource(nameof(CorrectCode))]
 	[TestCaseSource(nameof(CorrectCodeWithAnUnknownContext))]
@@ -273,21 +261,6 @@ public class TypedBindingContextTypeBindingContextCallTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	const string pageExtensions =
-		"""
-
-		static class PageExtensions
-		{
-			public static ContentPage UseCompany(this ContentPage page, CompanyViewModel company)
-			{
-				page.BindingContext = company;
-				return page;
-			}
-
-			public static void SwapContext(ContentPage page) => page.BindingContext = null;
-		}
-		""";
-
 	[TestCase("this.BindingContext(person).UseCompany(company);")]
 	[TestCase("this.BindingContext(person).Invoke(PageExtensions.SwapContext);")]
 	[TestCase("this.BindingContext(person).Set(BindableObject.BindingContextProperty, company);")]
@@ -381,6 +354,33 @@ public class TypedBindingContextTypeBindingContextCallTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the Views constructor"));
+	}
+
+	// The page's own context is a PersonViewModel, so each of these reports an error without its BindingContext call
+	static IEnumerable<TestCaseData> CorrectCode()
+	{
+		yield return CreateCase("BindingContextBeforeBind", $"Content = new Label().BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BindingContextAfterBind", $"Content = {companyLabel}.BindingContext(company);");
+		yield return CreateCase("BindingContextOfParent", $"Content = new VerticalStackLayout {{ {companyLabel} }}.BindingContext(company);");
+		yield return CreateCase("BindingContextOfParentBeforeChildren", $"Content = new VerticalStackLayout().BindingContext(company).Children({companyLabel});");
+		yield return CreateCase("BindingContextOfGrandparent", $"Content = new Border {{ Content = new VerticalStackLayout {{ {companyLabel} }} }}.BindingContext(company);");
+		yield return CreateCase("ThisBindingContextReplacesTheAssignment", $"this.BindingContext(company); Content = {companyLabel};");
+		yield return CreateCase("ThisBindingContextInAChain", $"this.BindingContext(company).Padding(12); Content = {companyLabel};");
+		yield return CreateCase("BindingContextOfALocal", "var label = new Label { BindingContext = person }; label.BindingContext(company); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BindingContextOfAnExistingView", "var label = new Label(); label.BindingContext = person; label.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("BindingContextCalledInAMethod", $"SwapContext(company); Content = {companyLabel};", "void SwapContext(CompanyViewModel company) => this.BindingContext(company);");
+		yield return CreateCase("BindingContextCalledInAnOverride", $"Content = {companyLabel};", "protected override void OnBindingContextChanged() { base.OnBindingContextChanged(); if (BindingContext is PersonViewModel) { this.BindingContext(new CompanyViewModel()); } }");
+		yield return CreateCase("InitializerAndCall", "Content = new Label { BindingContext = person }.BindingContext(company).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+		yield return CreateCase("NullArgument", "Content = new Label().BindingContext(null).Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);");
+	}
+
+	// The analyzer doesn't follow the context to these bindings, so it reports nothing with or without the call
+	static IEnumerable<TestCaseData> CorrectCodeWithAnUnknownContext()
+	{
+		yield return CreateCase("BindingContextAfterTheBindOfALocal", "var label = new Label(); label.Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).BindingContext(company); Content = label;");
+		yield return CreateCase("BehaviorWithInheritedContext", "Content = new Entry().BindingContext(company).Behaviors(true, new NameBehavior().Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
+		yield return CreateCase("BehaviorWithoutInheritedContext", "Content = new Entry().Behaviors(false, new NameBehavior().Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
+		yield return CreateCase("BehaviorWithItsOwnContext", "Content = new Entry().Behaviors(new NameBehavior().BindingContext(company).Bind(NameBehavior.NameProperty, static (CompanyViewModel vm) => vm.Name));");
 	}
 
 	static TestCaseData CreateCase(string name, string statements, string members = "") => new TestCaseData(statements, members).SetArgDisplayNames(name);

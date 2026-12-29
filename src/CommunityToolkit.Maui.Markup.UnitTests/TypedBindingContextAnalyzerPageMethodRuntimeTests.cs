@@ -5,6 +5,16 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 /// <summary>The cases that call Markup's methods on the page or layout itself, in its constructor.</summary>
 partial class TypedBindingContextAnalyzerRuntimeTests
 {
+	[TestCaseSource(nameof(ReplacedContentCases))]
+	public void ReplacedContent_LabelNeverGetsTheContext(Func<Label> createLabel)
+	{
+		// Act
+		var label = createLabel();
+
+		// Assert
+		Assert.That(label.BindingContext, Is.Null);
+	}
+
 	static IEnumerable<TestCaseData> PageMethodPositiveCases()
 	{
 		yield return Case("ContentMethodAfterTheContext", static () => _ = new ContentMethodAfterTheContextView(new PersonViewModel()));
@@ -32,16 +42,6 @@ partial class TypedBindingContextAnalyzerRuntimeTests
 		yield return new TestCaseData((Func<Label>)(static () => new SetReplacesTheContentPage(new PersonViewModel()).Label)).SetName("ReplacedContent_SetReplacesTheContent_LabelNeverGetsTheContext");
 		yield return new TestCaseData((Func<Label>)(static () => new SecondContentMethodReplacesTheContentPage(new PersonViewModel()).Label)).SetName("ReplacedContent_SecondContentMethodReplacesTheContent_LabelNeverGetsTheContext");
 		yield return new TestCaseData((Func<Label>)(static () => new SecondContentMethodInTheSameChainPage(new PersonViewModel()).Label)).SetName("ReplacedContent_SecondContentMethodInTheSameChain_LabelNeverGetsTheContext");
-	}
-
-	[TestCaseSource(nameof(ReplacedContentCases))]
-	public void ReplacedContent_LabelNeverGetsTheContext(Func<Label> createLabel)
-	{
-		// Act
-		var label = createLabel();
-
-		// Assert
-		Assert.That(label.BindingContext, Is.Null);
 	}
 
 	// Deliberate mistakes, which throw at run time.

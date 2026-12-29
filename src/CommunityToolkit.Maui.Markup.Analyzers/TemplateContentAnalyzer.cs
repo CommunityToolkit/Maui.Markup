@@ -40,32 +40,6 @@ public sealed class TemplateContentAnalyzer : DiagnosticAnalyzer
 		});
 	}
 
-	static void AnalyzeNode(SyntaxNodeAnalysisContext context, MarkupSymbols symbols)
-	{
-		if (!TryGetTemplateValue(context.Node, context.SemanticModel, symbols, context.CancellationToken, out var value))
-		{
-			return;
-		}
-
-		if (value.IsSelectorForItemTemplateOfLayout(context.SemanticModel, symbols, context.CancellationToken))
-		{
-			context.ReportDiagnostic(Diagnostic.Create(selectorRule, value.Expression.GetLocation()));
-			return;
-		}
-
-		if (value.IsFunctionForValueProperty(context.SemanticModel, context.CancellationToken)
-			|| value.IsTemplateForValueProperty(context.SemanticModel, symbols, context.CancellationToken))
-		{
-			context.ReportDiagnostic(Diagnostic.Create(valueRule, value.Expression.GetLocation(), value.Property.Name));
-			return;
-		}
-
-		foreach (var content in value.FindWrongContent(context.SemanticModel, symbols, context.CancellationToken))
-		{
-			context.ReportDiagnostic(Diagnostic.Create(rule, GetTypeName(content.Creator).GetLocation(), value.Property.Name, value.Property.ContentTypeName, MarkupSymbols.GetDisplayName(content.Type)));
-		}
-	}
-
 	/// <summary>Finds the value that a call or an assignment gives to a template property.</summary>
 	internal static bool TryGetTemplateValue(SyntaxNode node, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken, out TemplateValue value)
 	{
@@ -92,6 +66,36 @@ public sealed class TemplateContentAnalyzer : DiagnosticAnalyzer
 		}
 	}
 
+	// A template can be long, and the type name says what is wrong
+	internal static ExpressionSyntax GetTypeName(ExpressionSyntax creator)
+		=> (creator is InvocationExpressionSyntax lastCall ? FluentChain.FromCall(lastCall).Root : creator) is ObjectCreationExpressionSyntax creation ? creation.Type : creator;
+
+	static void AnalyzeNode(SyntaxNodeAnalysisContext context, MarkupSymbols symbols)
+	{
+		if (!TryGetTemplateValue(context.Node, context.SemanticModel, symbols, context.CancellationToken, out var value))
+		{
+			return;
+		}
+
+		if (value.IsSelectorForItemTemplateOfLayout(context.SemanticModel, symbols, context.CancellationToken))
+		{
+			context.ReportDiagnostic(Diagnostic.Create(selectorRule, value.Expression.GetLocation()));
+			return;
+		}
+
+		if (value.IsFunctionForValueProperty(context.SemanticModel, context.CancellationToken)
+			|| value.IsTemplateForValueProperty(context.SemanticModel, symbols, context.CancellationToken))
+		{
+			context.ReportDiagnostic(Diagnostic.Create(valueRule, value.Expression.GetLocation(), value.Property.Name));
+			return;
+		}
+
+		foreach (var content in value.FindWrongContent(context.SemanticModel, symbols, context.CancellationToken))
+		{
+			context.ReportDiagnostic(Diagnostic.Create(rule, GetTypeName(content.Creator).GetLocation(), value.Property.Name, value.Property.ContentTypeName, MarkupSymbols.GetDisplayName(content.Type)));
+		}
+	}
+
 	static string? GetName(ExpressionSyntax member) => member switch
 	{
 		SimpleNameSyntax name => name.Identifier.ValueText,
@@ -99,8 +103,4 @@ public sealed class TemplateContentAnalyzer : DiagnosticAnalyzer
 		MemberBindingExpressionSyntax memberBinding => memberBinding.Name.Identifier.ValueText,
 		_ => null
 	};
-
-	// A template can be long, and the type name says what is wrong
-	internal static ExpressionSyntax GetTypeName(ExpressionSyntax creator)
-		=> (creator is InvocationExpressionSyntax lastCall ? FluentChain.FromCall(lastCall).Root : creator) is ObjectCreationExpressionSyntax creation ? creation.Type : creator;
 }
