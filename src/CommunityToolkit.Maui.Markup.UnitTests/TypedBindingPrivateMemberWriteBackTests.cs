@@ -84,27 +84,19 @@ class TypedBindingPrivateMemberWriteBackTests : BaseMarkupTestFixture
 
 		public string GetValues() => FormattableString.Invariant($"{IsEnabledSetting}|{field}|{Middle.Name}|{Location.Name}|{Volume}");
 
-		sealed class Details
-		{
-			public string Name { get; set; } = "";
-		}
-
 		struct Point
 		{
 			public string Name { get; set; }
+		}
+
+		sealed class Details
+		{
+			public string Name { get; set; } = "";
 		}
 	}
 
 	class AccessViewModel
 	{
-		protected string PrivateGetter { private get; set; } = "initial";
-
-		protected string Protected { get; set; } = "initial";
-
-		private protected string PrivateProtected { get; set; } = "initial";
-
-		protected string PrivateProtectedGetter { private protected get; set; } = "initial";
-
 		public string PrivateSet { get; private set; } = "initial";
 
 		public string ProtectedSet { get; protected set; } = "initial";
@@ -113,7 +105,15 @@ class TypedBindingPrivateMemberWriteBackTests : BaseMarkupTestFixture
 
 		internal string InternalPrivateSet { get; private set; } = "initial";
 
+		protected string PrivateGetter { private get; set; } = "initial";
+
+		protected string Protected { get; set; } = "initial";
+
+		protected string PrivateProtectedGetter { private protected get; set; } = "initial";
+
 		protected string ProtectedPrivateSet { get; private set; } = "initial";
+
+		private protected string PrivateProtected { get; set; } = "initial";
 
 		public void EditEveryWritableMember() => Type("edited",
 			new Entry().BindTwoWay(Entry.TextProperty, static (AccessViewModel vm) => vm.PrivateGetter, source: this),

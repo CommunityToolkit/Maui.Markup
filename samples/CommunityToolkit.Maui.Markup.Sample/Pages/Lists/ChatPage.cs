@@ -46,6 +46,10 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 					.BindCommand(static (ChatViewModel vm) => vm.SendCommand, mode: BindingMode.OneTime));
 	}
 
+	enum Row { Header, Messages, Input }
+
+	enum Column { Draft, Send }
+
 	// Android moves the whole window up for the keyboard by default, which pushes the messages off the screen
 	protected override void OnAppearing()
 	{
@@ -66,10 +70,6 @@ sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 			AndroidApplication.SetWindowSoftInputModeAdjust(application, softInputMode);
 		}
 	}
-
-	enum Row { Header, Messages, Input }
-
-	enum Column { Draft, Send }
 
 	static Label CreateSystemLabel() => new Label()
 		.FontSize(12)

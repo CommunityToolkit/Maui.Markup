@@ -11,6 +11,17 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 
 class TypedBindingTwoWayTests : BaseMarkupTestFixture
 {
+	enum Unit
+	{
+		Metric,
+		Imperial
+	}
+
+	interface INamedPlace
+	{
+		string City { get; set; }
+	}
+
 	[Test]
 	public void BindTwoWayShowsTheSourceAndFollowsItsChanges()
 	{
@@ -450,24 +461,6 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 		Assert.Throws<InvalidOperationException>(() => entry.BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Email));
 	}
 
-	static IEnumerable<TestCaseData> LambdasThatNameNoMember()
-	{
-		var captured = new TwoWayViewModel();
-
-		yield return Case("TheItemItself", static () => new Entry().BindTwoWay(Entry.TextProperty, static (string item) => item));
-		yield return Case("Calculated", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Email + "!"));
-		yield return Case("Coalesced", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Optional ?? string.Empty));
-		yield return Case("Cast", static () => new Slider().BindTwoWay(Slider.ValueProperty, static (TwoWayViewModel vm) => (double)vm.CountryIndex));
-		yield return Case("MethodCall", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Email.Trim()));
-		yield return Case("ListIndexer", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Addresses[0].Street));
-		yield return Case("ListItem", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Names[0]));
-		yield return Case("ArrayItem", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Tags[0]));
-		yield return Case("CapturedVariable", () => new Entry().BindTwoWay(Entry.TextProperty, (TwoWayViewModel _) => captured.Email));
-		yield return Case("StaticMember", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel _) => TwoWayViewModel.Shared));
-
-		static TestCaseData Case(string name, Action bind) => new TestCaseData(bind).SetArgDisplayNames(name);
-	}
-
 	[TestCaseSource(nameof(LambdasThatNameNoMember))]
 	public void BindTwoWayWithALambdaThatNamesNoMemberThrowsAboutSourceProperty(Action bind)
 	{
@@ -513,17 +506,30 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 		Assert.That(viewModel.Email, Is.EqualTo("edited"));
 	}
 
-	sealed class BorderlessEntry : Entry;
-
-	interface INamedPlace
+	static IEnumerable<TestCaseData> LambdasThatNameNoMember()
 	{
-		string City { get; set; }
+		var captured = new TwoWayViewModel();
+
+		yield return Case("TheItemItself", static () => new Entry().BindTwoWay(Entry.TextProperty, static (string item) => item));
+		yield return Case("Calculated", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Email + "!"));
+		yield return Case("Coalesced", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Optional ?? string.Empty));
+		yield return Case("Cast", static () => new Slider().BindTwoWay(Slider.ValueProperty, static (TwoWayViewModel vm) => (double)vm.CountryIndex));
+		yield return Case("MethodCall", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Email.Trim()));
+		yield return Case("ListIndexer", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Addresses[0].Street));
+		yield return Case("ListItem", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Names[0]));
+		yield return Case("ArrayItem", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel vm) => vm.Tags[0]));
+		yield return Case("CapturedVariable", () => new Entry().BindTwoWay(Entry.TextProperty, (TwoWayViewModel _) => captured.Email));
+		yield return Case("StaticMember", static () => new Entry().BindTwoWay(Entry.TextProperty, static (TwoWayViewModel _) => TwoWayViewModel.Shared));
+
+		static TestCaseData Case(string name, Action bind) => new TestCaseData(bind).SetArgDisplayNames(name);
 	}
 
 	struct Place : INamedPlace
 	{
 		public string City { get; set; }
 	}
+
+	sealed class BorderlessEntry : Entry;
 
 	sealed class CastViewModel
 	{
@@ -534,12 +540,6 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 		public Place Place { get; set; } = new() { City = "city" };
 
 		public Place FixedPlace { get; private set; } = new() { City = "city" };
-	}
-
-	enum Unit
-	{
-		Metric,
-		Imperial
 	}
 
 	sealed class Address
@@ -586,9 +586,9 @@ class TypedBindingTwoWayTests : BaseMarkupTestFixture
 
 	sealed class TwoWayViewModel : INotifyPropertyChanged
 	{
-		public static string Shared { get; set; } = "shared";
-
 		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public static string Shared { get; set; } = "shared";
 
 		public string Email
 		{

@@ -2,6 +2,20 @@
 using NUnit.Framework;
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
+public static class StyleExtensions
+{
+	public static bool CanBeAppliedTo(this Style? style, Type? targetObjectType)
+	{
+		if (style is null || targetObjectType is null)
+		{
+			return false;
+		}
+
+		// Exact target types always apply; subclasses require ApplyToDerivedTypes.
+		return style.TargetType == targetObjectType ||
+			(style.ApplyToDerivedTypes && targetObjectType.IsSubclassOf(style.TargetType));
+	}
+}
 [TestFixture]
 class StyleTests : BaseMarkupTestFixture
 {
@@ -342,19 +356,4 @@ class StyleTests : BaseMarkupTestFixture
 
 	class LabelBehavior : Behavior<Label>;
 
-}
-
-public static class StyleExtensions
-{
-	public static bool CanBeAppliedTo(this Style? style, Type? targetObjectType)
-	{
-		if (style is null || targetObjectType is null)
-		{
-			return false;
-		}
-
-		// Exact target types always apply; subclasses require ApplyToDerivedTypes.
-		return style.TargetType == targetObjectType ||
-			(style.ApplyToDerivedTypes && targetObjectType.IsSubclassOf(style.TargetType));
-	}
 }

@@ -155,8 +155,6 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		Assert.That(exception?.Message, Does.EndWith("add [assembly: GenerateMarkupExtensions(typeof(...))] to the project that calls this method, and restart the app."));
 	}
 
-	sealed class GenericBoxView<T> : BoxView;
-
 	/// <remarks>
 	/// <see cref="ElementExtensions"/>, <see cref="ImageExtensions"/> and <see cref="PlaceholderExtensions"/> constrain their
 	/// public API to the supported types, so the internal helper is invoked through reflection here to verify every
@@ -189,4 +187,6 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 	{
 		public override string ToString() => $"{MethodName}(BoxView)";
 	}
+
+	sealed class GenericBoxView<T> : BoxView;
 }

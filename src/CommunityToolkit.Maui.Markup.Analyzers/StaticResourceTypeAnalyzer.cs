@@ -103,46 +103,6 @@ public sealed class StaticResourceTypeAnalyzer : DiagnosticAnalyzer
 			context.ReportDiagnostic(CreateDiagnostic(invocation, keyArgument, key, target, found, definitions, context.CancellationToken));
 		}
 
-		bool IsStaticResourceCall(IMethodSymbol method)
-			=> string.Equals(method.Name, methodName, StringComparison.Ordinal)
-				&& method.ContainingType is INamedTypeSymbol type
-				&& (SymbolEqualityComparer.Default.Equals(type, bindableObjectExtensions)
-					|| SymbolEqualityComparer.Default.Equals(type, markupValues)
-					|| symbols.IsMarkupStyle(type));
-
-		static IArgumentOperation? FindArgument(IInvocationOperation invocation, string parameterName)
-			=> invocation.Arguments.FirstOrDefault(argument => string.Equals(argument.Parameter?.Name, parameterName, StringComparison.Ordinal));
-
-		static bool HasApplication(Compilation compilation, MarkupSymbols symbols)
-		{
-			var application = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Application");
-			return ContainsApplication(compilation.Assembly.GlobalNamespace);
-
-			// Type members only: listing every member of every type costs far more
-			bool ContainsApplication(INamespaceSymbol container)
-				=> container.GetTypeMembers().Any(IsOrContainsApplication) || container.GetNamespaceMembers().Any(ContainsApplication);
-
-			bool IsOrContainsApplication(INamedTypeSymbol type)
-				=> symbols.DerivesFrom(type.BaseType, application) || type.GetTypeMembers().Any(IsOrContainsApplication);
-		}
-
-		/// <returns>Null when the type that the call needs can't be known.</returns>
-		Target? GetTarget(IInvocationOperation invocation)
-		{
-			var method = invocation.TargetMethod;
-
-			if (SymbolEqualityComparer.Default.Equals(method.ContainingType, markupValues))
-			{
-				return method.TypeArguments is [ITypeSymbol requestedType] ? new Target(requestedType, Property: null) : null;
-			}
-
-			return FindArgument(invocation, "property")?.Value is IFieldReferenceOperation { Field: { IsStatic: true } field }
-				&& field.Name.EndsWith("Property", StringComparison.Ordinal)
-				&& FindPropertyType(field.ContainingType, field.Name.Substring(0, field.Name.Length - "Property".Length)) is ITypeSymbol propertyType
-					? new Target(propertyType, field.Name.Substring(0, field.Name.Length - "Property".Length))
-					: null;
-		}
-
 		// An attached property has no C# property, but a static method that reads it, which wins over an inherited property of the same name
 		internal static ITypeSymbol? FindPropertyType(INamedTypeSymbol declaringType, string name)
 		{
@@ -160,6 +120,60 @@ public sealed class StaticResourceTypeAnalyzer : DiagnosticAnalyzer
 			}
 
 			return null;
+		}
+
+		static IArgumentOperation? FindArgument(IInvocationOperation invocation, string parameterName)
+			=> invocation.Arguments.FirstOrDefault(argument => string.Equals(argument.Parameter?.Name, parameterName, StringComparison.Ordinal));
+
+		static bool HasApplication(Compilation compilation, MarkupSymbols symbols)
+		{
+			var application = compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Application");
+			return ContainsApplication(compilation.Assembly.GlobalNamespace);
+
+			// Type members only: listing every member of every type costs far more
+			bool ContainsApplication(INamespaceSymbol container)
+				=> container.GetTypeMembers().Any(IsOrContainsApplication) || container.GetNamespaceMembers().Any(ContainsApplication);
+
+			bool IsOrContainsApplication(INamedTypeSymbol type)
+				=> symbols.DerivesFrom(type.BaseType, application) || type.GetTypeMembers().Any(IsOrContainsApplication);
+		}
+
+		static bool ContainsIgnoringCase(string text, string part)
+			=> part.Length > 0 && text.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+
+		static int GetCommonPrefixLength(string first, string second)
+		{
+			var length = 0;
+			while (length < first.Length && length < second.Length && char.ToUpperInvariant(first[length]) == char.ToUpperInvariant(second[length]))
+			{
+				length++;
+			}
+
+			return length;
+		}
+
+		bool IsStaticResourceCall(IMethodSymbol method)
+			=> string.Equals(method.Name, methodName, StringComparison.Ordinal)
+				&& method.ContainingType is INamedTypeSymbol type
+				&& (SymbolEqualityComparer.Default.Equals(type, bindableObjectExtensions)
+					|| SymbolEqualityComparer.Default.Equals(type, markupValues)
+					|| symbols.IsMarkupStyle(type));
+
+		/// <returns>Null when the type that the call needs can't be known.</returns>
+		Target? GetTarget(IInvocationOperation invocation)
+		{
+			var method = invocation.TargetMethod;
+
+			if (SymbolEqualityComparer.Default.Equals(method.ContainingType, markupValues))
+			{
+				return method.TypeArguments is [ITypeSymbol requestedType] ? new Target(requestedType, Property: null) : null;
+			}
+
+			return FindArgument(invocation, "property")?.Value is IFieldReferenceOperation { Field: { IsStatic: true } field }
+				&& field.Name.EndsWith("Property", StringComparison.Ordinal)
+				&& FindPropertyType(field.ContainingType, field.Name.Substring(0, field.Name.Length - "Property".Length)) is ITypeSymbol propertyType
+					? new Target(propertyType, field.Name.Substring(0, field.Name.Length - "Property".Length))
+					: null;
 		}
 
 		bool CanUse(ITypeSymbol resourceType, Target target)
@@ -282,20 +296,6 @@ public sealed class StaticResourceTypeAnalyzer : DiagnosticAnalyzer
 		// Whether .NET MAUI can parse a text, such as "Welcome" for a Color, isn't known until the app runs
 		bool IsParsed(ITypeSymbol resourceType, Target target)
 			=> Conversion.Unwrap(resourceType) is { SpecialType: SpecialType.System_String } text && !compilation.ClassifyConversion(text, target.Type).IsImplicit;
-
-		static bool ContainsIgnoringCase(string text, string part)
-			=> part.Length > 0 && text.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
-
-		static int GetCommonPrefixLength(string first, string second)
-		{
-			var length = 0;
-			while (length < first.Length && length < second.Length && char.ToUpperInvariant(first[length]) == char.ToUpperInvariant(second[length]))
-			{
-				length++;
-			}
-
-			return length;
-		}
 
 		/// <summary>What the call needs: <c>T</c>, or the type of the property that it sets.</summary>
 		sealed record Target(ITypeSymbol Type, string? Property);

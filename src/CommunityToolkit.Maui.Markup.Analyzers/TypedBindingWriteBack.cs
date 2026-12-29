@@ -110,6 +110,15 @@ static class TypedBindingWriteBack
 		}
 	}
 
+	public static string DescribeReached(GetterPath? path) => path switch
+	{
+		{ IsItemItself: true } => Resources.ReachedItem,
+		_ when path?.GetMemberDisplayName() is string memberName => Format(Resources.ReachedMember, memberName),
+		_ => Resources.ReachedUnnamed
+	};
+
+	public static string Format(string format, params object[] arguments) => string.Format(CultureInfo.InvariantCulture, format, arguments);
+
 	static BindingProblem? CheckDefaultProperty(in TypedBindingArguments call)
 		=> !call.Registrations.MayRegisterElsewhere && call.FindArgument("getter") is ArgumentSyntax getter
 			? TwoWayBindingRules.CheckDefaultProperty(call, "getter", getter)
@@ -247,13 +256,4 @@ static class TypedBindingWriteBack
 
 		return problem with { Fixes = fixes, PassSetterLambda = passSetterLambda };
 	}
-
-	public static string DescribeReached(GetterPath? path) => path switch
-	{
-		{ IsItemItself: true } => Resources.ReachedItem,
-		_ when path?.GetMemberDisplayName() is string memberName => Format(Resources.ReachedMember, memberName),
-		_ => Resources.ReachedUnnamed
-	};
-
-	public static string Format(string format, params object[] arguments) => string.Format(CultureInfo.InvariantCulture, format, arguments);
 }

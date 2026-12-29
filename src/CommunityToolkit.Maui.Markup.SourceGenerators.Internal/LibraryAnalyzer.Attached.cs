@@ -10,6 +10,10 @@ sealed partial class LibraryAnalyzer
 
 	readonly List<(INamedTypeSymbol OwnerType, string FieldName, AttributeData Attribute)> attachedRows = [];
 
+	// HandlerProperties.DisconnectPolicy becomes HandlerDisconnectPolicy, as the shipped SemanticDescription did
+	static string GetOwnerPrefix(INamedTypeSymbol ownerType)
+		=> ownerType.Name.EndsWith(ownerSuffix, StringComparison.Ordinal) ? ownerType.Name.Substring(0, ownerType.Name.Length - ownerSuffix.Length) : ownerType.Name;
+
 	void AddAttachedSetters(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters)
 	{
 		foreach (var (ownerType, fieldName, attribute) in attachedRows)
@@ -111,8 +115,4 @@ sealed partial class LibraryAnalyzer
 			return [];
 		}
 	}
-
-	// HandlerProperties.DisconnectPolicy becomes HandlerDisconnectPolicy, as the shipped SemanticDescription did
-	static string GetOwnerPrefix(INamedTypeSymbol ownerType)
-		=> ownerType.Name.EndsWith(ownerSuffix, StringComparison.Ordinal) ? ownerType.Name.Substring(0, ownerType.Name.Length - ownerSuffix.Length) : ownerType.Name;
 }

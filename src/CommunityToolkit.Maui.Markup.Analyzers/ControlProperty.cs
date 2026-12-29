@@ -19,6 +19,9 @@ sealed record ControlProperty(IFieldSymbol Field, string DisplayName, string Nam
 
 	public bool IsWritingByDefault => DefaultMode is ControlPropertyMode.TwoWay or ControlPropertyMode.OneWayToSource;
 
+	/// <summary>The type of the .NET MAUI property's value, when the property has a CLR property that says it.</summary>
+	public ITypeSymbol? ValueType => IsDeclaredByMaui ? FindClrProperty(Field.ContainingType, Name)?.Type : null;
+
 	public static ControlProperty? FromArgument(ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
 	{
 		if (semanticModel.GetSymbolInfo(expression, cancellationToken).Symbol is not IFieldSymbol { IsStatic: true } field)
@@ -53,9 +56,6 @@ sealed record ControlProperty(IFieldSymbol Field, string DisplayName, string Nam
 
 	public static bool IsMauiAssembly(IAssemblySymbol? assembly)
 		=> assembly?.Name is string name && (name is "Microsoft.Maui" || name.StartsWith("Microsoft.Maui.", StringComparison.Ordinal));
-
-	/// <summary>The type of the .NET MAUI property's value, when the property has a CLR property that says it.</summary>
-	public ITypeSymbol? ValueType => IsDeclaredByMaui ? FindClrProperty(Field.ContainingType, Name)?.Type : null;
 
 	static string GetKey(IFieldSymbol field) => $"{field.ContainingType.OriginalDefinition.ToDisplayString()}.{field.Name}";
 
