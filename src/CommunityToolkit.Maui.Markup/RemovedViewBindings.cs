@@ -57,6 +57,11 @@ static class RemovedViewBindings
 		{
 			ResumeBindings(returningView);
 		}
+		// After an earlier rebuild the view also inherits its BindingContext, and losing that applies the bindings again
+		else if (sender is Element removedView)
+		{
+			GetViewAndDescendants(removedView).ForEach(UnapplyBindings);
+		}
 	}
 
 	static void PauseBindings(Element removedView)

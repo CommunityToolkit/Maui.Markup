@@ -121,6 +121,70 @@ partial class RebuildOnHotReloadTests
 		GC.KeepAlive(oldPicker);
 	}
 
+	// The old Picker inherits the page's BindingContext once it is back on screen, and .NET MAUI binds it again when it leaves the next time
+	[Test]
+	public void ChoiceThatAPickerOfAFailedEditDoesNotHave_StaysInTheViewModel()
+	{
+		// Arrange
+		using var errorConsole = new RecordingErrorConsole();
+		var viewModel = new OrderViewModel();
+		var firstPicker = CreateBoundSizePicker("S", "M");
+		var pickerOfFailedEdit = CreateBoundSizePicker("S", "M");
+		var repairedPicker = CreateBoundSizePicker("S", "M", "XL");
+		var page = new RebuildablePage { BindingContext = viewModel, Content = new Grid { firstPicker } };
+		OpenWindow(page);
+		page.AssignContent = () =>
+		{
+			page.Content = new Grid { pickerOfFailedEdit };
+			throw new InvalidOperationException("The edit has a mistake");
+		};
+		ApplyHotReload();
+		page.AssignContent = () => page.Content = new Grid { repairedPicker };
+		ApplyHotReload();
+
+		FailWhenTheSelectionNeverSettles(repairedPicker);
+
+		// Act
+		repairedPicker.SelectedItem = "XL";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Size, Is.EqualTo("XL"));
+			Assert.That(repairedPicker.SelectedItem, Is.EqualTo("XL"));
+		});
+		GC.KeepAlive(firstPicker);
+		GC.KeepAlive(pickerOfFailedEdit);
+	}
+
+	[Test]
+	public void ChoiceThatAKeptThenReplacedPickerDoesNotHave_StaysInTheViewModel()
+	{
+		// Arrange
+		var viewModel = new OrderViewModel();
+		var keptPicker = CreateBoundSizePicker("S", "M");
+		var newPicker = CreateBoundSizePicker("S", "M", "XL");
+		var page = new RebuildablePage { BindingContext = viewModel, Content = new Grid { keptPicker } };
+		page.AssignContent = () => page.Content = new Grid { keptPicker };
+		OpenWindow(page);
+		ApplyHotReload();
+		page.AssignContent = () => page.Content = new Grid { newPicker };
+		ApplyHotReload();
+
+		FailWhenTheSelectionNeverSettles(newPicker);
+
+		// Act
+		newPicker.SelectedItem = "XL";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(viewModel.Size, Is.EqualTo("XL"));
+			Assert.That(newPicker.SelectedItem, Is.EqualTo("XL"));
+		});
+		GC.KeepAlive(keptPicker);
+	}
+
 	// The app's handler of SelectionChanged often clears its details for an empty selection
 	[Test]
 	public void Rebuild_RaisesNoSelectionChangedForAnEmptySelection([Values(SelectionMode.Single, SelectionMode.Multiple)] SelectionMode selectionMode, [Values] bool isKeptByThePage)
@@ -452,6 +516,24 @@ partial class RebuildOnHotReloadTests
 
 		// Assert
 		Assert.That(viewModel.Size, Is.EqualTo("L"));
+	}
+
+	static Picker CreateBoundSizePicker(params string[] sizes) => new Picker { ItemsSource = sizes }.Bind(
+		Picker.SelectedItemProperty,
+		getter: static (OrderViewModel order) => order.Size,
+		setter: static (OrderViewModel order, string? size) => order.Size = size);
+
+	// With two bound Pickers, the new one writes the choice and null in turns without end. An exception from its event ends that, so that a regression fails instead of hanging
+	static void FailWhenTheSelectionNeverSettles(Picker picker)
+	{
+		var changeCount = 0;
+		picker.SelectedIndexChanged += (_, _) =>
+		{
+			if (++changeCount > 20)
+			{
+				throw new InvalidOperationException("The selection never settles");
+			}
+		};
 	}
 
 	public sealed record BoundInput(string Name, Func<View> CreateUnbound, params (BindableProperty Property, string Path)[] Bindings)
