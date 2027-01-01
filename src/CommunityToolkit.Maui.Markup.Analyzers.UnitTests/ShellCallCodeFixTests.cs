@@ -43,6 +43,7 @@ public class ShellCallCodeFixTests
 		// The next call must not become part of the comment
 		new("this.Items(new FlyoutItem()\n\t.Title(\"Home\") // the start page\n\t.{|MCTM020:ShellFlyoutWidth|}(300).Icon(\"home.png\"));", "this.FlyoutWidth(300).Items(new FlyoutItem()\n\t.Title(\"Home\") // the start page\n\t.Icon(\"home.png\"));", move),
 		// From a page to its own ShellContent
+		new("this.Items(new ShellContent().Route(\"home\").Content(new HomePage()), new ShellContent().Content(new DetailPage().{|MCTM020:Route|}(\"detail\")));", "this.Items(new ShellContent().Route(\"home\").Content(new HomePage()), new ShellContent().Route(\"detail\").Content(new DetailPage()));", move),
 		new("new ShellContent().Title(\"Home\").Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", "new ShellContent().Title(\"Home\").ShellTabBarTitleColor(Colors.Red).Content(new HomePage());", move),
 		new("new ShellContent().Content(new HomePage().{|MCTM020:ShellFlyoutItemIsVisible|}(false));", "new ShellContent().FlyoutItemIsVisible(false).Content(new HomePage());", move),
 		new("new ShellContent().Content(new HomePage().{|MCTM020:Route|}(\"home\"));", "new ShellContent().Route(\"home\").Content(new HomePage());", move),
@@ -61,6 +62,8 @@ public class ShellCallCodeFixTests
 		new("var item = new FlyoutItem();\nif (isAdmin)\n\titem.{|MCTM020:ShellFlyoutWidth|}(300);\nelse\n\titem.Title(\"Home\");", "var item = new FlyoutItem();\nif (isAdmin)\n\titem.Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } });\nelse\n\titem.Title(\"Home\");", limit),
 		new("var item = new FlyoutItem();\nitem.{|MCTM020:ShellFlyoutBackdrop|}(\n\tBrush.Red);", "var item = new FlyoutItem();\nif (!OperatingSystem.IsWindows())\n{\n\titem.ShellFlyoutBackdrop(\n\t\tBrush.Red);\n}", limit),
 		new("this.startItem.{|MCTM020:ShellFlyoutWidth|}(300);", "if (OperatingSystem.IsIOS())\n{\n\tthis.startItem.ShellFlyoutWidth(300);\n}", limit),
+		// A line of the string must not get the indentation of the code
+		new("var content = new ShellContent();\ncontent.{|MCTM020:ShellSearchHandler|}(new SearchHandler().Placeholder(@\"Search\nnews\"));", "var content = new ShellContent();\nif (OperatingSystem.IsWindows())\n{\n\tcontent.ShellSearchHandler(new SearchHandler().Placeholder(@\"Search\nnews\"));\n}", limit),
 		// An event handler needs no Invoke, and one with an await can't have it
 		new("new Button().OnClicked((_, _) => startItem.{|MCTM020:ShellFlyoutWidth|}(300));", "new Button().OnClicked((_, _) => { if (OperatingSystem.IsIOS()) { startItem.ShellFlyoutWidth(300); } });", limit),
 		new("new Button().OnClicked(async (_, _) => startItem.{|MCTM020:ShellFlyoutWidth|}(await GetWidth()));", "new Button().OnClicked(async (_, _) => { if (OperatingSystem.IsIOS()) { startItem.ShellFlyoutWidth(await GetWidth()); } });", limit),
@@ -180,6 +183,16 @@ public class ShellCallCodeFixTests
 	{
 		// Act & Assert
 		await VerifyFixAsync(CreateShell(code), CreateShell(code), move, "ANDROID");
+	}
+
+	[Test]
+	public async Task Fix_OfACallInsideAnIfDirective_OffersNoRemoval()
+	{
+		// Arrange
+		var source = CreateShell("new Grid()\n#if ANDROID\n\t.{|MCTM020:ShellNavBarIsVisible|}(false)\n#endif\n\t.Padding(12);");
+
+		// Act & Assert
+		await VerifyFixAsync(source, source, remove, "ANDROID");
 	}
 
 	[Test]

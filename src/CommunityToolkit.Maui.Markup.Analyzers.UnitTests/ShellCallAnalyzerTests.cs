@@ -242,6 +242,17 @@ public class ShellCallAnalyzerTests
 		}
 	}
 
+	// A page's Route property doesn't name it for Shell, unlike a control's, which the developer meant to set
+	[Test]
+	public async Task Analyze_PageWithARouteOfItsOwn_NamesTheShellObjectsThatTakeARoute()
+	{
+		// Arrange
+		var source = CreateShell("this.Items(new ArticlePage().{|#0:Route|}(\"a\"));", "class ArticlePage : ContentPage { public string? Route { get; set; } }");
+
+		// Act & Assert
+		await VerifyAsync(source, null, Ignored("Route", "ArticlePage", "every platform", "the ShellContent, Tab, FlyoutItem or TabBar"));
+	}
+
 	[TestCase("new ShellContent().Content({|#0:new NavigationPage(new HomePage())|});", "NavigationPage")]
 	[TestCase("new ShellContent().Content({|#0:new AppNavigationPage()|});", "AppNavigationPage")]
 	[TestCase("new ShellContent().Content({|#0:new TabbedPage()|});", "TabbedPage")]
