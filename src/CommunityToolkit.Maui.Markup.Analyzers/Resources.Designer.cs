@@ -970,7 +970,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because the method that builds its UI waits for '{1}'. Set Content without waiting, and load the data in OnAppearing..
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because the method that sets its Content also runs '{1}'. Set Content in a method that doesn't await, and do the rest in another method, such as OnAppearing of a page..
         /// </summary>
         internal static string RebuildAsyncMethodMessageFormat {
             get {

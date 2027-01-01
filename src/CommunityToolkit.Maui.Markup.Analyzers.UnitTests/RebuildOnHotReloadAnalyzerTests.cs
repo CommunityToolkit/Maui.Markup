@@ -55,7 +55,7 @@ public class RebuildOnHotReloadAnalyzerTests
 	public async Task Message_ForAnAsyncMethodThatSetsContent_NamesTheAwait()
 	{
 		// Arrange
-		var expected = Diagnostic().WithLocation(0).WithMessage("'Page' isn't rebuilt after a Hot Reload, because the method that builds its UI waits for 'await LoadAsync()'. Set Content without waiting, and load the data in OnAppearing.");
+		var expected = Diagnostic().WithLocation(0).WithMessage("'Page' isn't rebuilt after a Hot Reload, because the method that sets its Content also runs 'await LoadAsync()'. Set Content in a method that doesn't await, and do the rest in another method, such as OnAppearing of a page.");
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(Source("[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Build(); async void Build() { var data = {|#0:await LoadAsync()|}; Content = new Label().Text(data); } System.Threading.Tasks.Task<string> LoadAsync() => System.Threading.Tasks.Task.FromResult(\"a\"); }"), expected);
