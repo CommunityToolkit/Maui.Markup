@@ -75,6 +75,62 @@ public class TypedBindingContextTypeSourceCodeFixTests
 		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("PersonViewModel", "StoryModel", "an item of the CollectionView's ItemsSource", "BindCommand getter"), CreateSource(fixedCode), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()");
 	}
 
+	[TestCase("GroupHeaderTemplate", "IsGrouped = true, ItemsSource = {|#1:person.Groups|}", "StoryGroup", "a group of the CollectionView's ItemsSource")]
+	[TestCase("GroupFooterTemplate", "IsGrouped = true, ItemsSource = {|#1:person.Groups|}", "StoryGroup", "a group of the CollectionView's ItemsSource")]
+	[TestCase("HeaderTemplate", "ItemsSource = person.Stories, Header = {|#1:person.Header|}", "HeaderInfo", "the CollectionView's Header")]
+	[TestCase("FooterTemplate", "ItemsSource = person.Stories, Footer = {|#1:person.Header|}", "HeaderInfo", "the CollectionView's Footer")]
+	public async Task PassSource_PagesCommandInAnotherTemplateOfTheList_AddsTheRelativeSource(string template, string properties, string contextType, string origin)
+	{
+		// Arrange
+		var code =
+			$$"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						{{properties}},
+						{{template}} = new DataTemplate(static () => new Button()
+							.BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!))
+					}
+				};
+			}
+			""";
+
+		var fixedCode = RemoveMarkers(code)
+			.Replace("vm.SaveCommand!", "vm.SaveCommand!, source: Relative.AncestorBindingContext<PersonViewModel>()", StringComparison.Ordinal);
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("PersonViewModel", contextType, origin, "BindCommand getter"), CreateSource(fixedCode), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()");
+	}
+
+	// On Windows, .NET MAUI gives the view of an EmptyViewTemplate no parent, so the source would find nothing
+	[Test]
+	public async Task PassSource_PagesCommandInAnEmptyViewTemplate_DoesNotOfferARelativeSource()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				static View Create(PersonViewModel person) => new ContentView
+				{
+					Content = new CollectionView
+					{
+						ItemsSource = person.Stories,
+						EmptyView = {|#1:person.Header|},
+						EmptyViewTemplate = new DataTemplate(static () => new Button()
+							.BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!))
+					}
+				};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(CreateSource(code), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()", CreateExpectedDiagnostic("PersonViewModel", "HeaderInfo", "the CollectionView's EmptyView", "BindCommand getter"));
+	}
+
 	// Application is also a .NET MAUI type, Outer.Inner is nested and FarViewModel's namespace has no using directive
 	[TestCase("Models.Application", "Application", "namespace Sample.Models { public class Application { public System.Windows.Input.ICommand? Remove { get; set; } } }")]
 	[TestCase("Outer.Inner", "Inner", "namespace Sample { public class Outer { public class Inner { public System.Windows.Input.ICommand? Remove { get; set; } } } }")]

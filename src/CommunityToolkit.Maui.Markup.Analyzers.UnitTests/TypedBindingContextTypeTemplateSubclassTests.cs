@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
@@ -793,7 +792,4 @@ public class TypedBindingContextTypeTemplateSubclassTests
 
 	static DiagnosticResult CreateExpectedTemplateUseDiagnostic(string templateType, string getterType, string itemType)
 		=> new DiagnosticResult(TemplateUseRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(templateType, "Bind getter", getterType, "CollectionView", itemType);
-
-	static string RemoveMarkers(string source)
-		=> Regex.Replace(source, @"\{\|#\d+:|\|\}", string.Empty);
 }

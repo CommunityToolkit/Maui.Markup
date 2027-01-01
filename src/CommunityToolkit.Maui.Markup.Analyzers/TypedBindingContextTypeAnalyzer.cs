@@ -125,7 +125,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 		foreach (var (use, bindingContext) in mismatches)
 		{
-			context.ReportDiagnostic(CreateBindingDiagnostic(rule, symbols, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true, isInItemTemplate: bindingContext.Origin is BindingContextOrigin.ItemsSourceItem or BindingContextOrigin.SelectedItem));
+			context.ReportDiagnostic(CreateBindingDiagnostic(rule, symbols, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true, hasThePageAsParent: IsInATemplateWithThePageAsParent(bindingContext)));
 		}
 	}
 
@@ -178,7 +178,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 				origin,
 				placements.SelectMany(static placement => new[] { placement.ItemContext.Source, placement.CreationLocation }),
 				canChangeType: placements.All(placement => SymbolEqualityComparer.Default.Equals(placement.ItemContext.Type, itemType)),
-				isInItemTemplate: true));
+				hasThePageAsParent: true));
 		}
 
 		foreach (var (placement, bindings) in wrongPlacements)
@@ -198,7 +198,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 		}
 	}
 
-	static Diagnostic CreateBindingDiagnostic(DiagnosticDescriptor descriptor, MarkupSymbols symbols, string methodName, TypedBindingContextUse use, ITypeSymbol bindingContextType, string origin, IEnumerable<Location> bindingContextLocations, bool canChangeType, bool isInItemTemplate)
+	static Diagnostic CreateBindingDiagnostic(DiagnosticDescriptor descriptor, MarkupSymbols symbols, string methodName, TypedBindingContextUse use, ITypeSymbol bindingContextType, string origin, IEnumerable<Location> bindingContextLocations, bool canChangeType, bool hasThePageAsParent)
 	{
 		var properties = ImmutableDictionary<string, string?>.Empty
 			.Add(TypeParameterNameProperty, use.TypeParameterName)
@@ -216,8 +216,8 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 		var relativeSourceMethod = symbols.DerivesFrom(use.BindingContextType, symbols.Element) ? "Ancestor" : "AncestorBindingContext";
 		var ancestorSource = $"Relative.{relativeSourceMethod}<{use.BindingContextTypeCode}>()";
 
-		// Outside an item template, nothing shows that a parent could have this type, so the light bulb would offer a source that finds nothing.
-		if (use.CanBeTheBoundObject || (isInItemTemplate && use.CanUseAncestorSource))
+		// Outside a list's templates, nothing shows that a parent could have this type, so the light bulb would offer a source that finds nothing.
+		if (use.CanBeTheBoundObject || (hasThePageAsParent && use.CanUseAncestorSource))
 		{
 			properties = properties.Add(RelativeSourceProperty, use.CanBeTheBoundObject ? "Relative.Self" : ancestorSource);
 		}
@@ -241,6 +241,10 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			});
 	}
 
+	// Not for an EmptyViewTemplate: as of .NET MAUI 11.0.20, its view gets no parent on Windows, so a source from an ancestor finds nothing there.
+	static bool IsInATemplateWithThePageAsParent(ProvenBindingContext bindingContext)
+		=> bindingContext.Origin is BindingContextOrigin.ItemsSourceItem or BindingContextOrigin.SelectedItem or BindingContextOrigin.ItemsSourceGroup or BindingContextOrigin.ListHeaderOrFooter;
+
 	static string DescribeGetter(string methodName, TypedBindingContextUse use) => string.Concat(methodName, " ", use.GetterParameterName);
 
 	static string DescribeOrigin(ProvenBindingContext bindingContext)
@@ -253,7 +257,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			BindingContextOrigin.BaseConstructor => Resources.BindingContextOriginBaseConstructor,
 			BindingContextOrigin.Inherited => Resources.BindingContextOriginInherited,
 			BindingContextOrigin.ItemsSourceGroup => Resources.BindingContextOriginGroup,
-			BindingContextOrigin.ItemsViewProperty => Resources.BindingContextOriginItemsViewProperty,
+			BindingContextOrigin.ListHeaderOrFooter or BindingContextOrigin.EmptyView => Resources.BindingContextOriginItemsViewProperty,
 			BindingContextOrigin.SelectedItem => Resources.BindingContextOriginSelectedItem,
 			_ => Resources.BindingContextOriginItem
 		};
