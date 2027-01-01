@@ -57,7 +57,7 @@ public class NullArgumentConversionTests
 	[TestCase("tab.CurrentItem({|#0:null|});", "CurrentItem", "currentItem")]
 	[TestCase("tab.Route({|#0:null|});", "Route", "route")]
 	[TestCase("shell.RegisterRoute<ContentPage>({|#0:null|});", "RegisterRoute", "route")]
-	[TestCase("shellContent.ShellContentQueryParameter({|#0:null|}, 5);", "ShellContentQueryParameter", "name")]
+	[TestCase("shellContent.QueryParameter({|#0:null|}, 5);", "QueryParameter", "name")]
 	public async Task Argument_NullForAShellMethod_ReportsError(string statement, string methodName, string parameterName)
 	{
 		foreach (var nullable in new[] { "enable", "disable" })
@@ -76,7 +76,7 @@ public class NullArgumentConversionTests
 	[TestCase("shellContent.Content(null);")]
 	[TestCase("shellContent.ContentTemplate(null);")]
 	[TestCase("shellContent.QueryParameters(null, flag ? new ShellContentQueryParameter() : null);")]
-	[TestCase("shellContent.ShellContentQueryParameter(\"id\", null);")]
+	[TestCase("shellContent.QueryParameter(\"id\", null);")]
 	[TestCase("page.ShellBackgroundColor(null).ShellTitleView(null);")]
 	public async Task Argument_NullThatAShellMethodAllows_ReportsNothing(string statement)
 	{

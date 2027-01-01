@@ -17,7 +17,7 @@ class HandWrittenMethodNullTests : BaseMarkupTestFixture
 	static readonly Dictionary<string, string> methodsThatIgnoreNull = new(StringComparer.Ordinal)
 	{
 		["MenuFlyoutItemExtensions.KeyboardAccelerator"] = ".NET MAUI leaves out a shortcut without a key",
-		["ShellContentExtensions.ShellContentQueryParameter"] = ".NET MAUI ignores a parameter without a name"
+		["ShellContentExtensions.QueryParameter"] = ".NET MAUI ignores a parameter without a name"
 	};
 
 	static IEnumerable<TestCaseData> NonNullParameters => GetNonNullParameters().Select(static parameter => new TestCaseData(parameter).SetArgDisplayNames(

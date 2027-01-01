@@ -35,7 +35,7 @@ public static partial class ShellContentExtensions
 	/// <summary>Adds the parameters to <see cref="ShellContent.QueryParameters"/>. The page or its view model gets them each time the content is selected, and again when one of them changes.</summary>
 	/// <remarks>
 	/// Calling it again adds to the existing parameters; it never replaces them. A parameter wins over the same name in <see cref="ShellContent.QueryString"/>, and the last one wins when two have the same name.
-	/// Use it to bind a parameter. For a fixed value, <c>ShellContentQueryParameter(name, value)</c> is shorter.
+	/// Use it to bind a parameter. For a fixed value, <c>QueryParameter(name, value)</c> is shorter.
 	/// </remarks>
 	/// <typeparam name="TShellContent">The type of the <paramref name="shellContent"/>.</typeparam>
 	/// <param name="shellContent">The <see cref="ShellContent"/> that receives the parameters.</param>
@@ -61,7 +61,7 @@ public static partial class ShellContentExtensions
 	/// <param name="name">The name that <see cref="IQueryAttributable.ApplyQueryAttributes"/> gets. Upper and lower case differ. An empty name is ignored.</param>
 	/// <param name="value">The value, of any type. It needs no encoding.</param>
 	/// <returns>The same <paramref name="shellContent"/>.</returns>
-	public static TShellContent ShellContentQueryParameter<TShellContent>(this TShellContent shellContent, string name, object? value) where TShellContent : ShellContent
+	public static TShellContent QueryParameter<TShellContent>(this TShellContent shellContent, string name, object? value) where TShellContent : ShellContent
 	{
 		shellContent.QueryParameters.Add(new ShellContentQueryParameter { Name = name, Value = value });
 		return shellContent;

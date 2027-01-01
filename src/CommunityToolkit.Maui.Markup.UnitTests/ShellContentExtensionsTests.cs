@@ -48,7 +48,7 @@ class ShellContentExtensionsTests : BaseMarkupTestFixture
 		var content = new ShellContent()
 			.Content(new ContentPage { BindingContext = viewModel })
 			.QueryString("id=1&name=A%20B")
-			.ShellContentQueryParameter("id", 2)
+			.QueryParameter("id", 2)
 			.QueryParameters(new ShellContentQueryParameter().Name("bound").Bind(ShellContentQueryParameter.ValueProperty, static (QuerySource source) => source.Value), null);
 
 		// Act
@@ -98,7 +98,7 @@ class ShellContentExtensionsTests : BaseMarkupTestFixture
 		var content = new DerivedShellContent()
 			.Content(new ContentPage())
 			.QueryParameters()
-			.ShellContentQueryParameter("a", null)
+			.QueryParameter("a", null)
 			.MenuItems()
 			.QueryString("a=1")
 			.ContentTemplate(new DataTemplate(static () => new ContentPage()));
