@@ -24,6 +24,7 @@ static class NullArgumentFinder
 	public static IEnumerable<IOperation> FindItems(IOperation value) => value switch
 	{
 		ICollectionExpressionOperation list => list.Elements,
+		IArrayCreationOperation { Initializer: IArrayInitializerOperation items } => items.ElementValues,
 		IConversionOperation { OperatorMethod: null } conversion => FindItems(conversion.Operand),
 		_ => FindChoices(value).SelectMany(FindItems)
 	};

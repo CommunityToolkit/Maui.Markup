@@ -76,6 +76,8 @@ public class NullArgumentCodeFixTests
 	[TestCase("label.Behaviors([behavior, flag ? behavior : [|null|]]);", TestName = "OneItemOfSeveralInBrackets")]
 	[TestCase("label.Behaviors(flag ? behavior /* digits */ : [|null|]);", TestName = "CommentInTheList")]
 	[TestCase("label.Behaviors(flag ? [behavior, [|null|]] : []);", TestName = "NullInAChosenList")]
+	[TestCase("page.Children(new Page[] { [|null|] });", TestName = "ItemOfAnArray")]
+	[TestCase("page.Children(new[] { flag ? inbox : [|null|] });", TestName = "ConditionalItemOfAnArray")]
 	[TestCase("label.DynamicResource(Label.TextProperty, [|null|]);", TestName = "MoreArguments")]
 	[TestCase("MultiPageExtensions.ItemTemplate(page, [|null|]);", TestName = "StaticCall")]
 	[TestCase("page?.ItemTemplate([|null|]);", TestName = "NullConditionalAccess")]
