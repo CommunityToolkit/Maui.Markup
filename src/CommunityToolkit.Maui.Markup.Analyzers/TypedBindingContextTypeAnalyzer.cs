@@ -204,7 +204,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			.Add(TypeParameterNameProperty, use.TypeParameterName)
 			.Add(SourceParameterNameProperty, use.SourceParameterName);
 
-		// Without the type, the code fix offers nothing: no single type fits all the items a template gets.
+		// Without the type, the code fix can only pass a source: no single type fits all the items a template gets.
 		if (canChangeType)
 		{
 			properties = properties.Add(BindingContextTypeIdProperty, DocumentationCommentId.CreateReferenceId(bindingContextType));

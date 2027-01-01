@@ -45,19 +45,18 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 		{
 			if (!diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.TypeParameterNameProperty, out var typeParameterName)
 				|| typeParameterName is null
-				|| !diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.BindingContextTypeIdProperty, out var bindingContextTypeId)
-				|| bindingContextTypeId is null
 				|| !diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.SourceParameterNameProperty, out var sourceParameterName)
 				|| sourceParameterName is null
-				|| DocumentationCommentId.GetFirstSymbolForReferenceId(bindingContextTypeId, semanticModel.Compilation) is not ITypeSymbol bindingContextType
 				|| root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not InvocationExpressionSyntax invocation
 				|| semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
 			{
 				continue;
 			}
 
-			var changedTypeDocument = await CreateDocumentWithChangedTypeAsync(context.Document, root, semanticModel, invocation, method, typeParameterName, bindingContextType, cancellationToken).ConfigureAwait(false);
-			if (changedTypeDocument is not null)
+			if (diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.BindingContextTypeIdProperty, out var bindingContextTypeId)
+				&& bindingContextTypeId is not null
+				&& DocumentationCommentId.GetFirstSymbolForReferenceId(bindingContextTypeId, semanticModel.Compilation) is ITypeSymbol bindingContextType
+				&& await CreateDocumentWithChangedTypeAsync(context.Document, root, semanticModel, invocation, method, typeParameterName, bindingContextType, cancellationToken).ConfigureAwait(false) is Document changedTypeDocument)
 			{
 				var title = string.Format(CultureInfo.InvariantCulture, CodeFixResources.ChangeBindingContextTypeTitle, MarkupSymbols.GetDisplayName(bindingContextType));
 				context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(changedTypeDocument), ChangeBindingContextTypeEquivalenceKey), diagnostic);

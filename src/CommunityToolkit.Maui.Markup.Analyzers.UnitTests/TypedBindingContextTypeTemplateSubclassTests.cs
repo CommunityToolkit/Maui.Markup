@@ -729,7 +729,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	}
 
 	[Test]
-	public async Task CodeFix_TemplateSubclassWithItemsOfTwoTypesThatNeverFit_OffersNoFix()
+	public async Task CodeFix_TemplateSubclassWithItemsOfTwoTypesThatNeverFit_PassesTheRelativeSource()
 	{
 		// Arrange
 		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:HeaderInfo|} item) => item.ToString()));";
@@ -742,9 +742,32 @@ public class TypedBindingContextTypeTemplateSubclassTests
 			}
 			""";
 
+		var fixedTemplate = RemoveMarkers(template).Replace("item.ToString()", "item.ToString(), source: Relative.AncestorBindingContext<HeaderInfo>()", StringComparison.Ordinal);
+
 		// Act & Assert
 		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(pages),
-			[CreateExpectedTemplateBindingDiagnostic("HeaderInfo", "StoryModel", newsPageOrigin).WithLocation(3).WithLocation(4)], CreateSource(template));
+			[CreateExpectedTemplateBindingDiagnostic("HeaderInfo", "StoryModel", newsPageOrigin).WithLocation(3).WithLocation(4)], CreateSource(fixedTemplate));
+	}
+
+	[Test]
+	public async Task CodeFix_SharedTemplateSubclassWithThePagesCommand_PassesTheRelativeSource()
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Button().BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!));";
+		const string pages =
+			"""
+			class NewsPage(List<StoryModel> stories, List<CommentModel> comments)
+			{
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} } };
+				View Comments { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#4:new StoryDataTemplate()|}, ItemsSource = {|#3:comments|} } };
+			}
+			""";
+
+		var fixedTemplate = RemoveMarkers(template).Replace("vm.SaveCommand!", "vm.SaveCommand!, source: Relative.AncestorBindingContext<PersonViewModel>()", StringComparison.Ordinal);
+		var expected = CreateExpectedTemplateBindingDiagnostic("PersonViewModel", "StoryModel", newsPageOrigin, "BindCommand getter").WithLocation(3).WithLocation(4);
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(pages), [expected], CreateSource(fixedTemplate));
 	}
 
 	[Test]
