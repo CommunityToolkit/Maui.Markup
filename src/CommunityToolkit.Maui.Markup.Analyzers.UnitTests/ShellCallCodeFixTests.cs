@@ -411,6 +411,35 @@ public class ShellCallCodeFixTests
 		}
 	}
 
+	// Each platform's build reports other calls, so one build's reports would leave some calls as they are
+	[Test]
+	public async Task FixAll_AnyScopeInAnAppForFourPlatforms_ChangesTheCallsThatEveryPlatformReports([Values(FixAllScope.Document, FixAllScope.Project, FixAllScope.Solution)] FixAllScope scope)
+	{
+		// Arrange
+		var code = """
+			using System;
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			class Tabs
+			{
+				object CreateItem() => new FlyoutItem().ShellFlyoutWidth(300).ShellFlyoutBackdrop(Brush.Red);
+				object CreateContent() => new ShellContent().ShellSearchHandler(new SearchHandler());
+			}
+			""".ReplaceLineEndings("\n");
+		var fixedCode = code
+			.Replace(".ShellFlyoutWidth(300)", ".Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } })", StringComparison.Ordinal)
+			.Replace(".ShellFlyoutBackdrop(Brush.Red)", ".Invoke(flyoutItem => { if (!OperatingSystem.IsWindows()) { flyoutItem.ShellFlyoutBackdrop(Brush.Red); } })", StringComparison.Ordinal)
+			.Replace(".ShellSearchHandler(new SearchHandler())", ".Invoke(shellContent => { if (OperatingSystem.IsWindows()) { shellContent.ShellSearchHandler(new SearchHandler()); } })", StringComparison.Ordinal);
+		using var workspace = await CreateAppForFourPlatforms(("Tabs.cs", code));
+
+		// Act
+		await FixAllRunner.FixAllAsync(workspace, limit, new ShellCallCodeFixProvider(), new ShellCallAnalyzer(), scope);
+
+		// Assert
+		await AssertEveryProject(workspace, fixedCode);
+	}
+
 	[Test]
 	public async Task FixAll_EveryCallOfAStatementMoves_RemovesTheStatement()
 	{

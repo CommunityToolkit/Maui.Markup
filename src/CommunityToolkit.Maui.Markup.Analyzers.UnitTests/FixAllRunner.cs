@@ -6,12 +6,12 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 
-/// <summary>Runs a Fix All over a whole solution, as an editor does.</summary>
+/// <summary>Runs a Fix All as an editor does: over the whole solution, or over the first document or project.</summary>
 static class FixAllRunner
 {
-	public static async Task FixAllAsync(AdhocWorkspace workspace, string equivalenceKey, CodeFixProvider fixer, DiagnosticAnalyzer analyzer)
+	public static async Task FixAllAsync(AdhocWorkspace workspace, string equivalenceKey, CodeFixProvider fixer, DiagnosticAnalyzer analyzer, FixAllScope scope = FixAllScope.Solution)
 	{
-		var context = new FixAllContext(workspace.CurrentSolution.Projects.First().Documents.First(), fixer, FixAllScope.Solution, equivalenceKey, fixer.FixableDiagnosticIds, new AnalyzerDiagnosticProvider(analyzer), TestContext.CurrentContext.CancellationToken);
+		var context = new FixAllContext(workspace.CurrentSolution.Projects.First().Documents.First(), fixer, scope, equivalenceKey, fixer.FixableDiagnosticIds, new AnalyzerDiagnosticProvider(analyzer), TestContext.CurrentContext.CancellationToken);
 		var fixAllProvider = fixer.GetFixAllProvider() ?? throw new InvalidOperationException("No Fix All");
 		var fixAll = await fixAllProvider.GetFixAsync(context) ?? throw new InvalidOperationException("Nothing to fix");
 		var operations = await fixAll.GetOperationsAsync(workspace.CurrentSolution, new Progress<CodeAnalysisProgress>(), TestContext.CurrentContext.CancellationToken);
