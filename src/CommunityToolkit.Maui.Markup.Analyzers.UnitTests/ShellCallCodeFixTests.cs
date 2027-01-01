@@ -76,6 +76,37 @@ public class ShellCallCodeFixTests
 		new("new ShellContent().ContentTemplate(() => {|MCTM019:new NavigationPage(new HomePage().Padding(12))|});", "new ShellContent().ContentTemplate(() => new HomePage().Padding(12));", removeNavigationPage)
 	];
 
+	static readonly string loginPage = """
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+		using Microsoft.Maui.Graphics;
+
+		class LoginPage : ContentPage
+		{
+			readonly Color accentColor = Colors.Blue;
+
+			public LoginPage()
+			{
+				this.Padding(12);
+				this.{|MCTM020:ShellTabBarBackgroundColor|}(Colors.Red);
+			}
+		}
+		""".ReplaceLineEndings("\n");
+
+	static readonly string appShell = """
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+		using Microsoft.Maui.Graphics;
+
+		class AppShell : Shell
+		{
+			public AppShell() => this.Items(
+				new ShellContent()
+					.Title("Log in")
+					.ContentTemplate<LoginPage>());
+		}
+		""".ReplaceLineEndings("\n");
+
 	[TestCaseSource(nameof(fixes))]
 	public async Task Fix_InALibrary_WritesCodeThatNoBuildReports(string code, string fixedCode, string equivalenceKey)
 	{
@@ -196,37 +227,6 @@ public class ShellCallCodeFixTests
 		// Act & Assert
 		await VerifyFixAsync(before, after, limit, null, Ignored("ShellFlyoutWidth", "InboxItem", "Android and Windows", "the Shell, or limit the call with OperatingSystem.IsIOS()"));
 	}
-
-	static readonly string loginPage = """
-		using CommunityToolkit.Maui.Markup;
-		using Microsoft.Maui.Controls;
-		using Microsoft.Maui.Graphics;
-
-		class LoginPage : ContentPage
-		{
-			readonly Color accentColor = Colors.Blue;
-
-			public LoginPage()
-			{
-				this.Padding(12);
-				this.{|MCTM020:ShellTabBarBackgroundColor|}(Colors.Red);
-			}
-		}
-		""".ReplaceLineEndings("\n");
-
-	static readonly string appShell = """
-		using CommunityToolkit.Maui.Markup;
-		using Microsoft.Maui.Controls;
-		using Microsoft.Maui.Graphics;
-
-		class AppShell : Shell
-		{
-			public AppShell() => this.Items(
-				new ShellContent()
-					.Title("Log in")
-					.ContentTemplate<LoginPage>());
-		}
-		""".ReplaceLineEndings("\n");
 
 	[Test]
 	public async Task Fix_InAPageConstructor_MovesTheCallToTheShellContentInTheOtherFile()

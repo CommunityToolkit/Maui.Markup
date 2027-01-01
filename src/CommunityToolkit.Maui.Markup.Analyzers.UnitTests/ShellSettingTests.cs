@@ -19,42 +19,6 @@ public class ShellSettingTests
 
 	static readonly Type[] receiverTypes = [typeof(Shell), typeof(FlyoutItem), typeof(TabBar), typeof(Tab), typeof(ShellContent), typeof(ContentPage), typeof(MenuItem), typeof(Grid)];
 
-	[OneTimeSetUp]
-	public void SetDispatcherProvider() => DispatcherProvider.SetCurrent(new MockDispatcherProvider());
-
-	[OneTimeTearDown]
-	public void ResetDispatcherProvider() => DispatcherProvider.SetCurrent(null);
-
-	// A new version of .NET MAUI can read a value from another object, or add an attached property that needs a row
-	[Test]
-	public void FindPlatforms_EveryShellMethodOnEveryObject_MatchesWhatMauiReads()
-	{
-		// Arrange
-		Assert.That(MarkupSymbols.TryCreate(compilation, out var symbols), Is.True);
-		var differences = new List<string>();
-
-		// Act
-		foreach (var method in shellMethods)
-		{
-			var platformsThatRead = receiverTypes.ToDictionary(static receiverType => receiverType, receiverType => FindPlatformsThatRead(method, receiverType));
-			// A platform without the feature, such as a shadow on Windows, reads it from no object. The table leaves that to the XML docs.
-			var platformsWithTheFeature = platformsThatRead.Values.Aggregate(static (all, platforms) => all | platforms);
-
-			foreach (var (receiverType, platforms) in platformsThatRead)
-			{
-				var platformsInTable = ShellSetting.TryFind(method.Name, out var setting) ? setting.FindPlatforms(compilation.GetTypeByMetadataName(receiverType.FullName!)!, symbols!) : MauiPlatforms.None;
-				if (platforms != (platformsInTable & platformsWithTheFeature))
-				{
-					differences.Add($"{method.Name} on {receiverType.Name}: the table says {platformsInTable}, .NET MAUI says {platforms}");
-				}
-			}
-		}
-
-		// Assert
-		// On a page it only colors the tabs at the top, which Windows never does. On an item it also colors the tab bar, which Windows does.
-		Assert.That(string.Join("\n", differences), Is.EqualTo("ShellUnselectedColor on ContentPage: the table says All, .NET MAUI says Android, iOS, MacCatalyst"));
-	}
-
 	static readonly string[] appleReaders =
 	[
 		"ShellFlyoutRenderer.OnAppearanceChanged reads ShellAppearance.FlyoutBackdrop",
@@ -96,6 +60,52 @@ public class ShellSettingTests
 			"ShellView.OnAppearanceChanged reads ShellAppearance.FlyoutWidth"
 		])
 	];
+
+	static readonly TestCaseData<Func<Page>>[] pagesThatShellCantShow =
+	[
+		new TestCaseData<Func<Page>>(static () => new NavigationPage(new ContentPage())).SetArgDisplayNames("NavigationPage"),
+		new TestCaseData<Func<Page>>(static () => new TabbedPage()).SetArgDisplayNames("TabbedPage"),
+		new TestCaseData<Func<Page>>(static () => new FlyoutPage { Flyout = new ContentPage { Title = "Menu" }, Detail = new ContentPage() }).SetArgDisplayNames("FlyoutPage")
+	];
+
+	static readonly SearchHandler searchHandler = new();
+	static readonly BackButtonBehavior backButtonBehavior = new();
+
+	[OneTimeSetUp]
+	public void SetDispatcherProvider() => DispatcherProvider.SetCurrent(new MockDispatcherProvider());
+
+	[OneTimeTearDown]
+	public void ResetDispatcherProvider() => DispatcherProvider.SetCurrent(null);
+
+	// A new version of .NET MAUI can read a value from another object, or add an attached property that needs a row
+	[Test]
+	public void FindPlatforms_EveryShellMethodOnEveryObject_MatchesWhatMauiReads()
+	{
+		// Arrange
+		Assert.That(MarkupSymbols.TryCreate(compilation, out var symbols), Is.True);
+		var differences = new List<string>();
+
+		// Act
+		foreach (var method in shellMethods)
+		{
+			var platformsThatRead = receiverTypes.ToDictionary(static receiverType => receiverType, receiverType => FindPlatformsThatRead(method, receiverType));
+			// A platform without the feature, such as a shadow on Windows, reads it from no object. The table leaves that to the XML docs.
+			var platformsWithTheFeature = platformsThatRead.Values.Aggregate(static (all, platforms) => all | platforms);
+
+			foreach (var (receiverType, platforms) in platformsThatRead)
+			{
+				var platformsInTable = ShellSetting.TryFind(method.Name, out var setting) ? setting.FindPlatforms(compilation.GetTypeByMetadataName(receiverType.FullName!)!, symbols!) : MauiPlatforms.None;
+				if (platforms != (platformsInTable & platformsWithTheFeature))
+				{
+					differences.Add($"{method.Name} on {receiverType.Name}: the table says {platformsInTable}, .NET MAUI says {platforms}");
+				}
+			}
+		}
+
+		// Assert
+		// On a page it only colors the tabs at the top, which Windows never does. On an item it also colors the tab bar, which Windows does.
+		Assert.That(string.Join("\n", differences), Is.EqualTo("ShellUnselectedColor on ContentPage: the table says All, .NET MAUI says Android, iOS, MacCatalyst"));
+	}
 
 	// The four settings that one platform reads from a Shell item and another doesn't
 	[TestCaseSource(nameof(platformReaders))]
@@ -149,13 +159,6 @@ public class ShellSettingTests
 			Assert.That(after.CurrentPage.Title, Is.EqualTo("Home"));
 		}
 	}
-
-	static readonly TestCaseData<Func<Page>>[] pagesThatShellCantShow =
-	[
-		new TestCaseData<Func<Page>>(static () => new NavigationPage(new ContentPage())).SetArgDisplayNames("NavigationPage"),
-		new TestCaseData<Func<Page>>(static () => new TabbedPage()).SetArgDisplayNames("TabbedPage"),
-		new TestCaseData<Func<Page>>(static () => new FlyoutPage { Flyout = new ContentPage { Title = "Menu" }, Detail = new ContentPage() }).SetArgDisplayNames("FlyoutPage")
-	];
 
 	// MCTM019 is a build error, so a .NET MAUI that can show one of them has to fail a test
 	[TestCaseSource(nameof(pagesThatShellCantShow))]
@@ -220,9 +223,6 @@ public class ShellSettingTests
 	}
 
 	static void Call(MethodInfo method, BindableObject receiver, Type receiverType, bool flag) => method.MakeGenericMethod(receiverType).Invoke(null, [receiver, CreateValue(method.GetParameters()[1].ParameterType, flag)]);
-
-	static readonly SearchHandler searchHandler = new();
-	static readonly BackButtonBehavior backButtonBehavior = new();
 
 	static object CreateValue(Type type, bool flag) => type switch
 	{

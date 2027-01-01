@@ -51,23 +51,6 @@ public static partial class ShellExtensions
 		return shell;
 	}
 
-	static async Task DeferNavigationUntilHandled(ShellNavigatingEventArgs e, Task handleNavigatingTask)
-	{
-		// GetDeferral throws when another handler's deferral has already completed, so a handler that is done must not take one.
-		// It returns null when the navigation can't be canceled.
-		var deferral = handleNavigatingTask.IsCompleted ? null : e.GetDeferral();
-
-		try
-		{
-			// Never complete the deferral while .NET MAUI still raises the event: the next handler couldn't take one
-			await handleNavigatingTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | (deferral is null ? ConfigureAwaitOptions.None : ConfigureAwaitOptions.ForceYielding));
-		}
-		finally
-		{
-			deferral?.Complete();
-		}
-	}
-
 	/// <summary>Adds the items to the end of <see cref="Shell.Items"/>, in order.</summary>
 	/// <remarks>
 	/// Calling it again adds to the existing items; it never replaces them. Inside a <see cref="Shell"/> subclass, call it as <c>this.Items(...)</c>.
@@ -118,5 +101,22 @@ public static partial class ShellExtensions
 	{
 		Routing.RegisterRoute(route, typeof(TPage));
 		return shell;
+	}
+
+	static async Task DeferNavigationUntilHandled(ShellNavigatingEventArgs e, Task handleNavigatingTask)
+	{
+		// GetDeferral throws when another handler's deferral has already completed, so a handler that is done must not take one.
+		// It returns null when the navigation can't be canceled.
+		var deferral = handleNavigatingTask.IsCompleted ? null : e.GetDeferral();
+
+		try
+		{
+			// Never complete the deferral while .NET MAUI still raises the event: the next handler couldn't take one
+			await handleNavigatingTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | (deferral is null ? ConfigureAwaitOptions.None : ConfigureAwaitOptions.ForceYielding));
+		}
+		finally
+		{
+			deferral?.Complete();
+		}
 	}
 }
