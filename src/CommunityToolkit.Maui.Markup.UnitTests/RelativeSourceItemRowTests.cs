@@ -397,6 +397,48 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Choice, picker.SelectedItem, picker.SelectedIndex), Is.EqualTo(("b", "b", 1)));
 	}
 
+	[Test]
+	public void PageListReplacedByOneWithoutTheItemsChoiceWhileTheRowIsOffThePage_PickerAndItemAgree([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Choices = ["a", "b", "c"] };
+		var answer = new Answer { Choice = "b" };
+		var picker = BindChoice(CreatePicker(page, isRelative: true), isBoundWithASetter);
+		picker.BindingContext = answer;
+		var rows = new VerticalStackLayout { picker };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Remove(picker);
+		page.Choices = ["x", "y"];
+		rows.Add(picker);
+
+		// Assert
+		Assert.That((answer.Choice, picker.SelectedItem), Is.EqualTo(((string?)null, (object?)null)));
+	}
+
+	[Test]
+	public void PageMaximumDropsBelowTheItemsValueWhileTheRowIsOffThePage_SliderAndItemAgree([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Maximum = 100 };
+		var answer = new Answer { Stars = 80 };
+		var slider = BindStars(
+			new Slider().Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: Relative.AncestorBindingContext<SurveyViewModel>()),
+			isBoundWithASetter);
+		slider.BindingContext = answer;
+		var rows = new VerticalStackLayout { slider };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Remove(slider);
+		page.Maximum = 50;
+		rows.Add(slider);
+
+		// Assert
+		Assert.That((answer.Stars, slider.Value), Is.EqualTo((50.0, 50.0)));
+	}
+
 	// Its ConvertBack gives null while nothing is selected, which the item's int can't take
 	[Test]
 	public void ConverterThatCannotConvertNullBack_RowLeavesAndReturns_ShowsTheItemsChoiceAgain([Values] bool isRelative)
