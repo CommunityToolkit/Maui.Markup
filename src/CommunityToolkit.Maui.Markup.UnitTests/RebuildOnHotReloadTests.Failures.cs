@@ -88,7 +88,6 @@ partial class RebuildOnHotReloadTests
 		Assert.That(page.Rows.Children, Has.Count.EqualTo(1));
 	}
 
-	// Such as an edit that adds a label and fills it in OnAppearing, with a mistake before it creates the label
 	[TestCaseSource(nameof(DerivedPagesWithAnOnDisappearingOfTheirOwn))]
 	public void BasePageThatThrows_StartsAgainWhatOnlyTheDerivedPageStopped(PageThatFillsItsHeaderWhenItAppears page)
 	{
@@ -105,6 +104,7 @@ partial class RebuildOnHotReloadTests
 		Assert.That(page.LifecycleCalls, Is.EqualTo(new[] { "OnDisappearing", "OnAppearing" }));
 	}
 
+	// Such as an edit that adds a label and fills it in OnAppearing, with a mistake before it creates the label
 	[Test]
 	public void OnAppearingThatThrowsAfterTheUICode_DoesNotHideTheExceptionOfTheUICode()
 	{
