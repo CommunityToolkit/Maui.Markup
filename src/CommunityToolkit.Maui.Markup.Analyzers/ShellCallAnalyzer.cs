@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -84,7 +83,7 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 		{ TargetMethod.Name: "ContentTemplate", SemanticModel: SemanticModel semanticModel } => CreatedContent
 			.Find((ExpressionSyntax)call.Arguments[1].Value.Syntax, call.TargetMethod.Parameters[1].Type, semanticModel, symbols, context.CancellationToken)
 			.Select(static content => ((ITypeSymbol?)content.Type, content.Creator.GetLocation())),
-		_ => [((call.Arguments[1].Value as IConversionOperation)?.Operand.Type ?? call.Arguments[1].Value.Type, call.Arguments[1].Value.Syntax.GetLocation())]
+		_ => FindValues(call.Arguments[1].Value).Select(static page => (page.Type, page.Syntax.GetLocation()))
 	};
 
 	static void AnalyzeSetting(OperationAnalysisContext context, IInvocationOperation call, ShellSetting setting, MarkupSymbols symbols)
@@ -103,8 +102,10 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 		var graph = context.GetControlFlowGraph();
 		var platformsThatRun = call.Arguments
 			.Where(static argument => argument.Parameter?.Ordinal > 0)
-			.SelectMany(static argument => FindValuesThatChangeSomething((ExpressionSyntax)argument.Value.Syntax))
-			.Aggregate(MauiPlatforms.None, (all, value) => all | PlatformChecks.FindPlatformsThatRun(value, graph));
+			.SelectMany(static argument => FindValues(argument.Value))
+			// With null and -1, .NET MAUI looks at the next object, as it does without the call
+			.Where(static value => value.ConstantValue is not { HasValue: true, Value: null or -1 or -1f or -1d })
+			.Aggregate(MauiPlatforms.None, (all, value) => all | PlatformChecks.FindPlatformsThatRun(value.Syntax, graph));
 		var platformsThatIgnore = platformsThatRun & ~platformsThatRead & PlatformChecks.GetCompiledPlatforms(call.Syntax.SyntaxTree);
 		if (platformsThatIgnore is MauiPlatforms.None)
 		{
@@ -128,12 +129,12 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 			condition is null ? string.Empty : string.Format(CultureInfo.InvariantCulture, Resources.ShellCallIgnoredLimitAdvice, condition)));
 	}
 
-	/// <summary>Finds the values that a call can pass, without null and -1: with them, .NET MAUI looks at the next object, as it does without the call.</summary>
-	static IEnumerable<ExpressionSyntax> FindValuesThatChangeSomething(ExpressionSyntax value) => FluentChain.StripParentheses(value) switch
+	// The whole of a `?:` or a switch has no constant value, and its type can be Page for a NavigationPage and a ContentPage
+	static IEnumerable<IOperation> FindValues(IOperation value) => value switch
 	{
-		ConditionalExpressionSyntax conditional => FindValuesThatChangeSomething(conditional.WhenTrue).Concat(FindValuesThatChangeSomething(conditional.WhenFalse)),
-		LiteralExpressionSyntax { RawKind: (int)SyntaxKind.NullLiteralExpression or (int)SyntaxKind.DefaultLiteralExpression } => [],
-		PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.UnaryMinusExpression, Operand: LiteralExpressionSyntax { Token.ValueText: "1" } } => [],
-		ExpressionSyntax other => [other]
+		IConversionOperation conversion => FindValues(conversion.Operand),
+		IConditionalOperation { WhenFalse: IOperation whenFalse } conditional => FindValues(conditional.WhenTrue).Concat(FindValues(whenFalse)),
+		ISwitchExpressionOperation switchExpression => switchExpression.Arms.SelectMany(static arm => FindValues(arm.Value)),
+		_ => [value]
 	};
 }

@@ -69,7 +69,10 @@ public class ShellCallAnalyzerTests
 		// Another object
 		new("new Grid().{|#0:ShellNavBarIsVisible|}(false);", "ShellNavBarIsVisible", "Grid", pageOrAbove),
 		new("new Label().{|#0:ShellBackgroundColor|}(Colors.Red);", "ShellBackgroundColor", "Label", pageOrAbove),
-		new("new SearchHandler().{|#0:ShellTitleView|}(new Label());", "ShellTitleView", "SearchHandler", pageOrAbove)
+		new("new SearchHandler().{|#0:ShellTitleView|}(new Label());", "ShellTitleView", "SearchHandler", pageOrAbove),
+		// default is a value for a bool or a number, not the null or -1 that changes nothing
+		new("new Grid().{|#0:ShellNavBarIsVisible|}(default);", "ShellNavBarIsVisible", "Grid", pageOrAbove),
+		new("new HomePage().{|#0:ShellFlyoutWidth|}(default);", "ShellFlyoutWidth", "HomePage", "the Shell")
 	];
 
 	[TestCaseSource(nameof(ignoredOnSomePlatforms))]
@@ -123,6 +126,9 @@ public class ShellCallAnalyzerTests
 	[TestCase("new FlyoutItem().ShellFlyoutWidth(-1).ShellFlyoutBackdrop(null);")]
 	[TestCase("new HomePage().ShellTabBarTitleColor(null).ShellTabBarBackgroundColor(default);")]
 	[TestCase("new SearchHandler().ShellBackgroundColor(null);")]
+	[TestCase("new HomePage().ShellTabBarTitleColor(default(Color)).ShellTabBarBackgroundColor((Color?)null);")]
+	[TestCase("new FlyoutItem().ShellFlyoutWidth(-1d).ShellFlyoutHeight(-1f);")]
+	[TestCase("const double unset = -1; new FlyoutItem().ShellFlyoutWidth(unset);")]
 	// The variable can hold an object that works
 	[TestCase("unknownPage.ShellTabBarTitleColor(Colors.Red); unknownElement.ShellFlyoutWidth(300); unknownItem.ShellTabBarTitleColor(Colors.Red);")]
 	public async Task Analyze_CallThatWorks_ReportsNothing(string code)
@@ -147,6 +153,7 @@ public class ShellCallAnalyzerTests
 	[TestCase("if (OperatingSystem.IsIOS() != false) { item.ShellFlyoutWidth(300); }")]
 	[TestCase("if (OperatingSystem.IsAndroid()) { this.FlyoutWidth(300); } else if (OperatingSystem.IsWindows()) { } else { item.ShellFlyoutWidth(300); }")]
 	[TestCase("item.ShellFlyoutWidth(OperatingSystem.IsIOS() ? 300 : -1);")]
+	[TestCase("item.ShellFlyoutWidth(isAdmin switch { true when OperatingSystem.IsIOS() => 300, _ => -1 });")]
 	[TestCase("item.ShellFlyoutBackdrop(OperatingSystem.IsWindows() ? null : isAdmin ? Brush.Red : Brush.Blue);")]
 	[TestCase("var other = OperatingSystem.IsIOS() ? item.ShellFlyoutWidth(300) : item;")]
 	[TestCase("item.Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } });")]
@@ -249,6 +256,11 @@ public class ShellCallAnalyzerTests
 	[TestCase("new ShellContent().ContentTemplate(() => isAdmin ? {|#0:new FlyoutPage()|} : new HomePage());", "FlyoutPage")]
 	[TestCase("new ShellContent().ContentTemplate(new DataTemplate(typeof({|#0:AppNavigationPage|})));", "AppNavigationPage")]
 	[TestCase("new ShellContent().ContentTemplate(new DataTemplate<{|#0:TabbedPage|}>());", "TabbedPage")]
+	// The pages of a `?:` or a switch can have no type in common but Page
+	[TestCase("new ShellContent().Content(isAdmin ? {|#0:new NavigationPage(new HomePage())|} : new HomePage());", "NavigationPage")]
+	[TestCase("new ShellContent().Content(isAdmin ? new HomePage() : ({|#0:new TabbedPage()|}));", "TabbedPage")]
+	[TestCase("new ShellContent().Content(DateTime.Now.Hour switch { 1 => {|#0:new NavigationPage(new HomePage())|}, _ => new HomePage() });", "NavigationPage")]
+	[TestCase("new ShellContent().Content(isAdmin ? (Page){|#0:new NavigationPage(new HomePage())|} : new HomePage());", "NavigationPage")]
 	public async Task Analyze_PageThatShellCantShow_ReportsAnErrorInEveryBuild(string code, string type)
 	{
 		foreach (var symbol in PlatformSymbols)
@@ -258,9 +270,22 @@ public class ShellCallAnalyzerTests
 		}
 	}
 
+	[Test]
+	public async Task Analyze_PagesThatShellCantShowInBothBranches_ReportsEachOne()
+	{
+		// Arrange
+		var source = CreateShell("new ShellContent().Content(isAdmin ? {|#0:new NavigationPage(new HomePage())|} : {|#1:new TabbedPage()|});");
+
+		// Act & Assert
+		await VerifyAsync(source, null,
+			Crash("Shell can't show a 'NavigationPage': it throws a NotSupportedException when the page opens. Use a ContentPage, because Shell has its own navigation, tabs and flyout."),
+			Crash("Shell can't show a 'TabbedPage': it throws a NotSupportedException when the page opens. Use a ContentPage, because Shell has its own navigation, tabs and flyout.", 1));
+	}
+
 	[TestCase("new SearchHandler().{|#0:ShellBackgroundColor|}(Colors.Red);", "ShellBackgroundColor", "SearchHandler", pageOrAbove)]
 	[TestCase("new BackButtonBehavior().{|#0:ShellFlyoutWidth|}(300);", "ShellFlyoutWidth", "BackButtonBehavior", "the Shell")]
 	[TestCase("new SearchHandler().{|#0:ShellTabBarTitleColor|}(Colors.Red);", "ShellTabBarTitleColor", "SearchHandler", aboveThePage)]
+	[TestCase("new SearchHandler().{|#0:ShellFlyoutWidth|}(default);", "ShellFlyoutWidth", "SearchHandler", "the Shell")]
 	public async Task Analyze_ObjectThatIsNoElement_ReportsAnErrorInEveryBuild(string code, string method, string type, string place)
 	{
 		foreach (var symbol in PlatformSymbols)
@@ -272,6 +297,8 @@ public class ShellCallAnalyzerTests
 
 	[TestCase("new ShellContent().Content(new HomePage()).ContentTemplate<HomePage>();")]
 	[TestCase("new ShellContent().Content(unknownPage).Content(null);")]
+	[TestCase("new ShellContent().Content(isAdmin ? new HomePage() : unknownPage).Content(isAdmin ? new HomePage() : new DetailPage());")]
+	[TestCase("new ShellContent().Content(isAdmin ? new HomePage() : null).Content(isAdmin ? new HomePage() : default);")]
 	[TestCase("new ShellContent().ContentTemplate(() => new HomePage()).ContentTemplate(() => unknownPage).ContentTemplate(null);")]
 	// MCTM014 reports a template that creates no page at all
 	[TestCase("new ShellContent().ContentTemplate(() => new Label());")]

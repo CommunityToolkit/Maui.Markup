@@ -75,7 +75,11 @@ public class ShellCallCodeFixTests
 		new("new SearchHandler().{|MCTM019:ShellBackgroundColor|}(Colors.Red).Placeholder(\"Search\");", "new SearchHandler().Placeholder(\"Search\");", remove),
 		new("new ShellContent().Content({|MCTM019:new NavigationPage(new HomePage().Padding(12))|});", "new ShellContent().Content(new HomePage().Padding(12));", removeNavigationPage),
 		new("new ShellContent().Content(\n\t// The start page\n\t{|MCTM019:new NavigationPage(new HomePage())|});", "new ShellContent().Content(\n\t// The start page\n\tnew HomePage());", removeNavigationPage),
-		new("new ShellContent().ContentTemplate(() => {|MCTM019:new NavigationPage(new HomePage().Padding(12))|});", "new ShellContent().ContentTemplate(() => new HomePage().Padding(12));", removeNavigationPage)
+		new("new ShellContent().ContentTemplate(() => {|MCTM019:new NavigationPage(new HomePage().Padding(12))|});", "new ShellContent().ContentTemplate(() => new HomePage().Padding(12));", removeNavigationPage),
+		new("new ShellContent().Content(isAdmin ? {|MCTM019:new NavigationPage(new HomePage())|} : new DetailPage());", "new ShellContent().Content(isAdmin ? new HomePage() : new DetailPage());", removeNavigationPage),
+		new("new ShellContent().Content(isAdmin switch { true => {|MCTM019:new NavigationPage(new HomePage())|}, _ => new DetailPage() });", "new ShellContent().Content(isAdmin switch { true => new HomePage(), _ => new DetailPage() });", removeNavigationPage),
+		new("new ShellContent().ContentTemplate(() => isAdmin ? {|MCTM019:new NavigationPage(new HomePage())|} : new DetailPage());", "new ShellContent().ContentTemplate(() => isAdmin ? new HomePage() : new DetailPage());", removeNavigationPage),
+		new("new ShellContent().Content(isAdmin ? {|MCTM019:new NavigationPage(new HomePage())|} : {|MCTM019:new NavigationPage(new DetailPage())|});", "new ShellContent().Content(isAdmin ? new HomePage() : new DetailPage());", removeNavigationPage)
 	];
 
 	static readonly string loginPage = """
