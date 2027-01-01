@@ -693,7 +693,8 @@ public static partial class TypedBindingExtensions
 			}
 
 			// Another source may never be found or equal the control's default, so this value can be the last one to arrive.
-			if (!IsWaitingForAnAncestorSource(bindable))
+			// The window alone doesn't end the wait, because a page can get its view model, or a limit in it, after it is shown.
+			if (!isShownInAWindow && !IsWaitingForAnAncestorSource(bindable))
 			{
 				CancelShowingSourceAgain(bindable, targetProperty);
 			}

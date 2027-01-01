@@ -965,6 +965,30 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((1850, 1850)));
 	}
 
+	// A DatePicker doesn't remember a date that it couldn't show, so the item's date has to be read again
+	[Test]
+	public void FirstDayArrivesAfterThePageIsShown_ShowsTheItemsDate([Values] bool isFirstDayLoadedAfterTheViewModel, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var answer = new Answer { Day = new DateTime(1850, 1, 1) };
+		var datePicker = new DatePicker()
+			.Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		_ = isBoundWithASetter
+			? datePicker.Bind(DatePicker.DateProperty, static (Answer answer) => answer.Day, static (answer, day) => answer.Day = day)
+			: datePicker.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
+		datePicker.BindingContext = answer;
+		var page = new SurveyPage { Content = new VerticalStackLayout { datePicker } };
+		_ = new Window(page);
+		var survey = new SurveyViewModel { FirstDay = new DateTime(isFirstDayLoadedAfterTheViewModel ? 1900 : 1850, 1, 1) };
+
+		// Act
+		page.BindingContext = survey;
+		survey.FirstDay = new DateTime(1850, 1, 1);
+
+		// Assert
+		Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((1850, 1850)));
+	}
+
 	static VerticalStackLayout CreateRows(SurveyViewModel page, Func<View> createRow)
 	{
 		var rows = new VerticalStackLayout().ItemTemplate(new DataTemplate(createRow));
@@ -1136,7 +1160,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public double Maximum { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Maximum))); } } = 1;
 		public Color? Accent { get; init; }
 		public bool CanAnswer { get; init; } = true;
-		public DateTime? FirstDay { get; init; }
+		public DateTime? FirstDay { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(FirstDay))); } }
 		public DateTime? LastDay { get; init; }
 		public IReadOnlyList<Answer> Answers { get; init; } = [];
 
