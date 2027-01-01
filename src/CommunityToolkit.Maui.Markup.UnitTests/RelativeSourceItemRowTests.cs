@@ -26,6 +26,13 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		IsEnabled
 	}
 
+	internal enum PageMaximum
+	{
+		AsItIs,
+		Converted,
+		Null
+	}
+
 	[Test]
 	public void PageListLoadsLater_KeepsTheItemsChoiceAndShowsIt([Values] bool isRelative, [Values] bool isBoundWithASetter)
 	{
@@ -1100,11 +1107,12 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 	}
 
-	// 1 is the Slider's default maximum, so the control can't tell whether the page's maximum has arrived
+	// 1 is the Slider's default maximum, so only the page's own value tells that no other maximum is to come
 	[Test]
-	public void MaximumOfThePageEqualsTheDefault_AnswerAboveIt_StaysUntilTheNextEditAndEveryEditIsWritten([Values] bool isBoundWithASetter)
+	public void MaximumOfThePageEqualsTheDefault_AnswerAboveIt_ChangesToItAndEveryEditIsWritten([Values] bool isBoundWithASetter)
 	{
 		// Arrange
+		using var warnings = new TraceWarningRecorder();
 		var answer = new Answer { Stars = 80 };
 		var slider = CreateLimitedSlider(FirstPageValue.IsEnabled, isBoundWithASetter);
 		var section = CreateSectionOfTheSelectedAnswer(slider);
@@ -1117,7 +1125,66 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		slider.Value = 1;
 
 		// Assert
-		Assert.That((shownStars, keptStars, starsAfterTheFirstEdit, answer.Stars), Is.EqualTo((1d, 80d, 0.5, 1d)));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((shownStars, keptStars, starsAfterTheFirstEdit, answer.Stars), Is.EqualTo((1d, 1d, 0.5, 1d)));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	[Test]
+	public void MaximumOfThePageEqualsTheDefault_ItemIsSetAboveItInAWindow_ChangesToItAndWarnsOnce([Values] PageMaximum pageMaximum, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		const double defaultMaximum = 100;
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = 80 };
+		var source = Relative.AncestorBindingContext<SurveyViewModel>();
+		var stepper = new Stepper();
+		_ = pageMaximum switch
+		{
+			PageMaximum.Converted => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, convert: static (double half) => half * 2, source: source),
+			PageMaximum.Null => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Cap, source: source, targetNullValue: defaultMaximum),
+			_ => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source)
+		};
+		_ = isBoundWithASetter
+			? stepper.Bind(Stepper.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+			: stepper.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		stepper.BindingContext = answer;
+		var page = new SurveyViewModel { Maximum = pageMaximum is PageMaximum.Converted ? defaultMaximum / 2 : defaultMaximum };
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		answer.Stars = 130;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, stepper.Value), Is.EqualTo((defaultMaximum, defaultMaximum)));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	[Test]
+	public void MinimumOfThePageEqualsTheDefault_UserMovesToItWhileTheItemIsAboveTheMaximum_WritesTheEdit([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var answer = new Answer { Stars = 100 };
+		var source = Relative.AncestorBindingContext<SurveyViewModel>();
+		var slider = BindStars(
+			new Slider()
+				.Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source)
+				.Bind(Slider.MinimumProperty, static (SurveyViewModel survey) => survey.Minimum, source: source),
+			isBoundWithASetter);
+		slider.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { Minimum = 0, Maximum = 100 }, Content = new VerticalStackLayout { slider } });
+		answer.Stars = 130;
+
+		// Act
+		slider.Value = 0;
+
+		// Assert
+		Assert.That((answer.Stars, slider.Value), Is.EqualTo((0d, 0d)));
 	}
 
 	[Test]
@@ -1318,6 +1385,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public string? Question { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Question))); } }
 		public double Minimum { get; init; }
 		public double Maximum { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Maximum))); } } = 1;
+		public double? Cap { get; init; }
 		public Color? Accent { get; init; }
 		public bool CanAnswer { get; init; } = true;
 		public DateTime? FirstDay { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(FirstDay))); } }

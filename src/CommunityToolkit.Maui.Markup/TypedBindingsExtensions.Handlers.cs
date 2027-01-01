@@ -15,7 +15,7 @@ namespace CommunityToolkit.Maui.Markup;
 public static partial class TypedBindingExtensions
 {
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
-	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, RelativeBindingSource>> ancestorSources = [];
+	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, (RelativeBindingSource Source, Func<object, object?> ReadTargetValue)>> ancestorSources = [];
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, PropertyChangedEventHandler>> showSourceAgainHandlers = [];
 	// Once per process, so that a DataTemplate doesn't repeat the warning for every item.
 	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
@@ -418,7 +418,7 @@ public static partial class TypedBindingExtensions
 			bindable.RemoveBinding(targetProperty);
 		}
 
-		RememberAncestorSource(bindable, targetProperty, sourceObject);
+		RememberAncestorSource(bindable, targetProperty, sourceObject, ReadTargetValue);
 		bindable.SetBinding(targetProperty, binding);
 
 		RemoveBindingContextTypeCheck(bindable, targetProperty);
@@ -443,6 +443,15 @@ public static partial class TypedBindingExtensions
 			}
 
 			return hasEveryNestedOwner is null || hasEveryNestedOwner(bindingContext);
+		}
+
+		object? ReadTargetValue(object source)
+		{
+			var value = source is TBindingContext bindingContext && TryGetCurrentSourceValue(bindingContext, getter, out var sourceValue)
+				? converter is null ? sourceValue : converter.Convert(sourceValue, targetProperty.ReturnType, converterParameter, CultureInfo.CurrentUICulture)
+				: BindableProperty.UnsetValue;
+
+			return (ReferenceEquals(value, BindableProperty.UnsetValue) ? fallbackValue : value) ?? targetNullValue;
 		}
 	}
 
@@ -638,19 +647,22 @@ public static partial class TypedBindingExtensions
 
 	// A replaced binding's ancestor source must not keep values set from code outside a window from being written.
 	internal static void ForgetAncestorSource(BindableObject bindable, BindableProperty targetProperty)
-		=> RememberAncestorSource(bindable, targetProperty, null);
-
-	static void RememberAncestorSource(BindableObject bindable, BindableProperty targetProperty, object? source)
 	{
 		CancelShowingSourceAgain(bindable, targetProperty);
 
-		if (source is RelativeBindingSource { AncestorType: not null } ancestorSource)
-		{
-			ancestorSources.GetOrCreateValue(bindable)[targetProperty] = ancestorSource;
-		}
-		else if (ancestorSources.TryGetValue(bindable, out var sources))
+		if (ancestorSources.TryGetValue(bindable, out var sources))
 		{
 			sources.Remove(targetProperty);
+		}
+	}
+
+	static void RememberAncestorSource(BindableObject bindable, BindableProperty targetProperty, object? source, Func<object, object?> readTargetValue)
+	{
+		ForgetAncestorSource(bindable, targetProperty);
+
+		if (source is RelativeBindingSource { AncestorType: not null } ancestorSource)
+		{
+			ancestorSources.GetOrCreateValue(bindable)[targetProperty] = (ancestorSource, readTargetValue);
 		}
 	}
 
@@ -659,7 +671,7 @@ public static partial class TypedBindingExtensions
 	static bool IsWaitingForAnAncestorSource(BindableObject bindable)
 		=> ancestorSources.TryGetValue(bindable, out var sources)
 			&& !IsInAWindow(bindable)
-			&& sources.Values.Any(source => FindAncestorSource(bindable, source) is null);
+			&& sources.Values.Any(ancestor => FindAncestorSource(bindable, ancestor.Source) is null);
 
 	static bool TrySkipWrite(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding, Func<bool> isShownValueCut)
 	{
@@ -816,9 +828,16 @@ public static partial class TypedBindingExtensions
 			? sources
 				.Where(source => source.Key.PropertyName is nameof(IRange.Minimum) or nameof(IRange.Maximum) or nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate)
 					&& Equals(bindable.GetValue(source.Key), source.Key.DefaultValue)
-					&& FindAncestorSource(bindable, source.Value) is not null)
+					&& FindAncestorSource(bindable, source.Value.Source) is object ancestor
+					&& !IsDefaultValue(source.Key, source.Value.ReadTargetValue(ancestor)))
 				.Select(static source => source.Key)
 			: [];
+
+	// A page's limit that equals the control's default changes nothing on the control when it arrives, so no wait for it would ever end.
+	static bool IsDefaultValue(BindableProperty property, object? value)
+		=> property.DefaultValue is double number && value is not null && IsNumber(value.GetType())
+			? Convert.ToDouble(value, CultureInfo.InvariantCulture).Equals(number)
+			: Equals(value, property.DefaultValue);
 
 	static bool IsLimitStillToCome(BindableObject bindable) => GetLimitsStillToCome(bindable).Any();
 
@@ -887,7 +906,6 @@ public static partial class TypedBindingExtensions
 		bool shouldSkipNextSourceWrite;
 		object? valueToWarnAbout;
 		bool isWrittenValue;
-		bool isFirstChangeSinceShown;
 
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
@@ -952,17 +970,15 @@ public static partial class TypedBindingExtensions
 		}
 
 		// On a form page, MAUI gives a control its item before it updates the control's limits from the same page, so the control cuts the item's value to a default limit.
-		// That is no edit. An edit always differs from the limit that the control shows by then, and a page's limit that later drops to the default isn't the first change.
+		// That is no edit.
 		public bool IsShownValueCutByALimitStillToCome()
-			=> isFirstChangeSinceShown
-				&& IsOutsideControlLimits(bindable, targetProperty, valueToWarnAbout)
+			=> IsOutsideControlLimits(bindable, targetProperty, valueToWarnAbout)
 				&& GetLimitsStillToCome(bindable).Any(limit => Equals(bindable.GetValue(limit), bindable.GetValue(targetProperty)));
 
 		// MAUI converts the returned value to the source type before calling the setter, so a skipped write returns a value that always converts.
 		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
 			IsShownValue = IsLastTargetValue(value);
-			isFirstChangeSinceShown = hasLastTargetValue && !IsShownValue;
 			shouldSkipNextSourceWrite = false;
 			ClearLastTargetValue();
 			lastTypedDecimalText = null;

@@ -13,7 +13,7 @@ public static class Relative
 	/// <summary>The nearest parent element of type <typeparamref name="TElement"/> (<c>{RelativeSource AncestorType={x:Type TElement}}</c>).</summary>
 	/// <remarks>Until such a parent exists, the binding shows its default value without an error. While the control isn't in a window and this source finds nothing, the control's two-way Markup bindings don't write to their source.
 	/// Once the source is found, and at the latest when the control is in a window, those bindings show their source's value again, so a value that code set on the control before that is lost. Set it on the source instead.
-	/// While the minimum or maximum that a <see cref="Slider"/>, <see cref="Stepper"/> or <see cref="DatePicker"/> gets from this source is still the control's default, showing a value outside it doesn't change the view model.</remarks>
+	/// Until the minimum or maximum that a <see cref="Slider"/>, <see cref="Stepper"/> or <see cref="DatePicker"/> gets from this source arrives, showing a value that the control's default one cuts off doesn't change the view model, except in a window while this source finds nothing. A minimum or maximum that equals the control's default counts as arrived.</remarks>
 	/// <typeparam name="TElement">The type of the parent element.</typeparam>
 	/// <param name="level">Which matching parent to use, counting from 1 (the nearest).</param>
 	/// <returns>A source for a Markup bind or for any .NET MAUI binding.</returns>
@@ -24,7 +24,7 @@ public static class Relative
 	/// <summary>The <see cref="BindableObject.BindingContext"/> of the nearest parent element whose BindingContext is a <typeparamref name="TBindingContext"/>, such as the view model of the page around a <see cref="DataTemplate"/> item.</summary>
 	/// <remarks>Pass the type of the view model, not of the page: for the parent itself use <see cref="Ancestor{TElement}(int)"/>. Until such a BindingContext exists, the binding shows its default value without an error. While the control isn't in a window and this source finds nothing, the control's two-way Markup bindings don't write to their source.
 	/// Once the source is found, and at the latest when the control is in a window, those bindings show their source's value again, so a value that code set on the control before that is lost. Set it on the source instead.
-	/// While the minimum or maximum that a <see cref="Slider"/>, <see cref="Stepper"/> or <see cref="DatePicker"/> gets from this source is still the control's default, showing a value outside it doesn't change the view model.</remarks>
+	/// Until the minimum or maximum that a <see cref="Slider"/>, <see cref="Stepper"/> or <see cref="DatePicker"/> gets from this source arrives, showing a value that the control's default one cuts off doesn't change the view model, except in a window while this source finds nothing. A minimum or maximum that equals the control's default counts as arrived.</remarks>
 	/// <typeparam name="TBindingContext">The type of the BindingContext.</typeparam>
 	/// <param name="level">Which different matching BindingContext to use, counting from 1 (the nearest).</param>
 	/// <returns>A source for a Markup bind or for any .NET MAUI binding.</returns>
