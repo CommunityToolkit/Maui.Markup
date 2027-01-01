@@ -1148,6 +1148,7 @@ DefaultBindableProperties.Register<Label>(Label.TextProperty);
 DefaultBindableProperties.RegisterForCommand<Button>(Button.CommandProperty, Button.CommandParameterProperty);
 hotReloadHandler.OnHotReload([]);
 rebuildOnHotReload.__RebuildContent(true, false);
+__ValuesOfOtherCode.GetUnchangedStartValues("|label.Text=-|", "|");
 valuesOfOtherCode.GiveToNewViews();
 valuesOfOtherCode.KeepValue(label, Label.TextProperty, "label.Text=-");
 valuesOfOtherCode.KeepChildren(grid, "grid.Children=-");

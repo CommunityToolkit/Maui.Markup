@@ -1044,6 +1044,7 @@ DefaultBindableProperties.Register<Label>(Label.TextProperty); => CommunityToolk
 DefaultBindableProperties.RegisterForCommand<Button>(Button.CommandProperty, Button.CommandParameterProperty); => CommunityToolkit.Maui.Markup.DefaultBindableProperties.RegisterForCommand<TBindable>(Microsoft.Maui.Controls.BindableProperty commandProperty, Microsoft.Maui.Controls.BindableProperty commandParameterProperty)
 hotReloadHandler.OnHotReload([]); => CommunityToolkit.Maui.Markup.ICommunityToolkitHotReloadHandler.OnHotReload(System.Collections.Generic.IReadOnlyList<System.Type> types)
 rebuildOnHotReload.__RebuildContent(true, false); => CommunityToolkit.Maui.Markup.__IRebuildOnHotReload.__RebuildContent(bool shouldRunOnDisappearing, bool shouldRunOnAppearing)
+__ValuesOfOtherCode.GetUnchangedStartValues("|label.Text=-|", "|"); => CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.GetUnchangedStartValues(string startValuesOfPage, string startValuesOfCode)
 valuesOfOtherCode.GiveToNewViews(); => CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.GiveToNewViews()
 valuesOfOtherCode.KeepValue(label, Label.TextProperty, "label.Text=-"); => CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.KeepValue(Microsoft.Maui.Controls.BindableObject view, Microsoft.Maui.Controls.BindableProperty property, string startValue)
 valuesOfOtherCode.KeepChildren(grid, "grid.Children=-"); => CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.KeepChildren(Microsoft.Maui.Controls.Layout layout, string startValue)

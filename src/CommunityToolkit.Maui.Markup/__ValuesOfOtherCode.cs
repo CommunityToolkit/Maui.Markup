@@ -14,6 +14,14 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 
 	bool hasNewViews;
 
+	/// <summary>Gets the start values that are still the same, for a page that keeps some new views and some old ones after an edit that threw</summary>
+	/// <remarks>The edited value of a property can be on screen then. Without its old start value, the next edit doesn't take it for a value of other code, also when that edit undoes the change</remarks>
+	/// <param name="startValuesOfPage">What the UI code set when the page got the UI that was on screen before the edit</param>
+	/// <param name="startValuesOfCode">What the UI code sets after the edit</param>
+	/// <returns>The start values that both have</returns>
+	public static string GetUnchangedStartValues(string? startValuesOfPage, string startValuesOfCode) =>
+		$"{string.Join('|', (startValuesOfPage ?? "").Split('|').Intersect(startValuesOfCode.Split('|')))}|";
+
 	/// <summary>From now on, <see cref="KeepValue"/> and <see cref="KeepChildren"/> get the new views</summary>
 	public void GiveToNewViews() => hasNewViews = true;
 

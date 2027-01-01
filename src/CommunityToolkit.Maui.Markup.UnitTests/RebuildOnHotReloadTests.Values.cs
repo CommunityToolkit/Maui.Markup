@@ -539,6 +539,33 @@ partial class RebuildOnHotReloadTests
 		Assert.That(page.Overlay.IsVisible, Is.True);
 	}
 
+	[Test]
+	public void StartValueOfAnEditThatThrew_IsGoneAfterTheUndo_OnAPageThatChangesTheContentOfItsBasePage()
+	{
+		// Arrange
+		var page = new TotalsPage();
+		OpenWindow(page);
+		page.ShowOwner("Ann");
+		page.ShowTotal("$12");
+		ChangeStartValue(page, "Total.Text");
+		using var console = new RecordingErrorConsole();
+		(page.StartTotal, page.ShouldThrow) = ("Please wait", true);
+		ApplyHotReload();
+
+		// Act
+		(page.StartTotal, page.ShouldThrow) = (TotalsPage.FirstStartTotal, false);
+		// The UI code is the one from before the edit again, and so are its start values
+		SetStartValues(page, GetStartValues(page).Replace("|Total.Text=0", "|Total.Text=", StringComparison.Ordinal));
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Total.Text, Is.EqualTo(TotalsPage.FirstStartTotal));
+			Assert.That(page.Owner.Text, Is.EqualTo("Ann"));
+		});
+	}
+
 	[TestCase(1)]
 	[TestCase(2)]
 	public void ValueThatOtherCodeSet_IsOnTheNewView_AfterTheUndoOfEditsThatChangedTheStartValueAndThrew(int editCount)
@@ -673,11 +700,13 @@ partial class RebuildOnHotReloadTests
 	// The page was built with other code, as before an edit
 	static string ChangeStartValue(object page, string name)
 	{
-		var startValues = GetFieldOfStartValues(page).GetValue(page) as string ?? throw new InvalidOperationException("The page has no start values");
+		var startValues = GetStartValues(page);
 		Assert.That(startValues, Does.Contain($"|{name}="));
 		SetStartValues(page, startValues.Replace($"|{name}=", $"|{name}=0", StringComparison.Ordinal));
 		return startValues;
 	}
+
+	static string GetStartValues(object page) => GetFieldOfStartValues(page).GetValue(page) as string ?? throw new InvalidOperationException("The page has no start values");
 
 	static void SetStartValues(object page, string startValues) => GetFieldOfStartValues(page).SetValue(page, startValues);
 
@@ -1094,5 +1123,47 @@ partial class RebuildOnHotReloadTests
 	sealed partial class DerivedStatusPage : StatusPage
 	{
 		public DerivedStatusPage() => Padding = 4;
+	}
+
+	[RebuildOnHotReload]
+	partial class SummaryPage : ContentPage
+	{
+		public SummaryPage() => Content = Rows = new VerticalStackLayout();
+
+		public VerticalStackLayout Rows { get; private set; }
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class TotalsPage : SummaryPage
+	{
+		public const string FirstStartTotal = "$0";
+
+		public TotalsPage() => AddViews();
+
+		public string StartTotal { get; set; } = FirstStartTotal;
+
+		public bool ShouldThrow { get; set; }
+
+		public Label Owner { get; private set; }
+
+		public Label Total { get; private set; }
+
+		public void ShowOwner(string owner) => Owner.Text = owner;
+
+		public void ShowTotal(string total) => Total.Text = total;
+
+		[MemberNotNull(nameof(Owner), nameof(Total))]
+		void AddViews()
+		{
+			Owner = new Label { Text = "Nobody" };
+			Total = new Label { Text = StartTotal };
+			Rows.Add(Owner);
+			Rows.Add(Total);
+
+			if (ShouldThrow)
+			{
+				throw new InvalidOperationException("Build failed after the views");
+			}
+		}
 	}
 }

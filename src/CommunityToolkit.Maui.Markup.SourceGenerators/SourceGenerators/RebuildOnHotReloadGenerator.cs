@@ -245,6 +245,7 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 				{
 				values.GiveToNewViews();
 				this.__ListValuesOfOtherCode(values);
+				this.__startValues = global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.GetUnchangedStartValues(this.__startValues, __GetStartValues());
 				}
 				else
 				{
