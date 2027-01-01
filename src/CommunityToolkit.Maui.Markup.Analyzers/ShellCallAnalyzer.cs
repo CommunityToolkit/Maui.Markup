@@ -130,9 +130,10 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 	}
 
 	// The whole of a `?:` or a switch has no constant value, and its type can be Page for a NavigationPage and a ContentPage
+	// A cast can name a page type that its variable doesn't have, but around a `?:` or a switch each value still counts
 	static IEnumerable<IOperation> FindValues(IOperation value) => value switch
 	{
-		IConversionOperation conversion => FindValues(conversion.Operand),
+		IConversionOperation conversion when conversion.Conversion.IsImplicit || conversion.Operand is IConditionalOperation or ISwitchExpressionOperation => FindValues(conversion.Operand),
 		IConditionalOperation { WhenFalse: IOperation whenFalse } conditional => FindValues(conditional.WhenTrue).Concat(FindValues(whenFalse)),
 		ISwitchExpressionOperation switchExpression => switchExpression.Arms.SelectMany(static arm => FindValues(arm.Value)),
 		_ => [value]

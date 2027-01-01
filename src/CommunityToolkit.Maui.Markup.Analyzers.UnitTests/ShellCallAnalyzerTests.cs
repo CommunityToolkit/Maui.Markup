@@ -155,6 +155,8 @@ public class ShellCallAnalyzerTests
 	[TestCase("item.ShellFlyoutWidth(OperatingSystem.IsIOS() ? 300 : -1);")]
 	[TestCase("item.ShellFlyoutWidth(isAdmin switch { true when OperatingSystem.IsIOS() => 300, _ => -1 });")]
 	[TestCase("item.ShellFlyoutBackdrop(OperatingSystem.IsWindows() ? null : isAdmin ? Brush.Red : Brush.Blue);")]
+	[TestCase("item.ShellFlyoutWidth((int)(OperatingSystem.IsIOS() ? 300d : -1d));")]
+	[TestCase("item.ShellFlyoutBackdrop((Brush?)(OperatingSystem.IsWindows() ? null : Application.Current!.Resources[\"b\"]));")]
 	[TestCase("var other = OperatingSystem.IsIOS() ? item.ShellFlyoutWidth(300) : item;")]
 	[TestCase("item.Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } });")]
 	[TestCase("if (OperatingSystem.IsIOS()) { Loaded += (_, _) => item.ShellFlyoutWidth(300); }")]
@@ -261,6 +263,10 @@ public class ShellCallAnalyzerTests
 	[TestCase("new ShellContent().Content(isAdmin ? new HomePage() : ({|#0:new TabbedPage()|}));", "TabbedPage")]
 	[TestCase("new ShellContent().Content(DateTime.Now.Hour switch { 1 => {|#0:new NavigationPage(new HomePage())|}, _ => new HomePage() });", "NavigationPage")]
 	[TestCase("new ShellContent().Content(isAdmin ? (Page){|#0:new NavigationPage(new HomePage())|} : new HomePage());", "NavigationPage")]
+	// A cast can name a page type that its variable doesn't have
+	[TestCase("new ShellContent().Content({|#0:(NavigationPage)unknownPage|});", "NavigationPage")]
+	[TestCase("new ShellContent().Content(isAdmin ? {|#0:(NavigationPage)unknownPage|} : new HomePage());", "NavigationPage")]
+	[TestCase("new ShellContent().Content({|#0:unknownPage as NavigationPage|});", "NavigationPage")]
 	public async Task Analyze_PageThatShellCantShow_ReportsAnErrorInEveryBuild(string code, string type)
 	{
 		foreach (var symbol in PlatformSymbols)
@@ -297,6 +303,7 @@ public class ShellCallAnalyzerTests
 
 	[TestCase("new ShellContent().Content(new HomePage()).ContentTemplate<HomePage>();")]
 	[TestCase("new ShellContent().Content(unknownPage).Content(null);")]
+	[TestCase("new ShellContent().Content((ContentPage)unknownPage);")]
 	[TestCase("new ShellContent().Content(isAdmin ? new HomePage() : unknownPage).Content(isAdmin ? new HomePage() : new DetailPage());")]
 	[TestCase("new ShellContent().Content(isAdmin ? new HomePage() : null).Content(isAdmin ? new HomePage() : default);")]
 	[TestCase("new ShellContent().ContentTemplate(() => new HomePage()).ContentTemplate(() => unknownPage).ContentTemplate(null);")]

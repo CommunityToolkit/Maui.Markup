@@ -172,6 +172,7 @@ public class ShellCallCodeFixTests
 	[TestCase("new ShellContent().Content({|MCTM019:new NavigationPage()|});", removeNavigationPage)]
 	[TestCase("new ShellContent().Content({|MCTM019:new NavigationPage(new HomePage()) { BarTextColor = Colors.Red }|});", removeNavigationPage)]
 	[TestCase("new ShellContent().Content({|MCTM019:new AppNavigationPage()|});", removeNavigationPage)]
+	[TestCase("new ShellContent().Content({|MCTM019:(NavigationPage)unknownPage|});", removeNavigationPage)]
 	public async Task Fix_WhereItCouldChangeSomethingElse_IsNotOffered(string code, string equivalenceKey)
 	{
 		// Act & Assert
