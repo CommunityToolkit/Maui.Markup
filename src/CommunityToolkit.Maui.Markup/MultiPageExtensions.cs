@@ -16,9 +16,7 @@ public static partial class MultiPageExtensions
 	/// <exception cref="ArgumentNullException">A page is <see langword="null"/>.</exception>
 	/// <exception cref="NotSupportedException"><see cref="MultiPage{T}.ItemsSource"/> is set, so it creates the pages.</exception>
 	public static TMultiPage Children<TMultiPage>(this TMultiPage multiPage, params ReadOnlySpan<Page> children)
-#nullable disable annotations
 		where TMultiPage : MultiPage<Page>
-#nullable enable annotations
 	{
 		foreach (var child in children)
 		{
@@ -36,9 +34,7 @@ public static partial class MultiPageExtensions
 	/// <returns>The same <paramref name="multiPage"/>, so calls chain.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="template"/> is <see langword="null"/>.</exception>
 	public static TMultiPage ItemTemplate<TMultiPage>(this TMultiPage multiPage, DataTemplate template)
-#nullable disable annotations
 		where TMultiPage : MultiPage<Page>
-#nullable enable annotations
 	{
 		ArgumentNullException.ThrowIfNull(template);
 
@@ -54,8 +50,6 @@ public static partial class MultiPageExtensions
 	/// <exception cref="ArgumentNullException"><paramref name="loadTemplate"/> is <see langword="null"/>.</exception>
 	[OverloadResolutionPriority(-1)]
 	public static TMultiPage ItemTemplate<TMultiPage>(this TMultiPage multiPage, Func<object> loadTemplate)
-#nullable disable annotations
 		where TMultiPage : MultiPage<Page>
-#nullable enable annotations
 		=> multiPage.ItemTemplate(new DataTemplate(loadTemplate));
 }
