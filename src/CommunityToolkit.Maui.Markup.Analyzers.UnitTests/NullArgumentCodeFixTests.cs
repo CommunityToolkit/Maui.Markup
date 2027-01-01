@@ -21,6 +21,18 @@ public class NullArgumentCodeFixTests
 		await VerifyFixAsync(before, after);
 	}
 
+	[Test]
+	public async Task Fix_NullOnThisInASubclass_RemovesTheWholeStatement()
+	{
+		// Arrange
+		var before = NullArgumentSources.CreateSource("class Tabs : TabbedPage\n{\n\tpublic Tabs()\n\t{\n\t\tthis.ItemTemplate([|null|]);\n\t\tthis.IsEnabled(true);\n\t}\n}");
+		var after = NullArgumentSources.CreateSource("class Tabs : TabbedPage\n{\n\tpublic Tabs()\n\t{\n\t\tthis.IsEnabled(true);\n\t}\n}");
+		var test = new Test { TestCode = before, FixedCode = after };
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	[TestCase("var tabs = page.Title(\"a\").ItemTemplate(flag ? template : [|null|]).IsEnabled(true);", "var tabs = page.Title(\"a\").Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } }).IsEnabled(true);")]
 	[TestCase("var tabs = new TabbedPage()\n\t.ItemTemplate(flag\n\t\t? template\n\t\t: [|null|])\n\t.Title(\"a\");", "var tabs = new TabbedPage()\n\t.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } })\n\t.Title(\"a\");")]
 	[TestCase("page.ItemTemplate((flag ? template : [|null|])!);", "page.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } });")]
@@ -77,6 +89,7 @@ public class NullArgumentCodeFixTests
 	[TestCase("page.Title(\"a\")\n#if DEBUG\n\t.IsEnabled(true)\n#endif\n\t.ItemTemplate([|null|]);", TestName = "Directive")]
 	[TestCase("Action reset = () => page.ItemTemplate([|null|]);", TestName = "ActionLambda")]
 	[TestCase("if (flag)\n\tpage.ItemTemplate([|null|]);", TestName = "IfWithoutBraces")]
+	[TestCase("if (flag)\n\tpage.ItemTemplate([|null|]);\npage.IsEnabled(true);", TestName = "IfWithoutBracesBeforeAnotherStatement")]
 	[TestCase("page.ItemTemplate(int.TryParse(\"1\", out var number) ? template : [|null|]).Opacity(number);", TestName = "VariableUsedLater")]
 	public async Task Fix_WouldLoseCodeOrNotCompile_OffersNothing(string statement)
 	{
