@@ -620,7 +620,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			|| declarationStatement.Parent is not BlockSyntax block
 			|| GetStatementRunningExpression(chain.Outermost) is not StatementSyntax useStatement
 			|| useStatement.Parent != block
-			|| !AreCallsSafe(chain.Calls.Take(bindingCallIndex)))
+			|| !TryGetSingleContextCall(chain.Calls.Take(bindingCallIndex), out var contextCallBeforeBinding))
 		{
 			return false;
 		}
@@ -630,7 +630,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		var declaredChain = strippedValue is InvocationExpressionSyntax lastCall ? FluentChain.FromCall(lastCall) : FluentChain.FromRoot(strippedValue);
 		if (declaredChain.Root is not BaseObjectCreationExpressionSyntax declaredCreation
 			|| declaredChain.Outermost != strippedValue
-			|| !AreCallsSafe(declaredChain.Calls)
+			|| !TryGetSingleContextCall(declaredChain.Calls, out var declaredContextCall)
 			|| declaredChain.Calls.Any(IsAssignCall))
 		{
 			return false;
@@ -644,8 +644,8 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return false;
 		}
 
-		ExpressionSyntax? assignedBindingContext = null;
-		AssignmentExpressionSyntax? latestWrite = null;
+		var assignedBindingContext = GetContextArgument(declaredContextCall);
+		IdentifierNameSyntax? latestWriteTarget = null;
 		if (HasMembersThatCouldChangeContext(semanticModel.GetTypeInfo(declaredCreation, cancellationToken).Type as INamedTypeSymbol))
 		{
 			return false;
@@ -653,7 +653,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		if (FindObjectInitializerAssignment(declaredCreation, "BindingContext") is AssignmentExpressionSyntax initializerAssignment)
 		{
-			if (!symbols.IsBindingContext(semanticModel.GetSymbolInfo(initializerAssignment.Left, cancellationToken).Symbol))
+			if (declaredContextCall is not null || !symbols.IsBindingContext(semanticModel.GetSymbolInfo(initializerAssignment.Left, cancellationToken).Symbol))
 			{
 				return false;
 			}
@@ -668,15 +668,17 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				return false;
 			}
 
-			if (statements[index] is ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax assignment }
-				&& assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-				&& assignment.Left is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax target }
-				&& IsBindingContextWrite(assignment)
+			if (TryGetContextWriteToLocal(statements[index], out var target, out var value)
 				&& SymbolEqualityComparer.Default.Equals(semanticModel.GetSymbolInfo(target, cancellationToken).Symbol, local))
 			{
-				assignedBindingContext = assignment.Right;
-				latestWrite = assignment;
+				assignedBindingContext = value;
+				latestWriteTarget = target;
 			}
+		}
+
+		if (contextCallBeforeBinding is not null)
+		{
+			assignedBindingContext = GetContextArgument(contextCallBeforeBinding);
 		}
 
 		if (assignedBindingContext is null || statements[useIndex] is LabeledStatementSyntax)
@@ -691,7 +693,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				|| (reference.SpanStart > chain.Outermost.Span.End && !IsInLocalFunctionOf(methodBody, reference))
 				|| !string.Equals(reference.Identifier.ValueText, local.Name, StringComparison.Ordinal)
 				|| !SymbolEqualityComparer.Default.Equals(semanticModel.GetSymbolInfo(reference, cancellationToken).Symbol, local)
-				|| (latestWrite?.Left is MemberAccessExpressionSyntax writtenMember && writtenMember.Expression == reference))
+				|| reference == latestWriteTarget)
 			{
 				continue;
 			}

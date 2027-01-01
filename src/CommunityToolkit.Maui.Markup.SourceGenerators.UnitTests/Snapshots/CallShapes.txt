@@ -500,6 +500,90 @@ border.Content(null);
 new ContentPresenter().Content(label);
 new ContentPresenter().Content(null);
 
+// PageExtensions, NavigationPageExtensions, TabbedPageExtensions
+page.Title("title");
+page.Title(title: "title");
+page.Title(null);
+basePage.Title("title");
+page.BackgroundImageSource("a.png");
+page.BackgroundImageSource(backgroundImageSource: null);
+page.IconImageSource(null);
+page.IconImageSource("a.png");
+page.IconImageSource(iconImageSource: null);
+page.HideSoftInputOnTapped(true);
+page.HideSoftInputOnTapped(hideSoftInputOnTapped: true);
+navigationPage.BarBackground(brush);
+navigationPage.BarBackground(barBackground: brush);
+navigationPage.BarBackground(light: brush, dark: Brush.Blue);
+navigationPage.BarBackgroundColor(Colors.Red);
+navigationPage.BarBackgroundColor(barBackgroundColor: null);
+navigationPage.BarBackgroundColor(light: Colors.White, dark: Colors.Black);
+navigationPage.BarTextColor(Colors.Red);
+navigationPage.BarTextColor(barTextColor: null);
+navigationPage.BarTextColor(light: Colors.Black, dark: Colors.White);
+page.NavigationPageBackButtonAccessibilityLabel("label");
+page.NavigationPageBackButtonAccessibilityLabel(backButtonAccessibilityLabel: null);
+page.NavigationPageBackButtonTitle("title");
+page.NavigationPageBackButtonTitle(backButtonTitle: null);
+page.NavigationPageHasBackButton(true);
+page.NavigationPageHasBackButton(hasBackButton: false);
+page.NavigationPageHasNavigationBar(true);
+page.NavigationPageHasNavigationBar(hasNavigationBar: false);
+page.NavigationPageIconColor(Colors.Red);
+page.NavigationPageIconColor(iconColor: null);
+page.NavigationPageIconColor(light: Colors.Black, dark: Colors.White);
+page.NavigationPageTitleIconImageSource("a.png");
+page.NavigationPageTitleIconImageSource(titleIconImageSource: null);
+page.NavigationPageTitleView(label);
+page.NavigationPageTitleView(titleView: null);
+tabbedPage.BarBackground(brush);
+tabbedPage.BarBackground(light: brush, dark: Brush.Blue);
+tabbedPage.BarBackgroundColor(Colors.Red);
+tabbedPage.BarBackgroundColor(light: Colors.White, dark: Colors.Black);
+tabbedPage.BarTextColor(Colors.Red);
+tabbedPage.BarTextColor(light: Colors.Black, dark: Colors.White);
+tabbedPage.SelectedTabColor(Colors.Red);
+tabbedPage.SelectedTabColor(selectedTabColor: null);
+tabbedPage.SelectedTabColor(light: Colors.Black, dark: Colors.White);
+tabbedPage.UnselectedTabColor(Colors.Red);
+tabbedPage.UnselectedTabColor(unselectedTabColor: null);
+tabbedPage.UnselectedTabColor(light: Colors.Gray, dark: Colors.LightGray);
+page.TabbedPageBadgeText("1");
+page.TabbedPageBadgeText(badgeText: null);
+page.TabbedPageBadgeColor(Colors.Red);
+page.TabbedPageBadgeColor(badgeColor: null);
+page.TabbedPageBadgeColor(light: Colors.Red, dark: null);
+page.TabbedPageBadgeTextColor(Colors.Red);
+page.TabbedPageBadgeTextColor(badgeTextColor: null);
+page.TabbedPageBadgeTextColor(light: Colors.White, dark: Colors.Black);
+
+// MultiPageExtensions
+tabbedPage.Children(page, basePage);
+tabbedPage.Children(children: childPages);
+tabbedPage.Children([.. childPages]);
+tabbedPage.CurrentPage(page);
+tabbedPage.CurrentPage(currentPage: page);
+tabbedPage.ItemTemplate(dataTemplate);
+tabbedPage.ItemTemplate(template: dataTemplate);
+tabbedPage.ItemTemplate(() => new ContentPage());
+tabbedPage.ItemTemplate(loadTemplate: () => new ContentPage());
+tabbedPage.ItemsSource(list);
+tabbedPage.ItemsSource(itemsSource: null);
+tabbedPage.SelectedItem(viewModel);
+tabbedPage.SelectedItem(selectedItem: null);
+
+// FlyoutPageExtensions
+flyoutPage.Flyout(page);
+flyoutPage.Flyout(flyout: page);
+flyoutPage.Detail(page);
+flyoutPage.Detail(detail: page);
+flyoutPage.FlyoutLayoutBehavior(FlyoutLayoutBehavior.Popover);
+flyoutPage.FlyoutLayoutBehavior(flyoutLayoutBehavior: FlyoutLayoutBehavior.Popover);
+flyoutPage.IsGestureEnabled(false);
+flyoutPage.IsGestureEnabled(isGestureEnabled: false);
+flyoutPage.IsPresented(true);
+flyoutPage.IsPresented(isPresented: true);
+
 // Border's shape and stroke
 border.RoundRectangle(12);
 border.RoundRectangle(new CornerRadius(8, 8, 0, 0));
@@ -965,6 +1049,7 @@ new ActivityIndicator().Color(null);
 // RadioButtonGroupExtensions
 stackLayout.RadioButtonGroupName("size");
 grid.RadioButtonGroupName(groupName: "size");
+grid.RadioButtonGroupName(groupName: null);
 stackLayout.RadioButtonGroupSelectedValue(5);
 grid.RadioButtonGroupSelectedValue(selectedValue: null);
 

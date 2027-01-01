@@ -67,6 +67,7 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.EmptyViewTemplate<TItemsView>(TItemsView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplate<TItemsView>(TItemsView, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.ItemsViewExtensions.ItemTemplateSelector<TItemsView, TItem>(TItemsView, System.Func<TItem, Microsoft.Maui.Controls.DataTemplate>)",
+		"CommunityToolkit.Maui.Markup.MultiPageExtensions.ItemTemplate<TMultiPage>(TMultiPage, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(TSafeAreaElement, Microsoft.Maui.SafeAreaRegions)",
 		"CommunityToolkit.Maui.Markup.TimePickerExtensions.Time<TTimePicker>(TTimePicker, System.TimeOnly?)",
 		"CommunityToolkit.Maui.Markup.ShapeExtensions.StrokeDashArray<TShape>(TShape, params double[])",
@@ -78,7 +79,7 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.StructuredItemsViewExtensions.VerticalList<TStructuredItemsView>(TStructuredItemsView, double)",
 		"CommunityToolkit.Maui.Markup.TemplatedPageExtensions.ControlTemplate<TTemplatedPage>(TTemplatedPage, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.TemplatedViewExtensions.ControlTemplate<TTemplatedView>(TTemplatedView, System.Func<object>)",
-		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>)",
+		"CommunityToolkit.Maui.Markup.VisualElementExtensions.Style<TVisualElement>(TVisualElement, CommunityToolkit.Maui.Markup.Style<TVisualElement>?)",
 		"CommunityToolkit.Maui.Markup.LabelExtensions.Underline<TLabel>(TLabel)",
 		"CommunityToolkit.Maui.Markup.LabelExtensions.Strikethrough<TLabel>(TLabel)",
 		"CommunityToolkit.Maui.Markup.SpanExtensions.Underline<TSpan>(TSpan)",
@@ -167,6 +168,7 @@ public class ObjectInitializerSameStateTests
 		(string Property, string ElementType, string Element)[] lists =
 		[
 			("Children", "IView", "new Label()"),
+			("Children", "Page", "new ContentPage()"),
 			("Behaviors", "Behavior", "new SampleBehavior()"),
 			("GestureRecognizers", "IGestureRecognizer", "new TapGestureRecognizer()"),
 			("Effects", "Effect", "new SampleEffect()"),

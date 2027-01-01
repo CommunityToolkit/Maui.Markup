@@ -69,8 +69,8 @@ public class ObjectInitializerWindowTests
 				MenuFlyout D() => new MenuFlyout { [|new MenuFlyoutItem|] { Text = "Copy" }, new MenuFlyoutSeparator() };
 				MenuBarItem E() => new MenuBarItem { [|new MenuFlyoutItem|] { Text = "Copy" } };
 				MenuItem F() => new MenuItem { Text = "Delete", IsDestructive = true };
-				ContentPage G() => new ContentPage { Title = "Notes", ToolbarItems = { new ToolbarItem() } };
-				ContentPage H() => [|new ContentPage|] { Title = "Notes", ToolbarItems = { new ToolbarItem() }, Content = new Label() };
+				ContentPage G() => new ContentPage { Visual = VisualMarker.Default, ToolbarItems = { new ToolbarItem() } };
+				ContentPage H() => [|new ContentPage|] { Visual = VisualMarker.Default, ToolbarItems = { new ToolbarItem() }, Content = new Label() };
 				SwipeItem I() => new SwipeItem { Text = "Delete", BackgroundColor = Colors.Red, IconImageSource = "x.png" };
 			}
 			""";
@@ -83,8 +83,8 @@ public class ObjectInitializerWindowTests
 				MenuFlyout D() => new MenuFlyout { new MenuFlyoutItem().Text("Copy"), new MenuFlyoutSeparator() };
 				MenuBarItem E() => new MenuBarItem { new MenuFlyoutItem().Text("Copy") };
 				MenuItem F() => new MenuItem { Text = "Delete", IsDestructive = true };
-				ContentPage G() => new ContentPage { Title = "Notes", ToolbarItems = { new ToolbarItem() } };
-				ContentPage H() => new ContentPage { Title = "Notes" }.ToolbarItems(new ToolbarItem()).Content(new Label());
+				ContentPage G() => new ContentPage { Visual = VisualMarker.Default, ToolbarItems = { new ToolbarItem() } };
+				ContentPage H() => new ContentPage { Visual = VisualMarker.Default }.ToolbarItems(new ToolbarItem()).Content(new Label());
 				SwipeItem I() => new SwipeItem { Text = "Delete", BackgroundColor = Colors.Red, IconImageSource = "x.png" };
 			}
 			""";

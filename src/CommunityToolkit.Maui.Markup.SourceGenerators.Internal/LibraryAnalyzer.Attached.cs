@@ -105,9 +105,19 @@ sealed partial class LibraryAnalyzer
 		};
 
 		var valueType = setMethod.Parameters[1].Type;
-		return MarkupPropertyRules.IsTemplate(valueType)
-			? [setter, MarkupPropertyRules.CreateTemplateLambdaSetter(setter, valueType)]
-			: [setter];
+		if (MarkupPropertyRules.IsTemplate(valueType))
+		{
+			return [setter, MarkupPropertyRules.CreateTemplateLambdaSetter(setter, valueType)];
+		}
+
+		// The receiver counts here, not the owner, because the receiver holds the value and has to hear of a new theme
+		if (MarkupPropertyRules.IsColorOrBrush(valueType) && MarkupPropertyRules.IsElement(receiverType))
+		{
+			var lightDarkSetter = MarkupPropertyRules.CreateLightDarkSetter(receiverType, methodName, $"{MarkupPropertyRules.GetTypeName(ownerType)}.{fieldName}", $"{cref}.{fieldName}", value, attributes, GetNamedArgument(attribute, "ReceiverName"));
+			return [setter, lightDarkSetter with { UsesObsoleteMember = setter.UsesObsoleteMember }];
+		}
+
+		return [setter];
 
 		MarkupSetterModel[] Reject(string problem)
 		{

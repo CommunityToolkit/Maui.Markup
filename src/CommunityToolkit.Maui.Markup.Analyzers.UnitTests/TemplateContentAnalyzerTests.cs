@@ -82,6 +82,7 @@ public class TemplateContentAnalyzerTests
 	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate(typeof({|#0:PersonRow|})) };", "ContentTemplate", "PersonRow")]
 	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate<{|#0:PersonRow|}>() };", "ContentTemplate", "PersonRow")]
 	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(() => new {|#0:PersonRow|}()) };", "ItemTemplate", "PersonRow")]
+	[TestCase("new TabbedPage().ItemTemplate(() => new {|#0:PersonRow|}());", "ItemTemplate", "PersonRow")]
 	public async Task Template_CreatesNoPage_ReportsError(string statement, string propertyName, string createdType)
 	{
 		// Act & Assert
@@ -168,6 +169,7 @@ public class TemplateContentAnalyzerTests
 	[TestCase("Content = new ContentView().ControlTemplate(() => new PersonRow()); this.ControlTemplate(new ControlTemplate(() => new ContentPresenter()));")]
 	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate(typeof(PersonPage)) }; _ = new ShellContent { ContentTemplate = new DataTemplate(CreatePersonPage) };")]
 	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(() => new PersonPage()) };")]
+	[TestCase("new TabbedPage().ItemTemplate(() => new PersonPage());")]
 	[TestCase("_ = new ListView { ItemTemplate = new DataTemplate(typeof(PersonCell)) };")]
 	[TestCase("_ = new Shell { ItemTemplate = new DataTemplate(typeof(PersonRow)), MenuItemTemplate = new DataTemplate(typeof(PersonRow)), FlyoutHeaderTemplate = new DataTemplate(typeof(PersonRow)), FlyoutFooterTemplate = new DataTemplate(typeof(PersonRow)), FlyoutContentTemplate = new DataTemplate(typeof(PersonRow)) };")]
 	[TestCase("Shell.SetItemTemplate(this, new DataTemplate(() => new PersonRow())); Shell.SetMenuItemTemplate(this, new DataTemplate(() => new PersonRow())); _ = new SearchHandler { ItemTemplate = new DataTemplate(typeof(PersonRow)) };")]

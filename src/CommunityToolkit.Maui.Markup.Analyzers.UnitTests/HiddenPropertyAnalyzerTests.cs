@@ -153,6 +153,7 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("T Create<T, TPopup>(T popup) where T : TPopup where TPopup : Popup => popup.{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
 	[TestCase("class Pager : ScrollView { public new View? Content { get; set; } } object Create() => new Pager().{|#0:Content|}(new Label());", "Markup's Content() sets 'ScrollView.Content', not 'Pager.Content'. Set the property directly.")]
 	[TestCase("class Sheet : Popup { static new readonly BindableProperty MarginProperty = null!; new Thickness Margin { get; set; } } object Create() => new Sheet().{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
+	[TestCase("class TitledPage : ContentPage { public static new readonly BindableProperty TitleProperty = null!; public new string Title { get; set; } = \"\"; } object Create() => new TitledPage().{|#0:Title|}(\"Home\");", "Markup's Title() sets 'Page.Title', not 'TitledPage.Title'. Use .Set(TitledPage.TitleProperty, value).")]
 	public async Task Call_ControlHidesTheProperty_ReportsWarning(string member, string message)
 	{
 		// Act & Assert

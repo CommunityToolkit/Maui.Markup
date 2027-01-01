@@ -69,6 +69,18 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 		}
 	}
 
+	internal static string GetUnusedName(string name, SyntaxNode code)
+	{
+		var usedNames = GetNames(code);
+		var unusedName = name;
+		for (var number = 1; usedNames.Contains(unusedName); number++)
+		{
+			unusedName = FormattableString.Invariant($"{name}{number}");
+		}
+
+		return unusedName;
+	}
+
 	static LambdaExpressionSyntax RemoveAsync(LambdaExpressionSyntax lambda)
 	{
 		var modifiers = lambda.Modifiers.Remove(lambda.AsyncKeyword);
@@ -182,18 +194,6 @@ public sealed class AsyncEventHandlerCodeFixProvider : CodeFixProvider
 
 	static ImmutableHashSet<string> GetNames(SyntaxNode code)
 		=> code.DescendantTokens().Where(static token => token.IsKind(SyntaxKind.IdentifierToken)).Select(static token => token.ValueText).ToImmutableHashSet(StringComparer.Ordinal);
-
-	static string GetUnusedName(string name, SyntaxNode code)
-	{
-		var usedNames = GetNames(code);
-		var unusedName = name;
-		for (var number = 1; usedNames.Contains(unusedName); number++)
-		{
-			unusedName = FormattableString.Invariant($"{name}{number}");
-		}
-
-		return unusedName;
-	}
 
 	static bool CanSetValueTooLate(IMethodSymbol method, IParameterSymbol eventArgs, Compilation compilation, CancellationToken cancellationToken)
 		// The code of an interface or another project can't be read

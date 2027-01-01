@@ -182,6 +182,10 @@ public class TypedBindingContextTypeNoDiagnosticTests
 	[TestCase("new FlyoutPage { BindingContext = person, Flyout = new ContentPage { Title = \"Menu\", Content = LABEL }, Detail = new ContentPage() }")]
 	[TestCase("new NavigationPage(new ContentPage { Content = LABEL }) { BindingContext = person }")]
 	[TestCase("new Shell { BindingContext = person, Items = { new ShellContent { Content = new ContentPage { Content = LABEL } } } }")]
+	[TestCase("new TabbedPage().BindingContext(person).Children(new ContentPage { Content = LABEL })")]
+	[TestCase("new TabbedPage { BindingContext = person }.Children(new ContentPage().Content(LABEL))")]
+	[TestCase("new FlyoutPage().BindingContext(person).Flyout(new ContentPage().Title(\"Menu\").Content(LABEL)).Detail(new ContentPage())")]
+	[TestCase("new FlyoutPage { BindingContext = person }.Flyout(new ContentPage().Title(\"Menu\")).Detail(new ContentPage().Content(LABEL))")]
 	public async Task Bind_PageUnderHostWithItsOwnViewModel_ReportsNothing(string hostPage)
 	{
 		// Arrange
@@ -190,6 +194,24 @@ public class TypedBindingContextTypeNoDiagnosticTests
 			static class Pages
 			{
 				public static Page Create(PersonViewModel person) => {{hostPage.Replace("LABEL", "new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name)", StringComparison.Ordinal)}};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_PageFromTabbedPageItemTemplate_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			static class Pages
+			{
+				public static Func<PersonViewModel, Page> Create { get; } = person => new TabbedPage()
+					.ItemsSource(person.Stories)
+					.ItemTemplate(new DataTemplate(() => new ContentPage().Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name))));
 			}
 			""";
 
@@ -218,6 +240,8 @@ public class TypedBindingContextTypeNoDiagnosticTests
 
 	[TestCase("Shell", "Items.Add(new ShellContent { Content = new ContentPage { Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name) } });")]
 	[TestCase("TabbedPage", "Children.Add(new ContentPage { Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name) });")]
+	[TestCase("TabbedPage", "this.Children(new ContentPage().Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name)));")]
+	[TestCase("FlyoutPage", "this.Flyout(new ContentPage().Title(\"Menu\")).Detail(new ContentPage().Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name)));")]
 	public async Task Bind_HostPageConstructorAddsPagesWithOtherViewModels_ReportsNothing(string hostPageType, string statement)
 	{
 		// Arrange
