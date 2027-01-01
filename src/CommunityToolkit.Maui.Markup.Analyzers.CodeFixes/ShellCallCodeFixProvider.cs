@@ -31,6 +31,8 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 
 	public override Task RegisterCodeFixesAsync(CodeFixContext context) => CallFix.RegisterAsync(context, FindFixesAsync);
 
+	internal static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia) || trivia.IsKind(SyntaxKind.EndOfLineTrivia);
+
 	static async Task<ImmutableArray<CallFix>> FindFixesAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
 	{
 		var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
@@ -307,6 +309,4 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 
 		return call.GetTrailingTrivia().Concat(last.TrailingTrivia);
 	}
-
-	internal static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia) || trivia.IsKind(SyntaxKind.EndOfLineTrivia);
 }
