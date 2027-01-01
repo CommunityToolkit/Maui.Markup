@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 
 namespace CommunityToolkit.Maui.Markup;
 
@@ -10,6 +11,9 @@ namespace CommunityToolkit.Maui.Markup;
 public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 #pragma warning restore IDE1006
 {
+	// For a new layout that didn't get on screen: the one on screen, which still has the rows and children
+	static readonly ConditionalWeakTable<BindableObject, Layout> layoutsOnScreen = [];
+
 	readonly Queue<BindableObject?> oldViews = new();
 	readonly List<(BindableObject OldView, BindableProperty Property, object? Value)> takenValues = [];
 
@@ -92,9 +96,20 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 			return;
 		}
 
-		if (oldViews.Dequeue() is T oldView && view is not null && startValuesOfPage?.Contains($"|{startValue}|", StringComparison.Ordinal) is true)
+		if (oldViews.Dequeue() is T oldView && view is not null)
 		{
-			RebuildFailures.RunAndLog(view.GetType(), () => give(oldView, view));
+			var source = layoutsOnScreen.TryGetValue(oldView, out var layout) && layout is T layoutOnScreen ? layoutOnScreen : oldView;
+
+			// The UI code threw after it created the new layout, so the old one is still on screen
+			if (source is Layout { Window: not null } visibleLayout && view is Layout { Window: null })
+			{
+				layoutsOnScreen.AddOrUpdate(view, visibleLayout);
+			}
+			// Giving a grid its own rows would remove them, for example after an early return
+			else if (!ReferenceEquals(source, view) && startValuesOfPage?.Contains($"|{startValue}|", StringComparison.Ordinal) is true)
+			{
+				RebuildFailures.RunAndLog(view.GetType(), () => give(source, view));
+			}
 		}
 
 		if (oldViews.Count is 0)

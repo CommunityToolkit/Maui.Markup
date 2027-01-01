@@ -369,6 +369,121 @@ partial class RebuildOnHotReloadTests
 		});
 	}
 
+	// The UI code returns early, or throws before or after it creates the grid
+	[TestCase(LogBuild.ReturnsEarly)]
+	[TestCase(LogBuild.ThrowsBeforeTheGrid)]
+	[TestCase(LogBuild.ThrowsAfterTheGrid)]
+	[TestCase(LogBuild.ThrowsAfterTheGrid, LogBuild.ThrowsAfterTheGrid)]
+	[TestCase(LogBuild.ThrowsAfterTheGrid, LogBuild.ThrowsBeforeTheGrid)]
+	public void GridOnScreen_KeepsItsRowsAndChildren_UntilTheNextGoodEdit(params LogBuild[] buildsThatChangeNothing)
+	{
+		// Arrange
+		var page = new LogPage();
+		OpenWindow(page);
+		page.AddEntry("First");
+		page.AddEntry("Second");
+		var gridBeforeTheEdits = page.LogOnScreen;
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		foreach (var build in buildsThatChangeNothing)
+		{
+			page.Build = build;
+			ApplyHotReload();
+		}
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.LogOnScreen, Is.SameAs(gridBeforeTheEdits));
+			AssertBothEntries(page.LogOnScreen);
+		});
+
+		// Act
+		page.Build = LogBuild.Succeeds;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.LogOnScreen, Is.Not.SameAs(gridBeforeTheEdits));
+			Assert.That(page.LogOnScreen, Is.SameAs(page.Log));
+			AssertBothEntries(page.LogOnScreen);
+			Assert.That(gridBeforeTheEdits.Children, Is.Empty);
+		});
+
+		static void AssertBothEntries(Grid grid) => Assert.Multiple(() =>
+		{
+			Assert.That(grid.RowDefinitions.Select(static row => row.Height), Is.EqualTo(new[] { LogPage.HeaderHeight, LogPage.EntryHeight, LogPage.EntryHeight }));
+			Assert.That(grid.Children.OfType<Label>().Select(static label => (Grid.GetRow(label), label.Text)), Is.EqualTo(new[] { (1, "First"), (2, "Second") }));
+		});
+	}
+
+	[Test]
+	public void ColumnsAndPositionThatASizeChangedHandlerSets_AreOnTheNewViews()
+	{
+		// Arrange
+		var page = new WidePage();
+		OpenWindow(page);
+		((IView)page).Arrange(new Rect(0, 0, 800, 400));
+		var oldDetails = page.Details;
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Details, Is.Not.SameAs(oldDetails));
+			Assert.That(page.Table.ColumnDefinitions.Select(static column => column.Width), Is.EqualTo(new[] { WidePage.ListWidth, GridLength.Star }));
+			Assert.That(Grid.GetColumn(page.Details), Is.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void AttachedValuesThatOtherCodeSet_AreOnTheNewViews_AlsoAfterASecondEdit()
+	{
+		// Arrange
+		var page = new PositionsPage();
+		OpenWindow(page);
+		var oldTitle = page.Heading;
+		page.MoveViews(["First", "Second"]);
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Heading, Is.Not.SameAs(oldTitle));
+			Assert.That((Grid.GetRow(page.Heading), Grid.GetRowSpan(page.Heading), Grid.GetColumn(page.Heading), Grid.GetColumnSpan(page.Heading)), Is.EqualTo((1, 2, 3, 4)));
+			Assert.That(AbsoluteLayout.GetLayoutBounds(page.Heading), Is.EqualTo(new Rect(1, 2, 3, 4)));
+			Assert.That(FlexLayout.GetGrow(page.Heading), Is.EqualTo(2));
+			Assert.That(page.Items.Children.OfType<Label>().Select(static label => label.Text), Is.EqualTo(new[] { "First", "Second" }));
+		});
+	}
+
+	[Test]
+	public void EditOfAStartPosition_ShowsInsteadOfTheOneThatOtherCodeSet()
+	{
+		// Arrange
+		var page = new PositionsPage();
+		OpenWindow(page);
+		page.MoveViews([]);
+		ChangeStartValue(page, "Heading.Row");
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(Grid.GetRow(page.Heading), Is.EqualTo(PositionsPage.StartRow));
+			Assert.That(Grid.GetColumn(page.Heading), Is.EqualTo(3));
+		});
+	}
+
 	[Test]
 	public void ValueThatTheNewViewRefuses_IsLogged_AndTheOthersArrive()
 	{
@@ -447,6 +562,116 @@ partial class RebuildOnHotReloadTests
 			};
 
 			return ShouldThrow ? throw new InvalidOperationException(ExceptionMessage) : new VerticalStackLayout { titleLabel, Favorite };
+		}
+	}
+
+	public enum LogBuild
+	{
+		Succeeds,
+		ReturnsEarly,
+		ThrowsBeforeTheGrid,
+		ThrowsAfterTheGrid
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class LogPage : ContentPage
+	{
+		public static readonly GridLength HeaderHeight = 40;
+		public static readonly GridLength EntryHeight = 20;
+
+		public LogPage() => BuildContent();
+
+		public LogBuild Build { get; set; }
+
+		public Grid Log { get; private set; }
+
+		public Grid LogOnScreen => (Grid)((VerticalStackLayout)Content).Children[0];
+
+		public void AddEntry(string text)
+		{
+			Log.RowDefinitions.Add(new RowDefinition(EntryHeight));
+			Log.Add(new Label { Text = text }, 0, Log.RowDefinitions.Count - 1);
+		}
+
+		[MemberNotNull(nameof(Log))]
+		void BuildContent()
+		{
+#pragma warning disable CS8774 // The page already has its content, and with it the log
+			if (Build is LogBuild.ReturnsEarly && Content is not null)
+			{
+				return;
+			}
+#pragma warning restore CS8774
+
+			if (Build is LogBuild.ThrowsBeforeTheGrid)
+			{
+				throw new InvalidOperationException("Build failed before the grid");
+			}
+
+			Log = new Grid { RowDefinitions = [new RowDefinition(HeaderHeight)] };
+
+			if (Build is LogBuild.ThrowsAfterTheGrid)
+			{
+				throw new InvalidOperationException("Build failed after the grid");
+			}
+
+			Content = new VerticalStackLayout { Log };
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class WidePage : ContentPage
+	{
+		public static readonly GridLength ListWidth = 300;
+
+		public WidePage()
+		{
+			Content = Table = new Grid { new Label(), new Label().Assign(out Label details) };
+			Details = details;
+			SizeChanged += OnPageSizeChanged;
+		}
+
+		public Grid Table { get; private set; }
+
+		public Label Details { get; private set; }
+
+		void OnPageSizeChanged(object? sender, EventArgs e)
+		{
+			if (Width > Height)
+			{
+				Table.ColumnDefinitions = [new ColumnDefinition(ListWidth), new ColumnDefinition()];
+				Grid.SetColumn(Details, 1);
+			}
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PositionsPage : ContentPage
+	{
+		public const int StartRow = 5;
+
+		public PositionsPage()
+		{
+			Content = new Grid
+			{
+				new Label().Row(StartRow).Assign(out Label heading),
+				new VerticalStackLayout().Assign(out VerticalStackLayout items)
+			};
+			Heading = heading;
+			Items = items;
+		}
+
+		public Label Heading { get; private set; }
+
+		public VerticalStackLayout Items { get; private set; }
+
+		public void MoveViews(string[] items)
+		{
+			Heading.Row(1, 2).Column(3);
+			Grid.SetColumnSpan(Heading, 4);
+			AbsoluteLayout.SetLayoutBounds(Heading, new Rect(1, 2, 3, 4));
+			Heading.Grow(2);
+			Items.ItemsSource(items);
 		}
 	}
 
