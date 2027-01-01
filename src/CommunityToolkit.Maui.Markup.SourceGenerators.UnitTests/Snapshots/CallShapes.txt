@@ -815,6 +815,65 @@ new ScrollView().HorizontalScrollBarVisibility(ScrollBarVisibility.Never);
 new ScrollView().VerticalScrollBarVisibility(ScrollBarVisibility.Never);
 new ScrollView().CascadeInputTransparent(false);
 
+// InputViewExtensions
+entry.CharacterSpacing(1);
+entry.CursorPosition(1);
+entry.FontAttributes(FontAttributes.Bold);
+entry.FontAutoScalingEnabled(false);
+entry.FontFamily("font");
+entry.FontFamily(null);
+entry.IsReadOnly(true);
+entry.IsSpellCheckEnabled(false);
+entry.IsTextPredictionEnabled(false);
+editor.Keyboard(Keyboard.Email);
+searchBar.Keyboard(null);
+entry.MaxLength(5);
+entry.SelectionLength(1);
+entry.TextTransform(TextTransform.Uppercase);
+entry.Text("x");
+entry.Placeholder("x");
+entry.MaxLength(maxLength: 5);
+
+// EntryExtensions
+entry.ClearButtonVisibility(ClearButtonVisibility.WhileEditing);
+entry.HorizontalTextAlignment(TextAlignment.Center);
+entry.IsPassword(true);
+entry.ReturnCommand(viewModel.Command);
+entry.ReturnCommand(null);
+entry.ReturnCommand(viewModel.Command, "parameter");
+entry.ReturnCommand(null, null);
+entry.ReturnCommand(returnCommand: viewModel.Command, returnCommandParameter: 1);
+entry.ReturnCommandParameter(1);
+entry.ReturnCommandParameter(null);
+entry.ReturnType(ReturnType.Go);
+entry.VerticalTextAlignment(TextAlignment.Center);
+
+// EditorExtensions
+editor.AutoSize(EditorAutoSizeOption.TextChanges);
+editor.HorizontalTextAlignment(TextAlignment.Center);
+editor.ReturnCommand(viewModel.Command);
+editor.ReturnCommand(null);
+editor.ReturnCommand(viewModel.Command, "parameter");
+editor.ReturnCommand(null, null);
+editor.ReturnCommandParameter(1);
+editor.ReturnCommandParameter(null);
+editor.VerticalTextAlignment(verticalTextAlignment: TextAlignment.Center);
+
+// SearchBarExtensions
+searchBar.CancelButtonColor(Colors.Red);
+searchBar.CancelButtonColor(light: Colors.Black, dark: Colors.White);
+searchBar.CancelButtonColor(null);
+searchBar.HorizontalTextAlignment(TextAlignment.Center);
+searchBar.ReturnType(ReturnType.Search);
+searchBar.SearchCommand(viewModel.Command);
+searchBar.SearchCommand(viewModel.Command, "query");
+searchBar.SearchCommand(null, null);
+searchBar.SearchCommandParameter("query");
+searchBar.SearchIconColor(Colors.Red);
+searchBar.SearchIconColor(light: Colors.Black, dark: Colors.White);
+searchBar.VerticalTextAlignment(TextAlignment.Center);
+searchBar.SearchCommand(searchCommand: viewModel.Command, searchCommandParameter: "query");
+
 // SwitchExtensions
 new Switch().IsToggled(true);
 new Switch().IsToggled(isToggled: true);
