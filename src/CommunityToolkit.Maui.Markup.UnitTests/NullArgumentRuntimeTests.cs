@@ -219,6 +219,7 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 		var tabbedPage = new TabbedPage { ItemTemplate = null }.ItemsSource(new[] { "Inbox" });
 
 		// Assert
+		// .NET MAUI's fix dotnet/maui#42649 creates a ContentPage instead, so a version with it fails this exact type
 		Assert.That(tabbedPage.Children.Single(), Is.TypeOf<Page>());
 	}
 

@@ -204,6 +204,7 @@ public class TypedBindingContextTypeBindingContextCallTests
 	[TestCase("var label = new Label(); label.BindingContext(person).Assign(out Label alias); alias.BindingContext(company);")]
 	[TestCase("var label = new Label().BindingContext(person); if (company.Name.Length > 0) { label.BindingContext(company); }")]
 	[TestCase("var label = new Label().BindingContext(person); var useCompany = () => label.BindingContext(company); useCompany();")]
+	[TestCase("var label = new Label().BindingContext(company); var title = new Label(); title.BindingContext(person);")]
 	public async Task Bind_ContextOfALocalSetWithBindingContextMethodMayChange_ReportsNothing(string statements)
 	{
 		// Arrange
