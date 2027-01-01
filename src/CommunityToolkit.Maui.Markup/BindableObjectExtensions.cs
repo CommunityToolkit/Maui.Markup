@@ -53,7 +53,7 @@ public static partial class BindableObjectExtensions
 	public static TBindable Bind<TBindable>(this TBindable bindable, BindableProperty targetProperty, BindingBase binding) where TBindable : BindableObject
 	{
 		BindingSourceHelpers.ReplaceSelfSource(binding, bindable);
-		TypedBindingExtensions.CancelShowingSourceAgain(bindable, targetProperty);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(targetProperty, binding);
 		return bindable;
 	}

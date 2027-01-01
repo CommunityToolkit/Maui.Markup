@@ -336,7 +336,7 @@ public static partial class TypedBindingExtensions
 		where TBindable : BindableObject
 	{
 		RemoveBindingContextTypeCheck(bindable, targetProperty);
-		RememberAncestorSource(bindable, targetProperty, null);
+		ForgetAncestorSource(bindable, targetProperty);
 		bindable.RemoveBinding(targetProperty);
 
 		return bindable;
@@ -382,7 +382,7 @@ public static partial class TypedBindingExtensions
 		if (bindingMode is null)
 		{
 			RemoveBindingContextTypeCheck(bindable, targetProperty);
-			RememberAncestorSource(bindable, targetProperty, null);
+			ForgetAncestorSource(bindable, targetProperty);
 			bindable.RemoveBinding(targetProperty);
 			return bindable;
 		}
@@ -636,6 +636,10 @@ public static partial class TypedBindingExtensions
 		_ => _ => !TrySkipWrite(bindable, targetProperty, getBinding)
 	};
 
+	// A replaced binding's ancestor source must not keep values set from code outside a window from being written.
+	internal static void ForgetAncestorSource(BindableObject bindable, BindableProperty targetProperty)
+		=> RememberAncestorSource(bindable, targetProperty, null);
+
 	static void RememberAncestorSource(BindableObject bindable, BindableProperty targetProperty, object? source)
 	{
 		CancelShowingSourceAgain(bindable, targetProperty);
@@ -718,7 +722,7 @@ public static partial class TypedBindingExtensions
 			&& sources.ContainsKey(Picker.ItemsSourceProperty);
 
 	// A binding that was removed or replaced in the meantime must not come back.
-	internal static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
+	static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
 	{
 		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
 			&& handlers.Remove(targetProperty, out var handler))

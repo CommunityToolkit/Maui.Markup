@@ -639,6 +639,31 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That((shownValue, first.Stars), Is.EqualTo((30d, 80d)));
 	}
 
+	[TestCase(ReplacingBind.Binding)]
+	[TestCase(ReplacingBind.MultiBinding)]
+	[TestCase(ReplacingBind.Path)]
+	public void AncestorSourceReplacedOutsideAWindow_EditOfTheItem_IsWritten(ReplacingBind replacingBind)
+	{
+		// Arrange
+		var rating = new Rating { Choice = "a" };
+		var hint = new Binding(nameof(Rating.Choice), source: rating);
+		var entry = new Entry { BindingContext = rating }
+			.Bind(Entry.PlaceholderProperty, static (NewsViewModel vm) => vm.Hint, source: Relative.AncestorBindingContext<NewsViewModel>())
+			.BindTwoWay(Entry.TextProperty, static (Rating rating) => rating.Choice);
+
+		// Act
+		_ = replacingBind switch
+		{
+			ReplacingBind.MultiBinding => entry.Bind(Entry.PlaceholderProperty, hint, hint, static ((string? First, string? Second) values) => values.First),
+			ReplacingBind.Path => entry.Bind(Entry.PlaceholderProperty, nameof(Rating.Choice), source: rating),
+			_ => entry.Bind(Entry.PlaceholderProperty, hint)
+		};
+		entry.Text = "typed";
+
+		// Assert
+		Assert.That(rating.Choice, Is.EqualTo("typed"));
+	}
+
 	[Test]
 	public void AncestorSourceNotFoundOnThePage_EditOfTheItem_IsWritten()
 	{

@@ -18,7 +18,7 @@ public static partial class BindableObjectExtensions
 		object? targetNullValue = null,
 		object? fallbackValue = null) where TBindable : BindableObject
 	{
-		TypedBindingExtensions.CancelShowingSourceAgain(bindable, targetProperty);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(
 			targetProperty,
 			new Binding(path, mode, converter, converterParameter, stringFormat, BindingSourceHelpers.ReplaceSelfSource(source, bindable))
@@ -46,7 +46,7 @@ public static partial class BindableObjectExtensions
 		where TBindable : BindableObject
 	{
 		var converter = new FuncConverter<TSource, TDest, object>(convert, convertBack);
-		TypedBindingExtensions.CancelShowingSourceAgain(bindable, targetProperty);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(
 			targetProperty,
 			new Binding(path, mode, converter, null, stringFormat, BindingSourceHelpers.ReplaceSelfSource(source, bindable))
@@ -74,7 +74,7 @@ public static partial class BindableObjectExtensions
 		TDest? fallbackValue = default) where TBindable : BindableObject
 	{
 		var converter = new FuncConverter<TSource, TDest, TParam>(convert, convertBack);
-		TypedBindingExtensions.CancelShowingSourceAgain(bindable, targetProperty);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(
 			targetProperty,
 			new Binding(path, mode, converter, converterParameter, stringFormat, BindingSourceHelpers.ReplaceSelfSource(source, bindable))

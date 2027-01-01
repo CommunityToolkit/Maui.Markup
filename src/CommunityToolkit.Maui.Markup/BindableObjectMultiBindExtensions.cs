@@ -200,7 +200,7 @@ public static class BindableObjectMultiBindExtensions
 		};
 
 		BindingSourceHelpers.ReplaceSelfSource(multiBinding, bindable);
-		TypedBindingExtensions.CancelShowingSourceAgain(bindable, targetProperty);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(targetProperty, multiBinding);
 
 		return bindable;
