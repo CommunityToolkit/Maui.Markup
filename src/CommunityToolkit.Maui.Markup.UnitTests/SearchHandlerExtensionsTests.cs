@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Windows.Input;
 using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using CommunityToolkit.Maui.Markup.UnitTests.Mocks;
 using NUnit.Framework;
@@ -71,6 +72,27 @@ class SearchHandlerExtensionsTests : BaseMarkupTestFixture<SearchHandler>
 
 		// Assert
 		Assert.That(askedParameters, Is.EqualTo(new[] { "news" }));
+	}
+
+	[Test]
+	public void BindCommand_QueryAsTheParameter_RunsTheCommandWithTheTextOfTheSearchBox()
+	{
+		// Arrange
+		var searches = new List<string?>();
+		var viewModel = new SearchViewModel { Search = new Command<string>(searches.Add) };
+		var searchHandler = new SearchHandler();
+		searchHandler.BindCommand(
+			static (SearchViewModel vm) => vm.Search,
+			source: viewModel,
+			parameterGetter: static (SearchHandler handler) => handler.Query,
+			parameterSource: searchHandler);
+		searchHandler.Query = "maui";
+
+		// Act
+		((ISearchHandlerController)searchHandler).QueryConfirmed();
+
+		// Assert
+		Assert.That(searches, Is.EqualTo(new[] { "maui" }));
 	}
 
 	[Test]
@@ -343,6 +365,8 @@ class SearchHandlerExtensionsTests : BaseMarkupTestFixture<SearchHandler>
 	sealed class SearchViewModel : INotifyPropertyChanged
 	{
 		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public ICommand Search { get; init; } = new Command(static () => { });
 
 		public string? Query
 		{

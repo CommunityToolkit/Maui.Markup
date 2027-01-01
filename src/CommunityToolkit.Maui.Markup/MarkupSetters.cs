@@ -1010,7 +1010,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 	Description = "Gets or sets the command that runs when the user confirms the search or picks a result. It gets <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.CommandParameter\"/>, not the query. Its <c>CanExecute</c> turns the search box on and off: if it refuses an empty query that it gets as the parameter, the user can't type.")]
 [assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.CommandParameter),
 	// Developers expect the query here
-	Description = "Gets or sets the parameter for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Command\"/>. It isn't the query: bind it to <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Query\"/> for that.")]
+	Description = "Gets or sets the parameter for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Command\"/>. It isn't the query: bind it to <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Query\"/> for that. On Android, the query is already empty when the command runs for a picked result.")]
 [assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.FontAutoScalingEnabled),
 	// MAUI has no summary
 	Description = "Gets or sets whether the text follows the text size of the system's settings. The default value is <see langword=\"true\"/>. No effect on Android, where the text always does.")]
@@ -1019,7 +1019,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 	Description = "Gets or sets whether the user can type in the search box. The default value is <see langword=\"true\"/>. The <c>CanExecute</c> of <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Command\"/> overwrites it.")]
 [assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ItemsSource),
 	// MAUI's summary doesn't say what else the results need
-	Description = "Gets or sets the search results. They show while <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ShowsResults\"/> is <see langword=\"true\"/>. A binding needs <see cref=\"global::Microsoft.Maui.Controls.BindingMode.OneWay\"/> to show new results: the default is <see cref=\"global::Microsoft.Maui.Controls.BindingMode.OneTime\"/>.")]
+	Description = "Gets or sets the search results. They show while <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ShowsResults\"/> is <see langword=\"true\"/>. A binding needs <see cref=\"global::Microsoft.Maui.Controls.BindingMode.OneWay\"/> to show new results: the default is <see cref=\"global::Microsoft.Maui.Controls.BindingMode.OneTime\"/>. To open the result that the user picks, override <c>OnItemSelected</c> in a subclass.")]
 [assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ItemTemplate), ParameterName = "template")]
 [assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.Keyboard),
 	// MAUI's summary doesn't say what null does, or that Windows ignores it
