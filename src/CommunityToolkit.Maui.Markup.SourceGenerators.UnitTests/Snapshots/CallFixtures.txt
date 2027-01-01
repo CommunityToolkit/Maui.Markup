@@ -1,16 +1,20 @@
 // The members that the statements of CallShapes.txt use
 global using System;
 global using System.Collections.Generic;
+global using System.Net;
 global using System.Threading.Tasks;
 global using System.Windows.Input;
 global using CommunityToolkit.Maui.Markup;
 global using Microsoft.Maui;
+global using Microsoft.Maui.ApplicationModel;
 global using Microsoft.Maui.Controls;
 global using Microsoft.Maui.Controls.Shapes;
+global using Microsoft.Maui.Devices;
 global using Microsoft.Maui.Graphics;
 global using Microsoft.Maui.Hosting;
 global using Microsoft.Maui.Layouts;
 global using static CommunityToolkit.Maui.Markup.GridRowsColumns;
+global using static Microsoft.Maui.Controls.Button.ButtonContentLayout;
 global using Font = Microsoft.Maui.Font;
 global using Path = Microsoft.Maui.Controls.Shapes.Path;
 
@@ -32,29 +36,70 @@ static partial class Calls
 	static readonly Label label = new();
 	static readonly MyLabel myLabel = new();
 	static readonly Button button = new();
+	static readonly ImageButton imageButton = new();
 	static readonly Entry entry = new();
 	static readonly Editor editor = new();
 #pragma warning disable CS0618
 	static readonly EntryCell entryCell = new();
 #pragma warning restore CS0618
 	static readonly WebView webView = new();
+	static readonly WebViewSource webViewSource = new UrlWebViewSource();
+	static readonly UrlWebViewSource urlWebViewSource = new();
+	static readonly HtmlWebViewSource htmlWebViewSource = new();
+	static readonly HybridWebView hybridWebView = new();
 	static readonly RowDefinition rowDefinition = new();
 	static readonly TabbedPage tabbedPage = new();
 	static readonly Shell shell = new();
 	static readonly Picker picker = new();
+	static readonly BindingBase itemBinding = Binding.Create(static (string item) => item.Length);
 	static readonly SearchBar searchBar = new();
 	static readonly Image image = new();
+	static readonly FontImageSource fontImageSource = new();
+	static readonly UriImageSource uriImageSource = new();
+	static readonly FileImageSource fileImageSource = new();
+	static readonly System.IO.Stream stream = System.IO.Stream.Null;
+	static readonly Task<System.IO.Stream> streamTask = Task.FromResult(stream);
 	static readonly Grid grid = new();
 	static readonly FlexLayout flexLayout = new();
 	static readonly VerticalStackLayout stackLayout = new();
 	static readonly CollectionView collectionView = new();
 	static readonly MyCollectionView myCollectionView = new();
+	static readonly CarouselView carouselView = new();
+	static readonly IndicatorView indicatorView = new();
 	static readonly ContentPage page = new();
 	static readonly Page basePage = page;
+	static readonly Window window = new();
+	static readonly TitleBar titleBar = new();
+	static readonly Application application = new();
+	static readonly MenuItem menuItem = new();
+	static readonly ToolbarItem toolbarItem = new();
+	static readonly MenuBarItem menuBarItem = new();
+	static readonly MenuFlyoutItem menuFlyoutItem = new();
+	static readonly MenuFlyoutSubItem menuFlyoutSubItem = new();
+	static readonly MenuFlyout menuFlyout = new();
+	static readonly KeyboardAccelerator keyboardAccelerator = new();
 	static readonly Span span = new();
+	static readonly ResourceDictionary resources = [];
 	static readonly SearchHandler searchHandler = new();
 	static readonly Border border = new();
 	static readonly BoxView boxView = new();
+	static readonly GraphicsView graphicsView = new();
+	static readonly Line line = new();
+	static readonly Path path = new();
+	static readonly Polygon polygon = new();
+	static readonly Polyline polyline = new();
+	static readonly Rectangle rectangle = new();
+	static readonly RoundRectangle roundRectangle = new();
+	static readonly PathFigure pathFigure = new();
+	static readonly CompositeTransform compositeTransform = new();
+	static readonly SolidColorBrush solidColorBrush = new();
+	static readonly LinearGradientBrush linearGradientBrush = new();
+	static readonly RadialGradientBrush radialGradientBrush = new();
+	static readonly GradientStop gradientStop = new();
+	static readonly GradientStopCollection gradientStopCollection = [];
+	static readonly Shadow shadow = new();
+	static readonly IDrawable drawable = null!;
+	static readonly List<Point> points = [];
 	static readonly ViewModel viewModel = new();
 	static readonly List<string> list = [];
 	static readonly List<IView> views = [];
@@ -63,6 +108,7 @@ static partial class Calls
 	static readonly IValueConverter converter = new ToStringConverter();
 	static readonly IMultiValueConverter multiConverter = new FuncMultiConverter<string, object>(convert: static values => "");
 	static readonly DataTemplate dataTemplate = new();
+	static readonly ControlTemplate controlTemplate = new();
 	static readonly DataTemplateSelector templateSelector = null!;
 	static readonly Brush brush = Brush.Red;
 	static readonly Geometry geometry = new EllipseGeometry();
@@ -73,7 +119,10 @@ static partial class Calls
 	static readonly __IRebuildOnHotReload rebuildOnHotReload = null!;
 	static readonly __ValuesOfOtherCode valuesOfOtherCode = null!;
 
+	static Label CreateRow() => new();
 	static Task LoadAsync() => Task.CompletedTask;
+	static System.IO.Stream? OpenStream() => stream;
+	static Task<System.IO.Stream> OpenStreamAsync(System.Threading.CancellationToken token) => streamTask;
 	static void HandleClicked(object? sender, EventArgs e) { }
 	static void HandleTextChanged(object? sender, TextChangedEventArgs e) { }
 	static void ShowContext(Label sender, string context) { }

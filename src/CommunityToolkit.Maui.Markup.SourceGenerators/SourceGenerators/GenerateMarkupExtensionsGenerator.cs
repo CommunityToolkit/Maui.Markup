@@ -103,7 +103,7 @@ class GenerateMarkupExtensionsGenerator : IIncrementalGenerator
 		foreach (var group in contributionsByType)
 		{
 			var setters = group.SelectMany(static contribution => contribution.Members.AsImmutableArray())
-				.GroupBy(static member => (member.Setter.MethodName, ValueCount: member.Setter.Values.AsImmutableArray().Length))
+				.GroupBy(static member => (member.Setter.MethodName, ValueCount: member.Setter.Values.AsImmutableArray().Length, TakesALambda: member.Setter.Values.AsImmutableArray()[0].TemplateTypeName is not null))
 				.Where(static overload => !overload.Any(static member => member.IsBlocked))
 				.OrderBy(static overload => overload.Key.MethodName, StringComparer.Ordinal)
 				.ThenBy(static overload => overload.Key.ValueCount)

@@ -6,6 +6,40 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
 [TestFixture]
 class AppModeRulesTests
 {
+	const string textControlDeclaration =
+		"""
+		[GenerateMarkupExtensions]
+		public class Avatar : ContentView, IText
+		{
+			public string Text { get; set; } = "";
+
+			public Color TextColor { get; set; } = Colors.Black;
+
+			public Microsoft.Maui.Font Font { get; set; }
+
+			public double CharacterSpacing { get; set; }
+
+			public double FontSize { get; set; }
+		}
+		""";
+
+	static string TextControl => AppModeHost.App(textControlDeclaration);
+
+	static string AllowNullControls => AppModeHost.App(
+		"""
+		[GenerateMarkupExtensions]
+		public class Banner : ContentView
+		{
+			string title = "";
+
+			[System.Diagnostics.CodeAnalysis.AllowNull]
+			public string Title { get => title; set => title = value ?? ""; }
+
+			public string Caption { get; set; } = "";
+		}
+		""",
+		"[assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Views.RatingView))]");
+
 	[Test]
 	public void TwoControls_SharingABase_EmitTheBaseOnce()
 	{
@@ -986,40 +1020,6 @@ class AppModeRulesTests
 			("new Card().Fill(false)", "Demo_Card_MarkupExtensions"),
 			("new Tag().Font(\"family\")", "Demo_Tag_MarkupExtensions"));
 	}
-
-	const string textControlDeclaration =
-		"""
-		[GenerateMarkupExtensions]
-		public class Avatar : ContentView, IText
-		{
-			public string Text { get; set; } = "";
-
-			public Color TextColor { get; set; } = Colors.Black;
-
-			public Microsoft.Maui.Font Font { get; set; }
-
-			public double CharacterSpacing { get; set; }
-
-			public double FontSize { get; set; }
-		}
-		""";
-
-	static string TextControl => AppModeHost.App(textControlDeclaration);
-
-	static string AllowNullControls => AppModeHost.App(
-		"""
-		[GenerateMarkupExtensions]
-		public class Banner : ContentView
-		{
-			string title = "";
-
-			[System.Diagnostics.CodeAnalysis.AllowNull]
-			public string Title { get => title; set => title = value ?? ""; }
-
-			public string Caption { get; set; } = "";
-		}
-		""",
-		"[assembly: GenerateMarkupExtensions(typeof(CommunityToolkit.Maui.Views.RatingView))]");
 
 	static IReadOnlyList<GeneratedSourceResult> Generate(string source)
 	{

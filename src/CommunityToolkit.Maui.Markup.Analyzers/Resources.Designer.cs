@@ -61,7 +61,79 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup's methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn't async. A handler that sets nothing after its first await can be added to the event itself, with Invoke and +=.
+        ///   Looks up a localized string similar to Name the property, and calculate in convert and convertBack..
+        /// </summary>
+        internal static string AdviceCalculates {
+            get {
+                return ResourceManager.GetString("AdviceCalculates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, pass the control&apos;s property, and calculate in convert and convertBack..
+        /// </summary>
+        internal static string AdviceCalculatesDefaultProperty {
+            get {
+                return ResourceManager.GetString("AdviceCalculatesDefaultProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, and give convert and convertBack its own type, {0}..
+        /// </summary>
+        internal static string AdviceConverts {
+            get {
+                return ResourceManager.GetString("AdviceConverts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, pass the control&apos;s property, and give convert and convertBack its own type, {0}..
+        /// </summary>
+        internal static string AdviceConvertsDefaultProperty {
+            get {
+                return ResourceManager.GetString("AdviceConvertsDefaultProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give the view model a property for it, or pass that object as source..
+        /// </summary>
+        internal static string AdviceIndexer {
+            get {
+                return ResourceManager.GetString("AdviceIndexer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind to only read it..
+        /// </summary>
+        internal static string AdviceItemItself {
+            get {
+                return ResourceManager.GetString("AdviceItemItself", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass that object as source, or use Bind to only read it..
+        /// </summary>
+        internal static string AdviceOutside {
+            get {
+                return ResourceManager.GetString("AdviceOutside", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property without the conversion, such as {0}..
+        /// </summary>
+        internal static string AdviceRemoveConversion {
+            get {
+                return ResourceManager.GetString("AdviceRemoveConversion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A few .NET MAUI events, such as WebView.Navigating, use what the handler sets as soon as the handler returns. An async handler returns at its first await, so a value that it sets after that, such as Cancel, is ignored. Markup&apos;s methods for these events have no async version, but C# still accepts an async lambda there. To fix it, set the value in a handler that isn&apos;t async. A handler that sets nothing after its first await can be added to the event itself, with Invoke and +=..
         /// </summary>
         internal static string AsyncEventHandlerDescription {
             get {
@@ -70,7 +142,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Pass {0} a handler that isn't async. .NET MAUI uses what a '{1}' handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets nothing after that, use '.Invoke({2} =&gt; {2}.{3} += ...)' instead.
+        ///   Looks up a localized string similar to Pass {0} a handler that isn&apos;t async. .NET MAUI uses what a &apos;{1}&apos; handler sets as soon as the handler returns, and an async handler returns at its first await. If yours sets nothing after that, use &apos;.Invoke({2} =&gt; {2}.{3} += ...)&apos; instead..
         /// </summary>
         internal static string AsyncEventHandlerMessageFormat {
             get {
@@ -79,7 +151,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Async handler for an event that doesn't wait for it.
+        ///   Looks up a localized string similar to Async handler for an event that doesn&apos;t wait for it.
         /// </summary>
         internal static string AsyncEventHandlerTitle {
             get {
@@ -106,6 +178,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to a group of the {0}&apos;s ItemsSource.
+        /// </summary>
+        internal static string BindingContextOriginGroup {
+            get {
+                return ResourceManager.GetString("BindingContextOriginGroup", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to inherited from the {0}.
         /// </summary>
         internal static string BindingContextOriginInherited {
@@ -115,7 +196,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to an item of the {0}'s ItemsSource.
+        ///   Looks up a localized string similar to an item of the {0}&apos;s ItemsSource.
         /// </summary>
         internal static string BindingContextOriginItem {
             get {
@@ -124,7 +205,25 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to set on '{0}'.
+        ///   Looks up a localized string similar to the {0}.
+        /// </summary>
+        internal static string BindingContextOriginItemsViewProperty {
+            get {
+                return ResourceManager.GetString("BindingContextOriginItemsViewProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to an item that {0} matches.
+        /// </summary>
+        internal static string BindingContextOriginSelectedItem {
+            get {
+                return ResourceManager.GetString("BindingContextOriginSelectedItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to set on &apos;{0}&apos;.
         /// </summary>
         internal static string BindingContextOriginSetOnLocal {
             get {
@@ -142,33 +241,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A typed Bind, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext's type: set in the same object initializer or on a new local, set in the page's or view's constructor or a base constructor, inherited from a parent built in the same expression, or an item of the ItemsView's or BindableLayout's ItemsSource. MCTM002 reports the same mistake in a DataTemplate subclass. To fix it, change the getter's type to the BindingContext's type, pass the object to bind to as source, or set the BindingContext you meant..
-        /// </summary>
-        internal static string BindingContextTypeDescription {
-            get {
-                return ResourceManager.GetString("BindingContextTypeDescription", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The {0} takes '{1}', but the BindingContext here is '{2}' ({3}), which can never be '{1}', so the binding throws InvalidOperationException; take '{2}' instead, or pass the '{1}' to bind to as {4}.
-        /// </summary>
-        internal static string BindingContextTypeMessageFormat {
-            get {
-                return ResourceManager.GetString("BindingContextTypeMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Typed binding's BindingContext can never be the getter's type.
-        /// </summary>
-        internal static string BindingContextTypeTitle {
-            get {
-                return ResourceManager.GetString("BindingContextTypeTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to an item of the ItemsSource of the {0} that uses {1} in {2}.
         /// </summary>
         internal static string BindingContextOriginTemplateSubclassItem {
@@ -178,34 +250,124 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the getter's type to the item type, pass the object to bind to as source, or use a template and items that match..
+        ///   Looks up a localized string similar to A typed Bind, BindTwoWay, BindCommand, BindTapGesture or BindSwipeGesture reads the BindingContext of the object it binds, unless a source is passed. Markup throws InvalidOperationException when that BindingContext is not null and is not the type the getter takes. This rule reports it at build time only when the code proves the BindingContext&apos;s type: set in the same object initializer or on a new local, set in the page&apos;s or view&apos;s constructor or a base constructor, inherited from a parent built in the same [rest of string was truncated]&quot;;.
         /// </summary>
-        internal static string TemplateSubclassDescription {
+        internal static string BindingContextTypeDescription {
             get {
-                return ResourceManager.GetString("TemplateSubclassDescription", resourceCulture);
+                return ResourceManager.GetString("BindingContextTypeDescription", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to DataTemplate subclass's typed binding can never take the items it's given.
+        ///   Looks up a localized string similar to The {0} takes &apos;{1}&apos;, but the BindingContext here is &apos;{2}&apos; ({3}), which can never be &apos;{1}&apos;, so the binding throws InvalidOperationException; take &apos;{2}&apos; instead, or pass the &apos;{1}&apos; to bind to as {4}.
         /// </summary>
-        internal static string TemplateSubclassTitle {
+        internal static string BindingContextTypeMessageFormat {
             get {
-                return ResourceManager.GetString("TemplateSubclassTitle", resourceCulture);
+                return ResourceManager.GetString("BindingContextTypeMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0}'s {1} takes '{2}', but each item of this {3}'s ItemsSource is '{4}', which can never be '{2}', so the binding throws InvalidOperationException; use a DataTemplate whose bindings take '{4}', or an ItemsSource of '{2}' items.
+        ///   Looks up a localized string similar to Typed binding&apos;s BindingContext can never be the getter&apos;s type.
         /// </summary>
-        internal static string TemplateSubclassUseMessageFormat {
+        internal static string BindingContextTypeTitle {
             get {
-                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
+                return ResourceManager.GetString("BindingContextTypeTitle", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the property directly
+        ///   Looks up a localized string similar to {0}&apos;s default property is {1}, which {4} can&apos;t bind to {2}, so the call throws at run time unless the app registers one. {3}.
+        /// </summary>
+        internal static string CommandDefaultPropertyInLibraryMessageFormat {
+            get {
+                return ResourceManager.GetString("CommandDefaultPropertyInLibraryMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}&apos;s default property is {1}, which {4} can&apos;t bind to {2}, so the call throws at run time. {3}.
+        /// </summary>
+        internal static string CommandDefaultPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("CommandDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A two-way binding writes back what the user changes. A property that the user can&apos;t change never sends anything back, and a read-only property can&apos;t show the source&apos;s value..
+        /// </summary>
+        internal static string ControlCannotBindTwoWayDescription {
+            get {
+                return ResourceManager.GetString("ControlCannotBindTwoWayDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The control&apos;s property can&apos;t be bound two-way.
+        /// </summary>
+        internal static string ControlCannotBindTwoWayTitle {
+            get {
+                return ResourceManager.GetString("ControlCannotBindTwoWayTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can&apos;t write to &apos;{0}&apos;: convertBack takes {1}, but {2} gives back {3}. Give convert and convertBack the type {3}..
+        /// </summary>
+        internal static string ConvertBackTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("ConvertBackTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass convert and convertBack..
+        /// </summary>
+        internal static string ConvertersAdvice {
+            get {
+                return ResourceManager.GetString("ConvertersAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give convert and convertBack the type {0}..
+        /// </summary>
+        internal static string ConvertersOfTypeAdvice {
+            get {
+                return ResourceManager.GetString("ConvertersOfTypeAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string ConvertersOfTypeOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("ConvertersOfTypeOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass the control&apos;s property, convert and convertBack..
+        /// </summary>
+        internal static string DefaultPropertyConvertersAdvice {
+            get {
+                return ResourceManager.GetString("DefaultPropertyConvertersAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use .AppThemeBinding({0}.{1}, light, dark).
+        /// </summary>
+        internal static string HiddenPropertyAdviceAppThemeBinding {
+            get {
+                return ResourceManager.GetString("HiddenPropertyAdviceAppThemeBinding", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the property directly.
         /// </summary>
         internal static string HiddenPropertyAdviceAssign {
             get {
@@ -214,7 +376,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use .Set({0}.{1}, value)
+        ///   Looks up a localized string similar to Use .Set({0}.{1}, value).
         /// </summary>
         internal static string HiddenPropertyAdviceSet {
             get {
@@ -223,7 +385,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A control can declare a property again with 'new'. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control's own property keeps its value.
+        ///   Looks up a localized string similar to A control can declare a property again with &apos;new&apos;. A Markup method for the base type still compiles on that control, and sets the property of the base type, so the control&apos;s own property keeps its value..
         /// </summary>
         internal static string HiddenPropertyDescription {
             get {
@@ -232,7 +394,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup's {0}() sets '{1}.{2}', not '{3}.{2}'. {4}.
+        ///   Looks up a localized string similar to Markup&apos;s {0}() sets &apos;{1}.{2}&apos;, not &apos;{3}.{2}&apos;. {4}..
         /// </summary>
         internal static string HiddenPropertyMessageFormat {
             get {
@@ -241,11 +403,191 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup method sets a property that the control hides
+        ///   Looks up a localized string similar to Markup method sets a property that the control hides.
         /// </summary>
         internal static string HiddenPropertyTitle {
             get {
                 return ResourceManager.GetString("HiddenPropertyTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The {0} returns the item itself, which nothing can write back, so this call throws at run time. Remove the {1}..
+        /// </summary>
+        internal static string ItemItselfSetterMessageFormat {
+            get {
+                return ResourceManager.GetString("ItemItselfSetterMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This {0} has a convert but no convertBack, so its setter never runs. Pass a convertBack, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string MissingConvertBackMessageFormat {
+            get {
+                return ResourceManager.GetString("MissingConvertBackMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind..
+        /// </summary>
+        internal static string NameProperty {
+            get {
+                return ResourceManager.GetString("NameProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind, or use Bind..
+        /// </summary>
+        internal static string NamePropertyOrUseBindAdvice {
+            get {
+                return ResourceManager.GetString("NamePropertyOrUseBindAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, such as RefreshView.IsRefreshingProperty..
+        /// </summary>
+        internal static string NameRefreshViewProperty {
+            get {
+                return ResourceManager.GetString("NameRefreshViewProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, such as SearchBar.TextProperty..
+        /// </summary>
+        internal static string NameSearchBarProperty {
+            get {
+                return ResourceManager.GetString("NameSearchBarProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property, such as SearchHandler.QueryProperty..
+        /// </summary>
+        internal static string NameSearchHandlerProperty {
+            get {
+                return ResourceManager.GetString("NameSearchHandlerProperty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name the property to bind, such as {0}.SelectedItemProperty..
+        /// </summary>
+        internal static string NameSelectedItemAdvice {
+            get {
+                return ResourceManager.GetString("NameSelectedItemAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Bind writes back to its source only through the setter that you pass. Without one, what the user enters never reaches the source. BindTwoWay reads and writes the property that its lambda names..
+        /// </summary>
+        internal static string NeverWritesBackDescription {
+            get {
+                return ResourceManager.GetString("NeverWritesBackDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Bind never writes back.
+        /// </summary>
+        internal static string NeverWritesBackTitle {
+            get {
+                return ResourceManager.GetString("NeverWritesBackTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A list uses a row&apos;s view again only for an item whose template is the same DataTemplate object. With a new DataTemplate each time, it creates the view of every row again, and on Android the old templates stay in memory. To fix it, create each template once, in a field or with TemplateSelector. A template that shows a value of the item binds to it, instead of using the lambda&apos;s parameter..
+        /// </summary>
+        internal static string NewTemplatePerItemDescription {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This lambda creates a new DataTemplate each time the list asks for one, so the list can&apos;t reuse its rows. Keep the templates in fields, or use TemplateSelector&lt;{0}&gt;..
+        /// </summary>
+        internal static string NewTemplatePerItemMessageFormat {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selector lambda creates a new template each time.
+        /// </summary>
+        internal static string NewTemplatePerItemTitle {
+            get {
+                return ResourceManager.GetString("NewTemplatePerItemTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} has no default property, so this {1} call throws at run time unless the app registers one. Name the property to bind..
+        /// </summary>
+        internal static string NoDefaultPropertyInLibraryMessageFormat {
+            get {
+                return ResourceManager.GetString("NoDefaultPropertyInLibraryMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} has no default property, so this {1} call throws at run time. Name the property to bind..
+        /// </summary>
+        internal static string NoDefaultPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("NoDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A typed binding call throws at run time when a setter comes with a getter that returns the item itself, when BindTwoWay&apos;s lambda doesn&apos;t name one property or field of its parameter, or when a Bind or BindTwoWay without a targetProperty finds no default property that takes the bound value..
+        /// </summary>
+        internal static string NothingToWriteBackDescription {
+            get {
+                return ResourceManager.GetString("NothingToWriteBackDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Typed binding call throws at run time.
+        /// </summary>
+        internal static string NothingToWriteBackTitle {
+            get {
+                return ResourceManager.GetString("NothingToWriteBackTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer..
+        /// </summary>
+        internal static string ObjectInitializerDescription {
+            get {
+                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set &apos;{1}&apos; of &apos;{0}&apos; with Markup methods.
+        /// </summary>
+        internal static string ObjectInitializerLastPropertiesMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set the properties of &apos;{0}&apos; with Markup methods instead of an object initializer.
+        /// </summary>
+        internal static string ObjectInitializerMessageFormat {
+            get {
+                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
             }
         }
         
@@ -259,97 +601,259 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set the properties of '{0}' with Markup methods instead of an object initializer.
+        ///   Looks up a localized string similar to {0} only writes to the source by default, but this {1} has no setter, so it does nothing. {2}.
         /// </summary>
-        internal static string ObjectInitializerMessageFormat {
+        internal static string OneWayToSourceByDefaultMessageFormat {
             get {
-                return ResourceManager.GetString("ObjectInitializerMessageFormat", resourceCulture);
+                return ResourceManager.GetString("OneWayToSourceByDefaultMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Set '{1}' of '{0}' with Markup methods.
+        ///   Looks up a localized string similar to This {0} asks for BindingMode.OneWayToSource, but has no setter, so it does nothing. {1}.
         /// </summary>
-        internal static string ObjectInitializerLastPropertiesMessageFormat {
+        internal static string OneWayToSourceMessageFormat {
             get {
-                return ResourceManager.GetString("ObjectInitializerLastPropertiesMessageFormat", resourceCulture);
+                return ResourceManager.GetString("OneWayToSourceMessageFormat", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup has a fluent method for these properties, so the object can be built in one chain, together with its bindings, gestures and layout position. The code fix moves each property into its method, in the same order, and does the same for every object inside. A property without a Markup method stays in the initializer.
+        ///   Looks up a localized string similar to Pass a setter..
         /// </summary>
-        internal static string ObjectInitializerDescription {
+        internal static string PassSetterAdvice {
             get {
-                return ResourceManager.GetString("ObjectInitializerDescription", resourceCulture);
+                return ResourceManager.GetString("PassSetterAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Page or view with [RebuildOnHotReload] isn't rebuilt.
+        ///   Looks up a localized string similar to Pass a setter and a convertBack..
         /// </summary>
-        internal static string RebuildTitle {
+        internal static string PassSetterAndConvertBackAdvice {
             get {
-                return ResourceManager.GetString("RebuildTitle", resourceCulture);
+                return ResourceManager.GetString("PassSetterAndConvertBackAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to After a .NET Hot Reload, Markup builds the UI again on a page or view that has [RebuildOnHotReload]. For that, the class has a Content property and is partial, and its constructor, or one void method without parameters, sets Content. Everything in the constructor that builds the UI runs again, and the rest doesn't. A method that sets Content runs again as a whole. Release builds ignore the attribute..
+        ///   Looks up a localized string similar to Pass a setter and a convertBack, or only read with mode: BindingMode.OneWay..
         /// </summary>
-        internal static string RebuildDescription {
+        internal static string PassSetterAndConvertBackOrOneWayAdvice {
             get {
-                return ResourceManager.GetString("RebuildDescription", resourceCulture);
+                return ResourceManager.GetString("PassSetterAndConvertBackOrOneWayAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because '{1}' isn't partial. Make '{1}' partial..
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack..
         /// </summary>
-        internal static string RebuildNotPartialMessageFormat {
+        internal static string PassSetterAndConvertersAdvice {
             get {
-                return ResourceManager.GetString("RebuildNotPartialMessageFormat", resourceCulture);
+                return ResourceManager.GetString("PassSetterAndConvertersAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI uses the file-local type '{1}', and the generated code is in another file. Remove 'file' from '{1}'..
+        ///   Looks up a localized string similar to Pass a setter, and give convert and convertBack the type {0}..
         /// </summary>
-        internal static string RebuildFileLocalTypeUsedMessageFormat {
+        internal static string PassSetterAndConvertersOfTypeAdvice {
             get {
-                return ResourceManager.GetString("RebuildFileLocalTypeUsedMessageFormat", resourceCulture);
+                return ResourceManager.GetString("PassSetterAndConvertersOfTypeAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because it is a file-local class or is inside one. Remove 'file'..
+        ///   Looks up a localized string similar to Pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay..
         /// </summary>
-        internal static string RebuildFileLocalClassMessageFormat {
+        internal static string PassSetterAndConvertersOfTypeOrOneWayAdvice {
             get {
-                return ResourceManager.GetString("RebuildFileLocalClassMessageFormat", resourceCulture);
+                return ResourceManager.GetString("PassSetterAndConvertersOfTypeOrOneWayAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI uses '{1}', which exists only in the constructor. Keep '{1}' in a field..
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, or only read with mode: BindingMode.OneWay..
         /// </summary>
-        internal static string RebuildKeepInFieldMessageFormat {
+        internal static string PassSetterAndConvertersOrOneWayAdvice {
             get {
-                return ResourceManager.GetString("RebuildKeepInFieldMessageFormat", resourceCulture);
+                return ResourceManager.GetString("PassSetterAndConvertersOrOneWayAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI calls .NET MAUI's SetBinding or Binding.Create with a lambda, which would throw when it runs again. Use Markup's Bind, or move the UI into a method..
+        ///   Looks up a localized string similar to Pass a setter, or only read with mode: BindingMode.OneWay..
         /// </summary>
-        internal static string RebuildSetBindingWithLambdaMessageFormat {
+        internal static string PassSetterOrOneWayAdvice {
             get {
-                return ResourceManager.GetString("RebuildSetBindingWithLambdaMessageFormat", resourceCulture);
+                return ResourceManager.GetString("PassSetterOrOneWayAdvice", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its base class '{1}' sets the Content and doesn't have [RebuildOnHotReload]. Add the attribute to '{1}'..
+        ///   Looks up a localized string similar to Pass a source object with a property, and a setter..
+        /// </summary>
+        internal static string PassSourceAndSetterAdvice {
+            get {
+                return ResourceManager.GetString("PassSourceAndSetterAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a source object with a property, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PassSourceOrOneWayAdvice {
+            get {
+                return ResourceManager.GetString("PassSourceOrOneWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Name another property, such as Picker.SelectedItemProperty, or pass the control&apos;s property with convert and convertBack..
+        /// </summary>
+        internal static string PickerDefaultSourceAdvice {
+            get {
+                return ResourceManager.GetString("PickerDefaultSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass a setter, convert and convertBack, name another property, such as Picker.SelectedItemProperty, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string PickerNeverWritesBackAdvice {
+            get {
+                return ResourceManager.GetString("PickerNeverWritesBackAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass convert and convertBack, or name another property, such as Picker.SelectedItemProperty..
+        /// </summary>
+        internal static string PickerSourceAdvice {
+            get {
+                return ResourceManager.GetString("PickerSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the item.
+        /// </summary>
+        internal static string ReachedItem {
+            get {
+                return ResourceManager.GetString("ReachedItem", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos;.
+        /// </summary>
+        internal static string ReachedMember {
+            get {
+                return ResourceManager.GetString("ReachedMember", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to what the getter reads.
+        /// </summary>
+        internal static string ReachedUnnamed {
+            get {
+                return ResourceManager.GetString("ReachedUnnamed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is read-only, so BindTwoWay never shows &apos;{1}&apos; and overwrites it with the control&apos;s value. Use Bind with a setter, which only writes to &apos;{1}&apos;..
+        /// </summary>
+        internal static string ReadOnlyControlMessageFormat {
+            get {
+                return ResourceManager.GetString("ReadOnlyControlMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to calculates a value.
+        /// </summary>
+        internal static string ReasonCalculates {
+            get {
+                return ResourceManager.GetString("ReasonCalculates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to converts &apos;{0}&apos; to {1}.
+        /// </summary>
+        internal static string ReasonConverts {
+            get {
+                return ResourceManager.GetString("ReasonConverts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to reads through an indexer.
+        /// </summary>
+        internal static string ReasonIndexer {
+            get {
+                return ResourceManager.GetString("ReasonIndexer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to its setter is init-only.
+        /// </summary>
+        internal static string ReasonInitOnlySetter {
+            get {
+                return ResourceManager.GetString("ReasonInitOnlySetter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to returns the item itself.
+        /// </summary>
+        internal static string ReasonItemItself {
+            get {
+                return ResourceManager.GetString("ReasonItemItself", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to it has no setter.
+        /// </summary>
+        internal static string ReasonNoSetter {
+            get {
+                return ResourceManager.GetString("ReasonNoSetter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to reads an object from outside the lambda.
+        /// </summary>
+        internal static string ReasonOutside {
+            get {
+                return ResourceManager.GetString("ReasonOutside", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the field is readonly.
+        /// </summary>
+        internal static string ReasonReadOnlyField {
+            get {
+                return ResourceManager.GetString("ReasonReadOnlyField", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to its setter is {0}.
+        /// </summary>
+        internal static string ReasonRestrictedSetter {
+            get {
+                return ResourceManager.GetString("ReasonRestrictedSetter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because its base class &apos;{1}&apos; sets the Content and doesn&apos;t have [RebuildOnHotReload]. Add the attribute to &apos;{1}&apos;..
         /// </summary>
         internal static string RebuildBaseClassWithoutAttributeMessageFormat {
             get {
@@ -358,25 +862,16 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because a lambda that isn't part of the UI uses the local '{1}', so it would keep the old view. Keep '{1}' in a readonly field..
+        ///   Looks up a localized string similar to After a .NET Hot Reload, Markup builds the UI again on a page or view that has [RebuildOnHotReload]. For that, the class has a Content property and is partial, and its constructor, or one void method without parameters, sets Content. Everything in the constructor that builds the UI runs again, and the rest doesn&apos;t. A method that sets Content runs again as a whole. Release builds ignore the attribute..
         /// </summary>
-        internal static string RebuildViewInHandlerMessageFormat {
+        internal static string RebuildDescription {
             get {
-                return ResourceManager.GetString("RebuildViewInHandlerMessageFormat", resourceCulture);
+                return ResourceManager.GetString("RebuildDescription", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because '{1}' would happen twice. It is part of the code that builds the UI. Move it out of that code..
-        /// </summary>
-        internal static string RebuildOtherWorkMessageFormat {
-            get {
-                return ResourceManager.GetString("RebuildOtherWorkMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its constructors build different UI, and Markup can't know which constructor ran. Call one constructor from the other..
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because its constructors build different UI, and Markup can&apos;t know which constructor ran. Call one constructor from the other..
         /// </summary>
         internal static string RebuildDifferentContentMessageFormat {
             get {
@@ -385,11 +880,452 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because neither a constructor nor exactly one void method without parameters sets its Content. Set Content in one of them. An override such as OnAppearing doesn't count. A class without Content, such as a Grid or a Shell, can't be rebuilt itself: put [RebuildOnHotReload] on the pages or views with Content instead..
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because it is a file-local class or is inside one. Remove &apos;file&apos;..
+        /// </summary>
+        internal static string RebuildFileLocalClassMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildFileLocalClassMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because its UI uses the file-local type &apos;{1}&apos;, and the generated code is in another file. Remove &apos;file&apos; from &apos;{1}&apos;..
+        /// </summary>
+        internal static string RebuildFileLocalTypeUsedMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildFileLocalTypeUsedMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because its UI uses &apos;{1}&apos;, which exists only in the constructor. Keep &apos;{1}&apos; in a field..
+        /// </summary>
+        internal static string RebuildKeepInFieldMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildKeepInFieldMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because neither a constructor nor exactly one void method without parameters sets its Content. Set Content in one of them. An override such as OnAppearing doesn&apos;t count. A class without Content, such as a Grid or a Shell, can&apos;t be rebuilt itself: put [RebuildOnHotReload] on the pages or views with Content instead..
         /// </summary>
         internal static string RebuildNoContentMessageFormat {
             get {
                 return ResourceManager.GetString("RebuildNoContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because &apos;{1}&apos; isn&apos;t partial. Make &apos;{1}&apos; partial..
+        /// </summary>
+        internal static string RebuildNotPartialMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildNotPartialMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because &apos;{1}&apos; would happen twice. It is part of the code that builds the UI. Move it out of that code..
+        /// </summary>
+        internal static string RebuildOtherWorkMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildOtherWorkMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because its UI calls .NET MAUI&apos;s SetBinding or Binding.Create with a lambda, which would throw when it runs again. Use Markup&apos;s Bind, or move the UI into a method..
+        /// </summary>
+        internal static string RebuildSetBindingWithLambdaMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildSetBindingWithLambdaMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Page or view with [RebuildOnHotReload] isn&apos;t rebuilt.
+        /// </summary>
+        internal static string RebuildTitle {
+            get {
+                return ResourceManager.GetString("RebuildTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; isn&apos;t rebuilt after a Hot Reload, because a lambda that isn&apos;t part of the UI uses the local &apos;{1}&apos;, so it would keep the old view. Keep &apos;{1}&apos; in a readonly field..
+        /// </summary>
+        internal static string RebuildViewInHandlerMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildViewInHandlerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can&apos;t write to &apos;{0}&apos;: {1} {2}. {3}.
+        /// </summary>
+        internal static string SourceTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("SourceTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to .NET MAUI ignores it and doesn&apos;t set &apos;{0}&apos;.
+        /// </summary>
+        internal static string StaticResourceTypeAdviceIgnored {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeAdviceIgnored", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to StaticResource&lt;{0}&gt; throws an InvalidCastException.
+        /// </summary>
+        internal static string StaticResourceTypeAdviceThrows {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeAdviceThrows", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Every definition of this key in the project has a type that the property, or T, can&apos;t take. .NET MAUI logs a warning and keeps the property&apos;s old value, and StaticResource&lt;T&gt; throws an InvalidCastException..
+        /// </summary>
+        internal static string StaticResourceTypeDescription {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The resource &apos;{0}&apos; is &apos;{1}&apos;, not &apos;{2}&apos;: {3}.
+        /// </summary>
+        internal static string StaticResourceTypeMessageFormat {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to StaticResource with a resource of the wrong type.
+        /// </summary>
+        internal static string StaticResourceTypeTitle {
+            get {
+                return ResourceManager.GetString("StaticResourceTypeTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A Style&lt;Label&gt; is for a Label and the types that derive from it. .NET MAUI applies it to any other element too, and only logs a warning: a property that both have, such as TextColor, usually changes, and a setter for one that the element doesn&apos;t have is ignored or throws an exception, which leaves the element with half the style. This rule reports only what the code proves: a style for another type on a Span, and on a control a style for another type that also sets a property the control doesn&apos;t have. It re[rest of string was truncated]&quot;;.
+        /// </summary>
+        internal static string StyleForAnotherControlDescription {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This style is for &apos;{0}&apos;, not for &apos;{1}&apos;. .NET MAUI applies it anyway, but a setter for a property that &apos;{1}&apos; doesn&apos;t share with &apos;{0}&apos; is ignored or throws an exception. Use a &apos;Style&lt;{1}&gt;&apos;..
+        /// </summary>
+        internal static string StyleForAnotherControlMessageFormat {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This style is for &apos;{0}&apos; and sets &apos;{2}&apos;, which &apos;{1}&apos; doesn&apos;t have. .NET MAUI ignores that setter or throws an exception. Use a &apos;Style&lt;{1}&gt;&apos;..
+        /// </summary>
+        internal static string StyleForAnotherControlMissingPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlMissingPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Style for another control.
+        /// </summary>
+        internal static string StyleForAnotherControlTitle {
+            get {
+                return ResourceManager.GetString("StyleForAnotherControlTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. ListView.ItemTemplate needs a Cell. With any other type, .NET MAUI throws an exception when it creates the content, or doesn&apos;t show it. A layout&apos;s ItemTemplate throws NotSupportedException for a DataTemplateSe[rest of string was truncated]&quot;;.
+        /// </summary>
+        internal static string TemplateContentDescription {
+            get {
+                return ResourceManager.GetString("TemplateContentDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; takes what it shows, so with a function or a template .NET MAUI shows its type name or nothing. Pass what to show, or use &apos;{0}Template&apos;..
+        /// </summary>
+        internal static string TemplateContentFunctionOrTemplateMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentFunctionOrTemplateMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; needs a template that creates a &apos;{1}&apos;. This one creates &apos;{2}&apos;, so .NET MAUI throws an exception or doesn&apos;t show it..
+        /// </summary>
+        internal static string TemplateContentMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A layout&apos;s &apos;ItemTemplate&apos; throws NotSupportedException for a DataTemplateSelector. Use &apos;ItemTemplateSelector&apos; instead..
+        /// </summary>
+        internal static string TemplateContentSelectorMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateContentSelectorMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Template creates a type that its control can&apos;t show.
+        /// </summary>
+        internal static string TemplateContentTitle {
+            get {
+                return ResourceManager.GetString("TemplateContentTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A DataTemplate subclass creates a view for each item of an ItemsView or BindableLayout that uses it, and a typed Bind, BindTwoWay, BindCommand, BindTapGesture or BindSwipeGesture in that view reads the item as its BindingContext, unless a source is passed. Markup throws InvalidOperationException when the item is not null and is not the type the getter takes. This rule reports it when the project builds, and only when the code proves the item type in a place that uses the template. To fix it, change the gett[rest of string was truncated]&quot;;.
+        /// </summary>
+        internal static string TemplateSubclassDescription {
+            get {
+                return ResourceManager.GetString("TemplateSubclassDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DataTemplate subclass&apos;s typed binding can never take the items it&apos;s given.
+        /// </summary>
+        internal static string TemplateSubclassTitle {
+            get {
+                return ResourceManager.GetString("TemplateSubclassTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}&apos;s {1} takes &apos;{2}&apos;, but each item of this {3}&apos;s ItemsSource is &apos;{4}&apos;, which can never be &apos;{2}&apos;, so the binding throws InvalidOperationException; use a DataTemplate whose bindings take &apos;{4}&apos;, or an ItemsSource of &apos;{2}&apos; items.
+        /// </summary>
+        internal static string TemplateSubclassUseMessageFormat {
+            get {
+                return ResourceManager.GetString("TemplateSubclassUseMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is two-way by default, but this {1} has no setter, so a change in the control never reaches {2}. {3}.
+        /// </summary>
+        internal static string TwoWayByDefaultMessageFormat {
+            get {
+                return ResourceManager.GetString("TwoWayByDefaultMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This {0} asks for BindingMode.TwoWay, but has no setter, so a change in the control never reaches {1}. {2}.
+        /// </summary>
+        internal static string TwoWayModeMessageFormat {
+            get {
+                return ResourceManager.GetString("TwoWayModeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0}&apos;s default property is {1}, which the user can&apos;t change, so BindTwoWay has nothing to write back to &apos;{2}&apos;. {3}.
+        /// </summary>
+        internal static string UnchangeableDefaultPropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("UnchangeableDefaultPropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay needs a lambda that names one property or field, such as vm =&gt; vm.Name, but this one {0}, so the call throws at run time. {1}.
+        /// </summary>
+        internal static string UnnamedSourcePropertyMessageFormat {
+            get {
+                return ResourceManager.GetString("UnnamedSourcePropertyMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This {0} has a setter, but convertBack takes {1}, while {2} gives back {3}, so a change in the control never reaches {4}. {5}.
+        /// </summary>
+        internal static string UnreachableConvertBackMessageFormat {
+            get {
+                return ResourceManager.GetString("UnreachableConvertBackMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay may not write to &apos;{0}&apos;: the build sees no setter that this code can use. {1}.
+        /// </summary>
+        internal static string UnseenSetterMessageFormat {
+            get {
+                return ResourceManager.GetString("UnseenSetterMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A menu shows a MenuFlyoutItem, a MenuFlyoutSubItem or a MenuFlyoutSeparator. .NET MAUI&apos;s other items, such as MenuItem, ToolbarItem and SwipeItem, compile there, but the app throws an exception when it builds the menu. Your own IMenuElement works when it derives from Element and has its own handler..
+        /// </summary>
+        internal static string UnsupportedMenuItemDescription {
+            get {
+                return ResourceManager.GetString("UnsupportedMenuItemDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; can&apos;t be shown in a menu: .NET MAUI throws an exception when it builds the menu. Use a &apos;MenuFlyoutItem&apos;..
+        /// </summary>
+        internal static string UnsupportedMenuItemMessageFormat {
+            get {
+                return ResourceManager.GetString("UnsupportedMenuItemMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Item that .NET MAUI can&apos;t show in a menu.
+        /// </summary>
+        internal static string UnsupportedMenuItemTitle {
+            get {
+                return ResourceManager.GetString("UnsupportedMenuItemTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Give it a setter that this code can use, or use Bind to only read it..
+        /// </summary>
+        internal static string UnwritableSourceAdvice {
+            get {
+                return ResourceManager.GetString("UnwritableSourceAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay writes the property that its lambda names. When it can&apos;t, the control only shows the value, and what the user enters is lost..
+        /// </summary>
+        internal static string UnwritableSourceDescription {
+            get {
+                return ResourceManager.GetString("UnwritableSourceDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can&apos;t write to &apos;{0}&apos;: {1}. {2}.
+        /// </summary>
+        internal static string UnwritableSourceMessageFormat {
+            get {
+                return ResourceManager.GetString("UnwritableSourceMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to BindTwoWay can&apos;t write to the source&apos;s property.
+        /// </summary>
+        internal static string UnwritableSourceTitle {
+            get {
+                return ResourceManager.GetString("UnwritableSourceTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind..
+        /// </summary>
+        internal static string UseBindAdvice {
+            get {
+                return ResourceManager.GetString("UseBindAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string UseBindTwoWayAdvice {
+            get {
+                return ResourceManager.GetString("UseBindTwoWayAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use BindTwoWay, pass a setter and give convert and convertBack the type {0}, or only read with mode: BindingMode.OneWay..
+        /// </summary>
+        internal static string UseBindTwoWayOrConvertersOfTypeAdvice {
+            get {
+                return ResourceManager.GetString("UseBindTwoWayOrConvertersOfTypeAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use Bind with a setter, or make the setter public or internal..
+        /// </summary>
+        internal static string UseBindWithSetterAdvice {
+            get {
+                return ResourceManager.GetString("UseBindWithSetterAdvice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The user can&apos;t change {0}, so BindTwoWay has nothing to write back to &apos;{1}&apos;. Use Bind. If your own code changes {0}, use Bind with a setter and mode: BindingMode.TwoWay..
+        /// </summary>
+        internal static string UserCannotChangeMessageFormat {
+            get {
+                return ResourceManager.GetString("UserCannotChangeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a bool.
+        /// </summary>
+        internal static string ValueIsBool {
+            get {
+                return ResourceManager.GetString("ValueIsBool", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a date.
+        /// </summary>
+        internal static string ValueIsDate {
+            get {
+                return ResourceManager.GetString("ValueIsDate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a number.
+        /// </summary>
+        internal static string ValueIsNumber {
+            get {
+                return ResourceManager.GetString("ValueIsNumber", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is text.
+        /// </summary>
+        internal static string ValueIsText {
+            get {
+                return ResourceManager.GetString("ValueIsText", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to is a time.
+        /// </summary>
+        internal static string ValueIsTime {
+            get {
+                return ResourceManager.GetString("ValueIsTime", resourceCulture);
             }
         }
     }

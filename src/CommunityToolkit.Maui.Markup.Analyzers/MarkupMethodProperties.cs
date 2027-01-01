@@ -7,6 +7,8 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>Knows which properties of its receiver a Markup method sets.</summary>
 static class MarkupMethodProperties
 {
+	const string requestSuffix = "Request";
+
 	/// <returns>The properties, as original definitions, or none for a method that sets something else, such as an attached property.</returns>
 	public static ImmutableArray<IPropertySymbol> FindSetProperties(IMethodSymbol method, INamedTypeSymbol receiverType, MarkupSymbols symbols)
 	{
@@ -18,10 +20,12 @@ static class MarkupMethodProperties
 		}
 
 		var isForInterface = constraintTypes.Any(static type => type.TypeKind is TypeKind.Interface);
-		var properties = FindProperties(GetPropertyNames(method, symbols));
+		var names = GetPropertyNames(method, symbols);
 
-		// Size sets WidthRequest and HeightRequest on a VisualElement, but Size on a FontImageSource
-		return properties.IsEmpty ? FindProperties([method.Name]) : properties;
+		// MinWidth sets MinimumWidthRequest on a VisualElement, but MinimumWidth on a Window. Size also sets Size on a FontImageSource
+		return FindProperties(names) is { IsEmpty: false } properties ? properties
+			: FindProperties([.. names.Select(GetNameOnWindow)]) is { IsEmpty: false } windowProperties ? windowProperties
+			: FindProperties([method.Name]);
 
 		ImmutableArray<IPropertySymbol> FindProperties(ImmutableArray<string> names)
 			=> [.. names.Select(name => FindProperty(constraintClass, name) ?? (isForInterface ? FindLookedUpProperty(name) : null)).OfType<IPropertySymbol>()];
@@ -30,26 +34,8 @@ static class MarkupMethodProperties
 		IPropertySymbol? FindLookedUpProperty(string name) => FindProperty(FindMauiType(receiverType, symbols), name) ?? symbols.FindRegisteredProperty(receiverType, name);
 	}
 
-	static ImmutableArray<string> GetPropertyNames(IMethodSymbol method, MarkupSymbols symbols)
-	{
-		var valueCount = MarkupMethodPropertyNames.GetValueCount(method);
-
-		// A generated method with the name of a Markup method still sets the property of that name
-		return symbols.IsGeneratedForApp(method) && !MarkupMethodPropertyNames.SetsCommand(method.Name, valueCount) ? [method.Name] : MarkupMethodPropertyNames.Get(method.Name, valueCount);
-	}
-
-	static INamedTypeSymbol? FindMauiType(INamedTypeSymbol type, MarkupSymbols symbols)
-	{
-		var current = type;
-		while (current is not null && !symbols.IsControlsType(current))
-		{
-			current = current.BaseType;
-		}
-
-		return current;
-	}
-
-	static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
+	/// <summary>Finds the public property with this name on a type or its base types.</summary>
+	public static IPropertySymbol? FindProperty(ITypeSymbol? type, string name)
 	{
 		for (var current = type; current is not null; current = current.BaseType)
 		{
@@ -60,5 +46,27 @@ static class MarkupMethodProperties
 		}
 
 		return null;
+	}
+
+	static ImmutableArray<string> GetPropertyNames(IMethodSymbol method, MarkupSymbols symbols)
+	{
+		var valueCount = MarkupMethodPropertyNames.GetValueCount(method);
+
+		// A generated method with the name of a Markup method still sets the property of that name
+		return symbols.IsGeneratedForApp(method) && !MarkupMethodPropertyNames.SetsCommand(method.Name, valueCount) ? [method.Name] : MarkupMethodPropertyNames.Get(method.Name, valueCount);
+	}
+
+	static string GetNameOnWindow(string visualElementPropertyName)
+		=> visualElementPropertyName.EndsWith(requestSuffix, StringComparison.Ordinal) ? visualElementPropertyName.Substring(0, visualElementPropertyName.Length - requestSuffix.Length) : visualElementPropertyName;
+
+	static INamedTypeSymbol? FindMauiType(INamedTypeSymbol type, MarkupSymbols symbols)
+	{
+		var current = type;
+		while (current is not null && !symbols.IsControlsType(current))
+		{
+			current = current.BaseType;
+		}
+
+		return current;
 	}
 }

@@ -19,6 +19,30 @@ public class TypedBindingContextTypeContextReplacedTests
 
 		""";
 
+	const string derivedPage =
+		"""
+
+		class HomePage : BasePage
+		{
+			public HomePage(PersonViewModel viewModel) : base(viewModel)
+			{
+				Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
+			}
+		}
+		""";
+
+	const string reportedDerivedPage =
+		"""
+
+		class HomePage : BasePage
+		{
+			public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
+			{
+				Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name) };
+			}
+		}
+		""";
+
 	[Test]
 	public async Task Bind_PageOverrideCallsALocator_ReportsNothing()
 	{
@@ -194,30 +218,6 @@ public class TypedBindingContextTypeContextReplacedTests
 		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the HomePage constructor"));
 	}
 
-	const string derivedPage =
-		"""
-
-		class HomePage : BasePage
-		{
-			public HomePage(PersonViewModel viewModel) : base(viewModel)
-			{
-				Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name) };
-			}
-		}
-		""";
-
-	const string reportedDerivedPage =
-		"""
-
-		class HomePage : BasePage
-		{
-			public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|})
-			{
-				Content = new VerticalStackLayout { new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name) };
-			}
-		}
-		""";
-
 	[TestCase("ViewModelLocator.Attach(this);", TestName = "Bind_InAppViewWhoseConstructorCallsALocator_ReportsNothing")]
 	[TestCase("SetValue(ViewModelLocator.AutoWireProperty, true);", TestName = "Bind_InAppViewWhoseConstructorSetsALocatorProperty_ReportsNothing")]
 	[TestCase("this.Set(ViewModelLocator.AutoWireProperty, true);", TestName = "Bind_InAppViewWhoseConstructorUsesSetWithALocatorProperty_ReportsNothing")]
@@ -241,28 +241,6 @@ public class TypedBindingContextTypeContextReplacedTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the HomePage constructor"));
 	}
-
-	static string CreatePageWithCard(string context, string getterType, string constructorStatement)
-		=> $$"""
-			class HomePage : ContentPage
-			{
-				public HomePage(PersonViewModel viewModel)
-				{
-					BindingContext = {{context}};
-					Content = new Card { Content = new Label().Bind(Label.TextProperty, static ({{getterType}} vm) => vm.Name) };
-				}
-			}
-
-			class Card : ContentView
-			{
-				public static readonly BindableProperty HeadingProperty = BindableProperty.Create("Heading", typeof(string), typeof(Card));
-
-				public Card()
-				{
-					{{constructorStatement}}
-				}
-			}
-			""";
 
 	[Test]
 	public async Task Bind_BasePageOverrideCallsALocator_ReportsNothing()
@@ -510,4 +488,26 @@ public class TypedBindingContextTypeContextReplacedTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(basePage + reportedDerivedPage), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
 	}
+
+	static string CreatePageWithCard(string context, string getterType, string constructorStatement)
+		=> $$"""
+			class HomePage : ContentPage
+			{
+				public HomePage(PersonViewModel viewModel)
+				{
+					BindingContext = {{context}};
+					Content = new Card { Content = new Label().Bind(Label.TextProperty, static ({{getterType}} vm) => vm.Name) };
+				}
+			}
+
+			class Card : ContentView
+			{
+				public static readonly BindableProperty HeadingProperty = BindableProperty.Create("Heading", typeof(string), typeof(Card));
+
+				public Card()
+				{
+					{{constructorStatement}}
+				}
+			}
+			""";
 }

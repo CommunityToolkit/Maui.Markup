@@ -34,7 +34,6 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 
 		new(getFontFamilyProperty, "Button", static () => new Button(), Button.FontFamilyProperty),
 		new(getFontFamilyProperty, "DatePicker", static () => new DatePicker(), DatePicker.FontFamilyProperty),
-		new(getFontFamilyProperty, "FontImageSource", static () => new FontImageSource(), FontImageSource.FontFamilyProperty),
 		new(getFontFamilyProperty, "SearchBar", static () => new SearchBar(), SearchBar.FontFamilyProperty),
 		new(getFontFamilyProperty, "InputView", static () => new Entry(), InputView.FontFamilyProperty),
 		new(getFontFamilyProperty, "Label", static () => new Label(), Label.FontFamilyProperty),
@@ -86,6 +85,7 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		new(getTextProperty, "MenuItem", static () => new MenuItem(), MenuItem.TextProperty),
 		new(getTextProperty, "SwipeItem", static () => new SwipeItem(), MenuItem.TextProperty),
 
+		new(getImageSourceProperty, "Button", static () => new Button(), Button.ImageSourceProperty),
 		new(getImageSourceProperty, "Image", static () => new Image(), Image.SourceProperty),
 		new(getImageSourceProperty, "ImageButton", static () => new ImageButton(), ImageButton.SourceProperty),
 
@@ -155,8 +155,6 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 		Assert.That(exception?.Message, Does.EndWith("add [assembly: GenerateMarkupExtensions(typeof(...))] to the project that calls this method, and restart the app."));
 	}
 
-	sealed class GenericBoxView<T> : BoxView;
-
 	/// <remarks>
 	/// <see cref="ElementExtensions"/>, <see cref="ImageExtensions"/> and <see cref="PlaceholderExtensions"/> constrain their
 	/// public API to the supported types, so the internal helper is invoked through reflection here to verify every
@@ -189,4 +187,6 @@ class BindablePropertyHelpersTests : BaseMarkupTestFixture
 	{
 		public override string ToString() => $"{MethodName}(BoxView)";
 	}
+
+	sealed class GenericBoxView<T> : BoxView;
 }

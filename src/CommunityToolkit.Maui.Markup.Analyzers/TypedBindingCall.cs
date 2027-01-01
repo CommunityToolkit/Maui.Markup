@@ -18,7 +18,7 @@ static class TypedBindingCall
 	const int defaultBindingModeArgumentIndex = 4;
 
 	public static bool IsCandidateName(string name)
-		=> name is "Bind" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture";
+		=> name is "Bind" or "BindTwoWay" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture";
 
 	public static bool IsTypedBindingMethod(IMethodSymbol method, MarkupSymbols symbols)
 		=> method.ContainingType is INamedTypeSymbol containingType
@@ -30,7 +30,7 @@ static class TypedBindingCall
 	{
 		var uses = new List<TypedBindingContextUse>();
 
-		if (method.Name is "Bind" && IsBindingContextTarget(invocation, method, semanticModel, symbols, cancellationToken))
+		if (method.Name is "Bind" or "BindTwoWay" && IsBindingContextTarget(invocation, method, semanticModel, symbols, cancellationToken))
 		{
 			return uses;
 		}
@@ -41,7 +41,7 @@ static class TypedBindingCall
 			var typeParameterName = definitionTypeParameters[index].Name;
 			var (getterParameterName, sourceParameterName) = typeParameterName switch
 			{
-				BindingContextTypeParameter or CommandBindingContextTypeParameter => ("getter", "source"),
+				BindingContextTypeParameter or CommandBindingContextTypeParameter => (method.Name is "BindTwoWay" ? "sourceProperty" : "getter", "source"),
 				ParameterBindingContextTypeParameter => ("parameterGetter", "parameterSource"),
 				_ => (null, null)
 			};
@@ -70,12 +70,53 @@ static class TypedBindingCall
 		return uses;
 	}
 
+	public static ArgumentSyntax? FindArgument(InvocationExpressionSyntax invocation, IMethodSymbol method, string parameterName)
+		=> FindArgument(invocation.ArgumentList, method, parameterName);
+
+	public static ArgumentSyntax? FindArgument(ArgumentListSyntax argumentList, IMethodSymbol method, string parameterName)
+	{
+		var parameters = method.Parameters;
+		var arguments = argumentList.Arguments;
+
+		for (var position = 0; position < arguments.Count; position++)
+		{
+			var argument = arguments[position];
+			if (argument.NameColon is NameColonSyntax nameColon)
+			{
+				if (string.Equals(nameColon.Name.Identifier.ValueText, parameterName, StringComparison.Ordinal))
+				{
+					return argument;
+				}
+
+				continue;
+			}
+
+			if (position < parameters.Length && string.Equals(parameters[position].Name, parameterName, StringComparison.Ordinal))
+			{
+				return argument;
+			}
+		}
+
+		return null;
+	}
+
+	public static bool IsNullOrDefaultLiteral(ExpressionSyntax expression)
+		=> expression.IsKind(SyntaxKind.NullLiteralExpression)
+			|| expression.IsKind(SyntaxKind.DefaultLiteralExpression)
+			|| expression is DefaultExpressionSyntax;
+
 	/// <summary>
 	/// Whether Markup creates this binding at run time, and so checks its BindingContext. It creates none when the mode is OneWayToSource and nothing can write back.
 	/// A mode or target property the code doesn't settle counts as "not created", because the diagnostic is an error by default.
 	/// </summary>
 	static bool IsBindingCreated(InvocationExpressionSyntax invocation, IMethodSymbol method, string typeParameterName, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
+		// BindTwoWay is two-way whatever the target property's default.
+		if (method.Name is "BindTwoWay")
+		{
+			return true;
+		}
+
 		var isParameterBinding = string.Equals(typeParameterName, ParameterBindingContextTypeParameter, StringComparison.Ordinal);
 		var setterName = isParameterBinding ? "parameterSetter" : "setter";
 
@@ -113,7 +154,7 @@ static class TypedBindingCall
 
 	static bool TargetPropertyNeverDefaultsToOneWayToSource(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
-		// BindCommand and the gesture methods bind Command and CommandParameter, which never default to OneWayToSource.
+		// These calls bind a default property, or Command and CommandParameter, and none of the built-in ones defaults to OneWayToSource.
 		if (FindArgument(invocation, method, "targetProperty") is not ArgumentSyntax targetArgument)
 		{
 			return true;
@@ -146,41 +187,6 @@ static class TypedBindingCall
 		return modeArgument is null
 			|| (modeArgument.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Default" or "OneWay" or "TwoWay" or "OneTime" });
 	}
-
-	public static ArgumentSyntax? FindArgument(InvocationExpressionSyntax invocation, IMethodSymbol method, string parameterName)
-		=> FindArgument(invocation.ArgumentList, method, parameterName);
-
-	public static ArgumentSyntax? FindArgument(ArgumentListSyntax argumentList, IMethodSymbol method, string parameterName)
-	{
-		var parameters = method.Parameters;
-		var arguments = argumentList.Arguments;
-
-		for (var position = 0; position < arguments.Count; position++)
-		{
-			var argument = arguments[position];
-			if (argument.NameColon is NameColonSyntax nameColon)
-			{
-				if (string.Equals(nameColon.Name.Identifier.ValueText, parameterName, StringComparison.Ordinal))
-				{
-					return argument;
-				}
-
-				continue;
-			}
-
-			if (position < parameters.Length && string.Equals(parameters[position].Name, parameterName, StringComparison.Ordinal))
-			{
-				return argument;
-			}
-		}
-
-		return null;
-	}
-
-	public static bool IsNullOrDefaultLiteral(ExpressionSyntax expression)
-		=> expression.IsKind(SyntaxKind.NullLiteralExpression)
-			|| expression.IsKind(SyntaxKind.DefaultLiteralExpression)
-			|| expression is DefaultExpressionSyntax;
 
 	static bool IsBindingContextTarget(InvocationExpressionSyntax invocation, IMethodSymbol method, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 		=> FindArgument(invocation, method, "targetProperty") is ArgumentSyntax targetArgument

@@ -27,11 +27,13 @@ sealed class MarkupSymbols
 		ItemsViewExtensions = GetType($"{markupNamespace}.ItemsViewExtensions");
 		BindableLayoutExtensions = GetType($"{markupNamespace}.BindableLayoutExtensions");
 		ObjectExtensions = GetType($"{markupNamespace}.ObjectExtensions");
+		MenuElementExtensions = GetType($"{markupNamespace}.MenuElementExtensions");
 
 		BindingContextProperty = bindableObject.GetMembers("BindingContextProperty").OfType<IFieldSymbol>().FirstOrDefault();
 		BindingContext = bindableObject.GetMembers("BindingContext").OfType<IPropertySymbol>().FirstOrDefault();
 
 		Element = GetType($"{controlsNamespace}.Element");
+		VisualElement = GetType($"{controlsNamespace}.VisualElement");
 		ViewInterface = GetType("Microsoft.Maui.IView");
 		Behavior = GetType($"{controlsNamespace}.Behavior");
 		Setter = GetType($"{controlsNamespace}.Setter");
@@ -45,6 +47,8 @@ sealed class MarkupSymbols
 		GenericItemsView = GetType($"{controlsNamespace}.ItemsView`1");
 		BindableLayout = GetType($"{controlsNamespace}.BindableLayout");
 		DataTemplate = GetType($"{controlsNamespace}.DataTemplate");
+		DataTemplateSelector = GetType($"{controlsNamespace}.DataTemplateSelector");
+		ControlTemplate = GetType($"{controlsNamespace}.ControlTemplate");
 		FormattedString = GetType($"{controlsNamespace}.FormattedString");
 
 		Grid = GetType($"{controlsNamespace}.Grid");
@@ -55,11 +59,20 @@ sealed class MarkupSymbols
 		GridLengths = GridLength is null ? null : GetType("System.ReadOnlySpan`1")?.Construct(GridLength);
 
 		MarkupStyle = GetType($"{markupNamespace}.Style`1");
+		TemplateOfContentType = GetType($"{markupNamespace}.DataTemplate`1");
+		TemplateSelector = GetType($"{markupNamespace}.TemplateSelector`1");
+		FuncDataTemplateSelector = GetType($"{markupNamespace}.FuncDataTemplateSelector`1");
 		CanCallParamsSpan = compilation is CSharpCompilation { LanguageVersion: >= LanguageVersion.CSharp13 };
 
 		GenericEnumerable = compilation.GetSpecialType(SpecialType.System_Collections_Generic_IEnumerable_T);
 		Enumerable = compilation.GetSpecialType(SpecialType.System_Collections_IEnumerable);
 		GenericList = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1");
+		LinqEnumerable = compilation.GetTypeByMetadataName("System.Linq.Enumerable");
+
+		MenuElement = GetType("Microsoft.Maui.IMenuElement");
+		MenuFlyoutItemInterface = GetType("Microsoft.Maui.IMenuFlyoutItem");
+		MenuFlyoutItem = GetType($"{controlsNamespace}.MenuFlyoutItem");
+		MenuItem = GetType($"{controlsNamespace}.MenuItem");
 
 		registeredFieldNames = new(() => FindRegisteredFieldNames(compilation));
 		renamedSetters = new(FindRenamedSetters);
@@ -73,10 +86,12 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? ItemsViewExtensions { get; }
 	public INamedTypeSymbol? BindableLayoutExtensions { get; }
 	public INamedTypeSymbol? ObjectExtensions { get; }
+	public INamedTypeSymbol? MenuElementExtensions { get; }
 	public INamedTypeSymbol BindableObject { get; }
 	public IFieldSymbol? BindingContextProperty { get; }
 	public IPropertySymbol? BindingContext { get; }
 	public INamedTypeSymbol? Element { get; }
+	public INamedTypeSymbol? VisualElement { get; }
 	public INamedTypeSymbol? ViewInterface { get; }
 	public INamedTypeSymbol? Behavior { get; }
 	public INamedTypeSymbol? Setter { get; }
@@ -90,6 +105,8 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? GenericItemsView { get; }
 	public INamedTypeSymbol? BindableLayout { get; }
 	public INamedTypeSymbol? DataTemplate { get; }
+	public INamedTypeSymbol? DataTemplateSelector { get; }
+	public INamedTypeSymbol? ControlTemplate { get; }
 	public INamedTypeSymbol? FormattedString { get; }
 	public INamedTypeSymbol? Grid { get; }
 	public INamedTypeSymbol? RowDefinition { get; }
@@ -98,10 +115,18 @@ sealed class MarkupSymbols
 	public INamedTypeSymbol? GridRowsColumns { get; }
 	public INamedTypeSymbol? GridLengths { get; }
 	public INamedTypeSymbol? MarkupStyle { get; }
+	public INamedTypeSymbol? TemplateOfContentType { get; }
+	public INamedTypeSymbol? TemplateSelector { get; }
+	public INamedTypeSymbol? FuncDataTemplateSelector { get; }
 	public bool CanCallParamsSpan { get; }
 	public INamedTypeSymbol GenericEnumerable { get; }
 	public INamedTypeSymbol Enumerable { get; }
 	public INamedTypeSymbol? GenericList { get; }
+	public INamedTypeSymbol? LinqEnumerable { get; }
+	public INamedTypeSymbol? MenuElement { get; }
+	public INamedTypeSymbol? MenuFlyoutItemInterface { get; }
+	public INamedTypeSymbol? MenuFlyoutItem { get; }
+	public INamedTypeSymbol? MenuItem { get; }
 
 	public static bool TryCreate(Compilation compilation, [NotNullWhen(true)] out MarkupSymbols? symbols)
 	{
@@ -114,6 +139,31 @@ sealed class MarkupSymbols
 
 		return symbols is not null;
 	}
+
+	public static string GetDisplayName(ITypeSymbol? type)
+		=> type?.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? string.Empty;
+
+	// An app and the API it calls often both have a Story, and "'Story' can never be 'Story'" would not say which one to change.
+	public static (string First, string Second) GetDistinctDisplayNames(ITypeSymbol first, ITypeSymbol second)
+	{
+		var (firstName, secondName) = (GetDisplayName(first), GetDisplayName(second));
+
+		return string.Equals(firstName, secondName, StringComparison.Ordinal)
+			? (GetQualifiedDisplayName(first), GetQualifiedDisplayName(second))
+			: (firstName, secondName);
+	}
+
+	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
+	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call) => GetMethodName(call)?.StartsWith(eventMethodPrefix, StringComparison.Ordinal) is true;
+
+	/// <summary>Gets the name of the called method from the code alone, so that an analyzer can skip most calls before any semantic work.</summary>
+	public static string? GetMethodName(InvocationExpressionSyntax call)
+		=> (call.Expression switch
+		{
+			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
+			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
+			ExpressionSyntax expression => expression as SimpleNameSyntax
+		})?.Identifier.ValueText;
 
 	// MAUI 11.0.20 defaults every other OneWayToSource property through CreateReadOnly, which has no public setter, so a binding that Markup creates always sets a property with one.
 	public bool IsControlsPropertyThatNeverDefaultsToOneWayToSource(IFieldSymbol field)
@@ -138,19 +188,6 @@ sealed class MarkupSymbols
 		return false;
 	}
 
-	public static string GetDisplayName(ITypeSymbol? type)
-		=> type?.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? string.Empty;
-
-	// An app and the API it calls often both have a Story, and "'Story' can never be 'Story'" would not say which one to change.
-	public static (string First, string Second) GetDistinctDisplayNames(ITypeSymbol first, ITypeSymbol second)
-	{
-		var (firstName, secondName) = (GetDisplayName(first), GetDisplayName(second));
-
-		return string.Equals(firstName, secondName, StringComparison.Ordinal)
-			? (GetQualifiedDisplayName(first), GetQualifiedDisplayName(second))
-			: (firstName, secondName);
-	}
-
 	public bool IsTypedBindingExtensionsType(INamedTypeSymbol type)
 		=> SymbolEqualityComparer.Default.Equals(type, TypedBindingExtensions)
 			|| SymbolEqualityComparer.Default.Equals(type, TypedGesturesExtensions);
@@ -162,6 +199,17 @@ sealed class MarkupSymbols
 		=> symbol is IPropertySymbol property && SymbolEqualityComparer.Default.Equals(GetOverriddenRoot(property), BindingContext);
 
 	public bool IsMarkupStyle(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, MarkupStyle);
+
+	/// <summary>Whether this is Markup's <c>DataTemplate&lt;TTemplateContent&gt;</c>.</summary>
+	public bool IsTemplateOfContentType(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, TemplateOfContentType);
+
+	public bool IsDataTemplateOrControlTemplate(ITypeSymbol? type)
+		=> type is not null && (SymbolEqualityComparer.Default.Equals(type, DataTemplate) || SymbolEqualityComparer.Default.Equals(type, ControlTemplate));
+
+	/// <summary>Whether this is Markup's <c>TemplateSelector&lt;TItem&gt;</c>.</summary>
+	public bool IsTemplateSelector(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, TemplateSelector);
+
+	public INamedTypeSymbol? FindControlsType(string name) => GetType($"{controlsNamespace}.{name}");
 
 	public bool IsDeclaredInThisProject(ITypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, Compilation.Assembly);
 
@@ -183,15 +231,6 @@ sealed class MarkupSymbols
 		=> !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, MarkupAssembly)
 			&& method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "GeneratedCodeAttribute"
 				&& attribute.ConstructorArguments is [{ Value: "CommunityToolkit.Maui.Markup.SourceGenerators" }, ..]);
-
-	/// <summary>Whether a call can be one to a Markup method such as OnClicked. It skips most calls before any semantic work.</summary>
-	public static bool IsNamedLikeEventMethod(InvocationExpressionSyntax call)
-		=> call.Expression switch
-		{
-			MemberAccessExpressionSyntax memberAccess => memberAccess.Name,
-			MemberBindingExpressionSyntax memberBinding => memberBinding.Name,
-			ExpressionSyntax expression => expression as SimpleNameSyntax
-		} is SimpleNameSyntax name && name.Identifier.ValueText.StartsWith(eventMethodPrefix, StringComparison.Ordinal);
 
 	/// <summary>Finds the event that a Markup method such as OnClicked adds its handler to.</summary>
 	public IEventSymbol? FindHandledEvent(IMethodSymbol method)
@@ -224,12 +263,6 @@ sealed class MarkupSymbols
 
 	/// <summary>Finds the Markup method that sets a property under another name, such as Height for HeightRequest.</summary>
 	public string? FindRenamedSetter(string propertyName) => renamedSetters.Value.TryGetValue(propertyName, out var methodName) ? methodName : null;
-
-	static bool ReturnsItsReceiver(IMethodSymbol method)
-	{
-		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
-		return unreducedMethod.Parameters.Length > 0 && SymbolEqualityComparer.Default.Equals(unreducedMethod.ReturnType, unreducedMethod.Parameters[0].Type);
-	}
 
 	public bool IsMarkupMethod(IMethodSymbol method, INamedTypeSymbol? containingType, string name)
 		=> containingType is not null
@@ -273,20 +306,17 @@ sealed class MarkupSymbols
 			&& string.Equals(field.Name, "ItemsSourceProperty", StringComparison.Ordinal)
 			&& (IsDeclaredBy(field, ItemsView) || IsDeclaredBy(field, GenericItemsView) || IsDeclaredBy(field, BindableLayout));
 
+	static bool ReturnsItsReceiver(IMethodSymbol method)
+	{
+		var unreducedMethod = method.GetConstructedReducedFrom() ?? method;
+		return unreducedMethod.Parameters.Length > 0 && SymbolEqualityComparer.Default.Equals(unreducedMethod.ReturnType, unreducedMethod.Parameters[0].Type);
+	}
+
 	// The generator writes each registered field into this class. When a referenced library has one too, what it registers is unknown.
 	static ImmutableHashSet<string> FindRegisteredFieldNames(Compilation compilation)
 		=> compilation.GetTypesByMetadataName($"{markupNamespace}.MarkupPropertyRegistrations") is [INamedTypeSymbol registrations]
 			? [.. registrations.DeclaringSyntaxReferences.SelectMany(static declaration => declaration.GetSyntax().DescendantNodes()).OfType<MemberAccessExpressionSyntax>().Select(static field => field.ToString())]
 			: [];
-
-	ImmutableDictionary<string, string> FindRenamedSetters()
-		=> TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
-			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
-			.Where(static method => method is { IsExtensionMethod: true, Parameters.Length: 2 })
-			.Select(method => (MethodName: method.Name, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
-			.Where(static setter => setter.Properties is [IPropertySymbol property] && !string.Equals(property.Name, setter.MethodName, StringComparison.Ordinal))
-			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
-			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 
 	static string GetQualifiedDisplayName(ITypeSymbol type)
 		=> type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
@@ -311,6 +341,26 @@ sealed class MarkupSymbols
 		return name is markupNamespace
 			|| string.Equals(name, $"{markupNamespace}.LeftToRight", StringComparison.Ordinal)
 			|| string.Equals(name, $"{markupNamespace}.RightToLeft", StringComparison.Ordinal);
+	}
+
+	ImmutableDictionary<string, string> FindRenamedSetters()
+	{
+		var setters = TypedBindingExtensions.ContainingNamespace.GetTypeMembers()
+			.SelectMany(static type => type.GetMembers().OfType<IMethodSymbol>())
+			// A params method adds to its property: AddSpans is not the setter of FormattedText
+			.Where(static method => method is { IsExtensionMethod: true, Parameters: [_, { IsParams: false }] })
+			.Select(method => (MethodName: method.Name, ValueType: method.Parameters[1].Type, Properties: MarkupMethodProperties.FindSetProperties(method, BindableObject, this)))
+			.ToList();
+		var methodNames = setters.Select(static setter => setter.MethodName).ToImmutableHashSet(StringComparer.Ordinal);
+
+		return setters
+			// VerticalList also sets ItemsLayout, but a value for ItemsLayout belongs in the method with that name.
+			// SourceFromStream sets Source, but from another type, so it can't stand in for an assignment as Height does for HeightRequest.
+			// RoundRectangle(cornerRadius) takes another type than StrokeShape, so it is a shorthand too.
+			.Where(setter => setter.Properties is [IPropertySymbol property] && !methodNames.Contains(property.Name)
+				&& SymbolEqualityComparer.Default.Equals(property.Type, setter.ValueType))
+			.GroupBy(static setter => setter.Properties[0].Name, static setter => setter.MethodName, StringComparer.Ordinal)
+			.ToImmutableDictionary(static overloads => overloads.Key, static overloads => overloads.First(), StringComparer.Ordinal);
 	}
 
 	INamedTypeSymbol? GetType(string metadataName) => Compilation.GetTypeByMetadataName(metadataName);

@@ -18,6 +18,40 @@ class PaddingElementExtensionsTests : BaseMarkupTestFixture
 		new("TemplatedView", () => new ContentView(), TemplatedView.PaddingProperty, (bindable, padding) => ((ContentView)bindable).Padding(padding), (bindable, uniformSize) => ((ContentView)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ContentView)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ContentView)bindable).Paddings(left, top, right, bottom))
 	];
 
+	[Test]
+	public void Padding_FourEdgesOfAPaddingElement_SetsEachEdge()
+	{
+		// Arrange
+		var border = new Border();
+
+		// Act & Assert
+		TestPropertiesSet(border, element => element.Padding(1, 2, 3, 4), (Border.PaddingProperty, new Thickness(1, 2, 3, 4)));
+	}
+
+	[Test]
+	public void Padding_FourEdgesOfAPage_SetsEachEdge()
+	{
+		// Arrange
+		var page = new Page();
+
+		// Act & Assert
+		TestPropertiesSet(page, element => element.Padding(1, 2, 3, 4), (Page.PaddingProperty, new Thickness(1, 2, 3, 4)));
+	}
+
+	[Test]
+	public void SupportDerivedFromBorder_PaddingOfFourEdges()
+	{
+		// Act & Assert
+		Assert.That(new DerivedFromBorder().Padding(1, 2, 3, 4), Is.InstanceOf<DerivedFromBorder>());
+	}
+
+	[Test]
+	public void SupportDerivedFromContentPage_PaddingOfFourEdges()
+	{
+		// Act & Assert
+		Assert.That(new ContentPage().Padding(1, 2, 3, 4), Is.InstanceOf<Page>());
+	}
+
 	[TestCaseSource(nameof(paddingCases))]
 	public void PaddingThickness(PaddingCase paddingCase)
 	{
@@ -77,6 +111,8 @@ class PaddingElementExtensionsTests : BaseMarkupTestFixture
 	{
 		public override string ToString() => Name;
 	}
+
+	class DerivedFromBorder : Border;
 
 	class DerivedFrom : ContentView { }
 

@@ -66,6 +66,20 @@ sealed partial class BindingContextResolver
 
 	static bool IsMethodOrPropertyName(ExpressionSyntax expression) => expression is SimpleNameSyntax or MemberAccessExpressionSyntax;
 
+	// `.Assign(out saveButton)` and `.BindCommand(..., source: this)` don't give the new view another one.
+	static bool OnlyNamesView(InvocationExpressionSyntax call)
+		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" or bindingContextMethodName || TypedBindingCall.IsCandidateName(name));
+
+	static bool IsExtensionProperty(IPropertySymbol property) => property.ContainingType.TypeKind is TypeKind.Extension;
+
+	static ISymbol GetImplementation(ISymbol member)
+		=> member switch
+		{
+			IMethodSymbol { PartialImplementationPart: IMethodSymbol implementation } => implementation,
+			IPropertySymbol { PartialImplementationPart: IPropertySymbol implementation } => implementation,
+			_ => member
+		};
+
 	/// <summary>
 	/// Whether this code could change a BindingContext, for example through a view model locator.
 	/// It follows the app's own methods, property setters and callbacks. Code that it can't follow counts as a change, so that the analyzer stays silent.
@@ -142,6 +156,7 @@ sealed partial class BindingContextResolver
 					&& CouldHandlerChangeContext(assignment.Right, search)),
 			AnonymousFunctionExpressionSyntax { Parent: ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } } lambda => !symbols.DerivesFrom(semanticModel.GetTypeInfo(creation, cancellationToken).Type, symbols.DataTemplate) && CouldChangeContext(lambda, search),
 			InvocationExpressionSyntax call => (CanReachExistingView(call) && CouldCallChangeContext(call, search))
+				|| IsBindingContextCallOnExistingObject(call)
 				|| AddsHandlerThatCouldChangeContext(call, @event => !IsRaisedAfterPageIsBuilt(@event), search),
 			BaseObjectCreationExpressionSyntax creation => GetsExistingView(creation) && CouldNewObjectChangeContext(creation, search),
 			SimpleNameSyntax name => NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, pageTypes, search),
@@ -179,10 +194,6 @@ sealed partial class BindingContextResolver
 
 		return getsExistingView;
 	}
-
-	// `.Assign(out saveButton)` and `.BindCommand(..., source: this)` don't give the new view another one.
-	static bool OnlyNamesView(InvocationExpressionSyntax call)
-		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: string name } && (name is "Assign" || TypedBindingCall.IsCandidateName(name));
 
 	/// <summary>Whether an existing view is in this initializer, or in one inside it, such as <c>Panels = { companyPanel }</c>.</summary>
 	bool PlacesExistingView(InitializerExpressionSyntax initializer)
@@ -238,6 +249,11 @@ sealed partial class BindingContextResolver
 
 		if (symbols.IsMarkupFluentMethod(method))
 		{
+			if (IsNamedBindingContext(call))
+			{
+				return IsBindingContextCallOnExistingObject(call);
+			}
+
 			return !IsHarmlessMarkupCall(call, method, search) || AddsHandlerThatCouldChangeContext(call, @event => CouldBeRaisedBeforePageIsBuilt(@event, search), search);
 		}
 
@@ -390,13 +406,22 @@ sealed partial class BindingContextResolver
 		=> node switch
 		{
 			AnonymousFunctionExpressionSyntax { Parent: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.AddAssignmentExpression } assignment } => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol @event && IsRaisedAfterPageIsBuilt(@event),
-			// Setting IsRefreshing runs the command of a RefreshView, and setting IsChecked that of a CheckBox
-			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Command" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } assignment => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IPropertySymbol { ContainingType: INamedTypeSymbol { Name: not ("RefreshView" or "CheckBox") } owner } && symbols.IsControlsType(owner),
+			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Command" } or MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } assignment => IsCommandThatRunsAfterPageIsBuilt(semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol),
+			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Command" } } call } => SetsCommandThatRunsAfterPageIsBuilt(call),
 			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "TapGesture" } } call } => IsMarkupFluentCall(call),
 			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => FindHandledEvent(call) is IEventSymbol @event && IsRaisedAfterPageIsBuilt(@event),
 			ArgumentSyntax { Parent.Parent: BaseObjectCreationExpressionSyntax creation } => semanticModel.GetTypeInfo(creation, cancellationToken).Type is INamedTypeSymbol { Name: "ToolbarItem" } type && symbols.IsControlsType(type),
 			_ => false
 		};
+
+	bool SetsCommandThatRunsAfterPageIsBuilt(InvocationExpressionSyntax call)
+		=> semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
+			&& symbols.IsMarkupFluentMethod(method)
+			&& IsCommandThatRunsAfterPageIsBuilt(MarkupMethodProperties.FindSetProperties(method, method.ReceiverType as INamedTypeSymbol ?? symbols.BindableObject, symbols).FirstOrDefault());
+
+	// Setting IsRefreshing runs the command of a RefreshView, and setting IsChecked that of a CheckBox
+	bool IsCommandThatRunsAfterPageIsBuilt(ISymbol? command)
+		=> command is IPropertySymbol { ContainingType: INamedTypeSymbol { Name: not ("RefreshView" or "CheckBox") } owner } && symbols.IsControlsType(owner);
 
 	bool CouldHandlerChangeContext(ExpressionSyntax handler, ContextChangeSearch search)
 		=> handler is AnonymousFunctionExpressionSyntax lambda
@@ -410,8 +435,6 @@ sealed partial class BindingContextResolver
 			&& initializer.Expressions.OfType<AssignmentExpressionSyntax>().Any(assignment => semanticModel.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IPropertySymbol property
 				&& IsExtensionProperty(property)
 				&& !IsHarmlessAppMember(property, new ContextChangeSearch(IncludesContentChanges: false)));
-
-	static bool IsExtensionProperty(IPropertySymbol property) => property.ContainingType.TypeKind is TypeKind.Extension;
 
 	bool IsHarmlessPropertyOfThis(IPropertySymbol property, ContextChangeSearch search)
 		=> symbols.IsControlsType(property.ContainingType)
@@ -507,14 +530,6 @@ sealed partial class BindingContextResolver
 				&& !GetResolverForFileOf(declaration).CouldChangeContext(declaration, search));
 	}
 
-	static ISymbol GetImplementation(ISymbol member)
-		=> member switch
-		{
-			IMethodSymbol { PartialImplementationPart: IMethodSymbol implementation } => implementation,
-			IPropertySymbol { PartialImplementationPart: IPropertySymbol implementation } => implementation,
-			_ => member
-		};
-
 	/// <summary>Whether this is a view, or a collection of views.</summary>
 	bool IsView(ExpressionSyntax expression)
 	{
@@ -553,14 +568,14 @@ sealed partial class BindingContextResolver
 /// </param>
 sealed record ContextChangeSearch(bool IncludesContentChanges)
 {
+	readonly HashSet<ISymbol> followedMembers = new(SymbolEqualityComparer.Default);
+
+	readonly HashSet<ISymbol> membersFollowedForContent = new(SymbolEqualityComparer.Default);
 	/// <summary>Whether a method that runs later, such as the one in <c>new Command(ShowCompany)</c> or an event handler, could run before the page is built.</summary>
 	public bool IncludesHandlers { get; init; }
 
 	/// <summary>Whether the views whose context is checked exist already, so that a control or an object that gets one could change its context.</summary>
 	public bool IsContentBuilt { get; init; }
-
-	readonly HashSet<ISymbol> followedMembers = new(SymbolEqualityComparer.Default);
-	readonly HashSet<ISymbol> membersFollowedForContent = new(SymbolEqualityComparer.Default);
 
 	/// <summary>False when this search follows the member already. A view that builds another view of its own type, such as a folder with subfolders, is followed once.</summary>
 	public bool TryFollow(ISymbol member) => (IncludesContentChanges ? membersFollowedForContent : followedMembers).Add(member);

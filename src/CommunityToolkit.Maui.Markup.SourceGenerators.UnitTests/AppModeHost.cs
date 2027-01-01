@@ -59,14 +59,6 @@ static class AppModeHost
 		return [.. GetMarkupResult(result).Diagnostics.Where(static diagnostic => !diagnostic.IsSuppressed)];
 	}
 
-	static GeneratorRunResult GetMarkupResult(GeneratorDriverRunResult result)
-	{
-		var markupResult = result.Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(GenerateMarkupExtensionsGenerator));
-		Assert.That(markupResult.Exception, Is.Null);
-
-		return markupResult;
-	}
-
 	public static void AssertNoErrors(Compilation compilation) =>
 		Assert.That(compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
 
@@ -81,6 +73,17 @@ static class AppModeHost
 
 	public static void AssertCalls(string source, ISourceGenerator otherGenerator, params (string Call, string? ClassName)[] calls) =>
 		AssertCalls(source, null, [otherGenerator], calls);
+
+	public static string Format(IEnumerable<GeneratedSourceResult> sources) =>
+		string.Concat(sources.Select(static source => $"// ---- {source.HintName}\n{source.SourceText}"));
+
+	static GeneratorRunResult GetMarkupResult(GeneratorDriverRunResult result)
+	{
+		var markupResult = result.Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(GenerateMarkupExtensionsGenerator));
+		Assert.That(markupResult.Exception, Is.Null);
+
+		return markupResult;
+	}
 
 	static void AssertCalls(string source, IEnumerable<MetadataReference>? additionalReferences, IEnumerable<ISourceGenerator>? otherGenerators, (string Call, string? ClassName)[] calls)
 	{
@@ -122,7 +125,4 @@ static class AppModeHost
 			}
 		}
 	}
-
-	public static string Format(IEnumerable<GeneratedSourceResult> sources) =>
-		string.Concat(sources.Select(static source => $"// ---- {source.HintName}\n{source.SourceText}"));
 }
