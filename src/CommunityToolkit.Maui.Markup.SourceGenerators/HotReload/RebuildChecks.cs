@@ -54,7 +54,7 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 
 	RebuildFailure? FindUnrepeatableCode() => ui.Copied.SelectMany(static statement => statement.UnrepeatableCode).FirstOrDefault() is UnrepeatableCode code
 		// A method of a base class can contain the code
-		? CreateFailure(RebuildFailureReason.OtherWork, symbols.GetClassDeclarations().Any(declaration => declaration.Contains(code.Site)) ? code.Site : code.Call, GetCodeForMessage(code.Site))
+		? CreateFailure(code.Reason, symbols.GetClassDeclarations().Any(declaration => declaration.Contains(code.Site)) ? code.Site : code.Call, GetCodeForMessage(code.Site))
 		: null;
 
 	RebuildFailure? FindWorkThatWouldHappenTwice()

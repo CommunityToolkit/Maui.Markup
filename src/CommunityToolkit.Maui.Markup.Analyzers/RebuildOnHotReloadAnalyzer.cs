@@ -25,6 +25,7 @@ public sealed class RebuildOnHotReloadAnalyzer : DiagnosticAnalyzer
 	static readonly DiagnosticDescriptor baseClassWithoutAttributeRule = new(DiagnosticId, title, Localize(nameof(Resources.RebuildBaseClassWithoutAttributeMessageFormat)), category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: description, helpLinkUri: helpLink);
 	static readonly DiagnosticDescriptor viewInHandlerRule = new(DiagnosticId, title, Localize(nameof(Resources.RebuildViewInHandlerMessageFormat)), category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: description, helpLinkUri: helpLink);
 	static readonly DiagnosticDescriptor otherWorkRule = new(DiagnosticId, title, Localize(nameof(Resources.RebuildOtherWorkMessageFormat)), category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: description, helpLinkUri: helpLink);
+	static readonly DiagnosticDescriptor asyncMethodRule = new(DiagnosticId, title, Localize(nameof(Resources.RebuildAsyncMethodMessageFormat)), category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: description, helpLinkUri: helpLink);
 	static readonly DiagnosticDescriptor differentContentRule = new(DiagnosticId, title, Localize(nameof(Resources.RebuildDifferentContentMessageFormat)), category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: description, helpLinkUri: helpLink);
 	static readonly DiagnosticDescriptor noContentRule = new(DiagnosticId, title, Localize(nameof(Resources.RebuildNoContentMessageFormat)), category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: description, helpLinkUri: helpLink);
 
@@ -38,6 +39,7 @@ public sealed class RebuildOnHotReloadAnalyzer : DiagnosticAnalyzer
 		baseClassWithoutAttributeRule,
 		viewInHandlerRule,
 		otherWorkRule,
+		asyncMethodRule,
 		differentContentRule,
 		noContentRule
 	];
@@ -75,6 +77,7 @@ public sealed class RebuildOnHotReloadAnalyzer : DiagnosticAnalyzer
 		RebuildFailureReason.BaseClassWithoutAttribute => baseClassWithoutAttributeRule,
 		RebuildFailureReason.ViewInHandler => viewInHandlerRule,
 		RebuildFailureReason.OtherWork => otherWorkRule,
+		RebuildFailureReason.AsyncMethod => asyncMethodRule,
 		RebuildFailureReason.DifferentContent => differentContentRule,
 		RebuildFailureReason.NoContent => noContentRule,
 		_ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)

@@ -620,7 +620,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 			// The rebuild can't log an exception of an async method, and protects the view model only until the first await
 			if (FindFirstAwait(body) is SyntaxNode firstAwait)
 			{
-				facts.UnrepeatableCode.Add(new(firstAwait, currentCall ?? call));
+				facts.UnrepeatableCode.Add(new(firstAwait, currentCall ?? call, RebuildFailureReason.AsyncMethod));
 			}
 		}
 
@@ -654,7 +654,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 		// The rebuild can't remove a key that only the running app knows, and adding it again throws
 		else if ((call.ArgumentList.Arguments.Count is 2 || IsStyleWithUnknownCreation(call.ArgumentList)) && !IsResourcesCheckedOrCleared())
 		{
-			facts.UnrepeatableCode.Add(new(call, currentCall ?? call));
+			facts.UnrepeatableCode.Add(new(call, currentCall ?? call, RebuildFailureReason.OtherWork));
 		}
 	}
 

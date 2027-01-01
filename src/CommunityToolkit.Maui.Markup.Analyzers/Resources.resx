@@ -360,6 +360,9 @@
   <data name="RebuildOtherWorkMessageFormat" xml:space="preserve">
     <value>'{0}' isn't rebuilt after a Hot Reload, because '{1}' would happen twice. It is part of the code that builds the UI. Move it out of that code.</value>
   </data>
+  <data name="RebuildAsyncMethodMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because the method that builds its UI waits for '{1}'. Set Content without waiting, and load the data in OnAppearing.</value>
+  </data>
   <data name="RebuildDifferentContentMessageFormat" xml:space="preserve">
     <value>'{0}' isn't rebuilt after a Hot Reload, because its constructors build different UI, and Markup can't know which constructor ran. Call one constructor from the other.</value>
   </data>

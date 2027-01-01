@@ -638,9 +638,9 @@ public class RebuildOnHotReloadCodeFixTests
 	}
 
 	[TestCase("OtherWork", "public Page() { if (Width > 0) { {|#0:Focus()|}; Content = new Label(); } }", "Focus()")]
-	[TestCase("OtherWork", "public Page() => Build(); async void Build() { {|#0:await LoadAsync()|}; Content = new Label(); }", "await LoadAsync()")]
-	[TestCase("OtherWork", "public Page(string title) => Build(title); async void Build(string title) { {|#0:await LoadAsync()|}; Content = new Label().Text(title); }", "await LoadAsync()")]
-	[TestCase("OtherWork", "async void Build() { {|#0:await LoadAsync()|}; Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }", "await LoadAsync()")]
+	[TestCase("AsyncMethod", "public Page() => Build(); async void Build() { {|#0:await LoadAsync()|}; Content = new Label(); }", "await LoadAsync()")]
+	[TestCase("AsyncMethod", "public Page(string title) => Build(title); async void Build(string title) { {|#0:await LoadAsync()|}; Content = new Label().Text(title); }", "await LoadAsync()")]
+	[TestCase("AsyncMethod", "async void Build() { {|#0:await LoadAsync()|}; Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text)); }", "await LoadAsync()")]
 	[TestCase("DifferentContent", "public Page(int count) => Content = new Label(); public Page(string name) => {|#0:Content = new Button()|};", "")]
 	public async Task ReasonWithoutASafeFix_GetsNone(string reason, string members, string detail)
 	{

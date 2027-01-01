@@ -20,6 +20,8 @@ enum RebuildFailureReason
 	ViewInHandler,
 	/// <summary>The code that builds the UI also does something that must not happen again</summary>
 	OtherWork,
+	/// <summary>A method that sets Content awaits. A rebuild logs an exception of that method, and protects the view model, only until the first await</summary>
+	AsyncMethod,
 	/// <summary>Constructors that don't call each other build different UI</summary>
 	DifferentContent,
 	NoContent

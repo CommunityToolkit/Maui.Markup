@@ -54,7 +54,8 @@ sealed record Change(ChangeKind Kind, ObjectReference Target, SyntaxNode Site, S
 /// <summary>Code that can't run again, not even in a method that sets Content</summary>
 /// <param name="Site">The code itself</param>
 /// <param name="Call">The part of the statement that runs it: <paramref name="Site"/>, or the call of the method</param>
-sealed record UnrepeatableCode(SyntaxNode Site, SyntaxNode Call);
+/// <param name="Reason">The reason that MCTM024 names</param>
+sealed record UnrepeatableCode(SyntaxNode Site, SyntaxNode Call, RebuildFailureReason Reason);
 
 /// <summary>An assignment to a local, a field or a property</summary>
 /// <param name="Place">What is assigned</param>

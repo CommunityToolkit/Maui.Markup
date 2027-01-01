@@ -1518,7 +1518,7 @@ class RebuildAnalysisTests
 	{
 		Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
 		Assert.That(result.Copy, reportedCode is null ? Is.Not.Null : Is.Null);
-		Assert.That(result.Failure?.Reason, Is.EqualTo(reportedCode is null ? (RebuildFailureReason?)null : RebuildFailureReason.OtherWork));
+		Assert.That(result.Failure?.Reason, Is.EqualTo(reportedCode is null ? (RebuildFailureReason?)null : RebuildFailureReason.AsyncMethod));
 		Assert.That(result.Failure?.MessageArguments.Last(), Is.EqualTo(reportedCode));
 		Assert.That(result.Failure?.Location.SourceTree?.ToString().Substring(result.Failure.Location.SourceSpan.Start), reportedCode is null ? Is.Null : Does.StartWith("await "));
 	});
