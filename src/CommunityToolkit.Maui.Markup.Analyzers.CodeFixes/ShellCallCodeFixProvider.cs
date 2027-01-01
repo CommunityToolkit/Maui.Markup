@@ -309,5 +309,5 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 		return call.GetTrailingTrivia().Concat(last.TrailingTrivia);
 	}
 
-	static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia) || trivia.IsKind(SyntaxKind.EndOfLineTrivia);
+	internal static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia) || trivia.IsKind(SyntaxKind.EndOfLineTrivia);
 }

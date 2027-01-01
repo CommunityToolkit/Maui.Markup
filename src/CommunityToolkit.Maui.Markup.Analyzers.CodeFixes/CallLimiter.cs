@@ -26,7 +26,7 @@ static class CallLimiter
 	public static ExpressionStatementSyntax? FindStatement(InvocationExpressionSyntax call)
 		=> call is { Expression: MemberAccessExpressionSyntax { Expression: ExpressionSyntax receiver }, Parent: ExpressionStatementSyntax { Parent: BlockSyntax } statement } && IsVariable(receiver) ? statement : null;
 
-	static bool IsVariable(ExpressionSyntax receiver) => receiver is IdentifierNameSyntax or ThisExpressionSyntax || (receiver is MemberAccessExpressionSyntax { Expression: ExpressionSyntax owner } && IsVariable(owner));
+	public static bool IsVariable(ExpressionSyntax receiver) => receiver is IdentifierNameSyntax or ThisExpressionSyntax || (receiver is MemberAccessExpressionSyntax { Expression: ExpressionSyntax owner } && IsVariable(owner));
 
 	static ImmutableArray<(DocumentId, TextChange)> Limit(DocumentId documentId, InvocationExpressionSyntax call, SimpleNameSyntax name, ITypeSymbol receiverType, string condition, SemanticModel semanticModel)
 	{

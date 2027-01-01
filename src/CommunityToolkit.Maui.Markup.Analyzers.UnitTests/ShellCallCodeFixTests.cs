@@ -410,4 +410,124 @@ public class ShellCallCodeFixTests
 			}
 		}
 	}
+
+	[Test]
+	public async Task FixAll_EveryCallOfAStatementMoves_RemovesTheStatement()
+	{
+		// Arrange
+		var page = loginPage.Replace("this.{|MCTM020:ShellTabBarBackgroundColor|}(Colors.Red);", "this.ShellTabBarBackgroundColor(Colors.Red).ShellTabBarTitleColor(Colors.White);", StringComparison.Ordinal);
+		var shell = appShell;
+		using var workspace = await CreateAppForFourPlatforms(("LoginPage.cs", page), ("AppShell.cs", shell));
+
+		// Act
+		await FixAllRunner.FixAllAsync(workspace, move, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
+
+		// Assert
+		await AssertEveryProject(workspace,
+			page.Replace("\t\tthis.ShellTabBarBackgroundColor(Colors.Red).ShellTabBarTitleColor(Colors.White);\n", "", StringComparison.Ordinal),
+			shell.Replace("\t\t\t.ContentTemplate", "\t\t\t.ShellTabBarBackgroundColor(Colors.Red)\n\t\t\t.ShellTabBarTitleColor(Colors.White)\n\t\t\t.ContentTemplate", StringComparison.Ordinal));
+	}
+
+	[Test]
+	public async Task FixAll_EveryCallOfAStatementIsRemoved_RemovesTheStatementAndFixesTheOtherFiles()
+	{
+		// Arrange
+		var header = CreateHeader("header.ShellNavBarIsVisible(false).ShellTabBarIsVisible(false);");
+		const string detailPage = "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; class DetailPage : ContentPage { public DetailPage() => Content = new Grid().ShellNavBarIsVisible(false); }";
+		using var workspace = await CreateAppForFourPlatforms(("Header.cs", header), ("DetailPage.cs", detailPage));
+
+		// Act
+		await FixAllRunner.FixAllAsync(workspace, remove, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
+
+		// Assert
+		await AssertEveryProject(workspace,
+			header.Replace("\t\theader.ShellNavBarIsVisible(false).ShellTabBarIsVisible(false);\n", "", StringComparison.Ordinal),
+			detailPage.Replace(".ShellNavBarIsVisible(false)", "", StringComparison.Ordinal));
+	}
+
+	// Without one of the calls, the code compiles. Without all of them, it doesn't.
+	[Test]
+	public async Task FixAll_FixesThatOnlyCompileAlone_KeepsTheOthers()
+	{
+		// Arrange
+		var page = loginPage.Replace("public LoginPage()\n\t{\n\t\tthis.Padding(12);\n\t\tthis.{|MCTM020:ShellTabBarBackgroundColor|}(Colors.Red);\n\t}", "public LoginPage() => this.ShellTabBarBackgroundColor(Colors.Red).ShellTabBarTitleColor(Colors.White);", StringComparison.Ordinal);
+		const string detailPage = "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; using Microsoft.Maui.Graphics; class DetailPage : ContentPage { public DetailPage() { this.ShellTabBarTitleColor(Colors.Red); Title = \"Detail\"; } }";
+		var shell = appShell.Replace(".ContentTemplate<LoginPage>());", ".ContentTemplate<LoginPage>(),\n\t\tnew ShellContent().ContentTemplate<DetailPage>());", StringComparison.Ordinal);
+		using var workspace = await CreateAppForFourPlatforms(("LoginPage.cs", page), ("DetailPage.cs", detailPage), ("AppShell.cs", shell));
+
+		// Act
+		await FixAllRunner.FixAllAsync(workspace, move, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
+
+		// Assert
+		await AssertEveryProject(workspace,
+			page.Replace(".ShellTabBarBackgroundColor(Colors.Red)", "", StringComparison.Ordinal),
+			detailPage.Replace("this.ShellTabBarTitleColor(Colors.Red); ", "", StringComparison.Ordinal),
+			shell
+				.Replace("\t\t\t.ContentTemplate<LoginPage>", "\t\t\t.ShellTabBarBackgroundColor(Colors.Red)\n\t\t\t.ContentTemplate<LoginPage>", StringComparison.Ordinal)
+				.Replace("new ShellContent().ContentTemplate<DetailPage>", "new ShellContent().ShellTabBarTitleColor(Colors.Red).ContentTemplate<DetailPage>", StringComparison.Ordinal));
+	}
+
+	// A comment, another platform's call or the statement itself would be lost with the whole statement
+	[TestCase("// Neither bar fits the header\n\t\theader.ShellNavBarIsVisible(false).ShellTabBarIsVisible(false);", "// Neither bar fits the header\n\t\theader.ShellTabBarIsVisible(false);")]
+	[TestCase("if (header.IsVisible)\n\t\t\theader.ShellNavBarIsVisible(false).ShellTabBarIsVisible(false);\n\t\theader.Padding = 12;", "if (header.IsVisible)\n\t\t\theader.ShellTabBarIsVisible(false);\n\t\theader.Padding = 12;")]
+	[TestCase("header.ShellNavBarIsVisible(false)\n#if ANDROID\n\t\t\t.Padding(12)\n#endif\n\t\t\t.ShellTabBarIsVisible(false)\n\t\t\t;", "header\n#if ANDROID\n\t\t\t.Padding(12)\n#endif\n\t\t\t.ShellTabBarIsVisible(false)\n\t\t\t;")]
+	[TestCase("new Grid().ShellNavBarIsVisible(false).ShellTabBarIsVisible(false);", "new Grid();")]
+	public async Task FixAll_StatementThatMustStay_KeepsIt(string statement, string fixedStatement)
+	{
+		// Arrange
+		using var workspace = await CreateAppForFourPlatforms(("Header.cs", CreateHeader(statement)));
+
+		// Act
+		await FixAllRunner.FixAllAsync(workspace, remove, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
+
+		// Assert
+		await AssertEveryProject(workspace, CreateHeader(fixedStatement));
+	}
+
+	static string CreateHeader(string statement) => $$"""
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+
+		class Header
+		{
+			public static void Create(Grid header)
+			{
+				{{statement}}
+			}
+		}
+		""".ReplaceLineEndings("\n");
+
+	static async Task<AdhocWorkspace> CreateAppForFourPlatforms(params (string Name, string Code)[] files)
+	{
+		var workspace = new AdhocWorkspace();
+		var solution = workspace.CurrentSolution;
+		foreach (var symbol in PlatformSymbols.OfType<string>())
+		{
+			var project = await ObjectInitializerWorkspace.CreateProjectInfo($"App {symbol}", symbol);
+			solution = solution.AddProject(project);
+			foreach (var (name, code) in files)
+			{
+				// The markers of reports are for the verifier only
+				solution = solution.AddDocument(DocumentId.CreateNewId(project.Id), name, SourceText.From(RemoveReportMarkers(code)), filePath: name);
+			}
+		}
+
+		Assert.That(workspace.TryApplyChanges(solution), Is.True);
+
+		return workspace;
+	}
+
+	static async Task AssertEveryProject(AdhocWorkspace workspace, params string[] expectedTexts)
+	{
+		using (Assert.EnterMultipleScope())
+		{
+			foreach (var project in workspace.CurrentSolution.Projects)
+			{
+				var texts = await Task.WhenAll(project.Documents.Select(static async document => (await document.GetTextAsync(TestContext.CurrentContext.CancellationToken)).ToString()));
+				Assert.That(texts, Is.EqualTo(expectedTexts.Select(RemoveReportMarkers)), project.Name);
+			}
+		}
+	}
+
+	static string RemoveReportMarkers(string code) => code.Replace("{|MCTM020:", "", StringComparison.Ordinal).Replace("|}", "", StringComparison.Ordinal);
 }
