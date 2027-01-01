@@ -56,6 +56,8 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	static IEnumerable<TestCaseData> GeneratedSetters => GetGeneratedSetters().Select(CreateTestCase);
 
+	static IEnumerable<TestCaseData> NullableSetters => GetNullableSetters().Select(CreateTestCase);
+
 	static IEnumerable<TestCaseData> CommandsWithParameter => GetGeneratedSetters().Where(static setter => setter.GetParameters().Length is 3).Select(CreateTestCase);
 
 	static IEnumerable<TestCaseData> PropertySetters => GetGeneratedSetters().Where(static method => !IsAttachedSetter(method)).Select(CreateTestCase);
@@ -79,6 +81,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			Assert.That(setters, Is.Not.Empty);
 			Assert.That(textAlignmentMethods, Is.Not.Empty);
 			Assert.That(attachedSetters, Is.Not.Empty);
+			Assert.That(GetNullableSetters(), Is.Not.Empty);
 		}
 	}
 
@@ -95,6 +98,20 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(setters, Is.EquivalentTo(settersThatDoNotAllowNull.Keys));
+	}
+
+	// A `?` that a .NET MAUI upgrade brings in can be wrong
+	[TestCaseSource(nameof(NullableSetters))]
+	public void EveryNullableSetter_NullAfterAValue_DoesNotThrow(MethodInfo setter)
+	{
+		// Arrange
+		var element = CreateElement(setter);
+		var method = MakeCallableFor(setter, element);
+		var values = setter.GetParameters().Skip(1).Select(static parameter => CreateNewValue(parameter.ParameterType, null)).ToArray();
+		method.Invoke(null, [element, .. values]);
+
+		// Act & Assert
+		Assert.That(() => method.Invoke(null, [element, .. new object?[values.Length]]), Throws.Nothing);
 	}
 
 	[Test]
@@ -331,6 +348,13 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		$"{method.DeclaringType!.Namespace!.Split('.').Last()}.{method.DeclaringType.Name}", method.Name, $"{method.GetParameters().Length - 1}");
 
 	static List<MethodInfo> GetGeneratedSetters() => [.. GetGeneratedMethods().Where(static method => method.GetParameters().Length > 1)];
+
+	static List<MethodInfo> GetNullableSetters()
+	{
+		var nullability = new NullabilityInfoContext();
+
+		return [.. GetGeneratedSetters().Where(setter => setter.GetParameters().Skip(1).All(parameter => nullability.Create(parameter).WriteState is NullabilityState.Nullable))];
+	}
 
 	// Without creating an element: a test case source runs before the dispatcher is set
 	static bool IsAttachedSetter(MethodInfo setter)

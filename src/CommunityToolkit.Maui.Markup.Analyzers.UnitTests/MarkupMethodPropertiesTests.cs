@@ -288,7 +288,6 @@ public class MarkupMethodPropertiesTests
 		// A FlyoutPage's flyout needs a title
 		var valueType when valueType == typeof(Page) => new ContentPage { Title = "7" },
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
-		var valueType when valueType == typeof(Page) => new ContentPage(),
 		var valueType when valueType == typeof(ITitleBar) => new TitleBar(),
 		var valueType when valueType == typeof(FlyoutBase) => new MenuFlyout(),
 		var valueType when valueType == typeof(IMenuElement) => new MenuFlyoutItem(),
