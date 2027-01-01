@@ -68,6 +68,9 @@ sealed record RebuildCopy(ImmutableArray<RebuildCode> Parts, INamedTypeSymbol? B
 	/// <summary>OnHandlerChanging builds the UI and cleans up what it did before, so it runs instead of the copy</summary>
 	public bool RunsOnHandlerChanging { get; init; }
 
+	/// <summary>The calls of <c>__PreviousUI</c> that remember what the copy replaces</summary>
+	public ImmutableArray<string> PreviousUI { get; init; } = [];
+
 	/// <summary>Finds what the new views take over from the old ones. Only the generator needs that, so only the generator pays for it</summary>
 	public Func<ImmutableArray<KeptValue>> FindValuesOfOtherCode { get; init; } = static () => [];
 }

@@ -383,6 +383,7 @@ sealed class RebuildAnalysis
 			var current = new RebuildCopy(parts, baseClass, needsOnAppearing, lifecycle.NeedsOnSizeAllocated(replacedMembers, methodsOfCopy))
 			{
 				RunsOnHandlerChanging = codeInsteadOfCopy is not null,
+				PreviousUI = WritePreviousUI(ui, hasBaseClass: baseClass is not null),
 				FindValuesOfOtherCode = () => new ValuesOfOtherCode(ui, codeInsteadOfCopy, runsOnAppearing: needsOnAppearing, symbols, references).Find()
 			};
 			if (copy is not null && !string.Equals(CopyWriter.GetTokenText(copy), CopyWriter.GetTokenText(current), StringComparison.Ordinal))
@@ -395,6 +396,18 @@ sealed class RebuildAnalysis
 
 		return new(copy, null);
 	}
+
+	ImmutableArray<string> WritePreviousUI(UiStatements ui, bool hasBaseClass) =>
+	[
+		CopyWriter.WriteKeepViews(ObjectReference.Page, type),
+		.. ui.GetCreatedViews()
+			.Where(view => !SymbolEqualityComparer.Default.Equals(view.DeclaringType, type) && !ValueKinds.IsInMauiAssembly(view.DeclaringType))
+			.Select(static view => CopyWriter.WriteKeepViews(view.Place.Substring(0, view.Place.LastIndexOf('.')), view.DeclaringType))
+			.Distinct(),
+		.. ui.EmptiedCollections.Select(CopyWriter.WriteKeepItems),
+		// The base class has finished its Content, and its views have the values of other code already
+		.. !hasBaseClass && symbols.FindBindableProperty(type, "Content") is ISymbol content ? [CopyWriter.WriteKeepContent(content)] : ImmutableArray<string>.Empty
+	];
 
 	ImmutableArray<RebuildCode> WriteUnusedCode(UiStatements ui, RebuildChecks checks, bool hasBaseClass)
 	{

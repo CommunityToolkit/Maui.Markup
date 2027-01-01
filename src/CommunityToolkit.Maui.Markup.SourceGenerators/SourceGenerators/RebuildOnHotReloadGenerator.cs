@@ -238,20 +238,21 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 		}
 
 		return GetOwnRebuildMethods(type, $$"""
-			var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
+			var previousUI = new global::CommunityToolkit.Maui.Markup.__PreviousUI();
+			{{string.Concat(copy.PreviousUI.Select(static call => $"previousUI.{call};\n"))}}var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
 			this.__ListValuesOfOtherCode(values);
-			var didThrow = true;
 			try
 			{
 			{{string.Join("\n", calls)}}
-			this.__startValues = __GetStartValues();
-			didThrow = false;
 			}
-			finally
+			catch
 			{
-			values.GiveToNewViews(didThrow);
-			this.__ListValuesOfOtherCode(values);
+			previousUI.PutBack();
+			throw;
 			}
+			this.__startValues = __GetStartValues();
+			values.GiveToNewViews();
+			this.__ListValuesOfOtherCode(values);
 			""", copy.NeedsOnAppearing, copy.RunsOnSizeAllocated) + GetValueMembers(values);
 	}
 
@@ -299,7 +300,7 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			calls += "\nif (this.Width >= 0 && this.Height >= 0)\n{\nthis.OnSizeAllocated(this.Width, this.Height);\n}";
 		}
 
-		// The finally block also runs when OnDisappearing throws, and Markup logs the exception afterwards
+		// The finally blocks also run when OnDisappearing or the UI code throws, and Markup logs the exception afterwards. OnAppearing starts what OnDisappearing stopped, also for the UI that stays on screen
 		var body = needsOnAppearing
 			? $$"""
 				try
@@ -311,10 +312,16 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 				}
 				finally
 				{
+				try
+				{
 				{{calls}}
+				}
+				finally
+				{
 				if (shouldRunOnAppearing)
 				{
 				this.OnAppearing();
+				}
 				}
 				}
 				"""

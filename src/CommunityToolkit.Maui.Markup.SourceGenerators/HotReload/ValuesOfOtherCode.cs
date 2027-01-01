@@ -89,8 +89,7 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 	static KeptValue CreateKeptValue(Write write, string hash)
 	{
 		var names = write.View.Split('.');
-		// The page can have no view model any more
-		var view = $"{ObjectReference.Page}.{string.Join("?.", names.Skip(1).Select(CopyWriter.Escape))}";
+		var view = CopyWriter.WriteAccess(write.View);
 		var startValue = $"{string.Join(".", names.Skip(1))}.{write.Property}={hash}";
 
 		return new(write.BindableProperty is ISymbol property

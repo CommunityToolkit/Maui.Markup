@@ -28,6 +28,19 @@ static class RemovedViewBindings
 		}
 	}
 
+	public static List<Element> GetViewAndDescendants(Element view)
+	{
+		List<IVisualTreeElement> elements = [view];
+		for (var index = 0; index < elements.Count; index++)
+		{
+			var element = elements[index];
+			// A layout still lists a view that already moved to a new layout. Searching the whole list for each child would be slow on a page with many views
+			elements.AddRange(element.GetVisualChildren().Where(child => child is not Element { Parent: Element parent } || ReferenceEquals(parent, element) || elements.Contains(parent)));
+		}
+
+		return [.. elements.OfType<Element>()];
+	}
+
 	// .NET MAUI doesn't raise ParentChanging for the content of a page with a ControlTemplate
 	static void OnPropertyChanging(object? sender, PropertyChangingEventArgs args)
 	{
@@ -75,19 +88,6 @@ static class RemovedViewBindings
 
 			ApplyBindings(view);
 		}
-	}
-
-	static List<Element> GetViewAndDescendants(Element view)
-	{
-		List<IVisualTreeElement> elements = [view];
-		for (var index = 0; index < elements.Count; index++)
-		{
-			var element = elements[index];
-			// A layout still lists a view that already moved to a new layout. Searching the whole list for each child would be slow on a page with many views
-			elements.AddRange(element.GetVisualChildren().Where(child => child is not Element { Parent: Element parent } || ReferenceEquals(parent, element) || elements.Contains(parent)));
-		}
-
-		return [.. elements.OfType<Element>()];
 	}
 
 	// One that the app set on the view itself stays, for example the item of a cell

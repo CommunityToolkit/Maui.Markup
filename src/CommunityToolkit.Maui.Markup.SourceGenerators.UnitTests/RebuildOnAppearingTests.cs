@@ -86,23 +86,26 @@ class RebuildOnAppearingTests
 		OnAppearingThatUsesARebuiltView_RunsAgain(GetPageWithTokenSource("CancellationTokenSource? _source;", getSource, onDisappearing));
 
 	[TestCase("sealed ", """
+		var previousUI = new global::CommunityToolkit.Maui.Markup.__PreviousUI();
+		previousUI.KeepViews(this, typeof(global::Demo.Page));
+		previousUI.KeepContent(this, global::Microsoft.Maui.Controls.ContentPage.ContentProperty);
 		var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
 		this.__ListValuesOfOtherCode(values);
-		var didThrow = true;
 		try
 		{
 		typeof(global::Demo.Page).GetProperty("__HotReloadContent", global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic).SetMethod.Invoke(this, global::System.Reflection.BindingFlags.DoNotWrapExceptions, null, new object[] { (byte)0 }, null);
-		this.__startValues = __GetStartValues();
-		didThrow = false;
 		}
-		finally
+		catch
 		{
-		values.GiveToNewViews(didThrow);
-		this.__ListValuesOfOtherCode(values);
+		previousUI.PutBack();
+		throw;
 		}
+		this.__startValues = __GetStartValues();
+		values.GiveToNewViews();
+		this.__ListValuesOfOtherCode(values);
 		""")]
 	[TestCase("", "this.__RebuildContent_Demo_Page_#();")]
-	public void OnAppearing_RunsAfterTheRebuild_AlsoWhenOnDisappearingThrows(string modifier, string rebuild)
+	public void OnAppearing_RunsAfterTheRebuild_AlsoWhenTheCodeBeforeItThrows(string modifier, string rebuild)
 	{
 		// Arrange
 		var declarations = $"[RebuildOnHotReload] {modifier}partial class Page : ContentPage {{ public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }}";
@@ -119,10 +122,16 @@ class RebuildOnAppearingTests
 			}
 			finally
 			{
+			try
+			{
 			{{rebuild}}
+			}
+			finally
+			{
 			if (shouldRunOnAppearing)
 			{
 			this.OnAppearing();
+			}
 			}
 			}
 			}
@@ -146,6 +155,9 @@ class RebuildOnAppearingTests
 			{
 			this.OnSizeAllocated(this.Width, this.Height);
 			}
+			}
+			finally
+			{
 			if (shouldRunOnAppearing)
 			""";
 
@@ -182,17 +194,14 @@ class RebuildOnAppearingTests
 		const string expected =
 			"""
 			this.__ListValuesOfOtherCode(values);
-			var didThrow = true;
 			try
 			{
 			if (this.Handler is global::Microsoft.Maui.IElementHandler handler)
 			{
 			this.OnHandlerChanging(new global::Microsoft.Maui.Controls.HandlerChangingEventArgs(handler, handler));
 			}
-			this.__startValues = __GetStartValues();
-			didThrow = false;
 			}
-			finally
+			catch
 			""";
 
 		// Act

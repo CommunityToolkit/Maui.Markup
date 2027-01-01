@@ -434,8 +434,9 @@ partial class RebuildOnHotReloadTests
 		});
 	}
 
-	[Test]
-	public void ValuesThatOtherCodeSet_StayOnScreen_WhenTheUICodeThrowsAfterItCreatedTheViews()
+	[TestCase(DashboardBuild.ThrowsAfterTheViews)]
+	[TestCase(DashboardBuild.ThrowsAfterTheContent)]
+	public void ValuesThatOtherCodeSet_StayOnScreen_WhenTheUICodeThrows(DashboardBuild build)
 	{
 		// Arrange
 		var page = new DashboardPage();
@@ -446,10 +447,11 @@ partial class RebuildOnHotReloadTests
 		using var console = new RecordingErrorConsole();
 
 		// Act
-		page.Build = DashboardBuild.ThrowsAfterTheViews;
+		page.Build = build;
 		ApplyHotReload();
 
 		// Assert
+		Assert.That(hostOnScreen.Window, Is.Not.Null);
 		AssertValues(hostOnScreen, cardOnScreen);
 
 		// Act
@@ -465,31 +467,6 @@ partial class RebuildOnHotReloadTests
 			Assert.That((host.Content as Label)?.Text, Is.EqualTo("Orders"));
 			Assert.That((card.Stroke as SolidColorBrush)?.Color, Is.EqualTo(Colors.Red));
 			Assert.That(card.Shadow?.Radius, Is.EqualTo(DashboardPage.ShadowRadiusOfSelectedCard));
-		});
-	}
-
-	[Test]
-	public void ValuesThatOtherCodeSet_AreOnTheNewViews_WhenTheUICodeThrowsAfterItSetTheContent()
-	{
-		// Arrange
-		var page = new DashboardPage();
-		OpenWindow(page);
-		page.ShowTab("Orders");
-		page.SetStatus("3 orders");
-		var oldHost = page.Host;
-		using var console = new RecordingErrorConsole();
-
-		// Act
-		page.Build = DashboardBuild.ThrowsAfterTheContent;
-		ApplyHotReload();
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(page.Host, Is.Not.SameAs(oldHost));
-			Assert.That(page.Host.Window, Is.Not.Null);
-			Assert.That((page.Host.Content as Label)?.Text, Is.EqualTo("Orders"));
-			Assert.That(page.Status.Text, Is.EqualTo("3 orders"));
 		});
 	}
 
@@ -541,15 +518,16 @@ partial class RebuildOnHotReloadTests
 		});
 	}
 
-	[Test]
-	public void StartValueOfAnEditThatThrew_IsGoneAfterTheUndo()
+	[TestCase(DashboardBuild.ThrowsAfterTheViews)]
+	[TestCase(DashboardBuild.ThrowsAfterTheContent)]
+	public void StartValueOfAnEditThatThrew_IsGoneAfterTheUndo(DashboardBuild build)
 	{
 		// Arrange
 		var page = new DashboardPage();
 		OpenWindow(page);
 		var startValuesBeforeTheEdit = ChangeStartValue(page, "Overlay.IsVisible");
 		using var console = new RecordingErrorConsole();
-		(page.HidesOverlay, page.Build) = (true, DashboardBuild.ThrowsAfterTheViews);
+		(page.HidesOverlay, page.Build) = (true, build);
 		ApplyHotReload();
 
 		// Act

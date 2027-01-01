@@ -92,13 +92,13 @@ sealed class UiStatements
 	}
 
 	/// <summary>The members that hold another view after the copy of this class ran: <c>this._label</c>, or <c>this._viewModel.Label</c> with the class of the view model as its owner</summary>
-	public IEnumerable<(string Place, ITypeSymbol Type, INamedTypeSymbol? Owner)> GetCreatedViews()
+	public IEnumerable<(string Place, ITypeSymbol Type, INamedTypeSymbol DeclaringType, INamedTypeSymbol? Owner)> GetCreatedViews()
 	{
 		foreach (var assignment in Copied.SelectMany(static statement => statement.Assignments).Where(HoldsNewObject))
 		{
 			if (assignment is { Kind: ValueKind.View, Target: ISymbol member } && assignment.Place.StartsWith($"{ObjectReference.Page}.", StringComparison.Ordinal) && KeptValues.GetTypeOf(member) is ITypeSymbol type)
 			{
-				yield return (assignment.Place, type, symbols.IsOwnMember(member) ? null : member.ContainingType);
+				yield return (assignment.Place, type, member.ContainingType, symbols.IsOwnMember(member) ? null : member.ContainingType);
 			}
 		}
 	}

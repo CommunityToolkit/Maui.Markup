@@ -388,9 +388,11 @@ partial class RebuildOnHotReloadTests
 
 		public SavingsPage()
 		{
-			Sections.Add(goal);
+			Sections.Add(ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : goal);
 			Sections.Add(deposits);
 		}
+
+		public bool ShouldThrow { get; set; }
 
 		public int AppearingCount { get; private set; }
 

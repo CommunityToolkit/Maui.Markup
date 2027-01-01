@@ -39,6 +39,20 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	public static string WriteReturnOfItems(string collection) =>
 		$"if ({collection}.Count is 0) {{ foreach (var __item in {GetNameOfOldItems(collection)}) {{ {collection}.Add(__item); }} }}";
 
+	public static string WriteKeepViews(string owner, INamedTypeSymbol declaringType) => $"KeepViews({WriteAccess(owner)}, typeof({declaringType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}))";
+
+	public static string WriteKeepItems(string collection) => $"KeepItems({collection})";
+
+	public static string WriteKeepContent(ISymbol bindableProperty) => $"KeepContent(this, {bindableProperty.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{bindableProperty.Name})";
+
+	/// <summary>The member, or null when an object on the way to it is null: the page can have no view model any more</summary>
+	public static string WriteAccess(string place)
+	{
+		var names = place.Split('.').Skip(1).Select(Escape).ToList();
+
+		return names.Count is 0 ? ObjectReference.Page : $"{ObjectReference.Page}.{string.Join("?.", names)}";
+	}
+
 	/// <summary>Declares a parameter or local of the constructor for code that never runs. Null for a local function</summary>
 	public static string? WriteDeclaration(ISymbol value) =>
 		KeptValues.GetTypeOf(value) is ITypeSymbol type ? $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {Escape(value.Name)} = default;" : null;

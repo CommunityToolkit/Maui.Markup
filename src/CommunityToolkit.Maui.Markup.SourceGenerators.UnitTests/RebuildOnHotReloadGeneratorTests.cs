@@ -46,6 +46,21 @@ class RebuildOnHotReloadGeneratorTests
 		});
 	}
 
+	[TestCaseSource(nameof(PagesWithWhatTheyPutBack))]
+	public void Page_RemembersWhatItPutsBackWhenTheUICodeThrows(string declarations, string[] expectedCalls)
+	{
+		// Act
+		var (problems, files) = Generate([Source(declarations)]);
+		var code = files.Single(static file => file.HintName.StartsWith("Demo.Page_", StringComparison.Ordinal)).Text;
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(code.Split('\n').Where(static line => line.StartsWith("previousUI.Keep", StringComparison.Ordinal)), Is.EqualTo(expectedCalls.Select(static call => $"previousUI.{call};")));
+		});
+	}
+
 	[TestCaseSource(nameof(FailingShapes))]
 	public void UnsupportedShape_GetsItsReasonAndNoCopyOfItsUI(string declarations, RebuildFailureReason expected)
 	{
@@ -651,6 +666,26 @@ class RebuildOnHotReloadGeneratorTests
 
 		static string GetOnlyProperty(string name, string typeOfProperty = "global::Microsoft.Maui.Controls.Label", string type = "global::Demo.Page") =>
 			$"new global::CommunityToolkit.Maui.Markup.__GetOnlyProperty<{typeOfProperty}>(this, typeof({type}), \"{name}\").Value";
+	}
+
+	static IEnumerable<TestCaseData> PagesWithWhatTheyPutBack()
+	{
+		const string contentOfPage = "KeepContent(this, global::Microsoft.Maui.Controls.ContentPage.ContentProperty)";
+
+		yield return PutsBack("Page", "partial class Page : ContentPage { public Page() => Content = new Label(); }", KeepViews("this", "Page"), contentOfPage);
+		yield return PutsBack("Border", "partial class Page : Border { public Page() => Content = new Label(); }", KeepViews("this", "Page"), "KeepContent(this, global::Microsoft.Maui.Controls.Border.ContentProperty)");
+		yield return PutsBack("FieldOfABaseClass", "abstract class BasePage : ContentPage { protected Label? title; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() { title = new Label(); Content = title; } }", KeepViews("this", "Page"), KeepViews("this", "BasePage"), contentOfPage);
+		yield return PutsBack("ViewsOfAViewModel", "class Model { public Label? Title { get; set; } public Label? Text { get; set; } }\n[RebuildOnHotReload] partial class Page : ContentPage { readonly Model _model; public Page(Model model) { _model = model; _model.Title = new Label(); _model.Text = new Label(); Content = new VerticalStackLayout().Children(_model.Title, _model.Text); } }", KeepViews("this", "Page"), KeepViews("this._model", "Model"), contentOfPage);
+		yield return PutsBack("ToolbarItems", "partial class Page : ContentPage { public Page() => Build(); void Build() { ToolbarItems.Add(new ToolbarItem()); Content = new Label(); } }", KeepViews("this", "Page"), "KeepItems(this.ToolbarItems)", contentOfPage);
+		// The base page has finished its Content
+		yield return PutsBack("DerivedPage", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Content.Scale = 2; }", KeepViews("this", "Page"));
+		// The setter of the app can do more than .NET MAUI's
+		yield return PutsBack("ContentPropertyOfTheApp", "abstract class BasePage : ContentPage { protected new View Content { set => base.Content = new Grid().Children(value); } }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Content = new Label(); }", KeepViews("this", "Page"), KeepViews("this", "BasePage"), contentOfPage);
+
+		static TestCaseData PutsBack(string name, string declarations, params string[] expected) =>
+			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), expected).SetArgDisplayNames(name);
+
+		static string KeepViews(string owner, string type) => $"KeepViews({owner}, typeof(global::Demo.{type}))";
 	}
 
 	static IEnumerable<TestCaseData> FailingShapes()

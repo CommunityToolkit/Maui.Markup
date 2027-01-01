@@ -118,6 +118,7 @@ static partial class Calls
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
 	static readonly __IRebuildOnHotReload rebuildOnHotReload = null!;
 	static readonly __ValuesOfOtherCode valuesOfOtherCode = null!;
+	static readonly __PreviousUI previousUI = null!;
 
 	static Label CreateRow() => new();
 	static Task LoadAsync() => Task.CompletedTask;
