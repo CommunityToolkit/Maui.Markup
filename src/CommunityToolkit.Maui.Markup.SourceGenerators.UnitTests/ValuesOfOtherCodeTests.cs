@@ -558,6 +558,11 @@ class ValuesOfOtherCodeTests
 			public Page() => Content = _stack;
 			void Show() => _stack.Children(new Label());
 			""", "_stack.Children");
+		yield return Kept("ChildrenFromACollectionExpression", """
+			readonly VerticalStackLayout _stack = [];
+			public Page() => Content = _stack;
+			void Show(List<string> names) => _stack.Children([new Label(), .. names.Select(static name => new Label { Text = name })]);
+			""", "_stack.Children");
 		yield return Kept("ChildrenOnAPageWithAMethodOfTheApp", """
 			readonly VerticalStackLayout _details;
 			public Page() => Content = new VerticalStackLayout { Children = { new Entry().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
@@ -1080,6 +1085,8 @@ class ValuesOfOtherCodeTests
 			class Header : Label { static readonly BindableProperty CaptionProperty = BindableProperty.Create(nameof(Caption), typeof(string), typeof(Header)); public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); } }
 			""");
 
+		yield return LeftOut("ViewOfTheUIInACollectionExpression", "readonly Label _title = new() { Text = \"start\" }; readonly VerticalStackLayout _stack = []; public Page() => Content = new VerticalStackLayout { _title, _stack }; void Show() => _stack.Children([new Label(), _title]);");
+		yield return LeftOut("ViewOfTheUIInAnArray", "readonly Label _title = new() { Text = \"start\" }; readonly VerticalStackLayout _stack = []; public Page() => Content = new VerticalStackLayout { _title, _stack }; void Show() => _stack.Children(new View[] { _title });");
 		yield return LeftOut("ChildrenFromTheMarkupMethodInALayoutThatTheUIFills", "readonly VerticalStackLayout _stack = []; public Page() => Content = _stack.Children(new Button()); void Show() => _stack.Children(new Label());");
 
 		static TestCaseData LeftOut(string name, string members) => new TestCaseData(members).SetArgDisplayNames(name);

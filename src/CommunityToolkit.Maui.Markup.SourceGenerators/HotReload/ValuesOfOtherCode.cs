@@ -106,6 +106,15 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 
 	static ImmutableArray<ExpressionSyntax> GetArguments(InvocationExpressionSyntax call) => [.. call.ArgumentList.Arguments.Select(static argument => argument.Expression)];
 
+	// rows.Children([_title, .. others])
+	static IEnumerable<ExpressionSyntax> GetItems(ExpressionSyntax argument) => argument switch
+	{
+		CollectionExpressionSyntax collection => collection.Elements.SelectMany(static element => element.ChildNodes().OfType<ExpressionSyntax>()),
+		ArrayCreationExpressionSyntax { Initializer: InitializerExpressionSyntax initializer } => initializer.Expressions,
+		ImplicitArrayCreationExpressionSyntax array => array.Initializer.Expressions,
+		_ => [argument]
+	};
+
 	static ImmutableArray<string> GetAnimatedProperties(string method) => (method.EndsWith("Async", StringComparison.Ordinal) ? method.Substring(0, method.Length - "Async".Length) : method) switch
 	{
 		"FadeTo" => ["Opacity"],
@@ -212,7 +221,7 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 			case AssignmentExpressionSyntax assignment when ObjectReferenceFinder.GetObjectOfMember(assignment.Left) is ExpressionSyntax target && ObjectReferenceFinder.GetNameOfMember(assignment.Left) is SimpleNameSyntax name:
 				return FindViews(target).SelectMany(view => CreateWrites(view, [name.Identifier.ValueText], ViewSettingKind.Sets, node, [assignment.Right]));
 			case InvocationExpressionSyntax call when symbols.FindLayoutOfNewChild(call) is ExpressionSyntax layout:
-				return FindViews(layout).Select(view => new Write(view, ViewSettings.Children, null, ViewSettingKind.Sets, node, GetArguments(call)));
+				return FindViews(layout).Select(view => new Write(view, ViewSettings.Children, null, ViewSettingKind.Sets, node, [.. GetArguments(call).SelectMany(GetItems)]));
 			case InvocationExpressionSyntax call when symbols.FindAttachedSetter(call) is (ExpressionSyntax view, string property):
 				return FindViews(view).SelectMany(found => CreateWrites(found, [property], ViewSettingKind.Sets, node, [.. GetArguments(call).Where(argument => argument != view)]));
 			// grid.RowDefinitions.Add(new RowDefinition());

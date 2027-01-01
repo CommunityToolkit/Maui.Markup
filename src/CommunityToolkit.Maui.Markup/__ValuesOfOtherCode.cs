@@ -47,6 +47,10 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 			case var (oldValue, newValue) when !Equals(oldValue, newValue) && oldView.IsSet(property) && TryTakeValue(oldView, property, oldValue):
 				newView.SetValue(property, oldValue);
 				break;
+			// Otherwise an undo would show the value of the edit that threw
+			case var _ when !oldView.IsSet(property) && IsNeverShown(newView):
+				newView.ClearValue(property);
+				break;
 		}
 	});
 
@@ -63,7 +67,7 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 
 	static bool IsOnlyInOneView(BindableProperty property) =>
 		property.ReturnType == typeof(RowDefinitionCollection) || property.ReturnType == typeof(ColumnDefinitionCollection)
-		|| (typeof(Element).IsAssignableFrom(property.ReturnType) && !typeof(Brush).IsAssignableFrom(property.ReturnType));
+		|| (typeof(Element).IsAssignableFrom(property.ReturnType) && !typeof(Brush).IsAssignableFrom(property.ReturnType) && !typeof(ImageSource).IsAssignableFrom(property.ReturnType));
 
 	static void Move<T>(ICollection<T> source, ICollection<T> target)
 	{
@@ -90,13 +94,17 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 		}
 
 		// .NET MAUI only logs a warning when a view, such as the Content of a ContentView, gets a second parent
-		if (value is not Element or Brush)
+		// Two views can share a brush, but it gets its BindingContext from the view that took it last
+		if (value is not Element || (didUICodeThrow && value is Brush or ImageSource))
 		{
 			takenValues.Add((oldView, property, value));
 		}
 
 		return true;
 	}
+
+	// The UI code can also throw after it set the Content
+	bool IsNeverShown(BindableObject newView) => didUICodeThrow && newView is VisualElement { Window: null };
 
 	void Keep<T>(T? view, string startValue, bool isOnlyInOneView, Action<T, T> give) where T : BindableObject
 	{
@@ -109,8 +117,7 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 		if (oldViews.Dequeue() is T oldView && view is not null)
 		{
 			var source = isOnlyInOneView && viewsOnScreen.TryGetValue(oldView, out var found) && found is T viewOnScreen ? viewOnScreen : oldView;
-			// The UI code can also throw after it set the Content
-			var isNeverShown = didUICodeThrow && view is VisualElement { Window: null };
+			var isNeverShown = IsNeverShown(view);
 
 			if (isNeverShown && isOnlyInOneView && source is VisualElement { Window: not null })
 			{

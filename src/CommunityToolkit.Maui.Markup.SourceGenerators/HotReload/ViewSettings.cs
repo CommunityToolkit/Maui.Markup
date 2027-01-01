@@ -120,6 +120,8 @@ sealed class ViewSettings
 	// Theme.GetTitle(this) and this.GetTitle() can return any view of the page
 	static bool GetsPage(InvocationExpressionSyntax call) => GetReceiver(call) is ThisExpressionSyntax || call.ArgumentList.Arguments.Any(static argument => argument.Expression is ThisExpressionSyntax);
 
+	static bool IsAddOfGrid(IMethodSymbol method) => method is { Name: "Add" or "AddWithSpan", ContainingType.Name: "GridExtensions" } && CodeSymbols.IsMauiSymbol(method);
+
 	bool IsKnown(object view) => createdViews.Contains(view) && !unknownViews.Contains(view) && !viewsFromMethodsOfApp.Contains(view);
 
 	bool CanBeAnyView(object view) => !IsKnown(view) && (unknownViews.Contains(view) || !viewsFromMethodsOfApp.Contains(view));
@@ -276,8 +278,6 @@ sealed class ViewSettings
 		where symbols.GetKind(view) is ValueKind.View
 		from property in properties
 		select (view, Set(property, code));
-
-	static bool IsAddOfGrid(IMethodSymbol method) => method is { Name: "Add" or "AddWithSpan", ContainingType.Name: "GridExtensions" } && CodeSymbols.IsMauiSymbol(method);
 
 	// style.Setters.Add(...) and Resources["Title"] = ... change what a view gets from the style and from the resources
 	void AddChange(ExpressionSyntax changed, SyntaxNode change)

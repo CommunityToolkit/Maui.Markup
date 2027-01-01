@@ -7,6 +7,21 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 // What the new views take over from the old ones, because code that the rebuild doesn't run set it
 partial class RebuildOnHotReloadTests
 {
+	public enum DashboardBuild
+	{
+		Succeeds,
+		ThrowsAfterTheViews,
+		ThrowsAfterTheContent
+	}
+
+	public enum LogBuild
+	{
+		Succeeds,
+		ReturnsEarly,
+		ThrowsBeforeTheGrid,
+		ThrowsAfterTheGrid
+	}
+
 	[Test]
 	public void ValuesThatOtherCodeSet_AreOnTheNewViews_AlsoAfterASecondEdit()
 	{
@@ -480,23 +495,70 @@ partial class RebuildOnHotReloadTests
 
 	// The page loads data while an edit has a mistake
 	[Test]
-	public void ValueThatOtherCodeSetAfterARebuildThatThrew_IsOnTheNextNewView()
+	public void ValuesThatOtherCodeSetAfterARebuildThatThrew_AreOnTheNextNewViews()
 	{
 		// Arrange
 		var page = new DashboardPage();
 		OpenWindow(page);
 		page.SetIsBusy(true);
+		page.ShowPhoto("first.png");
 		using var console = new RecordingErrorConsole();
 		page.Build = DashboardBuild.ThrowsAfterTheViews;
 		ApplyHotReload();
 
 		// Act
 		page.SetIsBusy(false);
+		page.ShowPhoto("second.png");
 		page.Build = DashboardBuild.Succeeds;
 		ApplyHotReload();
 
 		// Assert
-		Assert.That(page.Overlay.IsVisible, Is.False);
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Overlay.IsVisible, Is.False);
+			Assert.That((page.Photo.Source as FileImageSource)?.File, Is.EqualTo("second.png"));
+		});
+	}
+
+	[Test]
+	public void BrushWithABinding_KeepsItsColor()
+	{
+		// Arrange
+		var page = new DashboardPage { BindingContext = Colors.Green };
+		OpenWindow(page);
+		var stroke = new SolidColorBrush();
+		stroke.SetBinding(SolidColorBrush.ColorProperty, static (Color color) => color);
+		page.SetStroke(stroke);
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Card.Stroke, Is.SameAs(stroke));
+			Assert.That(stroke.Color, Is.EqualTo(Colors.Green));
+		});
+	}
+
+	[Test]
+	public void StartValueOfAnEditThatThrew_IsGoneAfterTheUndo()
+	{
+		// Arrange
+		var page = new DashboardPage();
+		OpenWindow(page);
+		var startValuesBeforeTheEdit = ChangeStartValue(page, "Overlay.IsVisible");
+		using var console = new RecordingErrorConsole();
+		(page.HidesOverlay, page.Build) = (true, DashboardBuild.ThrowsAfterTheViews);
+		ApplyHotReload();
+
+		// Act
+		(page.HidesOverlay, page.Build) = (false, DashboardBuild.Succeeds);
+		SetStartValues(page, startValuesBeforeTheEdit);
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Overlay.IsVisible, Is.True);
 	}
 
 	[TestCase(1)]
@@ -694,21 +756,6 @@ partial class RebuildOnHotReloadTests
 		}
 	}
 
-	public enum DashboardBuild
-	{
-		Succeeds,
-		ThrowsAfterTheViews,
-		ThrowsAfterTheContent
-	}
-
-	public enum LogBuild
-	{
-		Succeeds,
-		ReturnsEarly,
-		ThrowsBeforeTheGrid,
-		ThrowsAfterTheGrid
-	}
-
 	[RebuildOnHotReload]
 	sealed partial class LogPage : ContentPage
 	{
@@ -767,11 +814,15 @@ partial class RebuildOnHotReloadTests
 
 		public string StartText { get; set; } = FirstStartText;
 
+		public bool HidesOverlay { get; set; }
+
 		public ContentView Host { get; private set; }
 
 		public Border Card { get; private set; }
 
 		public Label Status { get; private set; }
+
+		public Image Photo { get; private set; }
 
 		public Grid Overlay { get; private set; }
 
@@ -779,28 +830,38 @@ partial class RebuildOnHotReloadTests
 
 		public void SelectCard()
 		{
-			Card.Stroke = Colors.Red;
+			SetStroke(Colors.Red);
 			Card.Shadow = new Shadow { Radius = ShadowRadiusOfSelectedCard };
 		}
+
+		public void SetStroke(Brush stroke) => Card.Stroke = stroke;
+
+		public void ShowPhoto(string file) => Photo.Source = file;
 
 		public void SetIsBusy(bool isBusy) => Overlay.IsVisible = isBusy;
 
 		public void SetStatus(string status) => Status.Text = status;
 
-		[MemberNotNull(nameof(Host), nameof(Card), nameof(Status), nameof(Overlay))]
+		[MemberNotNull(nameof(Host), nameof(Card), nameof(Status), nameof(Photo), nameof(Overlay))]
 		void BuildContent()
 		{
 			Host = new ContentView();
 			Card = new Border();
 			Status = new Label { Text = StartText };
+			Photo = new Image();
 			Overlay = new Grid();
+
+			if (HidesOverlay)
+			{
+				Overlay.IsVisible = false;
+			}
 
 			if (Build is DashboardBuild.ThrowsAfterTheViews)
 			{
 				throw new InvalidOperationException("Build failed after the views");
 			}
 
-			Content = new VerticalStackLayout { Host, Card, Status, Overlay };
+			Content = new VerticalStackLayout { Host, Card, Status, Photo, Overlay };
 
 			if (Build is DashboardBuild.ThrowsAfterTheContent)
 			{
