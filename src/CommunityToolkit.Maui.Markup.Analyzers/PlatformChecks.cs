@@ -178,8 +178,10 @@ static class PlatformChecks
 	static bool? IsTrueOn(IOperation? condition, MauiPlatforms platform) => condition switch
 	{
 		IInvocationOperation { TargetMethod: { ContainingType: { Name: "OperatingSystem", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } } check } => IsTrueOn(check.Name, platform),
+		IIsPatternOperation { Pattern: INegatedPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: bool excluded } } } } comparison => HasValueOn(comparison.Value, platform, !excluded),
 		IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: bool expected } } } comparison => HasValueOn(comparison.Value, platform, expected),
 		IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals, RightOperand.ConstantValue: { HasValue: true, Value: bool expected } } comparison => HasValueOn(comparison.LeftOperand, platform, expected),
+		IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals, RightOperand.ConstantValue: { HasValue: true, Value: bool excluded } } comparison => HasValueOn(comparison.LeftOperand, platform, !excluded),
 		_ => null
 	};
 

@@ -135,6 +135,10 @@ public class UnsupportedCallAnalyzerTests
 	[TestCase("try { Console.WriteLine(); } finally { if (!OperatingSystem.IsMacCatalyst()) { datePicker.IsOpen(true); } }")]
 	// On Mac Catalyst, nothing in the try can throw
 	[TestCase("try { if (OperatingSystem.IsMacCatalyst()) { return; } Console.WriteLine(); } catch { datePicker.IsOpen(false); }")]
+	[TestCase("if (OperatingSystem.IsMacCatalyst() != true) { datePicker.IsOpen(true); }")]
+	[TestCase("if (OperatingSystem.IsMacCatalyst() is not true) { datePicker.IsOpen(true); }")]
+	[TestCase("if (OperatingSystem.IsMacCatalyst() != false) { return; } datePicker.IsOpen(true);")]
+	[TestCase("datePicker.IsOpen(OperatingSystem.IsMacCatalyst() != true);")]
 	public async Task Analyze_LimitedWithOperatingSystem_ReportsNothing(string code)
 	{
 		// Arrange
