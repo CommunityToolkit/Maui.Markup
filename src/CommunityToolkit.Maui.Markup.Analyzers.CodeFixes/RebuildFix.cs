@@ -122,7 +122,7 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 			|| statements.Any(static node => node.GetLeadingTrivia().Any(static trivia => trivia.IsDirective))
 			// A return would end the method instead of the constructor
 			|| statements.Any(static node => node.DescendantNodesAndSelf(static child => child is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).OfType<ReturnStatementSyntax>().Any())
-			|| !CanRunAfterTheOthers(statements, constructor, failure.ReadersOfCopiedMembers))
+			|| !CanRunAfterTheOthers(statements, constructor, failure.StatementsSharingMembers))
 		{
 			return false;
 		}
@@ -149,13 +149,13 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 	}
 
 	// The statements run at the place of the last one, so those in between must not depend on when that is
-	static bool CanRunAfterTheOthers(List<SyntaxNode> statements, ConstructorDeclarationSyntax constructor, ImmutableArray<SyntaxNode> readersOfCopiedMembers) =>
+	static bool CanRunAfterTheOthers(List<SyntaxNode> statements, ConstructorDeclarationSyntax constructor, ImmutableArray<SyntaxNode> statementsSharingMembers) =>
 		constructor.Body is not BlockSyntax body
 		|| body.Statements
 			.SkipWhile(statement => statement != statements[0])
 			.TakeWhile(statement => statement != statements[statements.Count - 1])
 			.Where(statement => !statements.Contains(statement))
-			.All(statement => !readersOfCopiedMembers.Contains(statement)
+			.All(statement => !statementsSharingMembers.Contains(statement)
 				&& statement is LocalDeclarationStatementSyntax or ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } });
 
 	static async Task<bool> HasNewErrorsAsync(Solution solution, Solution changedSolution, CancellationToken cancellationToken)

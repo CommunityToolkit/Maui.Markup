@@ -46,7 +46,7 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 		{
 			Constructor = ui.Copied.LastOrDefault(static statement => statement.Constructor is not null)?.Constructor,
 			CopiedNodes = copiedNodes,
-			ReadersOfCopiedMembers = [.. ui.ReadersOfCopiedMembers.Select(static statement => statement.Node)],
+			StatementsSharingMembers = [.. ui.SharingMembersWithCopied.Select(static statement => statement.Node)],
 			Symbols = values,
 			KeptValues = GetKeptValues()
 		};

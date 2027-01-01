@@ -1146,6 +1146,85 @@ public class RebuildOnHotReloadCodeFixTests
 		await VerifyNoCodeFixAsync(Source("[RebuildOnHotReload] partial class Page : ContentPage { Grid grid; public Page() { grid = new Grid { HeightRequest = 44 }; {|#0:grid.SetBinding(IsVisibleProperty, static (bool isShown) => isShown)|}; HeightRequest = grid.HeightRequest; Content = grid; } }"), Expected("SetBindingWithLambda", 0, "Page"));
 	}
 
+	// Build() would run after the statement in between, so the label would show "News" instead of the value from before
+	[TestCase("var label = new Label { Text = Title }; Title = \"News\";")]
+	[TestCase("var label = new Label { Text = title }; title = \"News\";")]
+	[TestCase("var label = new Label { Text = model.Name }; model.Name = \"News\";")]
+	[TestCase("var label = CreateLabel(); title = \"News\";")]
+	[TestCase("var label = CreateLabel(); AutomationId = ChangeTitle();")]
+	public async Task MoveFix_WhenAStatementInBetweenChangesAValueThatTheUIReadBefore_IsNotOffered(string statements)
+	{
+		// Arrange
+		var source = Source($$"""
+			class Model { public string Name { get; set; } = "a"; }
+
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				readonly Model model = new();
+				string title = "a";
+
+				public Page()
+				{
+					{{statements}}
+					{|#0:label.SetBinding(IsVisibleProperty, static (bool isShown) => isShown)|};
+					Content = label;
+				}
+
+				Label CreateLabel() => new() { Text = title };
+
+				string ChangeTitle() => title = "News";
+			}
+			""");
+
+		// Act & Assert
+		await VerifyNoCodeFixAsync(source, Expected("SetBindingWithLambda", 0, "Page"));
+	}
+
+	[Test]
+	public async Task MoveFix_WhenAStatementInBetweenChangesAValueThatTheUIReadsAfterwards_IsOffered()
+	{
+		// Arrange
+		var source = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page()
+				{
+					var grid = new Grid();
+					Title = "News";
+					var label = new Label { Text = Title };
+					{|#0:label.SetBinding(IsVisibleProperty, static (bool isShown) => isShown)|};
+					grid.Children.Add(label);
+					Content = grid;
+				}
+			}
+			""");
+		var fixedSource = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page()
+				{
+					Title = "News";
+					Build();
+				}
+
+				void Build()
+				{
+					var grid = new Grid();
+					var label = new Label { Text = Title };
+					label.SetBinding(IsVisibleProperty, static (bool isShown) => isShown);
+					grid.Children.Add(label);
+					Content = grid;
+				}
+			}
+			""");
+
+		// Act & Assert
+		await VerifyFixAsync(source, fixedSource, Expected("SetBindingWithLambda", 0, "Page"));
+	}
+
 	[Test]
 	public async Task MoveFix_WhenAStatementInBetweenOnlySetsAValue_IsOffered()
 	{

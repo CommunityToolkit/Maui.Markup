@@ -81,13 +81,25 @@ sealed class UiStatements
 	/// <summary>The page's own collections that the copy empties, because a method that sets Content fills them each time it runs</summary>
 	public IEnumerable<string> EmptiedCollections => filledCollections.Where(static collection => collection.Value).Select(static collection => collection.Key);
 
-	public IEnumerable<StatementFacts> ReadersOfCopiedMembers
+	/// <summary>The other statements that read a member which the copied code assigns, and those that assign a member which copied code before them uses</summary>
+	public IEnumerable<StatementFacts> SharingMembersWithCopied
 	{
 		get
 		{
 			var assignedPlaces = new HashSet<string>(Copied.SelectMany(static statement => statement.Assignments).Select(static assignment => assignment.Place));
-
-			return NotCopied.Where(statement => statement.ReadPlaces.Overlaps(assignedPlaces));
+			var placesUsedBefore = new HashSet<string>();
+			foreach (var statement in statements)
+			{
+				if (copied.Contains(statement))
+				{
+					placesUsedBefore.UnionWith(statement.ReadPlaces);
+					placesUsedBefore.UnionWith(statement.Assignments.Select(static assignment => assignment.Place));
+				}
+				else if (statement.ReadPlaces.Overlaps(assignedPlaces) || statement.Assignments.Any(assignment => placesUsedBefore.Contains(assignment.Place)))
+				{
+					yield return statement;
+				}
+			}
 		}
 	}
 
