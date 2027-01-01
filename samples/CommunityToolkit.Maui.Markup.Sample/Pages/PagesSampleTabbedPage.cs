@@ -27,5 +27,5 @@ sealed partial class PagesSampleTabbedPage : TabbedPage
 			.Children(inboxTab, searchTab, moreTab);
 	}
 
-	static FontImageSource CreateTabIcon(string glyph) => new() { FontFamily = "FontAwesome", Glyph = glyph, Size = 22 };
+	static FontImageSource CreateTabIcon(string glyph) => new FontImageSource().FontFamily("FontAwesome").Glyph(glyph).Size(22);
 }

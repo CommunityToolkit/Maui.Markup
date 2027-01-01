@@ -21,5 +21,5 @@ sealed partial class TopicsTabbedPage : TabbedPage
 		.Bind(
 			Page.IconImageSourceProperty,
 			static (TopicModel topic) => topic.Glyph,
-			convert: static glyph => new FontImageSource { FontFamily = "FontAwesome", Glyph = glyph, Size = 22 });
+			convert: static glyph => new FontImageSource().FontFamily("FontAwesome").Glyph(glyph).Size(22));
 }
