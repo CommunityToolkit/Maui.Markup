@@ -334,7 +334,7 @@
     <value>Page or view with [RebuildOnHotReload] isn't rebuilt</value>
   </data>
   <data name="RebuildDescription" xml:space="preserve">
-    <value>After a .NET Hot Reload, Markup builds the UI again on a page or view that has [RebuildOnHotReload]. For that, the class has a Content property and is partial, and its constructor, or one void method without parameters, sets Content. Everything in the constructor that builds the UI runs again, and the rest doesn't. A method that sets Content runs again as a whole. Release builds ignore the attribute.</value>
+    <value>After a .NET Hot Reload, Markup builds the UI again on a page or view that has [RebuildOnHotReload]. For that, the class has a Content property and is partial, and its constructor, or one void method without parameters that doesn't await, sets Content. Everything in the constructor that builds the UI runs again, and the rest doesn't. A method that sets Content runs again as a whole. Release builds ignore the attribute.</value>
   </data>
   <data name="RebuildNotPartialMessageFormat" xml:space="preserve">
     <value>'{0}' isn't rebuilt after a Hot Reload, because '{1}' isn't partial. Make '{1}' partial.</value>
