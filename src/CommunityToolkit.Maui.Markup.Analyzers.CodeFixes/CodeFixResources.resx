@@ -18,6 +18,9 @@
   <data name="AddPageTitle" xml:space="preserve">
     <value>Put the view in a ContentPage</value>
   </data>
+  <data name="CallOnlyWithValueTitle" xml:space="preserve">
+    <value>Call '{0}' only when there is a value</value>
+  </data>
   <data name="CastResourceTitle" xml:space="preserve">
     <value>Cast the '{0}' resource to '{1}'</value>
   </data>
@@ -29,6 +32,9 @@
   </data>
   <data name="CreateStyleTitle" xml:space="preserve">
     <value>Create '{0}' from '{1}'</value>
+  </data>
+  <data name="EmptyListTitle" xml:space="preserve">
+    <value>Use an empty list when there is no value</value>
   </data>
   <data name="FixAllStylesTitle" xml:space="preserve">
     <value>Fix all of these styles</value>
@@ -53,6 +59,9 @@
   </data>
   <data name="RemoveAsyncTitle" xml:space="preserve">
     <value>Remove 'async'</value>
+  </data>
+  <data name="RemoveCallTitle" xml:space="preserve">
+    <value>Remove the '{0}' call</value>
   </data>
   <data name="RemoveCastTitle" xml:space="preserve">
     <value>Remove the cast</value>

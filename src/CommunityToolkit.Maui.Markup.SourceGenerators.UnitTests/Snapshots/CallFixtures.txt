@@ -68,6 +68,9 @@ static partial class Calls
 	static readonly IndicatorView indicatorView = new();
 	static readonly ContentPage page = new();
 	static readonly Page basePage = page;
+	static readonly NavigationPage navigationPage = new();
+	static readonly FlyoutPage flyoutPage = new();
+	static readonly Page[] childPages = [];
 	static readonly Window window = new();
 	static readonly TitleBar titleBar = new();
 	static readonly Application application = new();

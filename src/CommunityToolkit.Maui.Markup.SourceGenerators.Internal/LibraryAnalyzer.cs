@@ -449,7 +449,10 @@ sealed partial class LibraryAnalyzer
 			ParameterTypeName = member.AcceptsNull ? value.ParameterTypeName : MarkupPropertyRules.GetTypeName(member.Property.Type)
 		};
 
-		return member.Attribute is AttributeData attribute && AllowsNull(attribute)
+		// Without a row, the setter is hand-written, and its own parameter says whether null works
+		var allowsNull = member.Attribute is AttributeData attribute ? AllowsNull(attribute) : member.AcceptsNull;
+
+		return allowsNull
 			? value with { ParameterTypeName = value.ParameterTypeName.TrimEnd('?') + "?", NeedsNullForgiving = true }
 			: value;
 	}

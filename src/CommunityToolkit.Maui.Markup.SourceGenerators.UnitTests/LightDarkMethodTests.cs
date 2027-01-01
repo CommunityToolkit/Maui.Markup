@@ -139,6 +139,28 @@ class LightDarkMethodTests
 		Assert.That(warnings.Select(static warning => warning.Id), Is.EqualTo(new[] { "CS8625", "CS8625" }));
 	}
 
+	// MAUI declares TitleBar.ForegroundColor as never null, but null clears it, so its hand-written setter takes null
+	[Test]
+	public void LibraryMode_HandWrittenSetterTakesNull_LightDarkMethodTakesItToo()
+	{
+		// Arrange
+		const string handWrittenForegroundColor =
+			"""
+
+			namespace CommunityToolkit.Maui.Markup
+			{
+				public static partial class TitleBarExtensions
+				{
+					public static TTitleBar ForegroundColor<TTitleBar>(this TTitleBar titleBar, Microsoft.Maui.Graphics.Color? foregroundColor) where TTitleBar : TitleBar => titleBar;
+				}
+			}
+			""";
+		var source = LibraryModeHost.Source("", "[assembly: GenerateMarkupExtensions(typeof(TitleBar))]") + handWrittenForegroundColor;
+
+		// Act & Assert
+		LibraryModeHost.AssertCalls(source, "new TitleBar().ForegroundColor(null).ForegroundColor(light: null, dark: Microsoft.Maui.Graphics.Colors.White)");
+	}
+
 	[Test]
 	public void LibraryMode_SkippedPropertyWithHandWrittenSetter_GetsNoLightDarkMethod()
 	{

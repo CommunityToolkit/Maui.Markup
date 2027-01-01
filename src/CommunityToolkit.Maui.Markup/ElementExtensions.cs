@@ -70,17 +70,21 @@ public static partial class ElementExtensions
 	}
 
 	/// <summary>
-	/// Add Effects
+	/// Add Effects. A null item is skipped.
 	/// </summary>
 	/// <typeparam name="TElement"></typeparam>
 	/// <param name="element"></param>
-	/// <param name="effects"></param>
+	/// <param name="effects">The effects to add. A null item is skipped, as in <c>Effects(isIos ? effect : null)</c>.</param>
 	/// <returns>Element with added Effects</returns>
-	public static TElement Effects<TElement>(this TElement element, params ReadOnlySpan<Effect> effects) where TElement : Element
+	public static TElement Effects<TElement>(this TElement element, params ReadOnlySpan<Effect?> effects) where TElement : Element
 	{
 		foreach (var effect in effects)
 		{
-			element.Effects.Add(effect);
+			// .NET MAUI skips a null effect when the control gets its handler, but throws for one that is added afterwards
+			if (effect is not null)
+			{
+				element.Effects.Add(effect);
+			}
 		}
 
 		return element;

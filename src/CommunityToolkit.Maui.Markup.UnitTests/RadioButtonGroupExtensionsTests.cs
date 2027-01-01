@@ -180,6 +180,24 @@ class RadioButtonGroupExtensionsTests : BaseMarkupTestFixture<VerticalStackLayou
 	}
 
 	[Test]
+	public void RadioButtonGroupName_NullAfterAName_RemovesItFromTheLayoutAndItsRadioButtons()
+	{
+		// Arrange
+		var radioButton = new RadioButton();
+		Bindable.Children(radioButton).RadioButtonGroupName(groupName);
+
+		// Act
+		Bindable.RadioButtonGroupName(null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(RadioButtonGroup.GetGroupName(Bindable), Is.Null);
+			Assert.That(radioButton.GroupName, Is.Null);
+		}
+	}
+
+	[Test]
 	public void SupportDerivedFromLayout()
 	{
 		// Arrange

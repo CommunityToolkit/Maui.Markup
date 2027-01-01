@@ -29,7 +29,8 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 			.SelectMany(static type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
 			.Where(static property => IsColorOrBrush(property.PropertyType) && property.SetMethod?.IsPublic is true && !IsObsolete(property) && FindBindableProperty(property.DeclaringType!, property.Name) is not null)
 			.Where(static property => markupMethods.Any(method => method.Name == property.Name && method.GetParameters() is [_, ParameterInfo value] && value.ParameterType == property.PropertyType && CanExtend(method, property.DeclaringType!)))
-			.Select(static property => $"{property.DeclaringType!.Name}.{property.Name}");
+			.Select(static property => $"{property.DeclaringType!.Name}.{property.Name}")
+			.Concat(markupMethods.Where(IsAttachedColorOrBrushSetter).Select(static method => $"{GetDeclaringType(method).Name}.{method.Name}"));
 
 		// Act
 		var actual = markupMethods.Where(static method => IsLightDarkMethod(method) && !IsObsolete(method)).Select(static method => $"{GetDeclaringType(method).Name}.{method.Name}").ToList();
@@ -38,7 +39,7 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(actual, Is.EquivalentTo(expected));
-			Assert.That(actual, Is.SupersetOf(new[] { "Label.TextColor", "InputView.PlaceholderColor", "VisualElement.Background" }));
+			Assert.That(actual, Is.SupersetOf(new[] { "Label.TextColor", "InputView.PlaceholderColor", "VisualElement.Background", "Page.NavigationPageIconColor" }));
 		}
 	}
 
@@ -222,11 +223,23 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 
 	static Type GetDeclaringType(MethodInfo method) => method.GetGenericArguments().Single().GetGenericParameterConstraints().Single();
 
+	// A method that is generated for an attached property isn't named after a property of the control
+	static bool IsAttachedColorOrBrushSetter(MethodInfo method) => method.IsDefined(typeof(GeneratedCodeAttribute))
+		&& !IsObsolete(method)
+		&& method.GetParameters() is [_, ParameterInfo value] && IsColorOrBrush(value.ParameterType)
+		&& GetDeclaringType(method) is Type receiverType && receiverType.IsAssignableTo(typeof(Element)) && receiverType.GetProperty(method.Name) is null;
+
 	static BindableProperty GetBindableProperty(MethodInfo method) => FindBindableProperty(GetDeclaringType(method), method.Name)
+		?? FindAttachedProperty(method)
 		?? throw new InvalidOperationException($"{GetDeclaringType(method).Name} has no {method.Name}Property, so this test needs to be told which BindableProperty {method.Name}(light, dark) sets.");
 
 	static BindableProperty? FindBindableProperty(Type type, string propertyName) =>
 		type.GetField($"{propertyName}Property", BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)?.GetValue(null) as BindableProperty;
+
+	static BindableProperty? FindAttachedProperty(MethodInfo method) => mauiTypes
+		.Where(owner => $"{owner.Name}Extensions" == method.DeclaringType!.Name && method.Name.StartsWith(owner.Name, StringComparison.Ordinal))
+		.Select(owner => FindBindableProperty(owner, method.Name[owner.Name.Length..]))
+		.SingleOrDefault();
 
 	// A control derived from the method's type where MAUI has one, to show that each method keeps the caller's type
 	static Element CreateElement(MethodInfo method)

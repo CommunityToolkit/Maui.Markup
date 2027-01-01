@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Maui.Markup.UnitTests.Base;
+using CommunityToolkit.Maui.Markup.UnitTests.Mocks;
 using NUnit.Framework;
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
@@ -64,6 +65,55 @@ class ElementExtensionsTests : BaseMarkupTestFixture<Label>
 			Assert.That(Bindable.Effects.Contains(effect1));
 			Assert.That(Bindable.Effects.Contains(effect2));
 		});
+	}
+
+	[Test]
+	public void Effects_NullItem_AddsOnlyTheOtherEffects()
+	{
+		// Arrange
+		NullEffect effect1 = new(), effect2 = new();
+		var label = new Label();
+
+		// Act
+		label.Effects(effect1, null, effect2);
+
+		// Assert
+		Assert.That(label.Effects, Is.EqualTo(new[] { effect1, effect2 }));
+	}
+
+	[Test]
+	public void Effects_NullFromAFalseCondition_AddsNothing()
+	{
+		// Arrange
+		var isIos = false;
+		var effect = new NullEffect();
+		var label = new Label();
+
+		// Act
+		label.Effects(isIos ? effect : null);
+
+		// Assert
+		Assert.That(label.Effects, Is.Empty);
+	}
+
+	[Test]
+	public void Effects_NullItemOnAnElementWithAHandler_AddsTheOtherEffects()
+	{
+		// Arrange
+		var effect = new NullEffect();
+		var handler = new ViewHandlerStub<Label>();
+		handler.SetMauiContext(new HandlersContextStub(MauiApp.CreateBuilder().ConfigureEffects(static _ => { }).Build().Services));
+		var label = new Label { Handler = handler };
+
+		// Act
+		label.Effects(null, effect);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.Effects, Is.EqualTo(new[] { effect }));
+			Assert.That(effect.IsAttached, Is.True);
+		}
 	}
 
 	[Test]

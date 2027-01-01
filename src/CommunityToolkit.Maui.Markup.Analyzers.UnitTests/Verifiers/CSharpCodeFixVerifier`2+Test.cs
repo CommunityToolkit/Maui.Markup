@@ -16,6 +16,9 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		{
 			ReferenceAssemblies = TestReferenceAssemblies.Current;
 
+			// MCTM018 has one descriptor per message, so `[|code|]` alone doesn't say which one is meant
+			MarkupOptions = MarkupOptions.UseFirstDescriptor;
+
 			Type[] typesForAssembliesUnderTest =
 			[
 				typeof(Microsoft.Maui.Controls.Application), // Microsoft.Maui.Controls

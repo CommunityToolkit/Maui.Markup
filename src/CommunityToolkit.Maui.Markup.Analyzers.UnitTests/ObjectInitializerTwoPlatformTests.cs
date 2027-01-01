@@ -472,11 +472,11 @@ public class ObjectInitializerTwoPlatformTests
 			{
 				public MainPage()
 				{
-					Style? saveStyle = null;
+					DataTemplate? saveTemplate = null;
 			#if MACCATALYST
-					saveStyle = new Style(typeof(Button));
+					saveTemplate = new DataTemplate();
 			#endif
-					Content = new VerticalStackLayout { Children = { new Label { Text = "Name" }, new Button { Style = saveStyle } } };
+					var tabs = new TabbedPage { Children = { new ContentPage { Title = "Name" }, new TabbedPage { ItemTemplate = saveTemplate } } };
 				}
 			}
 			""";
@@ -486,8 +486,8 @@ public class ObjectInitializerTwoPlatformTests
 
 		// Assert
 		Assert.That(fixedCode, Is.EqualTo(code.Replace(
-			"new VerticalStackLayout { Children = { new Label { Text = \"Name\" }, new Button { Style = saveStyle } } }",
-			"new VerticalStackLayout().Children(new Label().Text(\"Name\"), new Button { Style = saveStyle })",
+			"new TabbedPage { Children = { new ContentPage { Title = \"Name\" }, new TabbedPage { ItemTemplate = saveTemplate } } }",
+			"new TabbedPage().Children(new ContentPage().Title(\"Name\"), new TabbedPage { ItemTemplate = saveTemplate })",
 			StringComparison.Ordinal)));
 	}
 
@@ -502,14 +502,14 @@ public class ObjectInitializerTwoPlatformTests
 			{
 				public MainPage()
 				{
-					Style? nameStyle = new Style(typeof(Button));
-					Style? saveStyle = new Style(typeof(Button));
+					DataTemplate? nameTemplate = new DataTemplate();
+					DataTemplate? saveTemplate = new DataTemplate();
 			#if MACCATALYST
-					nameStyle = null;
+					nameTemplate = null;
 			#else
-					saveStyle = null;
+					saveTemplate = null;
 			#endif
-					Content = new VerticalStackLayout { Children = { new Button { Style = nameStyle }, new Button { Style = saveStyle } } };
+					var tabs = new TabbedPage { Children = { new TabbedPage { ItemTemplate = nameTemplate }, new TabbedPage { ItemTemplate = saveTemplate } } };
 				}
 			}
 			""";
@@ -519,8 +519,8 @@ public class ObjectInitializerTwoPlatformTests
 
 		// Assert
 		Assert.That(fixedCode, Is.EqualTo(code.Replace(
-			"new VerticalStackLayout { Children = { new Button { Style = nameStyle }, new Button { Style = saveStyle } } }",
-			"new VerticalStackLayout().Children(new Button { Style = nameStyle }, new Button().Style(saveStyle))",
+			"new TabbedPage { Children = { new TabbedPage { ItemTemplate = nameTemplate }, new TabbedPage { ItemTemplate = saveTemplate } } }",
+			"new TabbedPage().Children(new TabbedPage { ItemTemplate = nameTemplate }, new TabbedPage().ItemTemplate(saveTemplate))",
 			StringComparison.Ordinal)));
 	}
 

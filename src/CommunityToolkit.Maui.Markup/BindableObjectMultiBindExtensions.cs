@@ -176,12 +176,12 @@ public static class BindableObjectMultiBindExtensions
 			targetNullValue,
 			fallbackValue);
 
-	/// <summary>Bind to a specified property with multiple bindings and a multi convertor</summary>
+	/// <summary>Bind to a specified property with multiple bindings and a multi convertor. Without a <paramref name="converter"/>, set <paramref name="stringFormat"/>.</summary>
 	public static TBindable Bind<TBindable>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
 		IList<BindingBase> bindings,
-		IMultiValueConverter converter,
+		IMultiValueConverter? converter,
 		object? converterParameter = default,
 		BindingMode mode = BindingMode.Default,
 		string? stringFormat = null,

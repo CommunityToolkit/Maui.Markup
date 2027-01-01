@@ -676,6 +676,90 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_TabbedPageChildren_CallsChildren()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				TabbedPage Create(Page inbox, Page settings) => [|new TabbedPage|] { Children = { inbox, settings } };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				TabbedPage Create(Page inbox, Page settings) => new TabbedPage().Children(inbox, settings);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_PageInitializers_CallsPageMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				Page Create(Page tabs)
+				{
+					var inboxPage = [|new ContentPage|] { Title = "Inbox" };
+					var inbox = [|new NavigationPage|](inboxPage)
+					{
+						Title = "Inbox",
+						IconImageSource = "inbox.png",
+						BarBackgroundColor = Colors.Purple,
+						BarTextColor = Colors.White
+					};
+					var colors = [|new TabbedPage|]
+					{
+						BarBackgroundColor = Colors.White,
+						BarTextColor = Colors.Black,
+						SelectedTabColor = Colors.Orange,
+						UnselectedTabColor = Colors.Gray
+					};
+					return [|new FlyoutPage|]
+					{
+						FlyoutLayoutBehavior = FlyoutLayoutBehavior.Popover,
+						IsGestureEnabled = false,
+						Flyout = [|new ContentPage|] { Title = "Menu" },
+						Detail = tabs
+					};
+				}
+			}
+			""";
+		const string after = """
+			class V
+			{
+				Page Create(Page tabs)
+				{
+					var inboxPage = new ContentPage().Title("Inbox");
+					var inbox = new NavigationPage(inboxPage)
+						.Title("Inbox")
+						.IconImageSource("inbox.png")
+						.BarBackgroundColor(Colors.Purple)
+						.BarTextColor(Colors.White);
+					var colors = new TabbedPage()
+						.BarBackgroundColor(Colors.White)
+						.BarTextColor(Colors.Black)
+						.SelectedTabColor(Colors.Orange)
+						.UnselectedTabColor(Colors.Gray);
+					return new FlyoutPage()
+						.FlyoutLayoutBehavior(FlyoutLayoutBehavior.Popover)
+						.IsGestureEnabled(false)
+						.Flyout(new ContentPage().Title("Menu"))
+						.Detail(tabs);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_LayoutWithElements_CallsChildren()
 	{
 		// Arrange
