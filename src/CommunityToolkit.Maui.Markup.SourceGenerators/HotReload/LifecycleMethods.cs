@@ -72,7 +72,7 @@ sealed class LifecycleMethods(CodeSymbols symbols, ObjectReferenceFinder referen
 		var onDisappearing = ReadOverride("OnDisappearing", methodsToSkip: []);
 
 		return !onAppearing.Changes.Any(change => AddsHandlerForever(change, onAppearing, onDisappearing, replacedMembers))
-			&& (onDisappearing is null || !onDisappearing.Changes.Any(CancelsForever));
+			&& (onDisappearing is null || !onDisappearing.Changes.Any(change => CancelsForever(change, onAppearing, onDisappearing)));
 	}
 
 	// The splash screen of GitTrends would open the next page once for each edit
@@ -90,12 +90,16 @@ sealed class LifecycleMethods(CodeSymbols symbols, ObjectReferenceFinder referen
 		.Any(value => value is ExpressionSyntax expression && StatementReader.CreatesObject(expression) && references.Find(expression).IsNew);
 
 	// After one edit, a pull-to-refresh or a scrolling text would stay cancelled
-	bool CancelsForever(Change change) =>
+	bool CancelsForever(Change change, StatementFacts onAppearing, StatementFacts onDisappearing) =>
 		change is { Target.Places: [string source, ..] }
 		&& symbols.GetSymbol(change.Site) is IMethodSymbol { Name: "Cancel" or "CancelAsync", ContainingType.Name: nameof(CancellationTokenSource) }
-		&& !symbols.GetDeclarations<ClassDeclarationSyntax>(symbols.GetTypeAndBaseTypes().Select(static current => current.OriginalDefinition))
-			.SelectMany(static declaration => declaration.DescendantNodes().OfType<AssignmentExpressionSyntax>())
+		// A Retry() that replaces the source runs too late for an OnAppearing that uses it
+		&& !(onAppearing.ReadPlaces.Contains(source) ? onDisappearing.Changes.Concat(onAppearing.Changes).Select(static other => other.Site) : GetCodeOfClass())
+			.OfType<AssignmentExpressionSyntax>()
 			.Any(assignment => ReplacesCancelledSource(assignment, source));
+
+	IEnumerable<SyntaxNode> GetCodeOfClass() => symbols.GetDeclarations<ClassDeclarationSyntax>(symbols.GetTypeAndBaseTypes().Select(static current => current.OriginalDefinition))
+		.SelectMany(static declaration => declaration.DescendantNodes());
 
 	bool ReplacesCancelledSource(AssignmentExpressionSyntax assignment, string source) =>
 		assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)

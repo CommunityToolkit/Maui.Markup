@@ -85,6 +85,37 @@ class RebuildOnAppearingTests
 		// Act & Assert
 		OnAppearingThatUsesARebuiltView_RunsAgain(GetPageWithTokenSource("CancellationTokenSource? _source;", getSource, onDisappearing));
 
+	// Only what OnDisappearing and OnAppearing themselves do happens after an edit
+	[TestCase("_ = ScrollAsync(_source.Token);", "", "_source.Cancel();", false)]
+	[TestCase("_ = ScrollAsync(_source.Token);", "", "_source.Cancel(); Restart();", true)]
+	[TestCase("Restart(); _ = ScrollAsync(_source.Token);", "", "_source.Cancel();", true)]
+	[TestCase("_label.Text = \"a\";", "_ = ScrollAsync(_source.Token);", "_source.Cancel();", true)]
+	public void TokenSourceThatAMethodReplaces_StopsOnAppearingOnlyWhenThatUsesTheCancelledOne(string onAppearing, string afterRestart, string onDisappearing, bool runsAgain)
+	{
+		// Act
+		var (problems, generated) = Generate($$"""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				CancellationTokenSource _source = new();
+				readonly Label _label = new();
+				public Page() => Content = new Grid { _label, new Button { Command = new Command(Retry) } };
+				void Retry() { Restart(); {{afterRestart}} }
+				void Restart() => _source = new();
+				async Task ScrollAsync(CancellationToken token) { while (!token.IsCancellationRequested) { await Task.Delay(1, token); _label.TranslationX++; } }
+				protected override void OnAppearing() { base.OnAppearing(); {{onAppearing}} }
+				protected override void OnDisappearing() { {{onDisappearing}} base.OnDisappearing(); }
+			}
+			""");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated.Contains("this.OnAppearing();", StringComparison.Ordinal), Is.EqualTo(runsAgain));
+		});
+	}
+
 	[TestCase("sealed ", """
 		var previousUI = new global::CommunityToolkit.Maui.Markup.__PreviousUI();
 		previousUI.KeepViews(this, typeof(global::Demo.Page));
