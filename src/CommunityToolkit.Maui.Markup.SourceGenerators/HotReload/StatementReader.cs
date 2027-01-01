@@ -680,7 +680,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	// A ResourceDictionary and a StyleSheet have no key, so .NET MAUI adds them again without an exception
 	bool IsStyleWithUnknownCreation(ArgumentListSyntax arguments) =>
-		arguments.Arguments is [var style] && symbols.GetTypeOf(style.Expression) is { Name: "Style" } && FindCreation(style.Expression) is null;
+		arguments.Arguments is [var style] && symbols.GetTypeOf(style.Expression) is { Name: "Style" } && FindTargetOfImplicitStyle(style.Expression) is null or ITypeParameterSymbol && !SetsStyleClass(FindCreation(style.Expression)?.Initializer);
 
 	ITypeSymbol? FindTargetOfImplicitStyle(ExpressionSyntax style) =>
 		FindCreation(style) is not BaseObjectCreationExpressionSyntax creation || SetsStyleClass(creation.Initializer) ? null

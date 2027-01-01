@@ -139,6 +139,9 @@ class RebuildAnalysisTests
 	[TestCase("Style? labels; void Build() { labels ??= new(typeof(Label)); Resources.Add(labels); Content = new Label(); }", TestName = "StyleOfAFieldWithoutAnInitializer_IsReported")]
 	[TestCase("void Build() { AddStyle(new Style(typeof(Label))); Content = new Label(); } void AddStyle(Style style) => Resources.Add(style);", TestName = "StyleOfAParameter_IsReported")]
 	[TestCase("static Style Labels => Labels; void Build() { Resources.Add(Labels); Content = new Label(); }", TestName = "StyleOfAPropertyThatReturnsItself_IsReported")]
+	[TestCase("void Build() { Resources.Add(CreateStyle<Label>()); Content = new Label(); } static Style CreateStyle<T>() => new(typeof(T));", TestName = "StyleOfAMethodWithATypeParameter_IsReported")]
+	[TestCase("void Build() { Resources.Add(CreateStyle<Label>()); Content = new Label(); } static Style<T> CreateStyle<T>() where T : BindableObject => new();", TestName = "GenericStyleOfAMethodWithATypeParameter_IsReported")]
+	[TestCase("void Build() { Resources.Add(CreateStyle(typeof(Label))); Content = new Label(); } static Style CreateStyle(Type targetType) => new(targetType);", TestName = "StyleOfAMethodWithAType_IsReported")]
 	public void MethodThatAddsAStyleWithoutAKnownCreation_IsReported(string members)
 	{
 		// Arrange
@@ -160,6 +163,7 @@ class RebuildAnalysisTests
 	[TestCase("void Build() { Resources.Clear(); AddStyle(new Style(typeof(Label))); Content = new Label(); } void AddStyle(Style style) => Resources.Add(style);", TestName = "StyleWithoutAKnownCreationAfterClear_IsRebuilt")]
 	[TestCase("void Build() { Resources.Add(CreateHeaderStyle()); Content = new Label(); } static Style CreateHeaderStyle() => new(typeof(Label)) { Class = \"Header\" };", TestName = "StyleWithAClassOfAMethod_IsRebuilt")]
 	[TestCase("void Build() { Resources.Add(CreateColors()); Content = new Label(); } static ResourceDictionary CreateColors() => new();", TestName = "ResourceDictionaryOfAMethod_IsRebuilt")]
+	[TestCase("void Build() { Resources.Add(CreateStyle<Label>()); Content = new Label(); } static Style CreateStyle<T>() => new(typeof(T)) { Class = \"Header\" };", TestName = "StyleWithAClassOfAMethodWithATypeParameter_IsRebuilt")]
 	public void MethodThatAddsAResourceThatCanBeAddedAgain_IsRebuilt(string members)
 	{
 		// Arrange
