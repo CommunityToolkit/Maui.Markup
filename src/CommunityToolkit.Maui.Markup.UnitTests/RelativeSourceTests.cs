@@ -608,6 +608,33 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That(rating.Choice, Is.EqualTo("b"));
 	}
 
+	[TestCase(false)]
+	[TestCase(true)]
+	public void BindWithABindingWhileTheRowIsOffThePage_LeavesTheOldItemAlone(bool isMultiBinding)
+	{
+		// Arrange
+		var first = new Rating { Stars = 80 };
+		var second = new Rating { Stars = 30 };
+		var otherItem = new Binding(nameof(Rating.Stars), BindingMode.TwoWay, source: second);
+		var slider = new Slider { BindingContext = first }
+			.Bind(Slider.MaximumProperty, static (NewsPage page) => page.MaximumStars, source: Relative.Ancestor<NewsPage>())
+			.BindTwoWay(Slider.ValueProperty, static (Rating rating) => rating.Stars);
+		var list = new VerticalStackLayout { slider };
+		_ = new NewsPage { Content = list };
+
+		// Act
+		list.Remove(slider);
+		_ = isMultiBinding
+			? slider.Bind(Slider.ValueProperty, otherItem, otherItem, static ((double First, double Second) values) => values.First, static (double value) => (value, value), mode: BindingMode.TwoWay)
+			: slider.Bind(Slider.ValueProperty, otherItem);
+		list.Add(slider);
+		var shownValue = slider.Value;
+		slider.Value = 20;
+
+		// Assert
+		Assert.That((shownValue, first.Stars), Is.EqualTo((30d, 80d)));
+	}
+
 	[Test]
 	public void AncestorSourceNotFoundOnThePage_EditOfTheItem_IsWritten()
 	{

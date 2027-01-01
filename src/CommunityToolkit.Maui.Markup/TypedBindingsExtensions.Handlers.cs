@@ -324,6 +324,7 @@ public static partial class TypedBindingExtensions
 	/// Removes the binding, as <see cref="BindableObject.RemoveBinding(BindableProperty)"/> does; that also stops the write-back to the source.
 	/// Unlike <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, it also removes the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, with Markup's <c>Bind</c> overload that takes a <see cref="BindingBase"/>, or with a multi-binding <c>Bind</c>, leaves that check in place.
 	/// To replace the binding with one of those, call <c>RemoveTypedBinding(property)</c> first.
+	/// <see cref="BindableObject.RemoveBinding(BindableProperty)"/> and <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/> also leave in place a binding that waits for a source from an ancestor while its control is outside a window, so it can come back once that source is found.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject
@@ -710,7 +711,7 @@ public static partial class TypedBindingExtensions
 			&& sources.ContainsKey(Picker.ItemsSourceProperty);
 
 	// A binding that was removed or replaced in the meantime must not come back.
-	static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
+	internal static void CancelShowingSourceAgain(BindableObject bindable, BindableProperty targetProperty)
 	{
 		if (showSourceAgainHandlers.TryGetValue(bindable, out var handlers)
 			&& handlers.Remove(targetProperty, out var handler))
