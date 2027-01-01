@@ -453,6 +453,28 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Stars, slider.Value), Is.EqualTo((50.0, 50.0)));
 	}
 
+	// Any two-way property can depend on a limit, so the wait for the page isn't only for .NET MAUI's own controls
+	[Test]
+	public void ControlWithAMaximumOfItsOwn_RowLeavesThePage_KeepsTheItemsValue([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var page = new SurveyViewModel { Maximum = 10 };
+		var answer = new Answer { Stars = 8 };
+		var rating = new RatingStub().Bind(RatingStub.MaximumRatingProperty, static (SurveyViewModel survey) => survey.Maximum, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		_ = isBoundWithASetter
+			? rating.Bind(RatingStub.RatingProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+			: rating.BindTwoWay(RatingStub.RatingProperty, static (Answer answer) => answer.Stars);
+		rating.BindingContext = answer;
+		var rows = new VerticalStackLayout { rating };
+		_ = new SurveyPage { BindingContext = page, Content = rows };
+
+		// Act
+		rows.Remove(rating);
+
+		// Assert
+		Assert.That((answer.Stars, rating.MaximumRating), Is.EqualTo((8d, 5d)));
+	}
+
 	// Its ConvertBack gives null while nothing is selected, which the item's int can't take
 	[Test]
 	public void ConverterThatCannotConvertNullBack_RowLeavesAndReturns_ShowsTheItemsChoiceAgain([Values] bool isRelative)
@@ -1341,6 +1363,19 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		static SurveyPage? shownPage;
 
 		public SurveyPage() => shownPage = this;
+	}
+
+	// Lowers its value together with its maximum, as some rating controls do
+	sealed class RatingStub : View
+	{
+		public static readonly BindableProperty MaximumRatingProperty = BindableProperty.Create(nameof(MaximumRating), typeof(double), typeof(RatingStub), 5d,
+			propertyChanged: static (bindable, _, _) => bindable.CoerceValue(RatingProperty));
+
+		public static readonly BindableProperty RatingProperty = BindableProperty.Create(nameof(Rating), typeof(double), typeof(RatingStub), 0d, BindingMode.TwoWay,
+			coerceValue: static (bindable, value) => Math.Min((double)value, ((RatingStub)bindable).MaximumRating));
+
+		public double MaximumRating { get => (double)GetValue(MaximumRatingProperty); set => SetValue(MaximumRatingProperty, value); }
+		public double Rating { get => (double)GetValue(RatingProperty); set => SetValue(RatingProperty, value); }
 	}
 
 	sealed class PickerHandlerStub() : ViewHandler<IPicker, object>(new PropertyMapper<IPicker, PickerHandlerStub>(ElementMapper))
