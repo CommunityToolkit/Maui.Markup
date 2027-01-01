@@ -880,7 +880,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup declares a parameter as nullable when null does something useful: Text(null), for example, clears the text. For every other parameter, null throws an exception, crashes the app later or does nothing. The C# compiler only warns about it, and only in a project that uses nullable reference types. This rule reports only a null that is written in the call, also as one result of a condition. To fix it, remove the call. When the app decides at run time whether there is a value, use Invoke: .Invoke(page =&gt; { if (isWide) { page.ItemTemplate(template); } }). For an item of a list, choose between two lists instead: isNew ? [item] : [].
+        ///   Looks up a localized string similar to Markup declares a parameter as nullable when null does something useful: Text(null), for example, clears the text. For every other parameter, null throws an exception, crashes the app later or does nothing. The C# compiler only warns about it, and only in a project that uses nullable reference types. This rule reports only a null that is written in the call, also as one result of a condition. To fix it, remove the call. When the app decides at run time whether there is a value, use Invoke: .Invoke(page =&gt; { if (isWide) { page.ItemTemplate(template); } }). For an item of a list, choose between two whole lists instead: isNew ? [first, second] : [first]. With no other item: isNew ? [item] : [].
         /// </summary>
         internal static string NullArgumentDescription {
             get {
@@ -889,7 +889,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to '{0}' doesn't allow a null item in '{1}'. To add an item only sometimes, choose between two lists: isNew ? [item] : [].
+        ///   Looks up a localized string similar to '{0}' doesn't allow a null item in '{1}'. To add an item only sometimes, choose between two whole lists: isNew ? [first, second] : [first]. With no other item: isNew ? [item] : [].
         /// </summary>
         internal static string NullArgumentItemMessageFormat {
             get {

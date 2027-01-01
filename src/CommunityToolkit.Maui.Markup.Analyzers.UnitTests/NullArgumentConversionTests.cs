@@ -9,7 +9,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class NullArgumentConversionTests
 {
-	const string itemMessage = "'Items' doesn't allow a null item in 'items'. To add an item only sometimes, choose between two lists: isNew ? [item] : [].";
+	const string itemMessage = "'Items' doesn't allow a null item in 'items'. To add an item only sometimes, choose between two whole lists: isNew ? [first, second] : [first]. With no other item: isNew ? [item] : [].";
 
 	[Test]
 	public async Task Argument_NullColorForABrush_ReportsNothing()

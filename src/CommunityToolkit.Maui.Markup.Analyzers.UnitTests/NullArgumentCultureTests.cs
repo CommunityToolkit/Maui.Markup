@@ -28,7 +28,7 @@ public class NullArgumentCultureTests(string cultureName)
 		{
 			// Act & Assert
 			await VerifyTitledFixAsync(before, "'ItemTemplate' doesn't allow null for 'template'. Pass a value, or remove the call.", after, "Call 'ItemTemplate' only when there is a value");
-			await VerifyTitledFixAsync(listBefore, "'Behaviors' doesn't allow a null item in 'behaviors'. To add an item only sometimes, choose between two lists: isNew ? [item] : [].", listAfter, "Use an empty list when there is no value");
+			await VerifyTitledFixAsync(listBefore, "'Behaviors' doesn't allow a null item in 'behaviors'. To add an item only sometimes, choose between two whole lists: isNew ? [first, second] : [first]. With no other item: isNew ? [item] : [].", listAfter, "Use an empty list when there is no value");
 			await VerifyTitledFixAsync(removeBefore, "'ItemTemplate' doesn't allow null for 'template'. Pass a value, or remove the call.", removeAfter, "Remove the 'ItemTemplate' call");
 		}
 		finally

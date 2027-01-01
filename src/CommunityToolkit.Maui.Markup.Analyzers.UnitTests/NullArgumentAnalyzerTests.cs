@@ -78,7 +78,7 @@ public class NullArgumentAnalyzerTests(string nullable)
 		var source = NullArgumentSources.CreateStatementSource(statement, nullable);
 
 		// Act & Assert
-		await VerifyAsync(source, Diagnostic().WithLocation(0).WithMessage($"'{method}' doesn't allow a null item in '{parameter}'. To add an item only sometimes, choose between two lists: isNew ? [item] : []."));
+		await VerifyAsync(source, Diagnostic().WithLocation(0).WithMessage($"'{method}' doesn't allow a null item in '{parameter}'. To add an item only sometimes, choose between two whole lists: isNew ? [first, second] : [first]. With no other item: isNew ? [item] : []."));
 	}
 
 	[TestCase("page.ItemTemplate(template);")]
