@@ -676,8 +676,11 @@ public static partial class TypedBindingExtensions
 		// Showing the source again changes the target property itself. A converter that makes a new object for each read would keep that going without end.
 		void OnBindablePropertyChanged(object? sender, PropertyChangedEventArgs e)
 		{
-			if (!ancestorSources.TryGetValue(bindable, out var sources)
-				|| !sources.Keys.Any(property => property != targetProperty && property.PropertyName == e.PropertyName))
+			// An ancestor value that equals the control's own, such as a null Placeholder, raises nothing when it arrives.
+			var isShownInAWindow = e.PropertyName == nameof(VisualElement.Window) && !IsWaitingForAnAncestorSource(bindable);
+			if (!isShownInAWindow
+				&& (!ancestorSources.TryGetValue(bindable, out var sources)
+					|| !sources.Keys.Any(property => property != targetProperty && property.PropertyName == e.PropertyName)))
 			{
 				return;
 			}

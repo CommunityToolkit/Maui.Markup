@@ -556,6 +556,39 @@ class RelativeSourceTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void OneWayToSource_NextToAnAncestorSourceThatIsNull_WritesTheFirstValueOnceInAWindow()
+	{
+		// Arrange
+		var rating = new Rating { Choice = "old" };
+		var entry = new Entry { Text = "typed" }
+			.Bind(Entry.PlaceholderProperty, static (NewsViewModel vm) => vm.Hint, source: Relative.AncestorBindingContext<NewsViewModel>())
+			.Bind(Entry.TextProperty, static (Rating rating) => rating.Choice, static (rating, choice) => rating.Choice = choice, BindingMode.OneWayToSource, source: rating);
+
+		// Act
+		_ = new Window(new NewsPage { BindingContext = new NewsViewModel(), Content = entry });
+
+		// Assert
+		Assert.That(rating.Choice, Is.EqualTo("typed"));
+	}
+
+	[Test]
+	public void BindTwoWay_TextSetBeforeThePageIsShownNextToANullAncestorSource_ShowsTheItemsValueInAWindow()
+	{
+		// Arrange
+		var rating = new Rating { Choice = "item" };
+		var entry = new Entry()
+			.Bind(Entry.PlaceholderProperty, static (NewsViewModel vm) => vm.Hint, source: Relative.AncestorBindingContext<NewsViewModel>())
+			.BindTwoWay(Entry.TextProperty, static (Rating rating) => rating.Choice, source: rating);
+		entry.Text = "set by code";
+
+		// Act
+		_ = new Window(new NewsPage { BindingContext = new NewsViewModel(), Content = entry });
+
+		// Assert
+		Assert.That((rating.Choice, entry.Text), Is.EqualTo(("item", "item")));
+	}
+
+	[Test]
 	public void AncestorItemsSource_BindingRemovedWhileTheRowIsOffThePage_DoesNotComeBack()
 	{
 		// Arrange
@@ -1332,6 +1365,7 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		public IReadOnlyList<Story> Stories { get; init; } = [];
 		public ICommand OpenCommand { get; }
 		public string Name { get; } = "name";
+		public string? Hint { get; init; }
 		public Story? Opened { get; private set; }
 		public List<string> Writes { get; } = [];
 		public List<string> Choices { get; init; } = [];
