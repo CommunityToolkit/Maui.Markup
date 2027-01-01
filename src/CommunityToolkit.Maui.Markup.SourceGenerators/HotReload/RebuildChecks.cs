@@ -70,6 +70,11 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 
 	bool IsHarmlessTwice(Change change)
 	{
+		if (change.ThrowsWhenRepeated)
+		{
+			return false;
+		}
+
 		// A method that sets Content runs again as a whole
 		if (change.IsInContentMethod || change.Target.IsNew || ui.IsCopied(change.Target))
 		{

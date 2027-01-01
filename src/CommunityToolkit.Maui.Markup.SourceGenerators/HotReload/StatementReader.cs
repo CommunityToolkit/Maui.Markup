@@ -238,7 +238,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		if (!TryReadCalledCode(node) && FindKindOfCall(node, isResultUsed) is ChangeKind kind)
 		{
-			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node), filledCollection: collections.FindFilledBy(node));
+			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node), filledCollection: collections.FindFilledBy(node), throwsWhenRepeated: ThrowsWhenRepeated(node));
 			AddResourceKey(node);
 		}
 
@@ -379,8 +379,8 @@ sealed class StatementReader : CSharpSyntaxWalker
 	static ExpressionSyntax GetAssignedValue(AssignmentExpressionSyntax assignment) =>
 		assignment.Right is AssignmentExpressionSyntax inner && inner.IsKind(SyntaxKind.SimpleAssignmentExpression) ? GetAssignedValue(inner) : assignment.Right;
 
-	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null, bool replacesHandler = false) =>
-		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection, ReplacesHandler = replacesHandler });
+	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null, bool replacesHandler = false, bool throwsWhenRepeated = false) =>
+		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection, ReplacesHandler = replacesHandler, ThrowsWhenRepeated = throwsWhenRepeated });
 
 	void AddDeclaredLocal(SyntaxNode declaration)
 	{
@@ -622,13 +622,30 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	void AddResourceKey(InvocationExpressionSyntax call)
 	{
-		if (symbols.GetSymbol(call) is IMethodSymbol { Name: "Add", ContainingType.Name: "ResourceDictionary" }
-			&& references.FindReceiver(call).Places is [ObjectReference.Resources, ..]
-			&& FindResourceKey(call.ArgumentList) is string key)
+		if (AddsToResources(call) && FindResourceKey(call.ArgumentList) is string key)
 		{
 			facts.AddedResourceKeys.Add(key);
 		}
 	}
+
+	bool AddsToResources(InvocationExpressionSyntax call) =>
+		symbols.GetSymbol(call) is IMethodSymbol { Name: "Add", ContainingType.Name: "ResourceDictionary" }
+		&& references.FindReceiver(call).Places is [ObjectReference.Resources, ..];
+
+	// The rebuild can't remove a key that only the running app knows
+	bool ThrowsWhenRepeated(InvocationExpressionSyntax call) =>
+		call.ArgumentList.Arguments.Count is 2 && AddsToResources(call) && FindResourceKey(call.ArgumentList) is null && !IsResourcesCheckedOrCleared();
+
+	// Resources.ContainsKey(key), Resources.Clear() and Resources = [] can be in another method than the Add
+	bool IsResourcesCheckedOrCleared() => symbols.GetTypeAndBaseTypes()
+		.SelectMany(current => symbols.GetDeclarations<ClassDeclarationSyntax>([current.OriginalDefinition]))
+		.SelectMany(static declaration => declaration.DescendantNodes())
+		.Any(node => node switch
+		{
+			InvocationExpressionSyntax call => GetNameOfMethod(call) is not "Add" && references.FindReceiver(call).Places is [ObjectReference.Resources, ..],
+			AssignmentExpressionSyntax assignment => references.Find(assignment.Left).Places is [ObjectReference.Resources, ..],
+			_ => false
+		});
 
 	// Resources.Add("Title", new Style(typeof(Label)));  Resources.Add(new Style(typeof(Label)));
 	string? FindResourceKey(ArgumentListSyntax arguments) => arguments.Arguments switch
@@ -640,13 +657,18 @@ sealed class StatementReader : CSharpSyntaxWalker
 	};
 
 	ITypeSymbol? FindTargetOfImplicitStyle(ExpressionSyntax style) =>
-		style is not ObjectCreationExpressionSyntax creation || SetsStyleClass(creation.Initializer) ? null
+		FindCreation(style) is not ObjectCreationExpressionSyntax creation || SetsStyleClass(creation.Initializer) ? null
 		: symbols.GetDeclaredType(creation.Type) switch
 		{
 			INamedTypeSymbol { Name: "Style", TypeArguments: [ITypeSymbol target] } => target,
 			{ Name: "Style" } when creation.ArgumentList?.Arguments is [{ Expression: TypeOfExpressionSyntax target }] => symbols.GetDeclaredType(target.Type),
 			_ => null
 		};
+
+	// var style = new Style(typeof(Label));  Resources.Add(style);
+	ObjectCreationExpressionSyntax? FindCreation(ExpressionSyntax value) => symbols.GetSymbol(value) is ILocalSymbol local
+		? symbols.GetDeclarations<VariableDeclaratorSyntax>([local]).Select(static declaration => declaration.Initializer?.Value).OfType<ObjectCreationExpressionSyntax>().FirstOrDefault()
+		: value as ObjectCreationExpressionSyntax;
 
 	// Null for a call that only gets a value, such as Math.Min(width, 300)
 	ChangeKind? FindKindOfCall(InvocationExpressionSyntax call, bool isResultUsed)

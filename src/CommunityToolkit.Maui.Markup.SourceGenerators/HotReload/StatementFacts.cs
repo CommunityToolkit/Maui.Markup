@@ -47,6 +47,9 @@ sealed record Change(ChangeKind Kind, ObjectReference Target, SyntaxNode Site, S
 	/// <summary>Doing it again changes nothing, for example <c>Shell.SetNavBarIsVisible(this, false);</c></summary>
 	public bool IsPageSetting { get; init; }
 
+	/// <summary>Doing it again throws: <c>Resources.Add(key, style);</c> with a key that only the running app knows</summary>
+	public bool ThrowsWhenRepeated { get; init; }
+
 	/// <summary>It is inside a method that sets Content. Such a method runs again as a whole, whatever it does</summary>
 	public bool IsInContentMethod { get; init; }
 }

@@ -111,6 +111,34 @@ class RebuildAnalysisTests
 		Assert.That(GetStatements(result), Is.EqualTo(new[] { "Build();" }), result.Failure?.ToString());
 	}
 
+	// The first line that the app runs again would throw, so no edit would ever show
+	[TestCase("static string StyleKey => \"Title\"; void Build() { Resources.Add(StyleKey, new Style(typeof(Label))); Content = new Label(); }", true)]
+	[TestCase("void Build() { AddStyle(\"Title\"); Content = new Label(); } void AddStyle(string key) => Resources.Add(key, new Style(typeof(Label)));", true)]
+	[TestCase("void Build() { foreach (var key in new[] { \"Title\", \"Text\" }) { Resources.Add(key, new Style(typeof(Label))); } Content = new Label(); }", true)]
+	[TestCase("static string StyleKey => \"Title\"; void Build() { if (!Resources.ContainsKey(StyleKey)) { Resources.Add(StyleKey, new Style(typeof(Label))); } Content = new Label(); }", false)]
+	[TestCase("static string StyleKey => \"Title\"; void Build() { Resources.Clear(); Resources.Add(StyleKey, new Style(typeof(Label))); Content = new Label(); }", false)]
+	[TestCase("void Build() { Resources.Clear(); AddStyle(\"Title\"); Content = new Label(); } void AddStyle(string key) => Resources.Add(key, new Style(typeof(Label)));", false)]
+	[TestCase("static string StyleKey => \"Title\"; void Build() { Resources.Remove(StyleKey); Resources.Add(StyleKey, new Style(typeof(Label))); Content = new Label(); }", false)]
+	[TestCase("static string StyleKey => \"Title\"; void Build() { Resources = new ResourceDictionary(); Resources.Add(StyleKey, new Style(typeof(Label))); Content = new Label(); }", false)]
+	[TestCase("static string StyleKey => \"Title\"; void Build() { Resources[StyleKey] = new Style(typeof(Label)); Content = new Label(); }", false)]
+	[TestCase("static string StyleKey => \"Title\"; void Build() => Content = new Label { Resources = { { StyleKey, new Style(typeof(Label)) } } }.Invoke(label => label.Resources.Add(StyleKey + \"2\", 1));", false)]
+	public void MethodThatAddsAResourceWithAnUnknownKey_IsReportedWhenTheKeyIsStillThere(string members, bool isReported)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() => Build(); {members} }}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
+			Assert.That(result.Failure?.Reason, Is.EqualTo(isReported ? RebuildFailureReason.OtherWork : (RebuildFailureReason?)null));
+			Assert.That(result.Failure?.MessageArguments.Last(), isReported ? Does.StartWith("Resources.Add(") : Is.Null);
+		});
+	}
+
 	// Emptying the collection would lose what the other code added
 	[TestCase("class BaseView : ContentView { protected BaseView() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
 	[TestCase("class BaseView : ContentView { protected void AddGesture() => this.Padding(5).TapGesture(static () => { }); }", false)]
@@ -852,11 +880,13 @@ class RebuildAnalysisTests
 				Resources.Add(key, new Style(typeof(Label)));
 				Resources.Add(new Style(typeof(Button)));
 				Resources.Add(new Style<BoxView>());
+				var imageStyle = new Style(typeof(Image));
+				Resources.Add(imageStyle);
 				Resources.Add(new Style(typeof(Label)) { Class = "Header" });
 				this.Resources.Add("Spacing", 10d);
 				Content = new Label();
 			}
-			""", "this.Resources.Remove(\"Header\\\"Style\");", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.Button).FullName);", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.BoxView).FullName);", "this.Resources.Remove(\"Spacing\");", "InitializeComponent();");
+			""", "this.Resources.Remove(\"Header\\\"Style\");", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.Button).FullName);", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.BoxView).FullName);", "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.Image).FullName);", "this.Resources.Remove(\"Spacing\");", "InitializeComponent();");
 		yield return Copied("CollectionsOfThePageThatTheMethodFills", """
 			public Page() => InitializeComponent();
 			void InitializeComponent()
