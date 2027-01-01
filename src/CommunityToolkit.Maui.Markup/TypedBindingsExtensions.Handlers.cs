@@ -330,7 +330,7 @@ public static partial class TypedBindingExtensions
 	/// Removes the binding, as <see cref="BindableObject.RemoveBinding(BindableProperty)"/> does; that also stops the write-back to the source.
 	/// Unlike <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, it also removes the check that throws when the <see cref="BindableObject.BindingContext"/> has the wrong type. <see cref="BindableObject.RemoveBinding(BindableProperty)"/>, or replacing the binding with <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/>, with Markup's <c>Bind</c> overload that takes a <see cref="BindingBase"/>, or with a multi-binding <c>Bind</c>, leaves that check in place.
 	/// To replace the binding with one of those, call <c>RemoveTypedBinding(property)</c> first.
-	/// <see cref="BindableObject.RemoveBinding(BindableProperty)"/> and <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/> also leave in place a binding that waits for a source from an ancestor while its control is outside a window, so it can come back once that source is found.
+	/// <see cref="BindableObject.RemoveBinding(BindableProperty)"/> and <see cref="BindableObject.SetBinding(BindableProperty, BindingBase)"/> also leave in place a binding that waits for a source, or for the control's minimum or maximum, from an ancestor, so it can come back once that arrives.
 	/// </remarks>
 	public static TBindable RemoveTypedBinding<TBindable>(this TBindable bindable, BindableProperty targetProperty)
 		where TBindable : BindableObject
@@ -399,7 +399,7 @@ public static partial class TypedBindingExtensions
 		TypedBinding<TBindingContext, TSource>? binding = null;
 		binding = new TypedBinding<TBindingContext, TSource>(
 			ReadSource,
-			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, CreateCanWriteToSourceOrNull(sourceObject, bindable, targetProperty, () => binding)),
+			sourceSetter is null || writeBackConverter is null ? null : CreateSourceSetter(getter, sourceSetter, writeBackConverter, CreateCanWriteToSourceOrNull(sourceObject, bindable, targetProperty, () => binding, writeBackConverter.IsShownValueCutByALimitStillToCome)),
 			handlers?.Select(static handler => Tuple.Create(CreateSafePartGetter(handler.Item1), handler.Item2)).ToArray())
 		{
 			Mode = bindingMode.Value,
@@ -628,12 +628,12 @@ public static partial class TypedBindingExtensions
 		};
 
 	// Only a binding on BindingContext itself needs no check: its source is the parent's context, which the control never holds.
-	static Func<object?, bool>? CreateCanWriteToSourceOrNull(object? source, BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding) => source switch
+	static Func<object?, bool>? CreateCanWriteToSourceOrNull(object? source, BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding, Func<bool> isShownValueCut) => source switch
 	{
-		null when targetProperty != BindableObject.BindingContextProperty => sourceObject => ReferenceEquals(bindable.BindingContext, sourceObject) && !TrySkipWrite(bindable, targetProperty, getBinding),
-		RelativeBindingSource { Mode: RelativeBindingSourceMode.FindAncestor or RelativeBindingSourceMode.FindAncestorBindingContext } relativeSource => sourceObject => ReferenceEquals(FindAncestorSource(bindable, relativeSource), sourceObject) && !TrySkipWrite(bindable, targetProperty, getBinding),
+		null when targetProperty != BindableObject.BindingContextProperty => sourceObject => ReferenceEquals(bindable.BindingContext, sourceObject) && !TrySkipWrite(bindable, targetProperty, getBinding, isShownValueCut),
+		RelativeBindingSource { Mode: RelativeBindingSourceMode.FindAncestor or RelativeBindingSourceMode.FindAncestorBindingContext } relativeSource => sourceObject => ReferenceEquals(FindAncestorSource(bindable, relativeSource), sourceObject) && !TrySkipWrite(bindable, targetProperty, getBinding, isShownValueCut),
 		null => null,
-		_ => _ => !TrySkipWrite(bindable, targetProperty, getBinding)
+		_ => _ => !TrySkipWrite(bindable, targetProperty, getBinding, isShownValueCut)
 	};
 
 	// A replaced binding's ancestor source must not keep values set from code outside a window from being written.
@@ -661,11 +661,11 @@ public static partial class TypedBindingExtensions
 			&& !IsInAWindow(bindable)
 			&& sources.Values.Any(source => FindAncestorSource(bindable, source) is null);
 
-	static bool TrySkipWrite(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
+	static bool TrySkipWrite(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding, Func<bool> isShownValueCut)
 	{
-		if (IsWaitingForAnAncestorSource(bindable))
+		if (IsWaitingForAnAncestorSource(bindable) || isShownValueCut())
 		{
-			ShowSourceAgainOnceAncestorsAreFound(bindable, targetProperty, getBinding);
+			ShowSourceAgainOnceAncestorValuesArrive(bindable, targetProperty, getBinding, isShownValueCut);
 			return true;
 		}
 
@@ -673,7 +673,7 @@ public static partial class TypedBindingExtensions
 	}
 
 	// Android gives a recycled row its old item back without a BindingContext change, so nothing else shows the item's value again after the page's list or limit returns.
-	static void ShowSourceAgainOnceAncestorsAreFound(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding)
+	static void ShowSourceAgainOnceAncestorValuesArrive(BindableObject bindable, BindableProperty targetProperty, Func<BindingBase?> getBinding, Func<bool> isShownValueCut)
 	{
 		var handlers = showSourceAgainHandlers.GetOrCreateValue(bindable);
 		if (handlers.ContainsKey(targetProperty))
@@ -698,7 +698,7 @@ public static partial class TypedBindingExtensions
 
 			// Another source may never be found or equal the control's default, so this value can be the last one to arrive.
 			// The window alone doesn't end the wait, because a page can get its view model, or a limit in it, after it is shown.
-			if (!isShownInAWindow && !IsWaitingForAnAncestorSource(bindable))
+			if (!isShownInAWindow && !IsWaitingForAnAncestorSource(bindable) && !isShownValueCut())
 			{
 				CancelShowingSourceAgain(bindable, targetProperty);
 			}
@@ -810,13 +810,17 @@ public static partial class TypedBindingExtensions
 		_ => false
 	};
 
-	// A row gets its page's values one after the other, so a value can be shown again while a limit is still the control's default, such as a Slider's Maximum of 1.
-	// A Slider or Stepper returns to the value when the limit arrives. A DatePicker doesn't, so its warning is true.
-	static bool IsLimitStillToCome(BindableObject bindable)
+	// A control gets its page's values one after the other, and its item's value can come before them, so a value can be shown while a limit is still the control's default, such as a Slider's Maximum of 1.
+	static IEnumerable<BindableProperty> GetLimitsStillToCome(BindableObject bindable)
 		=> ancestorSources.TryGetValue(bindable, out var sources)
-			&& sources.Any(source => source.Key.PropertyName is nameof(IRange.Minimum) or nameof(IRange.Maximum) or nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate)
-				&& Equals(bindable.GetValue(source.Key), source.Key.DefaultValue)
-				&& FindAncestorSource(bindable, source.Value) is not null);
+			? sources
+				.Where(source => source.Key.PropertyName is nameof(IRange.Minimum) or nameof(IRange.Maximum) or nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate)
+					&& Equals(bindable.GetValue(source.Key), source.Key.DefaultValue)
+					&& FindAncestorSource(bindable, source.Value) is not null)
+				.Select(static source => source.Key)
+			: [];
+
+	static bool IsLimitStillToCome(BindableObject bindable) => GetLimitsStillToCome(bindable).Any();
 
 	sealed class TypedBindingFuncConverter<TSource, TDest, TParam>(
 		Func<TSource?, TParam?, TDest>? convert,
@@ -883,6 +887,7 @@ public static partial class TypedBindingExtensions
 		bool shouldSkipNextSourceWrite;
 		object? valueToWarnAbout;
 		bool isWrittenValue;
+		bool isFirstChangeSinceShown;
 
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
@@ -918,7 +923,7 @@ public static partial class TypedBindingExtensions
 				isWrittenValue = false;
 			}
 
-			if (!IsWaitingForAnAncestorSource(bindable) && (bindable is DatePicker ? IsOutsideControlLimits(bindable, targetProperty, convertedValue) : !IsLimitStillToCome(bindable)))
+			if (!IsWaitingForAnAncestorSource(bindable) && !IsLimitStillToCome(bindable))
 			{
 				WarnWhenOutsideControlLimits();
 			}
@@ -946,10 +951,18 @@ public static partial class TypedBindingExtensions
 			}
 		}
 
+		// On a form page, MAUI gives a control its item before it updates the control's limits from the same page, so the control cuts the item's value to a default limit.
+		// That is no edit. An edit always differs from the limit that the control shows by then, and a page's limit that later drops to the default isn't the first change.
+		public bool IsShownValueCutByALimitStillToCome()
+			=> isFirstChangeSinceShown
+				&& IsOutsideControlLimits(bindable, targetProperty, valueToWarnAbout)
+				&& GetLimitsStillToCome(bindable).Any(limit => Equals(bindable.GetValue(limit), bindable.GetValue(targetProperty)));
+
 		// MAUI converts the returned value to the source type before calling the setter, so a skipped write returns a value that always converts.
 		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
 		{
 			IsShownValue = IsLastTargetValue(value);
+			isFirstChangeSinceShown = hasLastTargetValue && !IsShownValue;
 			shouldSkipNextSourceWrite = false;
 			ClearLastTargetValue();
 			lastTypedDecimalText = null;

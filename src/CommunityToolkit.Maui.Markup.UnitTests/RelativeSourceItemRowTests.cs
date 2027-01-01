@@ -632,9 +632,9 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		}
 	}
 
-	// A DatePicker allows 1900 to 2100 by default and, unlike a Slider, doesn't go back to the date when its limit arrives
+	// A DatePicker allows 1900 to 2100 by default and, unlike a Slider, doesn't go back to the date by itself when its limit arrives
 	[Test]
-	public void DateOutsideTheDefaultLimits_KeepsTheItemsDateAndWarnsWhenThePickerShowsAnotherOne([Values] bool isBoundWithASetter, [Values(1890, 9999)] int year, [Values] bool isMinimumBoundFirst)
+	public void DateOutsideTheDefaultLimits_KeepsAndShowsTheItemsDateAndDoesNotWarn([Values] bool isBoundWithASetter, [Values(1890, 9999)] int year, [Values] bool isMinimumBoundFirst)
 	{
 		// Arrange
 		using var warnings = new TraceWarningRecorder();
@@ -643,12 +643,6 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		datePicker.BindingContext = answer;
 		var rows = new VerticalStackLayout();
 		_ = new SurveyPage { BindingContext = new SurveyViewModel { FirstDay = new DateTime(1850, 1, 1), LastDay = DateTime.MaxValue }, Content = rows };
-		var shownYear = (year, isMinimumBoundFirst) switch
-		{
-			(1890, false) => 1900,
-			(9999, true) => 2100,
-			_ => year
-		};
 
 		// Act
 		rows.Add(datePicker);
@@ -656,8 +650,8 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((year, shownYear)));
-			Assert.That(warnings.Messages.Any(), Is.EqualTo(shownYear != year));
+			Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((year, year)));
+			Assert.That(warnings.Messages, Is.Empty);
 		}
 	}
 
@@ -989,6 +983,150 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((1850, 1850)));
 	}
 
+	// .NET MAUI gives the section's controls their answer before it updates their limits from the page
+	[Test]
+	public void SectionBoundToAnAnswerOfThePage_PageIsBuilt_KeepsTheAnswersValue([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = 80 };
+		var slider = BindStars(
+			new Slider().Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: Relative.AncestorBindingContext<SurveyViewModel>()),
+			isBoundWithASetter);
+		var section = CreateSectionOfTheSelectedAnswer(slider);
+
+		// Act
+		_ = new SurveyPage { BindingContext = new SurveyViewModel { Maximum = 100, SelectedAnswer = answer }, Content = section };
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, slider.Value), Is.EqualTo((80d, 80d)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	[Test]
+	public void SectionThatAlreadyHasItsAnswer_ControlsAreAdded_KeepsTheAnswersValuesAndWritesTheNextEdits([Values] bool isInAWindow, [Values(1850, 9999)] int year)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var survey = CreateSurveyWithLimitsAndChoices();
+		survey.Maximum = 200;
+		survey.SelectedAnswer = new Answer { Stars = 180, Choice = "b", Day = new DateTime(year, 1, 1) };
+		var section = CreateSectionOfTheSelectedAnswer();
+		var page = new SurveyPage { BindingContext = survey, Content = section };
+		if (isInAWindow)
+		{
+			_ = new Window(page);
+		}
+
+		var row = CreateLimitedRow(survey);
+		var (stepper, datePicker) = ((Stepper)row.Children[1], (DatePicker)row.Children[3]);
+
+		// Act
+		section.Add(row);
+		var shownValues = GetShownValues(row);
+		var answerBeforeTheEdits = (survey.SelectedAnswer.Stars, survey.SelectedAnswer.Choice, survey.SelectedAnswer.Day?.Year);
+		stepper.Value = 170;
+		datePicker.Date = new DateTime(2026, 1, 1);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(shownValues, Is.EqualTo((180d, 180d, "b", year)));
+			Assert.That(answerBeforeTheEdits, Is.EqualTo((180d, "b", year)));
+			Assert.That((survey.SelectedAnswer.Stars, survey.SelectedAnswer.Day?.Year), Is.EqualTo((170d, 2026)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	[Test]
+	public void SectionBoundToAnAnswerOfThePage_AnotherPageValueArrivesBeforeTheFirstDay_ShowsTheAnswersDate()
+	{
+		// Arrange
+		var answer = new Answer { Day = new DateTime(1850, 1, 1) };
+		var datePicker = new DatePicker()
+			.Bind(VisualElement.IsEnabledProperty, static (SurveyViewModel survey) => survey.CanAnswer, source: Relative.AncestorBindingContext<SurveyViewModel>())
+			.Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay, source: Relative.AncestorBindingContext<SurveyViewModel>())
+			.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
+		var section = CreateSectionOfTheSelectedAnswer(datePicker);
+
+		// Act
+		_ = new SurveyPage { BindingContext = new SurveyViewModel { FirstDay = new DateTime(1850, 1, 1), CanAnswer = false, SelectedAnswer = answer }, Content = section };
+
+		// Assert
+		Assert.That((answer.Day?.Year, datePicker.Date?.Year, datePicker.IsEnabled), Is.EqualTo((1850, 1850, false)));
+	}
+
+	[Test]
+	public void SectionBoundToAnAnswerOfThePage_ValueAboveTheMaximumOfThePage_ChangesToItAndWarnsOnce([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = 80 };
+		var section = CreateSectionOfTheSelectedAnswer(CreateLimitedSlider(FirstPageValue.IsEnabled, isBoundWithASetter));
+
+		// Act
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { Maximum = 50, SelectedAnswer = answer }, Content = section });
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(answer.Stars, Is.EqualTo(50));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	// 1 is the Slider's default maximum, so the control can't tell whether the page's maximum has arrived
+	[Test]
+	public void MaximumOfThePageEqualsTheDefault_AnswerAboveIt_StaysUntilTheNextEditAndEveryEditIsWritten([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var answer = new Answer { Stars = 80 };
+		var slider = CreateLimitedSlider(FirstPageValue.IsEnabled, isBoundWithASetter);
+		var section = CreateSectionOfTheSelectedAnswer(slider);
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { Maximum = 1, SelectedAnswer = answer }, Content = section });
+
+		// Act
+		var (shownStars, keptStars) = (slider.Value, answer.Stars);
+		slider.Value = 0.5;
+		var starsAfterTheFirstEdit = answer.Stars;
+		slider.Value = 1;
+
+		// Assert
+		Assert.That((shownStars, keptStars, starsAfterTheFirstEdit, answer.Stars), Is.EqualTo((1d, 80d, 0.5, 1d)));
+	}
+
+	[Test]
+	public void MaximumOfThePageDropsToTheDefault_ChangesTheItemAsDotNetMauiDoes([Values] bool isLimitFromAnAncestor, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		const double defaultMaximum = 100;
+		var page = new SurveyViewModel { Maximum = 200 };
+		var answer = new PlainAnswer { Stars = 150 };
+		var stepper = CreateStepperWithAPageMaximum(page, isLimitFromAnAncestor, isBoundWithASetter);
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		page.Maximum = defaultMaximum;
+
+		// Assert
+		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((defaultMaximum, defaultMaximum)));
+	}
+
+	static VerticalStackLayout CreateSectionOfTheSelectedAnswer(params ReadOnlySpan<View> controls)
+	{
+		var section = new VerticalStackLayout();
+		foreach (var control in controls)
+		{
+			section.Add(control);
+		}
+
+		return section.Bind(BindableObject.BindingContextProperty, static (SurveyViewModel survey) => survey.SelectedAnswer);
+	}
+
 	static VerticalStackLayout CreateRows(SurveyViewModel page, Func<View> createRow)
 	{
 		var rows = new VerticalStackLayout().ItemTemplate(new DataTemplate(createRow));
@@ -1163,6 +1301,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public DateTime? FirstDay { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(FirstDay))); } }
 		public DateTime? LastDay { get; init; }
 		public IReadOnlyList<Answer> Answers { get; init; } = [];
+		public Answer? SelectedAnswer { get; set; }
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];
 	}
