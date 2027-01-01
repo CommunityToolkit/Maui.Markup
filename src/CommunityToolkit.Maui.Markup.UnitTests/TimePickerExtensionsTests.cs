@@ -118,7 +118,12 @@ class TimePickerExtensionsTests : BaseMarkupTestFixture<TimePicker>
 	{
 		// Arrange
 		var openedCount = 0;
-		Bindable.OnOpened(() => openedCount++).IsOpen(true);
+		// Without the check, this net11.0 project's build reports MCTM022
+		if (!OperatingSystem.IsMacCatalyst())
+		{
+			Bindable.OnOpened(() => openedCount++).IsOpen(true);
+		}
+
 		var openedCountWithoutHandler = openedCount;
 
 		// Act

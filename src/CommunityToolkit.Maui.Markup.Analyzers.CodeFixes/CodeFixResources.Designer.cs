@@ -151,6 +151,14 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Fix all calls that do nothing on a platform.
+        /// </summary>
+        internal static string FixAllUnsupportedCallsTitle {
+            get {
+                return ResourceManager.GetString("FixAllUnsupportedCallsTitle", resourceCulture);
+            }
+        }
+        /// <summary>
         ///   Looks up a localized string similar to Leave out the {0}.
         /// </summary>
         internal static string LeaveOutParentTitle {

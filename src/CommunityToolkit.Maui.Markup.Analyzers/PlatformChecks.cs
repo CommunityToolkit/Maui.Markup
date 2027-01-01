@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -9,6 +10,9 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>Finds the platforms that code runs on. Only the <c>OperatingSystem.Is...</c> methods limit it.</summary>
 static class PlatformChecks
 {
+	/// <summary>The diagnostic property with the condition that is true where the call works. It is missing when a condition can't help.</summary>
+	public const string ConditionKey = "Condition";
+
 	const string versionCheckSuffix = "VersionAtLeast";
 
 	static readonly MauiPlatforms[] platforms = [MauiPlatforms.Android, MauiPlatforms.iOS, MauiPlatforms.MacCatalyst, MauiPlatforms.Windows];
@@ -50,6 +54,12 @@ static class PlatformChecks
 	public static MauiPlatforms FindPlatformsThatRun(SyntaxNode code, ControlFlowGraph graph)
 		=> platforms.Where(platform => Runs(code, graph, platform)).Aggregate(MauiPlatforms.None, static (all, platform) => all | platform);
 
+	/// <summary>Finds the platforms on which <c>OperatingSystem.Is...</c> checks in a value make it <see langword="false"/>. A constant has no checks.</summary>
+	public static MauiPlatforms FindPlatformsWhereChecksMakeFalse(IOperation value)
+		=> value.ConstantValue.HasValue
+			? MauiPlatforms.None
+			: platforms.Where(platform => GetValueOn(value, platform) is false).Aggregate(MauiPlatforms.None, static (all, platform) => all | platform);
+
 	/// <summary>Writes the condition with the fewest checks that is true on these platforms.</summary>
 	public static string CreateCondition(MauiPlatforms platforms) => platforms switch
 	{
@@ -58,9 +68,23 @@ static class PlatformChecks
 		// IsIOS() is also true on Mac Catalyst
 		MauiPlatforms.iOS | MauiPlatforms.MacCatalyst => "OperatingSystem.IsIOS()",
 		MauiPlatforms.All & ~MauiPlatforms.Android => "!OperatingSystem.IsAndroid()",
+		MauiPlatforms.All & ~MauiPlatforms.MacCatalyst => "!OperatingSystem.IsMacCatalyst()",
 		MauiPlatforms.All & ~MauiPlatforms.Windows => "!OperatingSystem.IsWindows()",
 		_ => throw new ArgumentOutOfRangeException(nameof(platforms), platforms, null)
 	};
+
+	/// <summary>Writes the condition that limits a reported call to the platforms where it works.</summary>
+	/// <returns><see langword="null"/> when a check can't help.</returns>
+	public static string? CreateLimitCondition(MauiPlatforms platformsThatRun, MauiPlatforms platformsThatWork, SyntaxTree tree, int callPosition)
+		// Code that runs only where the call does nothing would never run with a check for the other platforms
+		// In a chain, the call starts where the chain starts, often before the #if
+		=> (platformsThatRun & platformsThatWork) is MauiPlatforms.None || IsInsideDirectiveForOnePlatform(tree, callPosition)
+			? null
+			: CreateCondition(platformsThatWork);
+
+	/// <summary>Creates the diagnostic properties that hand the condition to a code fix.</summary>
+	public static ImmutableDictionary<string, string?> CreateProperties(string? condition)
+		=> condition is null ? ImmutableDictionary<string, string?>.Empty : ImmutableDictionary<string, string?>.Empty.Add(ConditionKey, condition);
 
 	/// <summary>Writes the platforms for a message, such as "Android and Windows".</summary>
 	public static string GetDisplayNames(MauiPlatforms ignored)
@@ -123,6 +147,19 @@ static class PlatformChecks
 
 		return false;
 	}
+
+	/// <returns><see langword="null"/> when the platform alone doesn't decide it.</returns>
+	// The control flow graph splits a condition into branches, but a value that is passed on stays whole
+	static bool? GetValueOn(IOperation value, MauiPlatforms platform) => value switch
+	{
+		{ ConstantValue: { HasValue: true, Value: bool constant } } => constant,
+		IUnaryOperation { OperatorKind: UnaryOperatorKind.Not } negation => !GetValueOn(negation.Operand, platform),
+		// & and | of bool? give the answer that one known side decides
+		IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalAnd } and => GetValueOn(and.LeftOperand, platform) & GetValueOn(and.RightOperand, platform),
+		IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalOr } or => GetValueOn(or.LeftOperand, platform) | GetValueOn(or.RightOperand, platform),
+		IConditionalOperation { WhenFalse: IOperation whenFalse } choice => GetValueOn(choice.Condition, platform) is bool isTrue ? GetValueOn(isTrue ? choice.WhenTrue : whenFalse, platform) : null,
+		_ => IsTrueOn(value, platform)
+	};
 
 	/// <returns><see langword="null"/> when the platform alone doesn't decide it.</returns>
 	static bool? IsTrueOn(IOperation? condition, MauiPlatforms platform) => condition switch

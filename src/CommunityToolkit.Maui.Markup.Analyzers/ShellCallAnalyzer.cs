@@ -15,9 +15,6 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 	public const string CrashDiagnosticId = "MCTM019";
 	public const string IgnoredDiagnosticId = "MCTM020";
 
-	/// <summary>The diagnostic property with the condition that is true where the call works. It is missing when a condition can't help.</summary>
-	internal const string ConditionKey = "Condition";
-
 	const string category = "Usage";
 	const string helpLinkUri = "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#";
 
@@ -148,13 +145,9 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 			return;
 		}
 
-		// Code that runs only where the value is ignored would never run with a check for the other platforms
-		// In a chain, the call starts where the chain starts, often before the #if
-		var condition = (platformsThatRun & platformsThatRead) is MauiPlatforms.None || PlatformChecks.IsInsideDirectiveForOnePlatform(call.Syntax.SyntaxTree, location.SourceSpan.Start)
-			? null
-			: PlatformChecks.CreateCondition(platformsThatRead);
+		var condition = PlatformChecks.CreateLimitCondition(platformsThatRun, platformsThatRead, call.Syntax.SyntaxTree, location.SourceSpan.Start);
 		context.ReportDiagnostic(Diagnostic.Create(ignoredRule, location,
-			condition is null ? ImmutableDictionary<string, string?>.Empty : ImmutableDictionary<string, string?>.Empty.Add(ConditionKey, condition),
+			PlatformChecks.CreateProperties(condition),
 			call.TargetMethod.Name,
 			MarkupSymbols.GetDisplayName(receiverType),
 			PlatformChecks.GetDisplayNames(platformsThatIgnore),

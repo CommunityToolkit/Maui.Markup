@@ -42,6 +42,9 @@
   <data name="FixAllStylesTitle" xml:space="preserve">
     <value>Fix all of these styles</value>
   </data>
+  <data name="FixAllUnsupportedCallsTitle" xml:space="preserve">
+    <value>Fix all calls that do nothing on a platform</value>
+  </data>
   <data name="LeaveOutParentTitle" xml:space="preserve">
     <value>Leave out the {0}</value>
   </data>

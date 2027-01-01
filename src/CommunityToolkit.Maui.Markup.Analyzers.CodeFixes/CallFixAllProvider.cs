@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
@@ -5,13 +6,13 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
-/// <summary>Makes the changes of all MCTM019 and MCTM020 fixes of one kind at once. The batch fixer merges file by file: of a value that moves from a page to the Shell's file, it can keep the removal and lose the new call.</summary>
-sealed class ShellCallFixAllProvider : FixAllProvider
+/// <summary>Makes the changes of all fixes of one kind at once. The batch fixer merges file by file: of a value that moves from a page to the Shell's file, it can keep the removal and lose the new call.</summary>
+sealed class CallFixAllProvider(string title, Func<Document, Diagnostic, CancellationToken, Task<ImmutableArray<CallFix>>> findFixesAsync) : FixAllProvider
 {
 	public override Task<CodeAction?> GetFixAsync(FixAllContext fixAllContext)
-		=> Task.FromResult<CodeAction?>(CodeAction.Create(CodeFixResources.FixAllShellCallsTitle, cancellationToken => FixAsync(fixAllContext, cancellationToken), fixAllContext.CodeActionEquivalenceKey));
+		=> Task.FromResult<CodeAction?>(CodeAction.Create(title, cancellationToken => FixAsync(fixAllContext, cancellationToken), fixAllContext.CodeActionEquivalenceKey));
 
-	static async Task<Solution> FixAsync(FixAllContext context, CancellationToken cancellationToken)
+	async Task<Solution> FixAsync(FixAllContext context, CancellationToken cancellationToken)
 	{
 		var solution = context.Solution;
 		var documents = context switch
@@ -32,15 +33,15 @@ sealed class ShellCallFixAllProvider : FixAllProvider
 		var changes = new List<(DocumentId DocumentId, TextChange Change)>();
 		foreach (var (document, diagnostic) in reports.OrderBy(static report => report.Diagnostic.Location.SourceSpan.Start))
 		{
-			var fixes = await ShellCallCodeFixProvider.FindFixesAsync(document, diagnostic, cancellationToken).ConfigureAwait(false);
-			if (fixes.FirstOrDefault(fix => string.Equals(fix.EquivalenceKey, context.CodeActionEquivalenceKey, StringComparison.Ordinal)) is ShellCallFix fix
-				&& await ShellCallFix.ApplyAsync(solution, fix.Changes, cancellationToken).ConfigureAwait(false) is not null)
+			var fixes = await findFixesAsync(document, diagnostic, cancellationToken).ConfigureAwait(false);
+			if (fixes.FirstOrDefault(fix => string.Equals(fix.EquivalenceKey, context.CodeActionEquivalenceKey, StringComparison.Ordinal)) is CallFix fix
+				&& await CallFix.ApplyAsync(solution, fix.Changes, cancellationToken).ConfigureAwait(false) is not null)
 			{
 				changes.AddRange(fix.Changes);
 			}
 		}
 
-		return await ShellCallFix.ApplyAsync(solution, changes, cancellationToken).ConfigureAwait(false) ?? solution;
+		return await CallFix.ApplyAsync(solution, changes, cancellationToken).ConfigureAwait(false) ?? solution;
 
 		IEnumerable<DocumentId> FindLinkedDocuments(DocumentId documentId) => solution.GetDocument(documentId)!.GetLinkedDocumentIds().Add(documentId);
 	}

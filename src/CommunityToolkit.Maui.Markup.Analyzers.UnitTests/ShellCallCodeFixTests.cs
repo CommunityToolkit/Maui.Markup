@@ -1,7 +1,5 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
-using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
 using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;
@@ -358,7 +356,7 @@ public class ShellCallCodeFixTests
 		};
 
 		// Act
-		await FixAllAsync(workspace, equivalenceKey);
+		await FixAllRunner.FixAllAsync(workspace, equivalenceKey, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -400,7 +398,7 @@ public class ShellCallCodeFixTests
 		Assert.That(workspace.TryApplyChanges(solution), Is.True);
 
 		// Act
-		await FixAllAsync(workspace, limit);
+		await FixAllRunner.FixAllAsync(workspace, limit, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -411,32 +409,5 @@ public class ShellCallCodeFixTests
 				Assert.That(text.ToString(), Is.EqualTo(fixedCode), project.Name);
 			}
 		}
-	}
-
-	static async Task FixAllAsync(AdhocWorkspace workspace, string equivalenceKey)
-	{
-		var fixer = new ShellCallCodeFixProvider();
-		var context = new FixAllContext(workspace.CurrentSolution.Projects.First().Documents.First(), fixer, FixAllScope.Solution, equivalenceKey, fixer.FixableDiagnosticIds, new ShellCallDiagnosticProvider(), TestContext.CurrentContext.CancellationToken);
-		var fixAll = await fixer.GetFixAllProvider().GetFixAsync(context) ?? throw new InvalidOperationException("Nothing to fix");
-		var operations = await fixAll.GetOperationsAsync(workspace.CurrentSolution, new Progress<CodeAnalysisProgress>(), TestContext.CurrentContext.CancellationToken);
-
-		Assert.That(workspace.TryApplyChanges(operations.OfType<ApplyChangesOperation>().Single().ChangedSolution), Is.True);
-	}
-
-	sealed class ShellCallDiagnosticProvider : FixAllContext.DiagnosticProvider
-	{
-		public override async Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken)
-		{
-			var compilation = await project.GetCompilationAsync(cancellationToken) ?? throw new InvalidOperationException($"{project.Name} has no compilation");
-			return await compilation.WithAnalyzers([new ShellCallAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
-		}
-
-		public override async Task<IEnumerable<Diagnostic>> GetDocumentDiagnosticsAsync(Document document, CancellationToken cancellationToken)
-		{
-			var syntaxTree = await document.GetSyntaxTreeAsync(cancellationToken);
-			return (await GetAllDiagnosticsAsync(document.Project, cancellationToken)).Where(diagnostic => diagnostic.Location.SourceTree == syntaxTree);
-		}
-
-		public override Task<IEnumerable<Diagnostic>> GetProjectDiagnosticsAsync(Project project, CancellationToken cancellationToken) => Task.FromResult<IEnumerable<Diagnostic>>([]);
 	}
 }

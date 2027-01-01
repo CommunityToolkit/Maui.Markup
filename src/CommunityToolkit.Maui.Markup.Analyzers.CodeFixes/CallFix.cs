@@ -1,13 +1,30 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Text;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
-/// <summary>One fix of an MCTM019 or MCTM020 diagnostic.</summary>
+/// <summary>One fix of a diagnostic about a call: MCTM019, MCTM020 or MCTM022.</summary>
 /// <param name="Changes">The exact changes of the text. Fix All needs them from every platform's project before it changes a file.</param>
-sealed record ShellCallFix(string Title, string EquivalenceKey, ImmutableArray<(DocumentId DocumentId, TextChange Change)> Changes)
+sealed record CallFix(string Title, string EquivalenceKey, ImmutableArray<(DocumentId DocumentId, TextChange Change)> Changes)
 {
+	/// <summary>Offers each fix of each diagnostic that leaves code that compiles.</summary>
+	public static async Task RegisterAsync(CodeFixContext context, Func<Document, Diagnostic, CancellationToken, Task<ImmutableArray<CallFix>>> findFixesAsync)
+	{
+		foreach (var diagnostic in context.Diagnostics)
+		{
+			foreach (var fix in await findFixesAsync(context.Document, diagnostic, context.CancellationToken).ConfigureAwait(false))
+			{
+				if (await ApplyAsync(context.Document.Project.Solution, fix.Changes, context.CancellationToken).ConfigureAwait(false) is Solution changedSolution)
+				{
+					context.RegisterCodeFix(CodeAction.Create(fix.Title, _ => Task.FromResult(changedSolution), fix.EquivalenceKey), diagnostic);
+				}
+			}
+		}
+	}
+
 	/// <returns><see langword="null"/> when the changed code wouldn't compile, for example because a moved value uses something that only its own class has.</returns>
 	public static async Task<Solution?> ApplyAsync(Solution solution, IEnumerable<(DocumentId DocumentId, TextChange Change)> changes, CancellationToken cancellationToken)
 	{

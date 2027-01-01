@@ -19,7 +19,7 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 public sealed class ShellCallCodeFixProvider : CodeFixProvider
 {
 	public const string MoveCallEquivalenceKey = "MoveCall";
-	public const string LimitCallEquivalenceKey = "LimitCall";
+	public const string LimitCallEquivalenceKey = CallLimiter.LimitCallEquivalenceKey;
 	public const string RemoveCallEquivalenceKey = "RemoveCall";
 	public const string RemoveNavigationPageEquivalenceKey = "RemoveNavigationPage";
 
@@ -27,23 +27,11 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 
 	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [ShellCallAnalyzer.CrashDiagnosticId, ShellCallAnalyzer.IgnoredDiagnosticId];
 
-	public override FixAllProvider GetFixAllProvider() => new ShellCallFixAllProvider();
+	public override FixAllProvider GetFixAllProvider() => new CallFixAllProvider(CodeFixResources.FixAllShellCallsTitle, FindFixesAsync);
 
-	public override async Task RegisterCodeFixesAsync(CodeFixContext context)
-	{
-		foreach (var diagnostic in context.Diagnostics)
-		{
-			foreach (var fix in await FindFixesAsync(context.Document, diagnostic, context.CancellationToken).ConfigureAwait(false))
-			{
-				if (await ShellCallFix.ApplyAsync(context.Document.Project.Solution, fix.Changes, context.CancellationToken).ConfigureAwait(false) is Solution changedSolution)
-				{
-					context.RegisterCodeFix(CodeAction.Create(fix.Title, _ => Task.FromResult(changedSolution), fix.EquivalenceKey), diagnostic);
-				}
-			}
-		}
-	}
+	public override Task RegisterCodeFixesAsync(CodeFixContext context) => CallFix.RegisterAsync(context, FindFixesAsync);
 
-	internal static async Task<ImmutableArray<ShellCallFix>> FindFixesAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
+	static async Task<ImmutableArray<CallFix>> FindFixesAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
 	{
 		var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 		var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
@@ -61,23 +49,22 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 				: [];
 		}
 
-		if (reportedCode is not SimpleNameSyntax { Parent.Parent: InvocationExpressionSyntax call } name
-			|| semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is not IMethodSymbol { ReducedFrom: not null, ReturnType: ITypeSymbol receiverType }
+		if (CallLimiter.FindCall(reportedCode, semanticModel, cancellationToken) is not var (call, name, receiverType)
 			|| !ShellSetting.TryFind(name.Identifier.ValueText, out var setting)
 			|| (name.Identifier.ValueText is "Route" && receiverType is INamedTypeSymbol control && ShellCallAnalyzer.HasOwnRoute(control, symbols)))
 		{
 			return [];
 		}
 
-		var fixes = ImmutableArray.CreateBuilder<ShellCallFix>();
-		if (await FindMoveAsync(document, call, name, receiverType, setting, semanticModel, symbols, cancellationToken).ConfigureAwait(false) is ShellCallFix move)
+		var fixes = ImmutableArray.CreateBuilder<CallFix>();
+		if (await FindMoveAsync(document, call, name, receiverType, setting, semanticModel, symbols, cancellationToken).ConfigureAwait(false) is CallFix move)
 		{
 			fixes.Add(move);
 		}
 
-		if (diagnostic.Properties.TryGetValue(ShellCallAnalyzer.ConditionKey, out var condition) && condition is not null)
+		if (diagnostic.Properties.TryGetValue(PlatformChecks.ConditionKey, out var condition) && condition is not null)
 		{
-			fixes.Add(new(Format(CodeFixResources.LimitCallTitle, name.Identifier.ValueText, condition), LimitCallEquivalenceKey, Limit(document.Id, call, name, receiverType, condition, semanticModel)));
+			fixes.Add(CallLimiter.CreateFix(document.Id, call, name, receiverType, condition, semanticModel));
 		}
 		// Even an ignored color or flyout size on a page or a Shell item changes a bar on iOS, so only the developer can say that it isn't needed
 		else if (!(setting.NeedsElement && (symbols.DerivesFrom(receiverType, symbols.FindControlsType("Page")) || symbols.DerivesFrom(receiverType, symbols.FindControlsType("BaseShellItem"))))
@@ -91,7 +78,7 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 
 	static string Format(string title, params object[] names) => string.Format(CultureInfo.InvariantCulture, title, names);
 
-	static async Task<ShellCallFix?> FindMoveAsync(Document document, InvocationExpressionSyntax call, SimpleNameSyntax name, ITypeSymbol receiverType, ShellSetting setting, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
+	static async Task<CallFix?> FindMoveAsync(Document document, InvocationExpressionSyntax call, SimpleNameSyntax name, ITypeSymbol receiverType, ShellSetting setting, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
 		if (Remove(call) is not TextChange removal || symbols.FindControlsType("Shell") is not INamedTypeSymbol shell || symbols.FindControlsType("ShellContent") is not INamedTypeSymbol shellContent)
 		{
@@ -270,61 +257,10 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 		return calls.Count is 1 ? calls[0] : (project.Documents.First(), null);
 	}
 
-	static ImmutableArray<(DocumentId, TextChange)> Limit(DocumentId documentId, InvocationExpressionSyntax call, SimpleNameSyntax name, ITypeSymbol receiverType, string condition, SemanticModel semanticModel)
-	{
-		if (semanticModel.LookupNamespacesAndTypes(call.SpanStart, name: nameof(OperatingSystem)).IsEmpty)
-		{
-			condition = condition.Replace(nameof(OperatingSystem), $"{nameof(System)}.{nameof(OperatingSystem)}");
-		}
-
-		if (FindStatement(call) is ExpressionStatementSyntax statement)
-		{
-			var text = call.SyntaxTree.GetText();
-			var line = text.Lines.GetLineFromPosition(statement.SpanStart);
-			var lastLine = text.Lines.GetLineFromPosition(statement.Span.End);
-			var indentation = text.ToString(TextSpan.FromBounds(line.Start, statement.SpanStart));
-			var isAloneOnItsLine = string.IsNullOrWhiteSpace(indentation) && statement.GetTrailingTrivia().Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
-			var lineBreak = isAloneOnItsLine ? text.ToString(TextSpan.FromBounds(line.End, line.EndIncludingLineBreak)) + indentation : " ";
-			var innerIndentation = !isAloneOnItsLine ? string.Empty : indentation.StartsWith("\t", StringComparison.Ordinal) ? "\t" : "    ";
-
-			return
-			[
-				(documentId, new TextChange(new TextSpan(statement.SpanStart, 0), $"if ({condition}){lineBreak}{{{lineBreak}{innerIndentation}")),
-				// A line that starts inside a string would change the string
-				.. text.Lines.Skip(line.LineNumber + 1).Take(isAloneOnItsLine ? lastLine.LineNumber - line.LineNumber : 0)
-					.Where(nextLine => !string.IsNullOrWhiteSpace(nextLine.ToString()) && call.SyntaxTree.GetRoot().FindToken(nextLine.Start).SpanStart >= nextLine.Start)
-					.Select(nextLine => (documentId, new TextChange(new TextSpan(nextLine.Start, 0), innerIndentation))),
-				(documentId, new TextChange(new TextSpan(statement.Span.End, 0), $"{lineBreak}}}"))
-			];
-		}
-
-		if (call is { Expression: MemberAccessExpressionSyntax { Expression: ExpressionSyntax receiver }, Parent: LambdaExpressionSyntax lambda } && IsVariable(receiver) && ReturnsNothing(lambda, semanticModel))
-		{
-			return
-			[
-				(documentId, new TextChange(new TextSpan(call.SpanStart, 0), $"{{ if ({condition}) {{ ")),
-				(documentId, new TextChange(new TextSpan(call.Span.End, 0), "; } }"))
-			];
-		}
-
-		// The value can use a variable of that name already
-		var controlName = AsyncEventHandlerCodeFixProvider.GetUnusedName(char.ToLowerInvariant(receiverType.Name[0]) + receiverType.Name.Substring(1), call.ArgumentList);
-
-		return
-		[
-			(documentId, new TextChange(new TextSpan(name.SpanStart, 0), $"Invoke({controlName} => {{ if ({condition}) {{ {controlName}.")),
-			(documentId, new TextChange(new TextSpan(call.Span.End, 0), "; } })"))
-		];
-	}
-
-	static bool ReturnsNothing(LambdaExpressionSyntax lambda, SemanticModel semanticModel)
-		=> semanticModel.GetTypeInfo(lambda).ConvertedType is INamedTypeSymbol { DelegateInvokeMethod: IMethodSymbol handler }
-			&& (handler.ReturnsVoid || (lambda.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) && handler.ReturnType is INamedTypeSymbol { IsGenericType: false }));
-
 	/// <returns><see langword="null"/> when an <c>#if</c> would go with the call, or a comment about it would stay behind or go too.</returns>
 	static TextChange? Remove(InvocationExpressionSyntax call)
 	{
-		if (FindStatement(call) is ExpressionStatementSyntax statement)
+		if (CallLimiter.FindStatement(call) is ExpressionStatementSyntax statement)
 		{
 			return statement.GetLeadingTrivia().AddRange(statement.GetTrailingTrivia()).All(IsSpace) && !statement.ContainsDirectives ? new TextChange(statement.FullSpan, string.Empty) : null;
 		}
@@ -374,10 +310,4 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 	}
 
 	static bool IsSpace(SyntaxTrivia trivia) => trivia.IsKind(SyntaxKind.WhitespaceTrivia) || trivia.IsKind(SyntaxKind.EndOfLineTrivia);
-
-	/// <summary>Finds the whole statement of a call such as <c>item.ShellFlyoutWidth(300);</c>. Without the call, nothing would be left of it.</summary>
-	static ExpressionStatementSyntax? FindStatement(InvocationExpressionSyntax call)
-		=> call is { Expression: MemberAccessExpressionSyntax { Expression: ExpressionSyntax receiver }, Parent: ExpressionStatementSyntax { Parent: BlockSyntax } statement } && IsVariable(receiver) ? statement : null;
-
-	static bool IsVariable(ExpressionSyntax receiver) => receiver is IdentifierNameSyntax or ThisExpressionSyntax || (receiver is MemberAccessExpressionSyntax { Expression: ExpressionSyntax owner } && IsVariable(owner));
 }
