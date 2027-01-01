@@ -139,10 +139,18 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 			|| method.ContainingType.SpecialType is SpecialType.System_Array
 			|| (method.ContainingNamespace.ToDisplayString() is string name && (name is "System.Linq" || name.StartsWith("System.Collections.", StringComparison.Ordinal))));
 
+	/// <summary>Whether the code that contains the lambda also runs it, unlike the handler of an event or the action of a command</summary>
+	public bool IsRunByCodeAround(AnonymousFunctionExpressionSyntax lambda) => IsInvokedAtOnce(lambda, out _) || IsRunByCollection(lambda) || IsRunByDispatcherOrTask(lambda);
+
 	static string GetPlaceOfStaticMember(ISymbol member) => $"static {member.OriginalDefinition.ToDisplayString()}";
 
 	static bool IsReference(ExpressionSyntax value) =>
 		value is ThisExpressionSyntax or SimpleNameSyntax or MemberAccessExpressionSyntax or ElementAccessExpressionSyntax or ConditionalAccessExpressionSyntax { WhenNotNull: MemberBindingExpressionSyntax };
+
+	// MainThread.BeginInvokeOnMainThread(async () => ...);  Dispatcher.DispatchAsync(async () => ...);  Task.Run(async () => ...);
+	bool IsRunByDispatcherOrTask(AnonymousFunctionExpressionSyntax lambda) =>
+		lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
+		&& symbols.GetSymbol(call) is IMethodSymbol { ContainingType.Name: "MainThread" or "IDispatcher" or "DispatcherExtensions" or "Task" };
 
 	ObjectReference FindName(SimpleNameSyntax name) => symbols.GetSymbol(name) switch
 	{

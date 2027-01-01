@@ -25,6 +25,7 @@ class RebuildAnalysisTests
 		using Microsoft.Maui.Controls.PlatformConfiguration;
 		using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 		using Microsoft.Maui.Devices;
+		using Microsoft.Maui.Dispatching;
 		using Microsoft.Maui.Graphics;
 
 		namespace Demo;
@@ -216,13 +217,21 @@ class RebuildAnalysisTests
 	[TestCase("public Page() { Build(); async void Build() { await LoadAsync(); Content = new Label(); } }", "await LoadAsync()", TestName = "AsyncLocalFunction_IsReported")]
 	[TestCase("async void Build() { var text = await LoadAsync(); Content = new Label { Text = text }; }", "await LoadAsync()", TestName = "AsyncMethodThatOtherCodeCalls_IsReported")]
 	[TestCase("async void Build() { await foreach (var text in LoadAllAsync()) { Content = new Label { Text = text }; } } async IAsyncEnumerable<string> LoadAllAsync() { yield return await LoadAsync(); }", "await foreach (var text in LoadAllAsync()) { Content = new L...", TestName = "AsyncMethodWithALoop_IsReported")]
+	[TestCase("public Page() => Build(); void Build() => MainThread.BeginInvokeOnMainThread(async () => { await LoadAsync(); Content = new Label(); });", "await LoadAsync()", TestName = "AsyncLambdaOnTheMainThread_IsReported")]
+	[TestCase("public Page() => Build(); void Build() { Content = new ActivityIndicator(); Dispatcher.Dispatch(async () => { await LoadAsync(); Content = new Label(); }); }", "await LoadAsync()", TestName = "AsyncLambdaOfTheDispatcherThatReplacesTheUI_IsReported")]
+	[TestCase("void Build() => Dispatcher.DispatchAsync(async () => { await LoadAsync(); Content = new Label(); });", "await LoadAsync()", TestName = "AsyncLambdaInAMethodThatOtherCodeCalls_IsReported")]
+	[TestCase("public Page() => Build(); void Build() => Task.Run(async () => { await LoadAsync(); MainThread.BeginInvokeOnMainThread(() => Content = new Label()); });", "await LoadAsync()", TestName = "AsyncLambdaOfATaskThatSetsContentOnTheMainThread_IsReported")]
+	[TestCase("public Page() => Build(); void Build() => new Label().Invoke(async label => { await LoadAsync(); Content = label; });", "await LoadAsync()", TestName = "AsyncLambdaThatMarkupInvokes_IsReported")]
 	[TestCase("public Page() => Build(); void Build() { Content = new Label(); _ = LoadAsync(); }", null, TestName = "MethodThatStartsATask_IsRebuilt")]
 	[TestCase("async void Load() { await LoadAsync(); Title = \"a\"; } public Page() { Load(); Content = new Label(); }", null, TestName = "AsyncMethodNextToTheUI_IsNotReported")]
 	[TestCase("public Page() => Build(); void Build() { var button = new Button(); button.Clicked += async (_, _) => button.Text = await LoadAsync(); Content = button; }", null, TestName = "AsyncEventHandlerInTheUI_IsRebuilt")]
 	[TestCase("void Build() => Content = new Button { Command = new Command(async () => { await LoadAsync(); Content = new Label(); }) };", null, TestName = "AsyncLambdaThatReplacesTheUILater_IsRebuilt")]
+	[TestCase("public Page() => Build(); void Build() { var button = new Button(); button.Clicked += async (_, _) => { await LoadAsync(); Content = new Label(); }; Content = button; }", null, TestName = "AsyncEventHandlerThatReplacesTheUI_IsRebuilt")]
+	[TestCase("public Page() => Build(); void Build() => Content = new Button().OnClicked(() => MainThread.BeginInvokeOnMainThread(async () => { await LoadAsync(); Content = new Label(); }));", null, TestName = "EventHandlerThatReplacesTheUIOnTheMainThread_IsRebuilt")]
+	[TestCase("public Page() => Build(); void Build() { Content = new Label(); MainThread.BeginInvokeOnMainThread(async () => Title = await LoadAsync()); }", null, TestName = "AsyncLambdaOnTheMainThreadNextToTheUI_IsRebuilt")]
 	[TestCase("public Page() => Build(); void Build() { Content = new Label(); async void Load() => Title = await LoadAsync(); Loaded += (_, _) => Load(); }", null, TestName = "AsyncLocalFunctionInTheUI_IsRebuilt")]
 	[TestCase("readonly Label _label = new(); public Page() => Content = _label; protected override async void OnAppearing() => _label.Text = await LoadAsync();", null, TestName = "AsyncOnAppearing_IsRebuilt")]
-	public void PageWithAsyncCode_IsReportedOnlyWhenAnAsyncMethodSetsContent(string members, string? reportedCode)
+	public void PageWithAsyncCode_IsReportedOnlyWhenTheCodeThatSetsContentAwaits(string members, string? reportedCode)
 	{
 		// Arrange
 		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ {members} async Task<string> LoadAsync() {{ await Task.Delay(1); return \"a\"; }} }}");

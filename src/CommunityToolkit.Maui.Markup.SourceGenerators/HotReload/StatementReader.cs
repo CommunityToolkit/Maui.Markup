@@ -320,11 +320,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 	}
 
-	// Also await foreach and await using, but not the await of a lambda
-	static SyntaxNode? FindFirstAwait(SyntaxNode body) => body
-		.DescendantTokens(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
-		.FirstOrDefault(static syntaxToken => syntaxToken.IsKind(SyntaxKind.AwaitKeyword)).Parent;
-
 	static void MarkChangesOfContentMethod(StatementFacts facts, int firstChange)
 	{
 		for (var index = firstChange; index < facts.Changes.Count; index++)
@@ -626,6 +621,12 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		facts.SetsContent |= hasSetContentBefore;
 	}
+
+	// Also await foreach and await using, but not the await of an event handler, which waits long after the rebuild
+	SyntaxNode? FindFirstAwait(SyntaxNode body) => body
+		.DescendantTokens(node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
+			|| node is AnonymousFunctionExpressionSyntax lambda && references.IsRunByCodeAround(lambda) && FindContentAssignments(lambda, references).Any())
+		.FirstOrDefault(static syntaxToken => syntaxToken.IsKind(SyntaxKind.AwaitKeyword)).Parent;
 
 	void ReadBody(SyntaxNode body, bool isResultUsed)
 	{
