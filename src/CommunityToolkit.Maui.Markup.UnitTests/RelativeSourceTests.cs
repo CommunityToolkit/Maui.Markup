@@ -608,9 +608,10 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That(rating.Choice, Is.EqualTo("b"));
 	}
 
-	[TestCase(false)]
-	[TestCase(true)]
-	public void BindWithABindingWhileTheRowIsOffThePage_LeavesTheOldItemAlone(bool isMultiBinding)
+	[TestCase(ReplacingBind.Binding)]
+	[TestCase(ReplacingBind.MultiBinding)]
+	[TestCase(ReplacingBind.Path)]
+	public void BindAgainWhileTheRowIsOffThePage_LeavesTheOldItemAlone(ReplacingBind replacingBind)
 	{
 		// Arrange
 		var first = new Rating { Stars = 80 };
@@ -624,9 +625,12 @@ class RelativeSourceTests : BaseMarkupTestFixture
 
 		// Act
 		list.Remove(slider);
-		_ = isMultiBinding
-			? slider.Bind(Slider.ValueProperty, otherItem, otherItem, static ((double First, double Second) values) => values.First, static (double value) => (value, value), mode: BindingMode.TwoWay)
-			: slider.Bind(Slider.ValueProperty, otherItem);
+		_ = replacingBind switch
+		{
+			ReplacingBind.MultiBinding => slider.Bind(Slider.ValueProperty, otherItem, otherItem, static ((double First, double Second) values) => values.First, static (double value) => (value, value), mode: BindingMode.TwoWay),
+			ReplacingBind.Path => slider.Bind(Slider.ValueProperty, nameof(Rating.Stars), BindingMode.TwoWay, source: second),
+			_ => slider.Bind(Slider.ValueProperty, otherItem)
+		};
 		list.Add(slider);
 		var shownValue = slider.Value;
 		slider.Value = 20;
@@ -1382,6 +1386,13 @@ class RelativeSourceTests : BaseMarkupTestFixture
 	};
 
 	internal sealed record Story(string Title);
+
+	internal enum ReplacingBind
+	{
+		Binding,
+		MultiBinding,
+		Path
+	}
 
 	internal class NewsViewModel : INotifyPropertyChanged, INamed
 	{
