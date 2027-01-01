@@ -4,8 +4,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class InboxPage : PagesSampleContentPage
 {
-	enum Row { Header, Messages, MarkAllAsRead, Search }
-
 	public InboxPage(InboxViewModel inboxViewModel, Action showSearch) : base("Inbox")
 	{
 		this.BindingContext(inboxViewModel)
@@ -41,4 +39,6 @@ sealed partial class InboxPage : PagesSampleContentPage
 						.Style(AppStyles.ButtonStyle)
 						.OnClicked(showSearch)));
 	}
+
+	enum Row { Header, Messages, MarkAllAsRead, Search }
 }

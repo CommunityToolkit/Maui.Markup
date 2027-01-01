@@ -20,6 +20,9 @@ sealed partial class BindingContextResolver
 		=> call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: bindingContextMethodName }
 			or MemberBindingExpressionSyntax { Name.Identifier.ValueText: bindingContextMethodName };
 
+	static ExpressionSyntax? GetContextArgument(InvocationExpressionSyntax? contextCall)
+		=> contextCall?.ArgumentList.Arguments is [ArgumentSyntax argument] ? argument.Expression : null;
+
 	bool IsBindingContextCall(InvocationExpressionSyntax call)
 		=> IsNamedBindingContext(call)
 			&& semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
@@ -51,9 +54,6 @@ sealed partial class BindingContextResolver
 			}
 		}
 	}
-
-	static ExpressionSyntax? GetContextArgument(InvocationExpressionSyntax? contextCall)
-		=> contextCall?.ArgumentList.Arguments is [ArgumentSyntax argument] ? argument.Expression : null;
 
 	/// <summary>Whether these calls keep the context of their object, except for one <c>BindingContext(value)</c> at most.</summary>
 	/// <param name="calls">The calls of one chain.</param>

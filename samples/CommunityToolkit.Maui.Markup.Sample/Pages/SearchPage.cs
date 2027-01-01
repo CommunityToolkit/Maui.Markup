@@ -4,8 +4,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class SearchPage : PagesSampleContentPage
 {
-	enum Row { Header, Note, Results }
-
 	public SearchPage(SearchViewModel searchViewModel) : base("Search")
 	{
 		this.BindingContext(searchViewModel)
@@ -41,4 +39,6 @@ sealed partial class SearchPage : PagesSampleContentPage
 							.Bind(Label.TextProperty, static (string message) => message))
 						.Bind(CollectionView.ItemsSourceProperty, static (SearchViewModel vm) => vm.Results)));
 	}
+
+	enum Row { Header, Note, Results }
 }
