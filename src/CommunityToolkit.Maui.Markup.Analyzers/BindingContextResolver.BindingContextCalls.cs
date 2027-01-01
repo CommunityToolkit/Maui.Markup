@@ -9,8 +9,8 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <param name="Expression">The assignment or the call.</param>
 /// <param name="Value">The new context, when the code settles it.</param>
 /// <param name="IsSimpleWriteOfThis">Whether it replaces the context of the object that the code is in.</param>
-/// <param name="Statement">The statement that is nothing but this write, with the calls chained to it.</param>
-readonly record struct BindingContextWrite(ExpressionSyntax Expression, ExpressionSyntax? Value, bool IsSimpleWriteOfThis, ExpressionStatementSyntax? Statement);
+/// <param name="Statement">The statement or constructor expression body that is nothing but this write, with the calls chained to it.</param>
+readonly record struct BindingContextWrite(ExpressionSyntax Expression, ExpressionSyntax? Value, bool IsSimpleWriteOfThis, SyntaxNode? Statement);
 
 sealed partial class BindingContextResolver
 {
@@ -23,6 +23,18 @@ sealed partial class BindingContextResolver
 	static ExpressionSyntax? GetContextArgument(InvocationExpressionSyntax? contextCall)
 		=> contextCall?.ArgumentList.Arguments is [ArgumentSyntax argument] ? argument.Expression : null;
 
+	static ExpressionSyntax? GetExpression(SyntaxNode statement)
+		=> statement switch
+		{
+			ExpressionStatementSyntax expressionStatement => expressionStatement.Expression,
+			ArrowExpressionClauseSyntax expressionBody => expressionBody.Expression,
+			_ => null
+		};
+
+	// The statement or expression body that is nothing but this expression
+	static SyntaxNode? GetOwnStatement(ExpressionSyntax expression)
+		=> expression.Parent is ExpressionStatementSyntax or ArrowExpressionClauseSyntax ? expression.Parent : null;
+
 	bool IsBindingContextCall(InvocationExpressionSyntax call)
 		=> IsNamedBindingContext(call)
 			&& semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method
@@ -34,8 +46,8 @@ sealed partial class BindingContextResolver
 			&& !(FluentChain.FromCall(call).Root is BaseObjectCreationExpressionSyntax creation && !GetsExistingView(creation));
 
 	// `this.BindingContext(person).UseCompany(company)`
-	bool CouldChainedCallChangeContext(ExpressionStatementSyntax contextStatement)
-		=> contextStatement.Expression is InvocationExpressionSyntax lastCall
+	bool CouldChainedCallChangeContext(SyntaxNode contextStatement)
+		=> GetExpression(contextStatement) is InvocationExpressionSyntax lastCall
 			&& !AreCallsSafe(FluentChain.FromCall(lastCall).Calls.Where(call => !IsBindingContextCall(call)));
 
 	IEnumerable<BindingContextWrite> FindBindingContextWrites(SyntaxNode code)
@@ -45,12 +57,12 @@ sealed partial class BindingContextResolver
 			if (node is AssignmentExpressionSyntax assignment && IsBindingContextWrite(assignment))
 			{
 				var isSimpleWriteOfThis = assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && IsThisMember(assignment.Left);
-				yield return new(assignment, assignment.Right, isSimpleWriteOfThis, assignment.Parent as ExpressionStatementSyntax);
+				yield return new(assignment, assignment.Right, isSimpleWriteOfThis, GetOwnStatement(assignment));
 			}
 			else if (node is InvocationExpressionSyntax call && IsBindingContextCallOnExistingObject(call))
 			{
 				var chain = FluentChain.FromCall(call);
-				yield return new(call, GetContextArgument(call), chain.Root is ThisExpressionSyntax or BaseExpressionSyntax, chain.Outermost.Parent as ExpressionStatementSyntax);
+				yield return new(call, GetContextArgument(call), chain.Root is ThisExpressionSyntax or BaseExpressionSyntax, GetOwnStatement(chain.Outermost));
 			}
 		}
 	}

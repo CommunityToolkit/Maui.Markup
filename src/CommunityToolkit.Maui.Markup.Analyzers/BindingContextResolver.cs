@@ -133,7 +133,14 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			_ => false
 		};
 
-	static StatementSyntax? GetStatementRunningExpression(ExpressionSyntax expression)
+	// An expression-bodied constructor runs like a block with one statement.
+	static SyntaxList<SyntaxNode> GetBodyStatements(ConstructorDeclarationSyntax constructor)
+		=> constructor.ExpressionBody is ArrowExpressionClauseSyntax expressionBody ? new SyntaxList<SyntaxNode>(expressionBody) : constructor.Body?.Statements ?? default(SyntaxList<StatementSyntax>);
+
+	static bool IsStatement(SyntaxNode? node)
+		=> node is StatementSyntax or ArrowExpressionClauseSyntax { Parent: ConstructorDeclarationSyntax };
+
+	static SyntaxNode? GetStatementRunningExpression(ExpressionSyntax expression)
 	{
 		for (SyntaxNode? node = expression.Parent; node is not null; node = node.Parent)
 		{
@@ -141,7 +148,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			{
 				case AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax:
 					return null;
-				case StatementSyntax statement:
+				case SyntaxNode statement when IsStatement(statement):
 					return statement;
 			}
 		}
@@ -223,13 +230,13 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				return parentChain.Root switch
 				{
 					BaseObjectCreationExpressionSyntax parentOfChain => TryGetContextOfCreatedObject(parentOfChain, parentChain, null, depth, out context, parentChain.IndexOf(placingCall)),
-					ThisExpressionSyntax => FluentChain.GetContainingNode(parentChain.Outermost, out _) is ExpressionStatementSyntax placingStatement
+					ThisExpressionSyntax => FluentChain.GetContainingNode(parentChain.Outermost, out _) is SyntaxNode placingStatement and (ExpressionStatementSyntax or ArrowExpressionClauseSyntax)
 						&& parentChain.Calls.All(call => call == placingCall || (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && IsHarmlessMarkupCall(call, method, new ContextChangeSearch(IncludesContentChanges: true))))
 						&& TryGetConstructorContext(placingStatement, out context),
 					_ => false
 				};
 
-			case AssignmentExpressionSyntax { Parent: ExpressionStatementSyntax statement } assignment
+			case AssignmentExpressionSyntax { Parent: SyntaxNode statement and (ExpressionStatementSyntax or ArrowExpressionClauseSyntax) } assignment
 				when assignment.Right == expression && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
 					&& IsThisMember(assignment.Left) && IsChildContentProperty(assignment.Left):
 				return TryGetConstructorContext(statement, out context);
@@ -344,7 +351,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	bool TryGetContextOfThis(FluentChain chain, out ProvenBindingContext context)
 	{
 		context = default;
-		return GetStatementRunningExpression(chain.Outermost) is StatementSyntax statement
+		return GetStatementRunningExpression(chain.Outermost) is SyntaxNode statement
 			&& TryGetConstructorContext(statement, out context);
 	}
 
@@ -352,25 +359,25 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	/// The context of a page or view whose constructor sets <c>BindingContext</c> once, in a top-level statement,
 	/// and binds or builds its Content in another top-level statement. Both statements run, so the binding sees that context.
 	/// </summary>
-	bool TryGetConstructorContext(StatementSyntax useStatement, out ProvenBindingContext context)
+	bool TryGetConstructorContext(SyntaxNode useStatement, out ProvenBindingContext context)
 	{
 		context = default;
 
-		if (useStatement.Parent is not BlockSyntax { Parent: ConstructorDeclarationSyntax constructor } body
+		if ((useStatement is ArrowExpressionClauseSyntax ? useStatement.Parent : (useStatement.Parent as BlockSyntax)?.Parent) is not ConstructorDeclarationSyntax constructor
 			|| constructor.Modifiers.Any(SyntaxKind.StaticKeyword))
 		{
 			return false;
 		}
 
-		var facts = writerCache.GetOrAddConstructorFacts(constructor, _ => ScanConstructorForBindingContextWrites(constructor, body));
+		var facts = writerCache.GetOrAddConstructorFacts(constructor, _ => ScanConstructorForBindingContextWrites(constructor));
 		if (!facts.WritesBindingContextAtMostOnceInTopLevelStatement)
 		{
 			return false;
 		}
 
-		if (facts.BindingContextStatement is not ExpressionStatementSyntax bindingContextStatement)
+		if (facts.BindingContextStatement is not SyntaxNode bindingContextStatement)
 		{
-			return TryGetBaseConstructorContext(constructor, body, useStatement, out context);
+			return TryGetBaseConstructorContext(constructor, useStatement, out context);
 		}
 
 		var pageType = semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType;
@@ -381,7 +388,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return false;
 		}
 
-		var statements = body.Statements;
+		var statements = GetBodyStatements(constructor);
 		var useIndex = statements.IndexOf(useStatement);
 		var bindingContextIndex = statements.IndexOf(bindingContextStatement);
 		var couldChangeContext = useIndex > bindingContextIndex
@@ -396,16 +403,16 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		return TryGetAssignedType(bindingContextValue, BindingContextOrigin.Constructor, constructor.Identifier.ValueText, out context);
 	}
 
-	BindingContextWriterCache.ConstructorBindingContextFacts ScanConstructorForBindingContextWrites(ConstructorDeclarationSyntax constructor, BlockSyntax body)
+	BindingContextWriterCache.ConstructorBindingContextFacts ScanConstructorForBindingContextWrites(ConstructorDeclarationSyntax constructor)
 	{
-		ExpressionStatementSyntax? bindingContextStatement = null;
+		SyntaxNode? bindingContextStatement = null;
 		ExpressionSyntax? bindingContextValue = null;
 		foreach (var write in FindBindingContextWrites(constructor))
 		{
 			if (bindingContextStatement is not null
 				|| !write.IsSimpleWriteOfThis
-				|| write.Statement is not ExpressionStatementSyntax statement
-				|| statement.Parent != body)
+				|| write.Statement is not SyntaxNode statement
+				|| statement.Parent != (constructor.Body ?? (SyntaxNode)constructor))
 			{
 				return new BindingContextWriterCache.ConstructorBindingContextFacts(false, null, null);
 			}
@@ -421,7 +428,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	/// The context that a base page's constructor sets from a parameter, as in <c>BaseContentPage&lt;TViewModel&gt;(TViewModel viewModel) { base.BindingContext = viewModel; }</c>, also when base pages in between pass it on.
 	/// Base constructors finish before the derived one starts, so the derived constructor's Content sees the argument it passed, typed as that argument.
 	/// </summary>
-	bool TryGetBaseConstructorContext(ConstructorDeclarationSyntax constructor, BlockSyntax body, StatementSyntax useStatement, out ProvenBindingContext context)
+	bool TryGetBaseConstructorContext(ConstructorDeclarationSyntax constructor, SyntaxNode useStatement, out ProvenBindingContext context)
 	{
 		context = default;
 
@@ -435,10 +442,11 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return false;
 		}
 
-		var useIndex = body.Statements.IndexOf(useStatement);
+		var statements = GetBodyStatements(constructor);
+		var useIndex = statements.IndexOf(useStatement);
 
 		return useIndex >= 0
-			&& !body.Statements.Take(useIndex).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
+			&& !statements.Take(useIndex).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
 			&& !CouldChangeContext(useStatement, ContextChangeQuestion.ContextInContent)
 			&& TryGetAssignedType(argument, BindingContextOrigin.BaseConstructor, MarkupSymbols.GetDisplayName(FindBaseType(type, contextParameter.TypeThatSetsContext)), out context);
 	}
@@ -491,13 +499,12 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 	ContextParameter? FindContextParameterOfConstructor(ConstructorDeclarationSyntax constructor, int depth)
 	{
-		var statements = constructor.Body?.Statements ?? default;
+		var statements = GetBodyStatements(constructor);
 		var contextWrites = FindBindingContextWrites(constructor).ToList();
 
 		if (contextWrites.Count is 0)
 		{
 			return constructor.Initializer is ConstructorInitializerSyntax nextCall
-				&& !(constructor.ExpressionBody is ArrowExpressionClauseSyntax expressionBody && CouldChangeContext(expressionBody, ContextChangeQuestion.ContextInBaseConstructor))
 				&& !statements.Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextInBaseConstructor))
 					? FindPassedOnParameter(constructor, nextCall, nextCall.ArgumentList, depth)
 					: null;
@@ -513,23 +520,17 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 			return null;
 		}
 
-		if (constructor.ExpressionBody?.Expression != contextWrite.Expression)
+		if (contextWrite.Statement is not SyntaxNode contextStatement
+			|| contextStatement.Parent != (constructor.Body ?? (SyntaxNode)constructor)
+			|| CouldChainedCallChangeContext(contextStatement))
 		{
-			if (contextWrite.Statement is not ExpressionStatementSyntax contextStatement || contextStatement.Parent != constructor.Body)
-			{
-				return null;
-			}
+			return null;
+		}
 
-			if (CouldChainedCallChangeContext(contextStatement))
-			{
-				return null;
-			}
-
-			var contextIndex = statements.IndexOf(contextStatement);
-			if (statements.Take(contextIndex).Any(CanReturn) || statements.Skip(contextIndex + 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextInBaseConstructor)))
-			{
-				return null;
-			}
+		var contextIndex = statements.IndexOf(contextStatement);
+		if (statements.Take(contextIndex).Any(CanReturn) || statements.Skip(contextIndex + 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextInBaseConstructor)))
+		{
+			return null;
 		}
 
 		return new(parameter.Ordinal, parameter.ContainingType.OriginalDefinition);
@@ -558,7 +559,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		return current;
 	}
 
-	static bool CanReturn(StatementSyntax statement)
+	static bool CanReturn(SyntaxNode statement)
 		=> statement.DescendantNodesAndSelf(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).Any(static node => node is ReturnStatementSyntax);
 
 	static bool IsNameOf(InvocationExpressionSyntax invocation)

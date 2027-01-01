@@ -151,5 +151,5 @@ sealed class BindingContextWriterCache(MarkupSymbols symbols)
 	/// <param name="WritesBindingContextAtMostOnceInTopLevelStatement">False when the constructor writes the context in a way that can't be followed, for example twice or inside a nested block.</param>
 	/// <param name="BindingContextStatement">The top-level statement that sets the context, or null when the constructor sets none.</param>
 	/// <param name="BindingContextValue">The context that the statement sets.</param>
-	public readonly record struct ConstructorBindingContextFacts(bool WritesBindingContextAtMostOnceInTopLevelStatement, ExpressionStatementSyntax? BindingContextStatement, ExpressionSyntax? BindingContextValue);
+	public readonly record struct ConstructorBindingContextFacts(bool WritesBindingContextAtMostOnceInTopLevelStatement, SyntaxNode? BindingContextStatement, ExpressionSyntax? BindingContextValue);
 }
