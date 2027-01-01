@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
-// Pages that fill or build their UI in OnSizeAllocated or OnHandlerChanging
+// Pages that fill or build their UI in OnSizeAllocated, OnHandlerChanging, an event of the page or an async method
 partial class RebuildOnHotReloadTests
 {
 	[Test]
@@ -87,6 +87,53 @@ partial class RebuildOnHotReloadTests
 		});
 	}
 
+	// Each edit adds one more handler, and each handler only changes the views of its own UI
+	[Test]
+	public void PageEventThatChangesLocalViews_ChangesTheNewOnesAfterFiftyEdits_AndTheViewModelOnce()
+	{
+		// Arrange
+		var volume = new VolumeViewModel();
+		var page = new VolumePage(volume);
+		OpenWindow(page);
+
+		// Act
+		for (var edit = 0; edit < 50; edit++)
+		{
+			ApplyHotReload();
+		}
+
+		GiveSize(page);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(((Layout)page.Content).Children.OfType<Label>().Single().Text, Is.EqualTo("100"));
+			Assert.That(volume.ReceivedLevels, Is.EqualTo(new[] { 100d }));
+		});
+	}
+
+	[Test]
+	public async Task PageThatLoadsItsDataBeforeItBuildsItsUI_ShowsItsNewUIWhenTheDataIsThere()
+	{
+		// Arrange
+		var page = new ForecastPage();
+		OpenWindow(page);
+		await page.LoadAsync("Sunny");
+		var previousContent = page.Content;
+
+		// Act
+		ApplyHotReload();
+		var contentWhileItLoads = page.Content;
+		await page.LoadAsync("Rainy");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(contentWhileItLoads, Is.SameAs(previousContent));
+			Assert.That(((Label)page.Content).Text, Is.EqualTo("Rainy"));
+		});
+	}
+
 	[RebuildOnHotReload]
 	sealed partial class FretboardPage : ContentPage
 	{
@@ -160,6 +207,59 @@ partial class RebuildOnHotReloadTests
 			{
 				Subscriptions.Add(new SliderValues(redSlider).Subscribe(new TextOfLabel(colorLabel)));
 			}
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class VolumePage : ContentPage
+	{
+		public VolumePage(VolumeViewModel volume)
+		{
+			BindingContext = volume;
+			var label = new Label();
+			var slider = new Slider(0, 1000, 0)
+				.Bind(Slider.ValueProperty, static (VolumeViewModel volume) => volume.Level, static (VolumeViewModel volume, double level) => volume.Level = level);
+			SizeChanged += (_, _) =>
+			{
+				label.Text = FormattableString.Invariant($"{Width}");
+				slider.Value = Width;
+			};
+			Content = new VerticalStackLayout { label, slider };
+		}
+	}
+
+	sealed class VolumeViewModel
+	{
+		public List<double> ReceivedLevels { get; } = [];
+
+		public double Level
+		{
+			get => ReceivedLevels.LastOrDefault();
+			set => ReceivedLevels.Add(value);
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class ForecastPage : ContentPage
+	{
+		TaskCompletionSource<string> forecastSource = new();
+		TaskCompletionSource contentShownSource = new();
+
+		public ForecastPage() => Build();
+
+		public Task LoadAsync(string forecast)
+		{
+			contentShownSource = new();
+			var loadingSource = forecastSource;
+			forecastSource = new();
+			loadingSource.SetResult(forecast);
+			return contentShownSource.Task;
+		}
+
+		async void Build()
+		{
+			Content = new Label { Text = await forecastSource.Task };
+			contentShownSource.SetResult();
 		}
 	}
 
