@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
-class SearchHandlerExtensionsTests : BaseMarkupTestFixture
+class SearchHandlerExtensionsTests : BaseMarkupTestFixture<SearchHandler>
 {
 	static IEnumerable<TestCaseData<Action<SearchHandler>>> NullHandlers =>
 	[
@@ -17,6 +17,13 @@ class SearchHandlerExtensionsTests : BaseMarkupTestFixture
 		new TestCaseData<Action<SearchHandler>>(static handler => handler.OnQueryChanged((Func<string?, Task>)null!)).SetArgDisplayNames("async, query"),
 		new TestCaseData<Action<SearchHandler>>(static handler => handler.OnQueryChanged((Action<SearchHandler, string?>)null!)).SetArgDisplayNames("sender and query"),
 		new TestCaseData<Action<SearchHandler>>(static handler => handler.OnQueryChanged((Func<SearchHandler, string?, Task>)null!)).SetArgDisplayNames("async, sender and query")
+	];
+
+	static IEnumerable<TestCaseData<Func<SearchHandler, Task, SearchHandler>>> AsyncOverloads =>
+	[
+		new TestCaseData<Func<SearchHandler, Task, SearchHandler>>(static (searchHandler, handledTask) => searchHandler.OnQueryChanged(() => handledTask)).SetArgDisplayNames("no parameters"),
+		new TestCaseData<Func<SearchHandler, Task, SearchHandler>>(static (searchHandler, handledTask) => searchHandler.OnQueryChanged(query => handledTask)).SetArgDisplayNames("query"),
+		new TestCaseData<Func<SearchHandler, Task, SearchHandler>>(static (searchHandler, handledTask) => searchHandler.OnQueryChanged((handler, query) => handledTask)).SetArgDisplayNames("handler and query")
 	];
 
 	[TestCaseSource(nameof(NullHandlers))]
@@ -146,13 +153,6 @@ class SearchHandlerExtensionsTests : BaseMarkupTestFixture
 		Assert.That(queriesOfTheViewModel, Is.EqualTo(new[] { "typed", "set by the view model" }));
 	}
 
-	static IEnumerable<TestCaseData<Func<SearchHandler, Task, SearchHandler>>> AsyncOverloads =>
-	[
-		new TestCaseData<Func<SearchHandler, Task, SearchHandler>>(static (searchHandler, handledTask) => searchHandler.OnQueryChanged(() => handledTask)).SetArgDisplayNames("no parameters"),
-		new TestCaseData<Func<SearchHandler, Task, SearchHandler>>(static (searchHandler, handledTask) => searchHandler.OnQueryChanged(query => handledTask)).SetArgDisplayNames("query"),
-		new TestCaseData<Func<SearchHandler, Task, SearchHandler>>(static (searchHandler, handledTask) => searchHandler.OnQueryChanged((handler, query) => handledTask)).SetArgDisplayNames("handler and query")
-	];
-
 	[TestCaseSource(nameof(AsyncOverloads))]
 	public void OnQueryChanged_AsyncHandlerFailsLater_ExceptionSurfaces(Func<SearchHandler, Task, SearchHandler> addHandler)
 	{
@@ -221,13 +221,106 @@ class SearchHandlerExtensionsTests : BaseMarkupTestFixture
 		GC.KeepAlive(viewModel);
 	}
 
+	[Test]
+	public void TextStart_SetsHorizontalAlignmentToStart()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextStart(), (SearchHandler.HorizontalTextAlignmentProperty, TextAlignment.End, TextAlignment.Start));
+	}
+
+	[Test]
+	public void TextCenterHorizontal_SetsHorizontalAlignmentToCenter()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextCenterHorizontal(), (SearchHandler.HorizontalTextAlignmentProperty, TextAlignment.Start, TextAlignment.Center));
+	}
+
+	[Test]
+	public void TextEnd_SetsHorizontalAlignmentToEnd()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextEnd(), (SearchHandler.HorizontalTextAlignmentProperty, TextAlignment.Start, TextAlignment.End));
+	}
+
+	[Test]
+	public void TextJustify_SetsHorizontalAlignmentToJustify()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextJustify(), (SearchHandler.HorizontalTextAlignmentProperty, TextAlignment.Start, TextAlignment.Justify));
+	}
+
+	[Test]
+	public void TextTop_SetsVerticalAlignmentToStart()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextTop(), (SearchHandler.VerticalTextAlignmentProperty, TextAlignment.End, TextAlignment.Start));
+	}
+
+	[Test]
+	public void TextCenterVertical_SetsVerticalAlignmentToCenter()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextCenterVertical(), (SearchHandler.VerticalTextAlignmentProperty, TextAlignment.Start, TextAlignment.Center));
+	}
+
+	[Test]
+	public void TextBottom_SetsVerticalAlignmentToEnd()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextBottom(), (SearchHandler.VerticalTextAlignmentProperty, TextAlignment.Start, TextAlignment.End));
+	}
+
+	[Test]
+	public void TextCenter_SetsBothAlignmentsToCenter()
+	{
+		// Act & Assert
+		TestPropertiesSet(searchHandler => searchHandler.TextCenter(), (SearchHandler.HorizontalTextAlignmentProperty, TextAlignment.Start, TextAlignment.Center), (SearchHandler.VerticalTextAlignmentProperty, TextAlignment.Start, TextAlignment.Center));
+	}
+
+	[Test]
+	public void Uppercase_SetsUppercaseTextTransform()
+	{
+		// Act & Assert
+		TestPropertiesSet(element => element.Uppercase(), (SearchHandler.TextTransformProperty, TextTransform.None, TextTransform.Uppercase));
+	}
+
+	[Test]
+	public void Lowercase_SetsLowercaseTextTransform()
+	{
+		// Act & Assert
+		TestPropertiesSet(element => element.Lowercase(), (SearchHandler.TextTransformProperty, TextTransform.None, TextTransform.Lowercase));
+	}
+
+	[Test]
+	public void TextMethods_DerivedSearchHandler_ReturnTheSameSearchHandler()
+	{
+		// Arrange
+		var searchHandler = new DerivedFromSearchHandler();
+
+		// Act
+		DerivedFromSearchHandler result = searchHandler
+			.TextStart()
+			.TextCenterHorizontal()
+			.TextEnd()
+			.TextJustify()
+			.TextTop()
+			.TextCenterVertical()
+			.TextBottom()
+			.TextCenter()
+			.Uppercase()
+			.Lowercase();
+
+		// Assert
+		Assert.That(result, Is.SameAs(searchHandler));
+	}
+
 	[MethodImpl(MethodImplOptions.NoInlining)]
 	static (WeakReference Page, WeakReference SearchHandler) CreateDroppedPage(SearchViewModel viewModel)
 	{
 		var page = new ContentPage { BindingContext = viewModel };
 		var searchHandler = new SearchHandler()
 			.OnQueryChanged(query => page.Title = query)
-			.Bind(SearchHandler.QueryProperty, static (SearchViewModel vm) => vm.Query);
+			.Bind(SearchHandler.QueryProperty, static (SearchViewModel vm) => vm.Query, mode: BindingMode.OneWay);
 		page.ShellSearchHandler(searchHandler);
 		searchHandler.Query = "a";
 
@@ -271,4 +364,6 @@ class SearchHandlerExtensionsTests : BaseMarkupTestFixture
 			}
 		} = [];
 	}
+
+	class DerivedFromSearchHandler : SearchHandler { }
 }

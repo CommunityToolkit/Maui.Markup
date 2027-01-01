@@ -15,14 +15,16 @@ public class ObjectInitializerNoDiagnosticTests
 			class V
 			{
 				object A() => new ColumnDefinition { Width = 50 };
-				object B() => new Label { Text = "a", MaxLines = 2 };
-				object C() => new Slider { BackgroundColor = Colors.Red, Maximum = 9, Opacity = 0.5 };
-				object F() => new Span { Text = "Hello ", FontSize = 12, FontAttributes = FontAttributes.Bold };
-				object G() => new Slider { Maximum = 9, Opacity = 0.5 };
-				object H(View[] views) => new Border { StrokeThickness = 1, Padding = 10, Behaviors = { new Digits() } };
+				object B() => new Label { Text = "a", Visual = VisualMarker.Default };
+				object C() => new FlexLayout { BackgroundColor = Colors.Red, Position = FlexPosition.Absolute, Opacity = 0.5 };
+				object F() => new Span { Parent = new Label(), FontSize = 12, FontAttributes = FontAttributes.Bold };
+				object G() => new FlexLayout { Position = FlexPosition.Absolute, Opacity = 0.5 };
+				object H(View[] views) => new Card { Elevation = 1, Padding = 10, Behaviors = { new Digits() } };
 				class Digits : Behavior<Border>;
+				class Card : Border { public double Elevation { get; set; } }
 				object D() => new Label { };
 				object E() => new Grid { Children = { } };
+				object I() => new RadioButton { Visual = VisualMarker.Default, Content = "Cat", Value = 1 };
 			}
 			""";
 
@@ -84,7 +86,7 @@ public class ObjectInitializerNoDiagnosticTests
 		const string code = """
 			class V
 			{
-				object A() => new ToolbarItem { Order = ToolbarItemOrder.Primary };
+				object A() => new ToolbarItem { IsDestructive = true };
 			}
 			""";
 
@@ -154,7 +156,7 @@ public class ObjectInitializerNoDiagnosticTests
 		// Arrange
 		const string code = """
 			class HyperlinkSpan : Span;
-			class V { HyperlinkSpan A() => new HyperlinkSpan { FontAttributes = FontAttributes.Bold }; }
+			class V { HyperlinkSpan A() => new HyperlinkSpan { FontSize = 12 }; }
 			""";
 
 		// Act & Assert
@@ -230,6 +232,24 @@ public class ObjectInitializerNoDiagnosticTests
 		await VerifyNoDiagnosticAsync(code);
 	}
 
+	// The fix would write a call that MCTM018 reports
+	[TestCase("new TabbedPage { ItemTemplate = null }")]
+	[TestCase("new TabbedPage { ItemTemplate = null! }")]
+	[TestCase("new TabbedPage { ItemTemplate = default }")]
+	[TestCase("new TabbedPage { ItemTemplate = (flag ? template : null)! }")]
+	[TestCase("new FlyoutPage { Flyout = null! }")]
+	[TestCase("new TabbedPage { Children = { null! } }")]
+	[TestCase("new TabbedPage { Children = { flag ? new ContentPage() : null! } }")]
+	[TestCase("new Label { FormattedText = new() { Spans = { null! } } }")]
+	public async Task Analyze_NullThatTheMethodDoesNotAllow_ReportsNothing(string creation)
+	{
+		// Arrange
+		var code = $"class V {{ object A(bool flag, DataTemplate template) => {creation}; }}";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code, static source => source.Replace("#nullable enable", "#nullable disable", StringComparison.Ordinal));
+	}
+
 	[Test]
 	public async Task Analyze_StyleOfBaseType_ReportsNothing()
 	{
@@ -272,9 +292,9 @@ public class ObjectInitializerNoDiagnosticTests
 			{
 				Label field = new();
 				object A() => new Grid { Children = { new Label().Assign(out Label first), new Label().IsEnabled(first.IsEnabled) } };
-				object B() => new Grid { Children = { new Label().Assign(out field), new Label { Text = field.BindingContext.ToString(), MaxLines = 1 } } };
+				object B() => new Grid { Children = { new Label().Assign(out field), new Label { Text = field.BindingContext.ToString(), Visual = VisualMarker.Default } } };
 				object C() => new Grid { Children = { new Label().Assign(out Label first), new Button().Invoke(b => b.IsVisible = first.IsEnabled) } };
-				object D() => new Grid { Children = { new Label().Assign(out Label? first), new Label { MaxLines = 1, Text = first?.BindingContext?.ToString() } } };
+				object D() => new Grid { Children = { new Label().Assign(out Label? first), new Label { Visual = VisualMarker.Default, Text = first?.BindingContext?.ToString() } } };
 				object E(Label first) => new Grid { Children = { first, new Button().Invoke(b => { b.IsVisible = first.InputTransparent; }) } };
 			}
 			""";
@@ -393,6 +413,23 @@ public class ObjectInitializerNoDiagnosticTests
 	}
 
 	[Test]
+	public async Task Analyze_SpanThatCanBeNull_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			class V
+			{
+				object A(Span a, Span? b) => new Label { FormattedText = new FormattedString { Spans = { a, b } } };
+				object B(Span a, Span? b) => new FormattedString { Spans = { a, b } };
+				object C(bool isNew) => new FormattedString { Spans = { isNew ? new Span() : null } };
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
+
+	[Test]
 	public async Task Analyze_CSharpVersionHasNoParamsSpans_ReportsNothing()
 	{
 		// Arrange
@@ -451,8 +488,9 @@ public class ObjectInitializerNoDiagnosticTests
 			"""
 			class V
 			{
-				object A(View view) => new Border { Padding = 4, StrokeThickness = 1, Content = view };
+				object A(View view) => new Card { Padding = 4, Elevation = 1, Content = view };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -528,6 +566,25 @@ public class ObjectInitializerNoDiagnosticTests
 					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
 					public static TCard Tags<TCard>(this TCard card, params ReadOnlySpan<string> tags) where TCard : Card { card.Tags = [.. tags]; return card; }
 				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyNoDiagnosticAsync(code);
+	}
+
+	// As a method call, the style would be an MCTM017 error
+	[Test]
+	public async Task Analyze_StyleForAnotherControl_ReportsNothing()
+	{
+		// Arrange
+		const string code = """
+			class V
+			{
+				static Style TextStyle { get; } = new Style<Label>(Label.TextColorProperty, Colors.Red);
+				static Style TitleStyle { get; } = new Style<Label>(Label.MaxLinesProperty, 2);
+				object A() => new Span { Text = "a", Style = TextStyle };
+				object B() => new Button { Text = "a", Style = TitleStyle };
 			}
 			""";
 

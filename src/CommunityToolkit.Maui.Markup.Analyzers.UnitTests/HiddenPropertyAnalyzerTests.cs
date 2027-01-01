@@ -95,7 +95,46 @@ public class HiddenPropertyAnalyzerTests
 		}
 		""";
 
-	static string CreateSource(string code) => usings + code + controls + plannedMethods;
+	// Look-alikes of labels that declare their own font properties, such as HorusStudio's MaterialLabel
+	const string fontLabels =
+		"""
+		class IconLabel : Label { public static new readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(IconLabel)); public new string? FontFamily { get => (string?)GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); } }
+		class BoldLabel : Label { public static new readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(BoldLabel), FontAttributes.None); public new FontAttributes FontAttributes { get => (FontAttributes)GetValue(FontAttributesProperty); set => SetValue(FontAttributesProperty, value); } }
+		class ScaledLabel : Label { public static new readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(ScaledLabel), 0.0); public new double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); } }
+		""";
+
+	// Look-alikes of Syncfusion's ButtonBase, SfChip, SfButton and ToggleButton
+	const string buttons =
+		"""
+
+		public class ButtonBase : ContentView, ITextStyle
+		{
+			public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(ButtonBase), 0.0);
+			public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(ButtonBase));
+			public double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
+			public Color TextColor { get => (Color)GetValue(TextColorProperty); set => SetValue(TextColorProperty, value); }
+			public string Title { get; set; } = "";
+			public Microsoft.Maui.Font Font => default;
+			public double CharacterSpacing => 0;
+		}
+
+		public class SfChip : ButtonBase;
+
+		public class SfButton : ButtonBase
+		{
+			public static new readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(SfButton), 0.0);
+			public static new readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SfButton));
+			public new double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
+			public new Color TextColor { get => (Color)GetValue(TextColorProperty); set => SetValue(TextColorProperty, value); }
+			public new string Title { get; set; } = "";
+		}
+
+		public class ToggleButton : ButtonBase
+		{
+			public static new readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(ToggleButton), 0.0);
+			public new double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
+		}
+		""";
 
 	[TestCase("object Create() => new Expander().{|#0:Content|}(new Label());", "Markup's Content() sets 'ContentView.Content', not 'Expander.Content'. Use .Set(Expander.ContentProperty, value).")]
 	[TestCase("object Create() => new SettingsExpander().{|#0:Content|}(new Label());", "Markup's Content() sets 'ContentView.Content', not 'Expander.Content'. Use .Set(Expander.ContentProperty, value).")]
@@ -104,6 +143,8 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("object Create() => new Popup().{|#0:Bottom|}();", "Markup's Bottom() sets 'View.VerticalOptions', not 'Popup.VerticalOptions'. Use .Set(Popup.VerticalOptionsProperty, value).")]
 	[TestCase("object Create() => new Avatar().{|#0:Height|}(40);", "Markup's Height() sets 'VisualElement.HeightRequest', not 'Avatar.HeightRequest'. Use .Set(Avatar.HeightRequestProperty, value).")]
 	[TestCase("object Create() => new Heading().{|#0:TextColor|}(Colors.Red);", "Markup's TextColor() sets 'Label.TextColor', not 'Heading.TextColor'. Use .Set(Heading.TextColorProperty, value).")]
+	[TestCase("object Create() => new Heading().{|#0:TextColor|}(light: Colors.Black, dark: Colors.White);", "Markup's TextColor() sets 'Label.TextColor', not 'Heading.TextColor'. Use .AppThemeBinding(Heading.TextColorProperty, light, dark).")]
+	[TestCase("object Create() => new Heading().{|#0:TextColor|}(Colors.Black, null);", "Markup's TextColor() sets 'Label.TextColor', not 'Heading.TextColor'. Use .AppThemeBinding(Heading.TextColorProperty, light, dark).")]
 	[TestCase("object Create() => new Heading().{|#0:Text|}(\"Hi\", Colors.Red);", "Markup's Text() sets 'Label.TextColor', not 'Heading.TextColor'. Use .Set(Heading.TextColorProperty, value).")]
 	[TestCase("object Create() => new ReportPage().{|#0:Padding|}(5);", "Markup's Padding() sets 'Page.Padding', not 'ReportPage.Padding'. Use .Set(ReportPage.PaddingProperty, value).")]
 	[TestCase("object Create() => CommunityToolkit.Maui.Markup.ViewExtensions.{|#0:Margin|}(new Popup(), 5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
@@ -112,6 +153,7 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("T Create<T, TPopup>(T popup) where T : TPopup where TPopup : Popup => popup.{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
 	[TestCase("class Pager : ScrollView { public new View? Content { get; set; } } object Create() => new Pager().{|#0:Content|}(new Label());", "Markup's Content() sets 'ScrollView.Content', not 'Pager.Content'. Set the property directly.")]
 	[TestCase("class Sheet : Popup { static new readonly BindableProperty MarginProperty = null!; new Thickness Margin { get; set; } } object Create() => new Sheet().{|#0:Margin|}(5);", "Markup's Margin() sets 'View.Margin', not 'Popup.Margin'. Use .Set(Popup.MarginProperty, value).")]
+	[TestCase("class TitledPage : ContentPage { public static new readonly BindableProperty TitleProperty = null!; public new string Title { get; set; } = \"\"; } object Create() => new TitledPage().{|#0:Title|}(\"Home\");", "Markup's Title() sets 'Page.Title', not 'TitledPage.Title'. Use .Set(TitledPage.TitleProperty, value).")]
 	public async Task Call_ControlHidesTheProperty_ReportsWarning(string member, string message)
 	{
 		// Act & Assert
@@ -152,6 +194,7 @@ public class HiddenPropertyAnalyzerTests
 	[TestCase("object Create() => new ScrollView().Padding(1).CascadeInputTransparent(true).Handler(null);")]
 	[TestCase("object Create() => new ContentPresenter().Padding(1).CascadeInputTransparent(true).Handler(null);")]
 	[TestCase("object Create() => new StateTrigger().IsActive(true);")]
+	[TestCase("object Create() => new DataTemplate().Set(Label.TextProperty, \"a\").Bind(Label.TextColorProperty, new Binding(\"Color\"));")]
 	[TestCase("class CardList : ScrollView; object Create() => new CardList().Padding(1).CascadeInputTransparent(true);")]
 	public async Task Call_MauiHidesItsOwnProperty_ReportsNothing(string member)
 	{
@@ -242,14 +285,6 @@ public class HiddenPropertyAnalyzerTests
 			Diagnostic().WithLocation(0).WithMessage("Markup's TextColor() sets 'Microsoft.Maui.Controls.Label.TextColor', not 'Demo.Label.TextColor'. Use .Set(Demo.Label.TextColorProperty, value)."));
 	}
 
-	// Look-alikes of labels that declare their own font properties, such as HorusStudio's MaterialLabel
-	const string fontLabels =
-		"""
-		class IconLabel : Label { public static new readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(IconLabel)); public new string? FontFamily { get => (string?)GetValue(FontFamilyProperty); set => SetValue(FontFamilyProperty, value); } }
-		class BoldLabel : Label { public static new readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(BoldLabel), FontAttributes.None); public new FontAttributes FontAttributes { get => (FontAttributes)GetValue(FontAttributesProperty); set => SetValue(FontAttributesProperty, value); } }
-		class ScaledLabel : Label { public static new readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(ScaledLabel), 0.0); public new double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); } }
-		""";
-
 	[TestCase("new IconLabel().Font(size: 12)")]
 	[TestCase("new IconLabel().Font(bold: true)")]
 	[TestCase("new ScaledLabel().Font(family: \"Icons\")")]
@@ -272,46 +307,13 @@ public class HiddenPropertyAnalyzerTests
 			Diagnostic().WithLocation(0).WithMessage($"Markup's Font() sets 'Label.{property}', not '{control}.{property}'. Use .Set({control}.{property}Property, value)."));
 	}
 
-	// Look-alikes of Syncfusion's ButtonBase, SfChip, SfButton and ToggleButton
-	const string buttons =
-		"""
-
-		public class ButtonBase : ContentView, ITextStyle
-		{
-			public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(ButtonBase), 0.0);
-			public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(ButtonBase));
-			public double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
-			public Color TextColor { get => (Color)GetValue(TextColorProperty); set => SetValue(TextColorProperty, value); }
-			public string Title { get; set; } = "";
-			public Microsoft.Maui.Font Font => default;
-			public double CharacterSpacing => 0;
-		}
-
-		public class SfChip : ButtonBase;
-
-		public class SfButton : ButtonBase
-		{
-			public static new readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(SfButton), 0.0);
-			public static new readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SfButton));
-			public new double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
-			public new Color TextColor { get => (Color)GetValue(TextColorProperty); set => SetValue(TextColorProperty, value); }
-			public new string Title { get; set; } = "";
-		}
-
-		public class ToggleButton : ButtonBase
-		{
-			public static new readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(ToggleButton), 0.0);
-			public new double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
-		}
-		""";
-
 	[TestCase("[assembly: GenerateMarkupExtensions(typeof(SfButton))]\n")]
 	[TestCase("[assembly: GenerateMarkupExtensions(typeof(SfChip))]\n[assembly: GenerateMarkupExtensions(typeof(SfButton))]\n")]
 	public async Task GeneratedMethod_ControlIsOptedIn_ReportsNothing(string attributes)
 	{
 		// Act & Assert
 		await VerifyAnalyzerWithGeneratorAsync(
-			usings + attributes + "class Views { object Create() => new SfButton().CornerRadius(8).TextColor(Colors.Red).Title(\"a\"); }" + buttons,
+			usings + attributes + "class Views { object Create() => new SfButton().CornerRadius(8).TextColor(Colors.Red).TextColor(light: Colors.Black, dark: Colors.White).Title(\"a\"); }" + buttons,
 			typeof(GenerateMarkupExtensionsGenerator));
 	}
 
@@ -320,11 +322,12 @@ public class HiddenPropertyAnalyzerTests
 	{
 		// Act & Assert
 		await VerifyAnalyzerWithGeneratorAsync(
-			usings + "[assembly: GenerateMarkupExtensions(typeof(SfChip))]\nclass Views { object Create() => new SfButton().{|#0:CornerRadius|}(8).{|#1:Title|}(\"a\").{|#2:TextColor|}(Colors.Red); object Chip() => new SfChip().CornerRadius(8).Title(\"a\").TextColor(Colors.Red); }" + buttons,
+			usings + "[assembly: GenerateMarkupExtensions(typeof(SfChip))]\nclass Views { object Create() => new SfButton().{|#0:CornerRadius|}(8).{|#1:Title|}(\"a\").{|#2:TextColor|}(Colors.Red).{|#3:TextColor|}(light: Colors.Black, dark: Colors.White); object Chip() => new SfChip().CornerRadius(8).Title(\"a\").TextColor(Colors.Red); }" + buttons,
 			typeof(GenerateMarkupExtensionsGenerator),
 			Diagnostic().WithLocation(0).WithMessage("Markup's CornerRadius() sets 'ButtonBase.CornerRadius', not 'SfButton.CornerRadius'. Use .Set(SfButton.CornerRadiusProperty, value)."),
 			Diagnostic().WithLocation(1).WithMessage("Markup's Title() sets 'ButtonBase.Title', not 'SfButton.Title'. Set the property directly."),
-			Diagnostic().WithLocation(2).WithMessage("Markup's TextColor() sets 'ButtonBase.TextColor', not 'SfButton.TextColor'. Use .Set(SfButton.TextColorProperty, value)."));
+			Diagnostic().WithLocation(2).WithMessage("Markup's TextColor() sets 'ButtonBase.TextColor', not 'SfButton.TextColor'. Use .Set(SfButton.TextColorProperty, value)."),
+			Diagnostic().WithLocation(3).WithMessage("Markup's TextColor() sets 'ButtonBase.TextColor', not 'SfButton.TextColor'. Use .AppThemeBinding(SfButton.TextColorProperty, light, dark)."));
 	}
 
 	[Test]
@@ -418,6 +421,8 @@ public class HiddenPropertyAnalyzerTests
 			Diagnostic().WithLocation(0).WithMessage("Markup's IsVisible() sets 'VisualElement.IsVisible', not 'IconTile.IsVisible'. Use .Set(IconTile.IsVisibleProperty, value)."));
 		Assert.That(new HiddenPropertyAnalyzer().SupportedDiagnostics[0].HelpLinkUri, Is.EqualTo("https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#mctm003"));
 	}
+
+	static string CreateSource(string code) => usings + code + controls + plannedMethods;
 
 	sealed class CultureScope : IDisposable
 	{

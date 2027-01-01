@@ -42,14 +42,26 @@ Here are some brief examples showing how common tasks can be achieved through th
 
 ### Bindings
 
-C# Markup allows us to define the binding fluently and therefore chain multiple methods together to reduce the verbosity of our code:
+C# Markup allows us to define the binding fluently and therefore chain multiple methods together to reduce the verbosity of our code.
+
+* `Bind` reads, and writes only through the `setter` you pass.
+* `BindTwoWay` reads and writes the property that its lambda names.
 
 ```csharp
+// Only reads
+new Label()
+    .Bind(Label.TextProperty, static (ViewModel vm) => vm.Title);
+
+// Reads and writes RegistrationCode
 new Entry()
-    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty);
+    .BindTwoWay(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode);
+
+// Writes through the setter, which does more than write back
+new Entry()
+    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text?.Trim() ?? string.Empty);
 ```
 
-For further details on the possible options for the `Bind` method refer to the [`BindableObject` extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/bindable-object-extensions).
+For further details on the possible options for the `Bind` method refer to the [bindings documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/bindings).
 
 ### Sizing
 
@@ -59,7 +71,7 @@ Markup allows us to define the sizing fluently and therefore chain multiple meth
 new Entry().Size(200, 40);
 ```
 
-For further details on the possible options for the `Size` method refer to the [`VisualElement` extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/visual-element-extensions).
+For further details on the possible options for the `Size` method refer to the [size, margin and position documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/size-and-position).
 
 ### Events
 
@@ -71,7 +83,21 @@ new Button()
     .OnClicked(() => viewModel.RefreshAsync());
 ```
 
-For further details refer to the [event extensions documentation](https://docs.microsoft.com/dotnet/communitytoolkit/maui/markup/extensions/events).
+For further details refer to the [events documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/events).
+
+### Theme, platform and resource values
+
+A color takes a light and a dark value. `OnPlatform`, `OnIdiom` and `StaticResource` work in every Markup method, like the XAML extensions with these names:
+
+```csharp
+using static CommunityToolkit.Maui.Markup.MarkupValues;
+
+new Label()
+    .TextColor(light: Colors.Black, dark: Colors.White)
+    .FontSize(OnPlatform(15.0, iOS: 14))
+    .Padding(OnIdiom(8, tablet: 24))
+    .Background(StaticResource<Color>("Primary"));
+```
 
 ### In-depth example
 
@@ -99,15 +125,16 @@ class SampleContentPage : ContentPage
                     .Text("Code:")
                     .Row(Row.TextEntry).Column(Column.Description),
 
-                new Entry { Keyboard = Keyboard.Numeric }
+                new Entry()
                     .Row(Row.TextEntry).Column(Column.Input)
+                    .Keyboard(Keyboard.Numeric)
                     .BackgroundColor(Colors.AliceBlue)
                     .FontSize(15)
                     .Placeholder("Enter number")
                     .TextColor(Colors.Black)
                     .Height(44)
                     .Margin(5, 5)
-                    .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text ?? string.Empty));
+                    .BindTwoWay(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode));
     }
 
     enum Row { TextEntry }
@@ -152,10 +179,10 @@ After a Pull Request has been submitted, it will be reviewed and approved by the
 Every new feature also requires an associated sample to be added to the .NET MAUI Toolkit Sample app.
 
 ### 6. Documentation Complete 
-Before a Pull Request can be merged into the .NET MAUI Toolkit, the Pull Request Author must also submit the documentation to our [documentation repository](https://github.com/MicrosoftDocs/CommunityToolkit).
+Before a Pull Request can be merged into the .NET MAUI Toolkit, the Pull Request Author must also submit the documentation, as a draft Pull Request, to our [documentation repository](https://github.com/MicrosoftDocs/CommunityToolkit). The [documentation rules](.github/instructions/docs.instructions.md) say which pages a change needs and how to write them.
 
 ### 7. Merged
-Once a Pull Request has been reviewed + approved AND the documentation has been written, submitted and approved, the new feature will be merged adding it to the .NET MAUI Toolkit
+Once a Pull Request has been reviewed + approved AND the documentation has been written, submitted and reviewed, the new feature will be merged adding it to the .NET MAUI Toolkit. The documentation Pull Request stays a draft until the release that ships the feature is out.
 
 ## Code of Conduct
 As a part of the .NET Foundation, we have adopted the [.NET Foundation Code of Conduct](https://dotnetfoundation.org/code-of-conduct). Please familiarize yourself with that before participating with this repository. Thanks!

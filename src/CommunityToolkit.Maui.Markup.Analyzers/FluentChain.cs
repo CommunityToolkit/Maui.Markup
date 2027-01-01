@@ -45,19 +45,6 @@ sealed class FluentChain
 			? StripParentheses(memberAccess.Expression)
 			: null;
 
-	public int IndexOf(InvocationExpressionSyntax call)
-	{
-		for (var index = 0; index < Calls.Count; index++)
-		{
-			if (Calls[index] == call)
-			{
-				return index;
-			}
-		}
-
-		return -1;
-	}
-
 	public static ExpressionSyntax StripParentheses(ExpressionSyntax expression)
 	{
 		while (expression is ParenthesizedExpressionSyntax parenthesized)
@@ -67,6 +54,11 @@ sealed class FluentChain
 
 		return expression;
 	}
+
+	// `#if IOS .Padding(20) #endif` as the last call is disabled text in front of the next token on the other platforms. A comment can stand in front of its dot.
+	public static bool IsContinuedByCallOfAnotherPlatform(SyntaxNode chain)
+		=> chain.GetLastToken().GetNextToken().LeadingTrivia.Any(static trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)
+			&& SyntaxFactory.ParseTokens(trivia.ToString()).FirstOrDefault().IsKind(SyntaxKind.DotToken));
 
 	/// <summary>Gets the node that contains the expression, skipping any parentheses around it.</summary>
 	public static SyntaxNode? GetContainingNode(ExpressionSyntax expression, out ExpressionSyntax outermostExpression)
@@ -78,6 +70,19 @@ sealed class FluentChain
 		}
 
 		return outermostExpression.Parent;
+	}
+
+	public int IndexOf(InvocationExpressionSyntax call)
+	{
+		for (var index = 0; index < Calls.Count; index++)
+		{
+			if (Calls[index] == call)
+			{
+				return index;
+			}
+		}
+
+		return -1;
 	}
 
 	static ExpressionSyntax CollectCallsBelow(InvocationExpressionSyntax call, List<InvocationExpressionSyntax> calls)

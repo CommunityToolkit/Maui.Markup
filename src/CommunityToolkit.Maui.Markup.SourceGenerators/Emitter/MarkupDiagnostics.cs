@@ -4,9 +4,6 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
 static class MarkupDiagnostics
 {
-	const string category = "Usage";
-	const string helpLinkUri = "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#";
-
 	public static readonly DiagnosticDescriptor MarkupMethodDoesNotSetProperty = new(
 		MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty,
 		"Markup's method doesn't set this property",
@@ -32,6 +29,9 @@ static class MarkupDiagnostics
 		category,
 		DiagnosticSeverity.Error,
 		isEnabledByDefault: true);
+
+	const string category = "Usage";
+	const string helpLinkUri = "https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/diagnostics#";
 
 	public static DiagnosticDescriptor GetDescriptor(string id) => id switch
 	{

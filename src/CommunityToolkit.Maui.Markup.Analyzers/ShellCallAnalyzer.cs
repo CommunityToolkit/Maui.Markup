@@ -89,18 +89,27 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 
 	static void AnalyzePage(OperationAnalysisContext context, IInvocationOperation call, MarkupSymbols symbols)
 	{
-		// ContentTemplate<TPage>() has no argument for the page
-		var page = call.Arguments.Length > 1 ? call.Arguments[1].Value : null;
-		var pageType = page is null ? call.TargetMethod.TypeArguments.FirstOrDefault() : (page as IConversionOperation)?.Operand.Type ?? page.Type;
-
-		for (var type = pageType; type is not null; type = type.BaseType)
+		foreach (var (pageType, location) in FindPages(context, call, symbols))
 		{
-			if (symbols.IsControlsType(type) && type.Name is "NavigationPage" or "TabbedPage" or "FlyoutPage")
+			for (var type = pageType; type is not null; type = type.BaseType)
 			{
-				context.ReportDiagnostic(Diagnostic.Create(pageRule, page?.Syntax.GetLocation() ?? HiddenPropertyAnalyzer.GetMethodNameLocation(call.Syntax), MarkupSymbols.GetDisplayName(pageType)));
+				if (symbols.IsControlsType(type) && type.Name is "NavigationPage" or "TabbedPage" or "FlyoutPage")
+				{
+					context.ReportDiagnostic(Diagnostic.Create(pageRule, location, MarkupSymbols.GetDisplayName(pageType)));
+				}
 			}
 		}
 	}
+
+	static IEnumerable<(ITypeSymbol? Type, Location Location)> FindPages(OperationAnalysisContext context, IInvocationOperation call, MarkupSymbols symbols) => call switch
+	{
+		// ContentTemplate<TPage>() has no argument for the page
+		{ Arguments.Length: 1 } => [(call.TargetMethod.TypeArguments.FirstOrDefault(), HiddenPropertyAnalyzer.GetMethodNameLocation(call.Syntax))],
+		{ TargetMethod.Name: "ContentTemplate", SemanticModel: SemanticModel semanticModel } => CreatedContent
+			.Find((ExpressionSyntax)call.Arguments[1].Value.Syntax, call.TargetMethod.Parameters[1].Type, semanticModel, symbols, context.CancellationToken)
+			.Select(static content => ((ITypeSymbol?)content.Type, content.Creator.GetLocation())),
+		_ => [((call.Arguments[1].Value as IConversionOperation)?.Operand.Type ?? call.Arguments[1].Value.Type, call.Arguments[1].Value.Syntax.GetLocation())]
+	};
 
 	static void AnalyzeSetting(OperationAnalysisContext context, IInvocationOperation call, ShellSetting setting, MarkupSymbols symbols)
 	{

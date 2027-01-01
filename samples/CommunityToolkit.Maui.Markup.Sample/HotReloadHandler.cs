@@ -49,14 +49,6 @@ class HotReloadHandler : ICommunityToolkitHotReloadHandler
 								await currentPage.Navigation.PushModalAsync(modalPage, false);
 							});
 						}
-						else
-						{
-							await currentPage.Dispatcher.DispatchAsync(async () =>
-							{
-								await currentPage.Navigation.PopAsync(false);
-								await currentPage.Navigation.PushAsync(modalPage, false);
-							});
-						}
 
 						break;
 					}

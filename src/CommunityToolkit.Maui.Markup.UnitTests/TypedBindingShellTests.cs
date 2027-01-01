@@ -10,7 +10,7 @@ class TypedBindingShellTests : BaseMarkupTestFixture
 	public void Bind_ShellSettersOfPage_GetPageContext([Values] bool isBindingContextSetFirst)
 	{
 		// Arrange
-		var searchHandler = new SearchHandler().Bind(SearchHandler.QueryProperty, static (PersonViewModel vm) => vm.Name);
+		var searchHandler = new SearchHandler().Bind(SearchHandler.QueryProperty, static (PersonViewModel vm) => vm.Name, mode: BindingMode.OneWay);
 		var backButtonBehavior = new BackButtonBehavior().Bind(BackButtonBehavior.TextOverrideProperty, static (PersonViewModel vm) => vm.Name);
 		var titleView = new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name);
 		var page = new ContentPage();
@@ -53,7 +53,7 @@ class TypedBindingShellTests : BaseMarkupTestFixture
 	{
 		// Arrange
 		var page = new ContentPage { BindingContext = new PersonViewModel() };
-		var searchHandler = new SearchHandler().Bind(SearchHandler.QueryProperty, static (CompanyViewModel vm) => vm.Name);
+		var searchHandler = new SearchHandler().Bind(SearchHandler.QueryProperty, static (CompanyViewModel vm) => vm.Name, mode: BindingMode.OneWay);
 		var backButtonBehavior = new BackButtonBehavior().Bind(BackButtonBehavior.TextOverrideProperty, static (CompanyViewModel vm) => vm.Name);
 
 		// Act

@@ -15,7 +15,7 @@ sealed partial class NewsDetailPage : BaseContentPage<NewsDetailViewModel>
 			.ShellTitleColor(Colors.White)
 			// An icon, not TextOverride: .NET MAUI cuts off more than about four characters on Android
 			.ShellBackButtonBehavior(new BackButtonBehavior()
-				.IconOverride(new FontImageSource { Glyph = "\uf00d", FontFamily = "FontAwesome", Size = 20, Color = Colors.White })
+				.IconOverride(new FontImageSource().FontFamily("FontAwesome").Glyph("\uf00d").Size(20).Color(Colors.White))
 				.AccessibilityLabel("Close")
 				.Command(new AsyncRelayCommand(NavigateBack)));
 

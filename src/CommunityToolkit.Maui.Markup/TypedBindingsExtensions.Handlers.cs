@@ -1,5 +1,7 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Maui.Controls.Internals;
@@ -12,9 +14,14 @@ namespace CommunityToolkit.Maui.Markup;
 public static partial class TypedBindingExtensions
 {
 	static readonly ConditionalWeakTable<BindableObject, Dictionary<BindableProperty, EventHandler>> bindingContextTypeChecks = [];
+	// Once per process, so that a DataTemplate doesn't repeat the warning for every item.
+	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
-	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <remarks>
+	/// <para>The property depends on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</para>
+	/// <para>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</para>
+	/// </remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
 		this TBindable bindable,
@@ -36,7 +43,10 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
-	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <remarks>
+	/// <para>The properties depend on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>, each with its parameter property. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</para>
+	/// <para>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</para>
+	/// </remarks>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
@@ -90,6 +100,18 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
@@ -119,6 +141,23 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="convert">Converts the value from <c>getter</c> to the value to show</param>
+	/// <param name="convertBack">Converts the shown value back to the value to write</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
+	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
@@ -154,6 +193,25 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TParam">The type of <c>converterParameter</c></typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="convert">Converts the value from <c>getter</c> to the value to show</param>
+	/// <param name="convertBack">Converts the shown value back to the value to write</param>
+	/// <param name="converterParameter">Passed to the conversion</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
+	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
@@ -190,6 +248,24 @@ public static partial class TypedBindingExtensions
 
 	/// <summary>Bind to a specified property with inline conversion and conversion parameter</summary>
 	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <typeparam name="TBindable">The type of the object to bind</typeparam>
+	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
+	/// <typeparam name="TParam">The type of <c>converterParameter</c></typeparam>
+	/// <typeparam name="TDest">The type of the value to show</typeparam>
+	/// <param name="bindable">The object to bind</param>
+	/// <param name="targetProperty">The property of <paramref name="bindable"/> to bind</param>
+	/// <param name="getter">Reads the value to show</param>
+	/// <param name="handlers">Names each property to watch, and returns the object that owns it</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
+	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
+	/// <param name="converter">Converts the value in both directions</param>
+	/// <param name="converterParameter">Passed to the conversion</param>
+	/// <param name="stringFormat">The format string applied to the shown value</param>
+	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
+	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
+	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
@@ -408,6 +484,42 @@ public static partial class TypedBindingExtensions
 		}
 	}
 
+	// Only at run time is the default mode of another library's or the app's own property known. For .NET MAUI's properties the build warns (MCTM010).
+	static void TraceWhenEditsAreLost<TBindingContext, TSource>(
+		BindableObject bindable,
+		BindableProperty targetProperty,
+		Expression<Func<TBindingContext, TSource>> getter,
+		(Func<TBindingContext, object?>, string)[]? handlers,
+		Action<TBindingContext, TSource?>? setter,
+		BindingMode mode)
+	{
+		// Without handlers the getter reads nothing of the binding context that an edit could be written to.
+		if (setter is not null
+			|| handlers is null
+			|| mode is not BindingMode.Default
+			|| targetProperty.DefaultBindingMode is not (BindingMode.TwoWay or BindingMode.OneWayToSource)
+			|| IsDeclaredByMaui(targetProperty))
+		{
+			return;
+		}
+
+		var sourceMember = ExpressionPathHelpers.GetGetterMember(getter).Member;
+		if (tracedBindings.TryAdd((targetProperty, sourceMember.DeclaringType, sourceMember.Name), true))
+		{
+			var advice = ExpressionPathHelpers.CanBeSet(sourceMember)
+				? "Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay."
+				: $"'{sourceMember.Name}' can't be set, so only read with mode: BindingMode.OneWay.";
+
+			Trace.TraceWarning($"{bindable.GetType()}.{targetProperty.PropertyName} writes back to its source by default, but its Bind has no setter, so a change in the control never reaches '{sourceMember.Name}'. {advice}");
+		}
+	}
+
+	static bool IsDeclaredByMaui(BindableProperty property)
+	{
+		var assemblyName = property.DeclaringType.Assembly.GetName().Name;
+		return assemblyName is "Microsoft.Maui" || assemblyName?.StartsWith("Microsoft.Maui.", StringComparison.Ordinal) is true;
+	}
+
 	static bool CanWriteBack<TBindingContext, TSource>(Action<TBindingContext, TSource?>? setter, BindingMode resolvedMode, IValueConverter? converter)
 		=> setter is not null
 			&& resolvedMode is BindingMode.TwoWay or BindingMode.OneWayToSource
@@ -463,9 +575,23 @@ public static partial class TypedBindingExtensions
 		bool CanConvertBack { get; }
 	}
 
+	static bool IsNumber(Type type) => !type.IsEnum && Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal;
+
+	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
+	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
+	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
+	{
+		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
+			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
+		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
+			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
+		_ => false
+	};
+
 	sealed class TypedBindingFuncConverter<TSource, TDest, TParam>(
 		Func<TSource?, TParam?, TDest>? convert,
-		Func<TDest?, TParam?, TSource>? convertBack) : IValueConverter, ITypedBindingFuncConverter
+		Func<TDest?, TParam?, TSource>? convertBack,
+		bool takesAnyNumber = false) : IValueConverter, ITypedBindingFuncConverter
 	{
 		public bool CanConvertBack => convertBack is not null;
 
@@ -503,24 +629,20 @@ public static partial class TypedBindingExtensions
 				return convertBack(default, typedParameter);
 			}
 
-			return value is TDest typedValue
-				? convertBack(typedValue, typedParameter)
+			if (value is TDest typedValue)
+			{
+				return convertBack(typedValue, typedParameter);
+			}
+
+			// Without converters, MAUI converts the double of a Slider or Stepper to the source's number type too.
+			var destinationType = Nullable.GetUnderlyingType(typeof(TDest)) ?? typeof(TDest);
+			return takesAnyNumber && IsNumber(value.GetType()) && IsNumber(destinationType)
+				? convertBack((TDest)System.Convert.ChangeType(value, destinationType, CultureInfo.InvariantCulture), typedParameter)
 				: BindableProperty.UnsetValue;
 		}
 
 		public override string? ToString() => new FuncConverter<TSource, TDest, TParam>(convert, convertBack).ToString();
 	}
-
-	// As of MAUI 11.0.20, these are the only two-way properties that a control clamps to its own minimum and maximum properties.
-	// Numbers are compared as float: a float view model property stores a maximum of 0.8 as 0.800000012, which is not outside the limits.
-	static bool IsOutsideControlLimits(BindableObject bindable, BindableProperty targetProperty, object? value) => (bindable, value) switch
-	{
-		(IRange range, sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal) when targetProperty == Slider.ValueProperty || targetProperty == Stepper.ValueProperty
-			=> Convert.ToSingle(value, CultureInfo.InvariantCulture) < (float)range.Minimum || Convert.ToSingle(value, CultureInfo.InvariantCulture) > (float)range.Maximum,
-		(DatePicker datePicker, DateTime date) when targetProperty == DatePicker.DateProperty
-			=> date.Date < datePicker.MinimumDate || date.Date > datePicker.MaximumDate,
-		_ => false
-	};
 
 	// MAUI writes back every target change, including the value it just displayed; 9.0.0 never did, so a StringFormat or
 	// TargetNullValue would change the source. This converter recognizes that value and failed ConvertBack calls and skips the write.
@@ -532,6 +654,9 @@ public static partial class TypedBindingExtensions
 
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
+
+		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
+			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
 
 		// Earlier releases showed FallbackValue for UnsetValue, and formatted TargetNullValue, on bindings that write back; MAUI does neither.
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -598,8 +723,77 @@ public static partial class TypedBindingExtensions
 			}
 		}
 
-		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
-			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
+		public bool ConsumeSkipRequest()
+		{
+			var shouldSkip = shouldSkipNextSourceWrite;
+			shouldSkipNextSourceWrite = false;
+
+			return shouldSkip;
+		}
+
+		public override string? ToString() => converter?.ToString();
+
+		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
+		// Both cultures parse the text because each can accept a minus sign that the other rejects.
+		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
+		{
+			parsedValue = default;
+
+			if (!DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
+			{
+				return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+					&& decimal.TryParse(text, NumberStyles.Number, shownFormat, out parsedValue);
+			}
+
+			const NumberStyles numberWithoutGroupSeparators = NumberStyles.Number & ~NumberStyles.AllowThousands;
+
+			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
+				&& (decimal.TryParse(text.Replace(typedFormat.NumberDecimalSeparator, shownFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, shownFormat, out parsedValue)
+					|| decimal.TryParse(text.Replace(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, typedFormat, out parsedValue));
+		}
+
+		// The app can change its cultures after the text was typed. Once the separators match, "0.0" can still read as 0, but the next key would make it 005.
+		static bool DoesTypedTextStillReadAs(string typedText, decimal sourceValue)
+		{
+			var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
+			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
+
+			return DoDecimalSeparatorsDiffer(shownFormat, typedFormat)
+				&& TryParseTypedDecimal(typedText, shownFormat, typedFormat, out var typedValue)
+				&& typedValue == sourceValue;
+		}
+
+		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)
+			=> !string.Equals(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal);
+
+		// The control holds the number as its own type, such as the double 19.989999999999998436805981328 (.NET 11) for a decimal 19.99,
+		// which only showing the value must not write back.
+		static bool IsShownNumber(object? shownValue, object? targetValue)
+		{
+			if (shownValue is null || targetValue is null || !IsNumber(shownValue.GetType()) || !IsNumber(targetValue.GetType()))
+			{
+				return false;
+			}
+
+			try
+			{
+				return System.Convert.ChangeType(shownValue, targetValue.GetType(), CultureInfo.InvariantCulture).Equals(targetValue);
+			}
+			catch (OverflowException)
+			{
+				return false;
+			}
+		}
+
+		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
+		// (current culture), anything else IFormattable with the UI culture.
+		static string? ConvertToTargetText(object value) => value switch
+		{
+			sbyte or byte or short or ushort or int or uint or long or ulong or char or float or double or bool => System.Convert.ToString(value, CultureInfo.CurrentCulture),
+			IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentUICulture),
+			_ => value.ToString()
+		};
 
 		// MAUI shows decimal and DateTime with CurrentUICulture but parses the typed text with CurrentCulture, which stores 2.75 as 275 when the two differ.
 		// They are the only types MAUI both shows in the UI culture and can parse back, so every other type keeps MAUI's parse.
@@ -641,50 +835,6 @@ public static partial class TypedBindingExtensions
 			return parsedValue;
 		}
 
-		// A numeric keyboard types CurrentCulture's separator, so when the UI culture's differs, either one is the decimal point and neither is a group separator.
-		// Both cultures parse the text because each can accept a minus sign that the other rejects.
-		static bool TryParseTypedDecimal(string text, NumberFormatInfo shownFormat, NumberFormatInfo typedFormat, out decimal parsedValue)
-		{
-			parsedValue = default;
-
-			if (!DoDecimalSeparatorsDiffer(shownFormat, typedFormat))
-			{
-				return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-					&& decimal.TryParse(text, NumberStyles.Number, shownFormat, out parsedValue);
-			}
-
-			const NumberStyles numberWithoutGroupSeparators = NumberStyles.Number & ~NumberStyles.AllowThousands;
-
-			return !text.EndsWith(shownFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				&& !text.EndsWith(typedFormat.NumberDecimalSeparator, StringComparison.Ordinal)
-				&& (decimal.TryParse(text.Replace(typedFormat.NumberDecimalSeparator, shownFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, shownFormat, out parsedValue)
-					|| decimal.TryParse(text.Replace(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal), numberWithoutGroupSeparators, typedFormat, out parsedValue));
-		}
-
-		// The app can change its cultures after the text was typed. Once the separators match, "0.0" can still read as 0, but the next key would make it 005.
-		static bool DoesTypedTextStillReadAs(string typedText, decimal sourceValue)
-		{
-			var shownFormat = CultureInfo.CurrentUICulture.NumberFormat;
-			var typedFormat = CultureInfo.CurrentCulture.NumberFormat;
-
-			return DoDecimalSeparatorsDiffer(shownFormat, typedFormat)
-				&& TryParseTypedDecimal(typedText, shownFormat, typedFormat, out var typedValue)
-				&& typedValue == sourceValue;
-		}
-
-		static bool DoDecimalSeparatorsDiffer(NumberFormatInfo shownFormat, NumberFormatInfo typedFormat)
-			=> !string.Equals(shownFormat.NumberDecimalSeparator, typedFormat.NumberDecimalSeparator, StringComparison.Ordinal);
-
-		public bool ConsumeSkipRequest()
-		{
-			var shouldSkip = shouldSkipNextSourceWrite;
-			shouldSkipNextSourceWrite = false;
-
-			return shouldSkip;
-		}
-
-		public override string? ToString() => converter?.ToString();
-
 		// Mirrors BindingBase.GetSourceValue, which applies StringFormat after this converter.
 		object? ApplyStringFormat(object? convertedValue)
 		{
@@ -719,18 +869,10 @@ public static partial class TypedBindingExtensions
 			var expectedTargetValue = lastTargetValue;
 
 			return Equals(expectedTargetValue, targetValue)
+				|| IsShownNumber(expectedTargetValue, targetValue)
 				|| (targetValue is string targetText
 					&& expectedTargetValue is not null and not string
 					&& string.Equals(targetText, ConvertToTargetText(expectedTargetValue), StringComparison.Ordinal));
 		}
-
-		// Mirrors how BindableProperty converts a value for a string property: simple types through Convert.ChangeType
-		// (current culture), anything else IFormattable with the UI culture.
-		static string? ConvertToTargetText(object value) => value switch
-		{
-			sbyte or byte or short or ushort or int or uint or long or ulong or char or float or double or bool => System.Convert.ToString(value, CultureInfo.CurrentCulture),
-			IFormattable formattable => formattable.ToString(null, CultureInfo.CurrentUICulture),
-			_ => value.ToString()
-		};
 	}
 }

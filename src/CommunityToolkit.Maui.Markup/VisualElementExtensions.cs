@@ -11,7 +11,7 @@ public static partial class VisualElementExtensions
 	/// </summary>
 	/// <typeparam name="TElement">The type of element being updated.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="automationId"/> to.</param>
-	/// <param name="automationId">The value that the automation framework can use to find and interact with.</param>
+	/// <param name="automationId">The value that the automation framework can use to find and interact with. <see langword="null"/> on a new element leaves the id unset.</param>
 	/// <returns>
 	/// The supplied <paramref name="element"/> with the AutomationId property set
 	/// to the supplied <paramref name="automationId"/>.
@@ -20,7 +20,7 @@ public static partial class VisualElementExtensions
 	/// <remarks>On Android, .NET MAUI also makes the AutomationId of a <see cref="ToolbarItem"/> its content description, which a screen reader reads instead of the text. So give a toolbar item an id that reads well.</remarks>
 	public static TElement AutomationId<TElement>(
 		this TElement element,
-		string automationId)
+		string? automationId)
 		where TElement : Element
 	{
 		element.AutomationId = automationId;
@@ -156,19 +156,19 @@ public static partial class VisualElementExtensions
 	/// </summary>
 	/// <typeparam name="TVisualElement">The type of element.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="style"/> to.</param>
-	/// <param name="style">The <see cref="Markup.Style{T}"/> to apply.</param>
+	/// <param name="style">The <see cref="Markup.Style{T}"/> to apply. <see langword="null"/> removes the style.</param>
 	/// <returns>The supplied <paramref name="element"/> with the supplied <paramref name="style"/> applied.</returns>
-	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style<TVisualElement> style) where TVisualElement : VisualElement
-		=> element.Style(style.MauiStyle);
+	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style<TVisualElement>? style) where TVisualElement : VisualElement
+		=> element.Style(style?.MauiStyle);
 
 	/// <summary>
 	/// Sets the supplied <paramref name="style"/> on this <paramref name="element"/>.
 	/// </summary>
 	/// <typeparam name="TVisualElement">The type of element.</typeparam>
 	/// <param name="element">This element to apply the <paramref name="style"/> to.</param>
-	/// <param name="style">The <see cref="Microsoft.Maui.Controls.Style"/> to apply.</param>
+	/// <param name="style">The <see cref="Microsoft.Maui.Controls.Style"/> to apply. <see langword="null"/> removes the style.</param>
 	/// <returns>The supplied <paramref name="element"/> with the supplied <paramref name="style"/> applied.</returns>
-	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style style) where TVisualElement : VisualElement
+	public static TVisualElement Style<TVisualElement>(this TVisualElement element, Style? style) where TVisualElement : VisualElement
 	{
 		element.Style = style;
 		return element;
@@ -199,17 +199,12 @@ public static partial class VisualElementExtensions
 	/// <param name="visualElement">The <see cref="VisualElement"/> to add the behaviors to.</param>
 	/// <param name="inheritBindingContext">Whether each behavior gets the element's binding context, unless it has one of its own. Without it, .NET MAUI gives a behavior none.
 	/// Use a new behavior for each element: a shared one takes the context of the element that changed last.</param>
-	/// <param name="behaviors">The <see cref="Behavior"/>s to add. A <see langword="null"/> one is left out.</param>
+	/// <param name="behaviors">The <see cref="Behavior"/>s to add. To add one only sometimes, pass a list: <c>isNumeric ? [new NumericValidationBehavior()] : []</c>.</param>
 	/// <returns>The same <paramref name="visualElement"/>, so calls chain.</returns>
-	public static TVisualElement Behaviors<TVisualElement>(this TVisualElement visualElement, bool inheritBindingContext, params ReadOnlySpan<Behavior?> behaviors) where TVisualElement : VisualElement
+	public static TVisualElement Behaviors<TVisualElement>(this TVisualElement visualElement, bool inheritBindingContext, params ReadOnlySpan<Behavior> behaviors) where TVisualElement : VisualElement
 	{
 		foreach (var behavior in behaviors)
 		{
-			if (behavior is null)
-			{
-				continue;
-			}
-
 			// Set before it's added, so that OnAttachedTo already sees the context
 			if (inheritBindingContext)
 			{
@@ -220,14 +215,6 @@ public static partial class VisualElementExtensions
 		}
 
 		return visualElement;
-	}
-
-	// Not a binding: one with the element as its source would keep the element alive as long as the behavior.
-	// Not the BindingContext property: that would replace the behavior's own context, and typed bindings would throw when a page gets its host's context before its own.
-	static void FollowBindingContext(Behavior behavior, VisualElement visualElement)
-	{
-		BindableObject.SetInheritedBindingContext(behavior, visualElement.BindingContext);
-		visualElement.BindingContextChanged += (sender, _) => BindableObject.SetInheritedBindingContext(behavior, (sender as BindableObject)?.BindingContext);
 	}
 
 	/// <summary>
@@ -279,4 +266,12 @@ public static partial class VisualElementExtensions
 	/// </returns>
 	public static TVisualElement Scale<TVisualElement>(this TVisualElement element, double scale) where TVisualElement : VisualElement
 		=> element.ScaleX(scale).ScaleY(scale);
+
+	// Not a binding: one with the element as its source would keep the element alive as long as the behavior.
+	// Not the BindingContext property: that would replace the behavior's own context, and typed bindings would throw when a page gets its host's context before its own.
+	static void FollowBindingContext(Behavior behavior, VisualElement visualElement)
+	{
+		BindableObject.SetInheritedBindingContext(behavior, visualElement.BindingContext);
+		visualElement.BindingContextChanged += (sender, _) => BindableObject.SetInheritedBindingContext(behavior, (sender as BindableObject)?.BindingContext);
+	}
 }

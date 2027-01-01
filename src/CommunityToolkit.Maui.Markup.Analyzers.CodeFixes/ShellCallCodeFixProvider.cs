@@ -53,7 +53,7 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 		}
 
 		var reportedCode = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-		if (reportedCode is ObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [ArgumentSyntax page], Parent: ArgumentSyntax } creation)
+		if (reportedCode is ObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [ArgumentSyntax page], Parent: ArgumentSyntax or LambdaExpressionSyntax } creation)
 		{
 			return symbols.FindControlsType("NavigationPage") is INamedTypeSymbol navigationPage && SymbolEqualityComparer.Default.Equals(semanticModel.GetTypeInfo(creation, cancellationToken).Type, navigationPage)
 				&& creation.DescendantTrivia().All(trivia => IsSpace(trivia) || page.Span.Contains(trivia.Span) || !creation.Span.Contains(trivia.Span))
@@ -83,7 +83,7 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 		else if (!(setting.NeedsElement && (symbols.DerivesFrom(receiverType, symbols.FindControlsType("Page")) || symbols.DerivesFrom(receiverType, symbols.FindControlsType("BaseShellItem"))))
 			&& Remove(call) is TextChange removal)
 		{
-			fixes.Add(new(Format(CodeFixResources.RemoveShellCallTitle, name.Identifier.ValueText), RemoveCallEquivalenceKey, [(document.Id, removal)]));
+			fixes.Add(new(Format(CodeFixResources.RemoveCallTitle, name.Identifier.ValueText), RemoveCallEquivalenceKey, [(document.Id, removal)]));
 		}
 
 		return fixes.ToImmutable();

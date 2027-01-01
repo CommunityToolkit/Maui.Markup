@@ -39,6 +39,24 @@ public class TypedBindingContextTypeAnalyzerTests
 	}
 
 	[Test]
+	public async Task Bind_AfterLightAndDarkColorsWithUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.TextColor(light: Microsoft.Maui.Graphics.Colors.Black, dark: Microsoft.Maui.Graphics.Colors.White)
+					.Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
 	public async Task Bind_ExplicitTypeArgumentsWithUnrelatedBindingContext_ReportsErrorOnTypeArgument()
 	{
 		// Arrange
@@ -48,6 +66,40 @@ public class TypedBindingContextTypeAnalyzerTests
 			{
 				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
 					.Bind<Label, {|#0:CompanyViewModel|}, string>(Label.TextProperty, vm => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
+	public async Task Bind_DefaultPropertyWithUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label"));
+	}
+
+	[Test]
+	public async Task Bind_DefaultPropertyWithConvertAndUnrelatedBindingContext_ReportsError()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Label Create(PersonViewModel person) => new Label { BindingContext = {|#1:person|} }
+					.Bind(static ({|#0:CompanyViewModel|} vm) => vm.Name, convert: static (string? name) => name + "!");
 			}
 			""";
 
@@ -821,9 +873,6 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	static string CreateHundredMatchingBindings()
-		=> string.Join(",\n\t\t\t\t", Enumerable.Repeat("new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)", 100));
-
 	[Test]
 	public async Task Bind_BaseConstructorSetsUnrelatedBindingContextFromParameter_ReportsError()
 	{
@@ -1037,17 +1086,39 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	[Test]
-	public async Task Bind_ChildAssignedTheRightContextBetweenContentAndBindingContext_ReportsNothing()
+	[TestCase("out Label label")]
+	[TestCase("out var label")]
+	public async Task Bind_ChildAssignedToAVariable_ReportsError(string variable)
 	{
 		// Arrange
-		const string code =
-			"""
+		var code =
+			$$"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel viewModel)
+				{
+					BindingContext = {|#1:viewModel|};
+					Content = new Label().Assign({{variable}}).Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+	}
+
+	[TestCase("out Label label")]
+	[TestCase("out var label")]
+	public async Task Bind_ChildAssignedTheRightContextBetweenContentAndBindingContext_ReportsNothing(string variable)
+	{
+		// Arrange
+		var code =
+			$$"""
 			class PersonPage : ContentPage
 			{
 				public PersonPage(PersonViewModel viewModel, CompanyViewModel company)
 				{
-					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).Assign(out Label label);
+					Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name).Assign({{variable}});
 					label.BindingContext = company;
 					BindingContext = viewModel;
 				}
@@ -1154,6 +1225,7 @@ public class TypedBindingContextTypeAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 	[TestCase(".Assign(out CollectionView collectionView)")]
+	[TestCase(".Assign(out var collectionView)")]
 	[TestCase(".ItemsSource(new List<CommentModel>())")]
 	[TestCase(".Bind(ItemsView.ItemsSourceProperty, static (PersonViewModel vm) => vm.Stories, convert: static (System.Collections.ObjectModel.ObservableCollection<StoryModel>? stories) => new List<CommentModel>())")]
 	[TestCase(".Invoke(collectionView => collectionView.ItemsSource = new List<CommentModel>())")]
@@ -1293,4 +1365,7 @@ public class TypedBindingContextTypeAnalyzerTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
+
+	static string CreateHundredMatchingBindings()
+		=> string.Join(",\n\t\t\t\t", Enumerable.Repeat("new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)", 100));
 }

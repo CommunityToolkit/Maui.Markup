@@ -2,13 +2,17 @@
 
 partial class App : Application
 {
-	readonly AppShell appShell;
+	readonly IServiceProvider services;
 
-	public App(AppShell shell)
+	public App(IServiceProvider services)
 	{
 		Resources = new AppStyles();
-		appShell = shell;
+		this.services = services;
 	}
 
-	protected override Window CreateWindow(IActivationState? activationState) => new(appShell);
+	// A shell kept in a field would stay alive, and keep reacting, after the Pages sample replaces it in the window
+	protected override Window CreateWindow(IActivationState? activationState) => new Window(services.GetRequiredService<AppShell>())
+		.Title("C# Markup Sample")
+		.MinSize(600, 500)
+		.OnCreated(static (window, _) => window.Size(1100, 720).CenterOnScreen());
 }

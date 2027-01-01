@@ -5,12 +5,12 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
 static class TextAlignmentEmitter
 {
+	// 9.0.0 generated methods for these types, so the list of forwarders never grows
+	public static readonly string[] TypeNamesOfNineDotZero = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
+
 	const string markupNamespaceName = "CommunityToolkit.Maui.Markup";
 	const string leftToRightNamespaceName = markupNamespaceName + ".LeftToRight";
 	const string rightToLeftNamespaceName = markupNamespaceName + ".RightToLeft";
-
-	// 9.0.0 generated methods for these types, so the list of forwarders never grows
-	public static readonly string[] TypeNamesOfNineDotZero = ["Editor", "Entry", "EntryCell", "Label", "Picker", "SearchBar"];
 
 	const string appClassNamePrefix = "TextAlignmentExtensions_";
 

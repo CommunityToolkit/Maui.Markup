@@ -1,19 +1,24 @@
-﻿namespace CommunityToolkit.Maui.Markup;
+﻿using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+
+namespace CommunityToolkit.Maui.Markup;
 
 /// <summary>
 /// Style Extensions
 /// </summary>
 /// <typeparam name="T"></typeparam>
-public class Style<T> where T : BindableObject
+[TypeConverter(typeof(StyleTypeConverter))]
+public class Style<T> : IMauiStyleWrapper where T : BindableObject
 {
 	/// <summary>
 	/// Initialize Style
 	/// </summary>
 	/// <param name="property">"The <see cref="BindableProperty"/> to mauiStyle </param>
-	/// <param name="value">"The value for the <see cref="BindableProperty"/> </param>
-	public Style(BindableProperty property, object value) : this((property, value))
+	/// <param name="value">The value for the <see cref="BindableProperty"/>. <see langword="null"/> overrides the value of a base style, if the property can be null, such as a color.</param>
+	public Style(BindableProperty property, object? value)
 	{
-
+		MauiStyle = new Style(typeof(T));
+		Add(property, value);
 	}
 
 	/// <summary>
@@ -48,8 +53,9 @@ public class Style<T> where T : BindableObject
 	/// <summary>
 	/// Converts <see cref="CommunityToolkit.Maui.Markup.Style{T}"/> to <see cref="Microsoft.Maui.Controls.Style"/>
 	/// </summary>
-	/// <param name="style"></param>
-	public static implicit operator Style(Style<T> style) => style.MauiStyle;
+	/// <param name="style">The style to convert. <see langword="null"/> stays <see langword="null"/>.</param>
+	[return: NotNullIfNotNull(nameof(style))]
+	public static implicit operator Style?(Style<T>? style) => style?.MauiStyle;
 
 	/// <summary>
 	/// Converts <see cref="Microsoft.Maui.Controls.Style"/> to <see cref="CommunityToolkit.Maui.Markup.Style{T}"/>
@@ -72,9 +78,9 @@ public class Style<T> where T : BindableObject
 	/// <summary>
 	/// Set BasedOn
 	/// </summary>
-	/// <param name="value"></param>
+	/// <param name="value">The style to start from. <see langword="null"/> removes it.</param>
 	/// <returns>Style with added BasedOn</returns>
-	public Style<T> BasedOn(Style value)
+	public Style<T> BasedOn(Style? value)
 	{
 		MauiStyle.BasedOn = value;
 		return this;
@@ -84,9 +90,9 @@ public class Style<T> where T : BindableObject
 	/// Add Setters
 	/// </summary>
 	/// <param name="property">"The <see cref="BindableProperty"/> to mauiStyle </param>
-	/// <param name="value">"The value for the <see cref="BindableProperty"/> </param>
+	/// <param name="value">The value for the <see cref="BindableProperty"/>. <see langword="null"/> overrides the value of a base style, if the property can be null, such as a color.</param>
 	/// <returns>Style with added setters</returns>
-	public Style<T> Add(BindableProperty property, object value)
+	public Style<T> Add(BindableProperty property, object? value)
 	{
 		MauiStyle.Setters.Add(property, value);
 		return this;
@@ -107,14 +113,30 @@ public class Style<T> where T : BindableObject
 		return this;
 	}
 
+	/// <summary>Adds a setter whose value is a resource of the app, like <c>{StaticResource}</c> in XAML.</summary>
+	/// <param name="property">The property to set.</param>
+	/// <param name="key">The key of the resource in <c>Application.Current.Resources</c> or in a dictionary merged into it.</param>
+	/// <returns>The same style.</returns>
+	/// <remarks>It reads the resource once, when it's called. The app must exist and its <c>Resources</c> must contain the key by then. A <see cref="ResourceDictionary"/> of styles doesn't find its own keys while it is being built: first add the dictionary with the colors to <c>Resources.MergedDictionaries</c>, then create the one with the styles.</remarks>
+	/// <exception cref="ArgumentNullException"><paramref name="property"/> or <paramref name="key"/> is <see langword="null"/>.</exception>
+	/// <exception cref="InvalidOperationException">There is no <c>Application.Current</c> yet.</exception>
+	/// <exception cref="KeyNotFoundException">The app has no resource with this key.</exception>
+	public Style<T> StaticResource(BindableProperty property, string key)
+	{
+		ArgumentNullException.ThrowIfNull(property);
+
+		MauiStyle.Setters.Add(property, ResourceLookup.FindInApp(key));
+		return this;
+	}
+
 	/// <summary>
 	/// Adds the supplied <paramref name="light"/> and <paramref name="dark"/> values in an <see cref="AppThemeBinding"/>.
 	/// </summary>
 	/// <param name="property">"The <see cref="BindableProperty"/> to mauiStyle </param>
-	/// <param name="light">"The light value for the <see cref="BindableProperty"/> </param>
-	/// <param name="dark">"The dark value for the <see cref="BindableProperty"/> </param>
+	/// <param name="light">The light value for the <see cref="BindableProperty"/>. If it is <see langword="null"/>, the property is null in that theme: <paramref name="dark"/> isn't used instead.</param>
+	/// <param name="dark">The dark value for the <see cref="BindableProperty"/>. If it is <see langword="null"/>, the property is null in that theme: <paramref name="light"/> isn't used instead.</param>
 	/// <returns>Style with added setters</returns>
-	public Style<T> AddAppThemeBinding(BindableProperty property, object light, object dark)
+	public Style<T> AddAppThemeBinding(BindableProperty property, object? light, object? dark)
 	{
 		MauiStyle.Setters.Add(property, new AppThemeBinding
 		{

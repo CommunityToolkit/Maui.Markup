@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Maui.Markup.UnitTests.Base;
+﻿#pragma warning disable MCTM010 // These tests run the bindings that the analyzer reports, to prove what they do at run time
+using CommunityToolkit.Maui.Markup.UnitTests.Base;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
@@ -330,15 +331,6 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 		Assert.DoesNotThrow(() => _ = new NavigationPage(page) { BindingContext = new OtherViewModel() });
 	}
 
-	static IEnumerable<TestCaseData> PageHosts()
-	{
-		yield return new TestCaseData(new Func<Page, Element>(static page => new NavigationPage(page) { BindingContext = new OtherViewModel() })).SetArgDisplayNames(nameof(NavigationPage));
-		yield return new TestCaseData(new Func<Page, Element>(static page => new TabbedPage { BindingContext = new OtherViewModel(), Children = { page } })).SetArgDisplayNames(nameof(TabbedPage));
-		yield return new TestCaseData(new Func<Page, Element>(static page => new FlyoutPage { BindingContext = new OtherViewModel(), Flyout = new ContentPage { Title = "Flyout" }, Detail = page })).SetArgDisplayNames(nameof(FlyoutPage));
-		yield return new TestCaseData(new Func<Page, Element>(static page => new Window(page) { BindingContext = new OtherViewModel() })).SetArgDisplayNames(nameof(Window));
-		yield return new TestCaseData(new Func<Page, Element>(static page => new Shell { BindingContext = new OtherViewModel(), Items = { new ShellContent { Content = page } } })).SetArgDisplayNames(nameof(Shell));
-	}
-
 	[TestCaseSource(nameof(PageHosts))]
 	public void PageWithoutOwnBindingContext_HostHasOtherViewModel_DoesNotThrow(Func<Page, Element> createHost)
 	{
@@ -411,11 +403,6 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 
 		// Act & Assert
 		Assert.DoesNotThrow(() => createHost(page));
-	}
-
-	sealed class ProbeBehavior : Behavior<Label>
-	{
-		public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ProbeBehavior));
 	}
 
 	[TestCaseSource(nameof(PageHosts))]
@@ -497,6 +484,20 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 
 		// Act & Assert
 		Assert.DoesNotThrow(() => label.Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name));
+	}
+
+	static IEnumerable<TestCaseData> PageHosts()
+	{
+		yield return new TestCaseData(new Func<Page, Element>(static page => new NavigationPage(page) { BindingContext = new OtherViewModel() })).SetArgDisplayNames(nameof(NavigationPage));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new TabbedPage { BindingContext = new OtherViewModel(), Children = { page } })).SetArgDisplayNames(nameof(TabbedPage));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new FlyoutPage { BindingContext = new OtherViewModel(), Flyout = new ContentPage { Title = "Flyout" }, Detail = page })).SetArgDisplayNames(nameof(FlyoutPage));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new Window(page) { BindingContext = new OtherViewModel() })).SetArgDisplayNames(nameof(Window));
+		yield return new TestCaseData(new Func<Page, Element>(static page => new Shell { BindingContext = new OtherViewModel(), Items = { new ShellContent { Content = page } } })).SetArgDisplayNames(nameof(Shell));
+	}
+
+	sealed class ProbeBehavior : Behavior<Label>
+	{
+		public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ProbeBehavior));
 	}
 
 #pragma warning disable CS0618 // Type or member is obsolete
@@ -586,17 +587,6 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 
 		// Act & Assert
 		Assert.Throws<InvalidOperationException>(() => page.Content = container);
-	}
-
-	static IEnumerable<TestCaseData> ContentHosts()
-	{
-		yield return CreateContentHost<ContentView>(static (host, content) => host.Content = content);
-		yield return CreateContentHost<ContentPage>(static (host, content) => host.Content = content);
-		yield return CreateContentHost<Border>(static (host, content) => host.Content = content);
-		yield return CreateContentHost<ScrollView>(static (host, content) => host.Content = content);
-
-		static TestCaseData CreateContentHost<THost>(Action<THost, View?> setContent) where THost : VisualElement, new()
-			=> new TestCaseData(new Func<VisualElement>(static () => new THost()), new Action<VisualElement, View?>((host, content) => setContent((THost)host, content))).SetArgDisplayNames(typeof(THost).Name);
 	}
 
 	[TestCaseSource(nameof(ContentHosts))]
@@ -704,6 +694,17 @@ class WrongBindingContextTypeTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That((host.Content as Label)?.Text, Is.EqualTo("new"));
+	}
+
+	static IEnumerable<TestCaseData> ContentHosts()
+	{
+		yield return CreateContentHost<ContentView>(static (host, content) => host.Content = content);
+		yield return CreateContentHost<ContentPage>(static (host, content) => host.Content = content);
+		yield return CreateContentHost<Border>(static (host, content) => host.Content = content);
+		yield return CreateContentHost<ScrollView>(static (host, content) => host.Content = content);
+
+		static TestCaseData CreateContentHost<THost>(Action<THost, View?> setContent) where THost : VisualElement, new()
+			=> new TestCaseData(new Func<VisualElement>(static () => new THost()), new Action<VisualElement, View?>((host, content) => setContent((THost)host, content))).SetArgDisplayNames(typeof(THost).Name);
 	}
 
 	static Label CreateLabelForParentViewModel() => new Label().Bind(Label.TextProperty, static (ParentViewModel viewModel) => viewModel.Name);

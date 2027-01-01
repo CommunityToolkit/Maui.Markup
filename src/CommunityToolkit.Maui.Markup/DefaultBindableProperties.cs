@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Windows.Input;
 using Microsoft.Maui.Controls.Shapes;
 using Path = Microsoft.Maui.Controls.Shapes.Path;
 namespace CommunityToolkit.Maui.Markup;
@@ -14,7 +15,7 @@ public static class DefaultBindableProperties
 	static readonly Dictionary<Type, (BindableProperty, BindableProperty)> registeredCommandAndParameterProperties = [];
 
 	/// <summary>
-	/// Registers each property as the default bindable property of the type that declares it, used by <c>Bind()</c> when no property is named
+	/// Registers each property as the default bindable property of the type that declares it, used by <c>Bind()</c> and <c>BindTwoWay()</c> when no property is named
 	/// </summary>
 	/// <remarks>
 	/// Some controls share a property that another type declares: <c>Entry.PlaceholderProperty</c> and <c>SearchBar.TextProperty</c> are not declared by <c>Entry</c> and <c>SearchBar</c>, so registering them here doesn't change those controls.
@@ -31,7 +32,7 @@ public static class DefaultBindableProperties
 	}
 
 	/// <summary>
-	/// Registers the default bindable property of <typeparamref name="TBindable"/>, used by <c>Bind()</c> when no property is named
+	/// Registers the default bindable property of <typeparamref name="TBindable"/>, used by <c>Bind()</c> and <c>BindTwoWay()</c> when no property is named
 	/// </summary>
 	/// <remarks>
 	/// Use this overload when another type declares <paramref name="defaultProperty"/>, such as <c>Entry.PlaceholderProperty</c>, or when it is an attached property.
@@ -97,10 +98,20 @@ public static class DefaultBindableProperties
 		{
 			throw new ArgumentException(
 				"No default bindable property is registered for BindableObject type " + typeof(T).FullName +
-				"\r\nEither specify a property when calling Bind(), or register a default for this type with DefaultBindableProperties.Register<TBindable>()");
+				"\r\nEither pass the property to bind as the targetProperty, or register a default for this type with DefaultBindableProperties.Register<TBindable>()");
 		}
 
 		return defaultProperty;
+	}
+
+	/// <summary>Gets the default property, and throws when it takes a command and <typeparamref name="TValue"/> can't be one, which MAUI would only log.</summary>
+	internal static BindableProperty GetDefaultPropertyFor<TBindable, TValue>() where TBindable : BindableObject
+	{
+		var defaultProperty = GetDefaultProperty<TBindable>();
+
+		return defaultProperty.ReturnType != typeof(ICommand) || typeof(TValue).IsAssignableTo(typeof(ICommand)) || typeof(TValue).IsAssignableFrom(typeof(ICommand))
+			? defaultProperty
+			: throw new ArgumentException($"The default property of {typeof(TBindable)} is {defaultProperty.PropertyName}, which takes a command, not a {typeof(TValue)}. To bind another property, pass it as the targetProperty.");
 	}
 
 	internal static bool TryGetDefaultProperty<T>([NotNullWhen(true)] out BindableProperty? defaultBindableProperty) where T : BindableObject
@@ -193,6 +204,7 @@ public static class DefaultBindableProperties
 			{ typeof(Frame), static () => Frame.ContentProperty },
 #pragma warning restore CS0618 // Type or member is obsolete
 			{ typeof(FlyoutPage), static () => FlyoutPage.IsPresentedProperty },
+			{ typeof(GradientStop), static () => GradientStop.ColorProperty },
 			{ typeof(GraphicsView), static () => GraphicsView.DrawableProperty },
 			{ typeof(HtmlWebViewSource), static () => HtmlWebViewSource.HtmlProperty },
 			{ typeof(Image), static () => Image.SourceProperty },
@@ -251,6 +263,7 @@ public static class DefaultBindableProperties
 #pragma warning restore CS0618 // Type or member is obsolete
 			{ typeof(TemplatedView), static () => TemplatedView.ControlTemplateProperty },
 			{ typeof(TimePicker), static () => TimePicker.TimeProperty },
+			{ typeof(TitleBar), static () => TitleBar.TitleProperty },
 			{ typeof(ToolbarItem), static () => ToolbarItem.CommandProperty },
 			{ typeof(UriImageSource), static () => UriImageSource.UriProperty },
 			{ typeof(UrlWebViewSource), static () => UrlWebViewSource.UrlProperty },
@@ -266,6 +279,8 @@ public static class DefaultBindableProperties
 			{ typeof(BackButtonBehavior), static () => (BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty) },
 			{ typeof(Button), static () => (Button.CommandProperty, Button.CommandParameterProperty) },
 			{ typeof(CheckBox), static () => (CheckBox.CommandProperty, CheckBox.CommandParameterProperty) },
+			{ typeof(Editor), static () => (Editor.ReturnCommandProperty, Editor.ReturnCommandParameterProperty) },
+			{ typeof(Entry), static () => (Entry.ReturnCommandProperty, Entry.ReturnCommandParameterProperty) },
 #pragma warning disable CS0618 // Type or member is obsolete
 			{ typeof(TextCell), static () => (TextCell.CommandProperty, TextCell.CommandParameterProperty) },
 #pragma warning restore CS0618 // Type or member is obsolete
@@ -275,6 +290,7 @@ public static class DefaultBindableProperties
 			{ typeof(RefreshView), static () => (RefreshView.CommandProperty, RefreshView.CommandParameterProperty) },
 			{ typeof(SearchBar), static () => (SearchBar.SearchCommandProperty, SearchBar.SearchCommandParameterProperty) },
 			{ typeof(SearchHandler), static () => (SearchHandler.CommandProperty, SearchHandler.CommandParameterProperty) },
+			{ typeof(SelectableItemsView), static () => (SelectableItemsView.SelectionChangedCommandProperty, SelectableItemsView.SelectionChangedCommandParameterProperty) },
 			{ typeof(SwipeGestureRecognizer), static () => (SwipeGestureRecognizer.CommandProperty, SwipeGestureRecognizer.CommandParameterProperty) },
 			{ typeof(SwipeItemView), static () => (SwipeItemView.CommandProperty, SwipeItemView.CommandParameterProperty) },
 			{ typeof(TapGestureRecognizer), static () => (TapGestureRecognizer.CommandProperty, TapGestureRecognizer.CommandParameterProperty) }

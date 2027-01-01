@@ -48,6 +48,29 @@ class ImageExtensionTests : BaseMarkupTestFixture<Image>
 	}
 
 	[Test]
+	public void Source_Button_SetsImageSource()
+	{
+		// Arrange
+		var button = new Button();
+
+		// Act
+		button.Source(resourceToLoad);
+
+		// Assert
+		Assert.That((button.ImageSource as FileImageSource)?.File, Is.EqualTo(resourceToLoad));
+	}
+
+	[Test]
+	public void Source_ImageSourcePartWithoutImageProperty_ThrowsNotSupportedException()
+	{
+		// Arrange
+		var imageSourcePart = new ImageSourcePartWithoutProperty();
+
+		// Act & Assert
+		Assert.That(() => imageSourcePart.Source(resourceToLoad), Throws.TypeOf<NotSupportedException>());
+	}
+
+	[Test]
 	public void SupportDerivedFromImage()
 	{
 		Assert.That(new DerivedFromImage()
@@ -61,4 +84,13 @@ class ImageExtensionTests : BaseMarkupTestFixture<Image>
 	{
 
 	}
+}
+
+sealed class ImageSourcePartWithoutProperty : View, IImageSourcePart
+{
+	IImageSource? IImageSourcePart.Source => null;
+
+	bool IImageSourcePart.IsAnimationPlaying => false;
+
+	void IImageSourcePart.UpdateIsLoading(bool isLoading) { }
 }

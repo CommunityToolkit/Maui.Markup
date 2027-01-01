@@ -74,7 +74,8 @@ public class ShellCallCodeFixTests
 		new("new Grid()\n\t.Spacing(12) // as on every page\n\t.{|MCTM020:ShellNavBarIsVisible|}(false).Padding(24);", "new Grid()\n\t.Spacing(12) // as on every page\n\t.Padding(24);", remove),
 		new("new SearchHandler().{|MCTM019:ShellBackgroundColor|}(Colors.Red).Placeholder(\"Search\");", "new SearchHandler().Placeholder(\"Search\");", remove),
 		new("new ShellContent().Content({|MCTM019:new NavigationPage(new HomePage().Padding(12))|});", "new ShellContent().Content(new HomePage().Padding(12));", removeNavigationPage),
-		new("new ShellContent().Content(\n\t// The start page\n\t{|MCTM019:new NavigationPage(new HomePage())|});", "new ShellContent().Content(\n\t// The start page\n\tnew HomePage());", removeNavigationPage)
+		new("new ShellContent().Content(\n\t// The start page\n\t{|MCTM019:new NavigationPage(new HomePage())|});", "new ShellContent().Content(\n\t// The start page\n\tnew HomePage());", removeNavigationPage),
+		new("new ShellContent().ContentTemplate(() => {|MCTM019:new NavigationPage(new HomePage().Padding(12))|});", "new ShellContent().ContentTemplate(() => new HomePage().Padding(12));", removeNavigationPage)
 	];
 
 	[TestCaseSource(nameof(fixes))]

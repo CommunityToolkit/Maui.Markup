@@ -7,6 +7,48 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class TypedBindingContextTypeNoDiagnosticTests
 {
+	const string basePage =
+		"""
+		abstract class BasePage<TViewModel> : ContentPage where TViewModel : class
+		{
+			protected BasePage(TViewModel viewModel)
+			{
+				BindingContext = viewModel;
+			}
+		}
+		""";
+
+	const string cardThatReplacesItsOwnContext =
+		"""
+		class CompanyCard : Label
+		{
+			protected override void OnBindingContextChanged()
+			{
+				base.OnBindingContextChanged();
+				if (BindingContext is PersonViewModel person)
+				{
+					BindingContext = new CompanyViewModel { Name = person.Name };
+				}
+			}
+		}
+
+		""";
+
+	const string bindingToCompany = ".Bind(ContentView.IsVisibleProperty, static (CompanyViewModel company) => company.Name.Length > 0)";
+
+	const string bindingWithExpectedError = ".Bind(ContentView.IsVisibleProperty, static ({|#0:CompanyViewModel|} company) => company.Name.Length > 0)";
+	// MAUI's generator writes this half of a XAML control's class when the project uses the XamlC or Runtime inflator.
+	const string cardWithXamlMissingFromItsCode =
+		"""
+		partial class CompanyCard
+		{
+			void InitializeComponent()
+			{
+				global::Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(this, typeof(CompanyCard));
+			}
+		}
+		""";
+
 	[Test]
 	public async Task Bind_ItemsViewKeptWithAssign_ReportsNothing()
 	{
@@ -27,6 +69,30 @@ public class TypedBindingContextTypeNoDiagnosticTests
 				}
 
 				public void Show(List<StoryModel> stories) => storiesView.ItemsSource = stories;
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_ItemDisplayBindingOfAPickerUsesTheItemType_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				public Views()
+				{
+					BindingContext = new PersonViewModel();
+					Content = new VerticalStackLayout
+					{
+						new Picker().ItemDisplayBinding(static (StoryModel story) => story.Title),
+						new Picker().ItemDisplayBinding(Binding.Create(static (CommentModel comment) => comment.Text))
+					};
+				}
 			}
 			""";
 
@@ -116,6 +182,10 @@ public class TypedBindingContextTypeNoDiagnosticTests
 	[TestCase("new FlyoutPage { BindingContext = person, Flyout = new ContentPage { Title = \"Menu\", Content = LABEL }, Detail = new ContentPage() }")]
 	[TestCase("new NavigationPage(new ContentPage { Content = LABEL }) { BindingContext = person }")]
 	[TestCase("new Shell { BindingContext = person, Items = { new ShellContent { Content = new ContentPage { Content = LABEL } } } }")]
+	[TestCase("new TabbedPage().BindingContext(person).Children(new ContentPage { Content = LABEL })")]
+	[TestCase("new TabbedPage { BindingContext = person }.Children(new ContentPage().Content(LABEL))")]
+	[TestCase("new FlyoutPage().BindingContext(person).Flyout(new ContentPage().Title(\"Menu\").Content(LABEL)).Detail(new ContentPage())")]
+	[TestCase("new FlyoutPage { BindingContext = person }.Flyout(new ContentPage().Title(\"Menu\")).Detail(new ContentPage().Content(LABEL))")]
 	public async Task Bind_PageUnderHostWithItsOwnViewModel_ReportsNothing(string hostPage)
 	{
 		// Arrange
@@ -124,6 +194,24 @@ public class TypedBindingContextTypeNoDiagnosticTests
 			static class Pages
 			{
 				public static Page Create(PersonViewModel person) => {{hostPage.Replace("LABEL", "new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name)", StringComparison.Ordinal)}};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_PageFromTabbedPageItemTemplate_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			static class Pages
+			{
+				public static Func<PersonViewModel, Page> Create { get; } = person => new TabbedPage()
+					.ItemsSource(person.Stories)
+					.ItemTemplate(new DataTemplate(() => new ContentPage().Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name))));
 			}
 			""";
 
@@ -152,6 +240,8 @@ public class TypedBindingContextTypeNoDiagnosticTests
 
 	[TestCase("Shell", "Items.Add(new ShellContent { Content = new ContentPage { Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name) } });")]
 	[TestCase("TabbedPage", "Children.Add(new ContentPage { Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name) });")]
+	[TestCase("TabbedPage", "this.Children(new ContentPage().Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name)));")]
+	[TestCase("FlyoutPage", "this.Flyout(new ContentPage().Title(\"Menu\")).Detail(new ContentPage().Content(new Label().Bind(Label.TextProperty, static (CompanyViewModel company) => company.Name)));")]
 	public async Task Bind_HostPageConstructorAddsPagesWithOtherViewModels_ReportsNothing(string hostPageType, string statement)
 	{
 		// Arrange
@@ -462,17 +552,6 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	const string basePage =
-		"""
-		abstract class BasePage<TViewModel> : ContentPage where TViewModel : class
-		{
-			protected BasePage(TViewModel viewModel)
-			{
-				BindingContext = viewModel;
-			}
-		}
-		""";
-
 	[TestCase("MiddlePage<PersonViewModel>", "abstract class MiddlePage<TViewModel> : BasePage<TViewModel> where TViewModel : class { protected MiddlePage(TViewModel viewModel) : base(viewModel) { BindingContext = new Wrapper(); } }")]
 	[TestCase("BasePage<PersonViewModel>", "")]
 	[TestCase("InitializingBasePage<PersonViewModel>", "abstract class InitializingBasePage<TViewModel> : ContentPage where TViewModel : class { protected InitializingBasePage(TViewModel viewModel) { BindingContext = viewModel; Initialize(); } protected abstract void Initialize(); }")]
@@ -636,22 +715,6 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	const string cardThatReplacesItsOwnContext =
-		"""
-		class CompanyCard : Label
-		{
-			protected override void OnBindingContextChanged()
-			{
-				base.OnBindingContextChanged();
-				if (BindingContext is PersonViewModel person)
-				{
-					BindingContext = new CompanyViewModel { Name = person.Name };
-				}
-			}
-		}
-
-		""";
-
 	[Test]
 	public async Task Bind_ObjectInitializerOfViewThatReplacesItsOwnContext_ReportsNothing()
 	{
@@ -689,21 +752,6 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
-
-	const string bindingToCompany = ".Bind(ContentView.IsVisibleProperty, static (CompanyViewModel company) => company.Name.Length > 0)";
-	const string bindingWithExpectedError = ".Bind(ContentView.IsVisibleProperty, static ({|#0:CompanyViewModel|} company) => company.Name.Length > 0)";
-
-	// MAUI's generator writes this half of a XAML control's class when the project uses the XamlC or Runtime inflator.
-	const string cardWithXamlMissingFromItsCode =
-		"""
-		partial class CompanyCard
-		{
-			void InitializeComponent()
-			{
-				global::Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(this, typeof(CompanyCard));
-			}
-		}
-		""";
 
 	[TestCase("new CompanyCard()" + bindingToCompany)]
 	[TestCase("new LargeCompanyCard()" + bindingToCompany)]

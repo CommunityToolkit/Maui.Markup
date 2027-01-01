@@ -247,7 +247,7 @@ class TextAlignmentLibraryTests
 
 		using (Assert.EnterMultipleScope())
 		{
-			Assert.That(reasons, Has.Count.EqualTo(6).And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+			Assert.That(reasons, Has.Count.EqualTo(7).And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 			Assert.That(result.TrackedOutputSteps["SourceOutput"].SelectMany(static step => step.Outputs).Select(static output => output.Reason),
 				Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
 		}

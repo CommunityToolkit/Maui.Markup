@@ -55,6 +55,23 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		yield return Case("BindableLayoutItemTemplate", static () => new VerticalStackLayout()
 			.ItemTemplate(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text))
 			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("TemplateSelectorCase", static () => new VerticalStackLayout()
+			.ItemTemplateSelector(new TemplateSelector<object>().Case<StoryModel>(() => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text)))
+			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("TemplateSelectorWhen", static () => new VerticalStackLayout()
+			.ItemTemplateSelector(new TemplateSelector<StoryModel>().When(static _ => true, () => new Label().Bind(Label.TextProperty, static (CommentModel comment) => comment.Text)))
+			.ItemsSource(new[] { new StoryModel() }));
+		yield return Case("ControlTemplate", static () => new ContentView { BindingContext = new PersonViewModel() }.ControlTemplate(() => new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name)));
+		yield return Case("ControlTemplateWithContextOfPage", static () => _ = new ContentPage
+		{
+			BindingContext = new PersonViewModel(),
+			Content = new ContentView().ControlTemplate(() => new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name))
+		});
+		yield return Case("LayoutEmptyViewTemplate", static () => _ = new ContentPage
+		{
+			BindingContext = new PersonViewModel(),
+			Content = new VerticalStackLayout().ItemsSource(Array.Empty<StoryModel>()).EmptyViewTemplate(() => new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name))
+		});
 		yield return Case("TemplateSubclassPassesViewFactory", static () => new VerticalStackLayout()
 			.ItemTemplate(new CommentDataTemplate())
 			.ItemsSource(new[] { new StoryModel() }));
@@ -301,6 +318,30 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 
 #pragma warning restore MCTM001, MCTM002
 
+	static readonly Func<Func<object>, BindableObject>[] controlsWhoseTemplateHasNoContext =
+	[
+		static loadTemplate => new ContentPage { AutomationId = "Control", BindingContext = new PersonViewModel() }.ControlTemplate(loadTemplate),
+		static loadTemplate => new RadioButton { AutomationId = "Control", BindingContext = new PersonViewModel() }.ControlTemplate(loadTemplate),
+		static loadTemplate => new ContentPage { BindingContext = new PersonViewModel(), Content = new RadioButton { AutomationId = "Control" }.ControlTemplate(loadTemplate) }
+	];
+
+	[TestCaseSource(nameof(controlsWhoseTemplateHasNoContext))]
+	public void ControlTemplateOfPageOrRadioButton_BindsOnlyToTheTemplatedParent(Func<Func<object>, BindableObject> createControl)
+	{
+		// Arrange
+		var label = new Label().Bind(Label.TextProperty, BindingBase.Create(static (Element control) => control.AutomationId, source: RelativeBindingSource.TemplatedParent));
+
+		// Act
+		createControl(() => label);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(label.BindingContext, Is.Null);
+			Assert.That(label.Text, Is.EqualTo("Control"));
+		}
+	}
+
 	[Test]
 	public void InvokeThatSetsTheContext_LabelEndsWithTheMatchingContext()
 	{
@@ -513,6 +554,40 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 	}
 
 	static TestCaseData ReplacedContextCase(string name, Func<Label> createLabel) => new TestCaseData(createLabel).SetName($"ReplacedContext_{name}_LabelEndsWithTheMatchingContext");
+
+	internal static class ViewModelLocator
+	{
+		public static readonly BindableProperty AutoWireProperty = BindableProperty.CreateAttached("AutoWire", typeof(bool), typeof(ViewModelLocator), false, propertyChanged: static (view, _, _) => Attach(view));
+
+		public static readonly BindableProperty ViewModelProperty = BindableProperty.CreateAttached("ViewModel", typeof(object), typeof(ViewModelLocator), null, propertyChanged: static (view, _, newValue) => view.BindingContext = newValue);
+
+		public static void SetAutoWire(BindableObject view, bool value) => view.SetValue(AutoWireProperty, value);
+
+		public static void Attach(BindableObject view)
+		{
+			// Without the check, attaching from a BindingContext change would recurse forever.
+			if (view.BindingContext is not CompanyViewModel)
+			{
+				view.BindingContext = new CompanyViewModel();
+			}
+		}
+
+		public static object Resolve(object? viewModel) => new CompanyViewModel();
+
+		public static void Replace(ref object? viewModel) => viewModel = new CompanyViewModel();
+
+		public static void Create(out object? viewModel) => viewModel = new CompanyViewModel();
+	}
+
+	static class AppShell
+	{
+		public static void SetNavBarIsVisible(BindableObject page, bool isVisible) => ViewModelLocator.Attach(page);
+	}
+
+	static class Keys
+	{
+		public static readonly BindablePropertyKey WiredPropertyKey = BindableProperty.CreateAttachedReadOnly("Wired", typeof(bool), typeof(Keys), false, propertyChanged: static (view, _, _) => ViewModelLocator.Attach(view));
+	}
 
 	sealed class LocatorOverridePage : ContentPage
 	{
@@ -909,40 +984,6 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		}
 	}
 
-	static class AppShell
-	{
-		public static void SetNavBarIsVisible(BindableObject page, bool isVisible) => ViewModelLocator.Attach(page);
-	}
-
-	static class Keys
-	{
-		public static readonly BindablePropertyKey WiredPropertyKey = BindableProperty.CreateAttachedReadOnly("Wired", typeof(bool), typeof(Keys), false, propertyChanged: static (view, _, _) => ViewModelLocator.Attach(view));
-	}
-
-	internal static class ViewModelLocator
-	{
-		public static readonly BindableProperty AutoWireProperty = BindableProperty.CreateAttached("AutoWire", typeof(bool), typeof(ViewModelLocator), false, propertyChanged: static (view, _, _) => Attach(view));
-
-		public static readonly BindableProperty ViewModelProperty = BindableProperty.CreateAttached("ViewModel", typeof(object), typeof(ViewModelLocator), null, propertyChanged: static (view, _, newValue) => view.BindingContext = newValue);
-
-		public static void SetAutoWire(BindableObject view, bool value) => view.SetValue(AutoWireProperty, value);
-
-		public static void Attach(BindableObject view)
-		{
-			// Without the check, attaching from a BindingContext change would recurse forever.
-			if (view.BindingContext is not CompanyViewModel)
-			{
-				view.BindingContext = new CompanyViewModel();
-			}
-		}
-
-		public static object Resolve(object? viewModel) => new CompanyViewModel();
-
-		public static void Replace(ref object? viewModel) => viewModel = new CompanyViewModel();
-
-		public static void Create(out object? viewModel) => viewModel = new CompanyViewModel();
-	}
-
 	sealed class CompanyCard : ContentView
 	{
 		public CompanyCard() => BindingContext = new CompanyViewModel();
@@ -1010,12 +1051,12 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		string Name { get; }
 	}
 
-	sealed class SealedPersonViewModel
+	sealed class SealedPersonViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = string.Empty;
 	}
 
-	sealed class PersonViewModel
+	sealed class PersonViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = string.Empty;
 
@@ -1024,7 +1065,7 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		public ICommand SaveCommand { get; } = new Command(static () => { });
 	}
 
-	class CompanyViewModel
+	class CompanyViewModel : KeptAliveViewModel
 	{
 		public string Name { get; set; } = "Contoso";
 
@@ -1033,9 +1074,9 @@ partial class TypedBindingContextAnalyzerRuntimeTests : BaseMarkupTestFixture
 		public ICommand SaveCommand { get; } = new Command(static () => { });
 	}
 
-	sealed class StoryModel;
+	sealed class StoryModel : KeptAliveViewModel;
 
-	sealed class CommentModel
+	sealed class CommentModel : KeptAliveViewModel
 	{
 		public string Text { get; set; } = string.Empty;
 	}

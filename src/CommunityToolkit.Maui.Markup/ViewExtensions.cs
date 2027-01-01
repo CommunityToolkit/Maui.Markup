@@ -179,7 +179,8 @@
 			=> view.CenterHorizontal().CenterVertical();
 
 		/// <summary>
-		/// <see cref="View.VerticalOptions"/> = <see cref="View.HorizontalOptions"/> = <see cref="LayoutOptions.Fill"/>
+		/// <see cref="View.VerticalOptions"/> = <see cref="View.HorizontalOptions"/> = <see cref="LayoutOptions.Fill"/>.
+		/// To paint a shape or a <see cref="BoxView"/>, use <see cref="ShapeExtensions.Fill{TShape}(TShape, Brush)"/> or <see cref="BoxViewExtensions.Fill{TBoxView}(TBoxView, Brush)"/>.
 		/// </summary>
 		/// <typeparam name="TView"></typeparam>
 		/// <param name="view"></param>

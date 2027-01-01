@@ -324,26 +324,6 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 		Assert.That(Bindable.Behaviors, Is.EquivalentTo(new[] { behavior }));
 	}
 
-	class DerivedFromBoxView : BoxView
-	{
-	}
-
-	class BoxViewBehavior : Behavior<BoxView>
-	{
-
-	}
-
-	class ContextRecordingBehavior : Behavior<BoxView>
-	{
-		public object? ContextWhenAttached { get; private set; }
-
-		protected override void OnAttachedTo(BoxView bindable)
-		{
-			base.OnAttachedTo(bindable);
-			ContextWhenAttached = BindingContext;
-		}
-	}
-
 	[Test]
 	public void MaxSize_WidthAndHeight_SetsEachMaximum()
 	{
@@ -668,17 +648,20 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 		}
 	}
 
-	[Test]
-	public void BehaviorsWithInheritedBindingContext_LeavesOutNull()
+	[TestCase(true, 1)]
+	[TestCase(false, 0)]
+	public void Behaviors_ConditionalList_AddsTheBehaviorOnlyWhenTheConditionIsTrue(bool isNumeric, int expectedCount)
 	{
-		// Arrange
-		var behavior = new BoxViewBehavior();
-
 		// Act
-		Bindable.Behaviors(true, null, behavior, null);
+		var boxView = new BoxView().Behaviors(isNumeric ? [new BoxViewBehavior()] : []);
+		var inheritingBoxView = new BoxView().Behaviors(true, isNumeric ? [new BoxViewBehavior()] : []);
 
 		// Assert
-		Assert.That(Bindable.Behaviors, Is.EqualTo(new[] { behavior }));
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(boxView.Behaviors, Has.Count.EqualTo(expectedCount));
+			Assert.That(inheritingBoxView.Behaviors, Has.Count.EqualTo(expectedCount));
+		}
 	}
 
 	[Test]
@@ -725,5 +708,25 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 		var element = new BoxView().Behaviors(true, behavior);
 		element.BindingContext = bindingContext;
 		return new WeakReference(element);
+	}
+
+	class DerivedFromBoxView : BoxView
+	{
+	}
+
+	class BoxViewBehavior : Behavior<BoxView>
+	{
+
+	}
+
+	class ContextRecordingBehavior : Behavior<BoxView>
+	{
+		public object? ContextWhenAttached { get; private set; }
+
+		protected override void OnAttachedTo(BoxView bindable)
+		{
+			base.OnAttachedTo(bindable);
+			ContextWhenAttached = BindingContext;
+		}
 	}
 }

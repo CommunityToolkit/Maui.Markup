@@ -53,6 +53,7 @@ public class ShellCallAnalyzerTests
 		new("new HomePage().{|#0:ShellFlyoutBackdrop|}(Brush.Red);", "ShellFlyoutBackdrop", "HomePage", "the Shell"),
 		new("new HomePage().{|#0:ShellFlyoutItemIsVisible|}(false);", "ShellFlyoutItemIsVisible", "HomePage", flyoutRow),
 		new("new HomePage().{|#0:ShellItemTemplate|}(new DataTemplate());", "ShellItemTemplate", "HomePage", rowOrShell),
+		new("new HomePage().{|#0:ShellItemTemplate|}(() => new Label());", "ShellItemTemplate", "HomePage", rowOrShell),
 		new("new HomePage().{|#0:ShellMenuItemTemplate|}(new DataTemplate());", "ShellMenuItemTemplate", "HomePage", menuItemOrAbove),
 		new("this.Items(new HomePage().{|#0:Route|}(\"home\"));", "Route", "HomePage", shellItem),
 		new("this.Items(isAdmin ? [new HomePage().{|#0:Route|}(\"home\"), new DetailPage()] : [new DetailPage()]);", "Route", "HomePage", shellItem),
@@ -120,6 +121,7 @@ public class ShellCallAnalyzerTests
 	[TestCase("this.FlyoutWidth(300).ShellFlyoutHeight(300).ShellFlyoutBackdrop(Brush.Red);")]
 	[TestCase("this.ShellTabBarTitleColor(Colors.Red).ShellBackButtonBehavior(new BackButtonBehavior()).ShellItemTemplate(new DataTemplate()).ShellMenuItemTemplate(new DataTemplate());")]
 	[TestCase("new ShellContent().ShellTabBarTitleColor(Colors.Red).ShellDisabledColor(Colors.Red).ShellFlyoutItemIsVisible(false).ShellItemTemplate(new DataTemplate()).ShellMenuItemTemplate(new DataTemplate()).Route(\"home\");")]
+	[TestCase("new ShellContent().ShellItemTemplate(() => new Label()).ShellMenuItemTemplate(() => new Label());")]
 	[TestCase("new HomePage().ShellSearchHandler(search).ShellBackButtonBehavior(new BackButtonBehavior()).ShellPresentationMode(PresentationMode.Modal).ShellTitleView(new Label()).ShellBackgroundColor(Colors.Red);")]
 	[TestCase("new MenuItem().ShellFlyoutItemIsVisible(false).ShellMenuItemTemplate(new DataTemplate());")]
 	// The name of the page that PushAsync opens
@@ -245,6 +247,11 @@ public class ShellCallAnalyzerTests
 	[TestCase("new ShellContent().Content({|#0:new TabbedPage()|});", "TabbedPage")]
 	[TestCase("new ShellContent().Content({|#0:new FlyoutPage()|});", "FlyoutPage")]
 	[TestCase("new ShellContent().{|#0:ContentTemplate|}<TabbedPage>();", "TabbedPage")]
+	[TestCase("new ShellContent().ContentTemplate(() => {|#0:new TabbedPage().Title(\"Home\")|});", "TabbedPage")]
+	[TestCase("new ShellContent().ContentTemplate(() => { return {|#0:new NavigationPage(new HomePage())|}; });", "NavigationPage")]
+	[TestCase("new ShellContent().ContentTemplate(() => isAdmin ? {|#0:new FlyoutPage()|} : new HomePage());", "FlyoutPage")]
+	[TestCase("new ShellContent().ContentTemplate(new DataTemplate(typeof({|#0:AppNavigationPage|})));", "AppNavigationPage")]
+	[TestCase("new ShellContent().ContentTemplate(new DataTemplate<{|#0:TabbedPage|}>());", "TabbedPage")]
 	public async Task Analyze_PageThatShellCantShow_ReportsAnErrorInEveryBuild(string code, string type)
 	{
 		foreach (var symbol in PlatformSymbols)
@@ -268,6 +275,9 @@ public class ShellCallAnalyzerTests
 
 	[TestCase("new ShellContent().Content(new HomePage()).ContentTemplate<HomePage>();")]
 	[TestCase("new ShellContent().Content(unknownPage).Content(null);")]
+	[TestCase("new ShellContent().ContentTemplate(() => new HomePage()).ContentTemplate(() => unknownPage).ContentTemplate(null);")]
+	// MCTM014 reports a template that creates no page at all
+	[TestCase("new ShellContent().ContentTemplate(() => new Label());")]
 	public async Task Analyze_PageThatShellCanShow_ReportsNothing(string code)
 	{
 		foreach (var symbol in PlatformSymbols)

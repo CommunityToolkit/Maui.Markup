@@ -2,14 +2,27 @@ name: Daily code format check
 on:
   schedule:
     - cron: 0 0 * * * # Every day at midnight (UTC)
+  workflow_dispatch:
+
+permissions: {}
+
 jobs:
   dotnet-format:
+    # Forks keep a copy of this file but have no token.
+    if: ${{ github.repository == 'CommunityToolkit/Maui.Markup' }}
     runs-on: windows-latest
+    # Only main may use this environment. It holds FORMAT_TOKEN, a maintainer's token.
+    environment: formatting-bot
+    permissions:
+      # contents: write lets GitHub Actions turn on auto-merge.
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.head_ref }}
+          # create-pull-request sets its own credentials from its token input.
+          persist-credentials: false
 
       - name: Install .NET SDK
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -30,55 +43,51 @@ jobs:
       - name: Build solution
         run: dotnet build samples/CommunityToolkit.Maui.Markup.Sample.slnx
 
-      # CS0612, CS0618, CS0672, CS1062 and CS1064 are excluded to stop `dotnet format` from applying
-      # Roslyn's "Add [Obsolete]" code fix, which adds the [Obsolete] attribute to every member that
-      # uses or overrides an obsolete API (see https://github.com/dotnet/format/issues/1230).
-      # Excluding them here only affects `dotnet format`; `dotnet build` still reports these warnings.
       - name: Run dotnet format
-        run: dotnet format samples/CommunityToolkit.Maui.Markup.Sample.slnx --exclude-diagnostics CS0612 CS0618 CS0672 CS1062 CS1064
-
-      - name: Check for changes
-        id: format
         shell: pwsh
+        run: ./eng/format.ps1
+
+      # Explicit: create-pull-request's default author is github.actor, which for a schedule is whoever last edited the cron.
+      # Without FORMAT_TOKEN, a maintainer still merges the pull request by hand.
+      - name: Read the token owner's commit identity
+        id: identity
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.FORMAT_TOKEN }}
         run: |
-          if (git status --porcelain --untracked-files=no) {
-            "has-changes=true" >> $env:GITHUB_OUTPUT
-          } else {
-            "has-changes=false" >> $env:GITHUB_OUTPUT
+          if ($env:GH_TOKEN) {
+            $owner = gh api user | ConvertFrom-Json
+            "identity=$($owner.login) <$($owner.id)+$($owner.login)@users.noreply.github.com>" >> $env:GITHUB_OUTPUT
           }
 
-      - name: Commit files
-        if: steps.format.outputs.has-changes == 'true'
-        run: |
-          git config --local user.name "github-actions[bot]"
-          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -a -m 'Automated dotnet-format update'
-
       - name: Create Pull Request
+        id: create-pull-request
         uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
         with:
+          # Pull requests made with GITHUB_TOKEN start no CI until a maintainer approves the runs, and GitHub Actions can't approve its own pull request.
+          token: ${{ secrets.FORMAT_TOKEN || github.token }}
+          commit-message: Automated dotnet-format update
+          author: ${{ steps.identity.outputs.identity || 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>' }}
+          committer: ${{ steps.identity.outputs.identity || 'GitHub <noreply@github.com>' }}
           title: '[housekeeping] Automated PR to fix formatting errors'
           body: |
             Automated PR to fix formatting errors
-          committer: GitHub <noreply@github.com>
-          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
           labels: approved
-          assignees: TheCodeTraveler
-          reviewers: TheCodeTraveler
           branch: housekeeping/fix-codeformatting
 
-      # Pushing won't work to forked repos
-      # - name: Commit files
-      #   if: steps.format.outputs.has-changes == 'true'
-      #   run: |
-      #     git config --local user.name "github-actions[bot]"
-      #     git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      #     git commit -a -m 'Automated dotnet-format update
-      #     Co-authored-by: ${{ github.event.pull_request.user.login }} <${{ github.event.pull_request.user.id }}+${{ github.event.pull_request.user.login }}@users.noreply.github.com>'
+      # The token's owner pushed the branch, so GitHub Actions' approval satisfies "Require approval of the most recent push".
+      - name: Approve Formatting PR
+        if: steps.identity.outputs.identity != '' && (steps.create-pull-request.outputs.pull-request-operation == 'created' || steps.create-pull-request.outputs.pull-request-operation == 'updated')
+        shell: pwsh
+        run: gh pr review --approve "$env:PULL_REQUEST_URL"
+        env:
+          PULL_REQUEST_URL: ${{ steps.create-pull-request.outputs.pull-request-url }}
+          GH_TOKEN: ${{ github.token }}
 
-      # - name: Push changes
-      #   if: steps.format.outputs.has-changes == 'true'
-      #   uses: ad-m/github-push-action@v0.6.0
-      #   with:
-      #     github_token: ${{ secrets.GITHUB_TOKEN }}
-      #     branch: ${{ github.event.pull_request.head.ref }} 
+      - name: Enable Auto-Merge
+        if: steps.identity.outputs.identity != '' && (steps.create-pull-request.outputs.pull-request-operation == 'created' || steps.create-pull-request.outputs.pull-request-operation == 'updated')
+        shell: pwsh
+        run: gh pr merge --auto --squash "$env:PULL_REQUEST_URL"
+        env:
+          PULL_REQUEST_URL: ${{ steps.create-pull-request.outputs.pull-request-url }}
+          GH_TOKEN: ${{ github.token }}

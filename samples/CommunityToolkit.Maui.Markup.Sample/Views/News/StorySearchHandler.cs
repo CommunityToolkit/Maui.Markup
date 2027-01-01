@@ -10,7 +10,7 @@ sealed partial class StorySearchHandler : SearchHandler
 
 		this.Placeholder("Search these stories")
 			.ShowsResults(true)
-			.ItemTemplate(new DataTemplate(CreateResultLabel))
+			.ItemTemplate(CreateResultLabel)
 			.OnQueryChanged(query => ItemsSource = FindStories(stories, query));
 	}
 
@@ -29,13 +29,15 @@ sealed partial class StorySearchHandler : SearchHandler
 		? []
 		: [.. stories.Where(story => story.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))];
 
-	static Label CreateResultLabel() => new Label { LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 }
+	static Label CreateResultLabel() => new Label()
+		.LineBreakMode(LineBreakMode.TailTruncation)
+		.MaxLines(1)
 		.Padding(16, 0)
 		// iOS sizes a result row without the padding and draws nothing behind it
 		.Height(48)
 		.TextCenterVertical()
-		.AppThemeBinding(Label.BackgroundColorProperty, Colors.White, Colors.Black)
+		.BackgroundColor(light: Colors.White, dark: Colors.Black)
 		.Font(size: 16)
-		.AppThemeBinding(Label.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
+		.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark)
 		.Bind(Label.TextProperty, static (StoryModel story) => story.Title, mode: BindingMode.OneTime);
 }

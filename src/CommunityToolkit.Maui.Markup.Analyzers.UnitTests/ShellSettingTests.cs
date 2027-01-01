@@ -114,7 +114,8 @@ public class ShellSettingTests
 		// Act
 		var methodsThatThrow = shellMethods
 			.Where(static method => ThrowsInvalidCast(() => Call(method, new SearchHandler(), typeof(SearchHandler), false)))
-			.Select(static method => method.Name);
+			.Select(static method => method.Name)
+			.Distinct();
 
 		// Assert
 		Assert.That(methodsThatThrow, Is.EquivalentTo(ShellSetting.All.Where(static setting => setting.NeedsElement).SelectMany(static setting => setting.MethodNames)));
@@ -230,6 +231,7 @@ public class ShellSettingTests
 		_ when type == typeof(double) => 123d,
 		_ when type == typeof(bool) => flag,
 		_ when type == typeof(DataTemplate) => MauiShellReader.RowTemplate,
+		_ when type == typeof(Func<object>) => (Func<object>)MauiShellReader.RowTemplate.CreateContent,
 		_ when type == typeof(SearchHandler) => searchHandler,
 		_ when type == typeof(BackButtonBehavior) => backButtonBehavior,
 		_ when type == typeof(View) => new Label(),
