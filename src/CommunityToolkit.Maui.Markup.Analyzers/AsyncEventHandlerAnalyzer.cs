@@ -34,19 +34,6 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 		});
 	}
 
-	static void AnalyzeCall(SyntaxNodeAnalysisContext context, MarkupSymbols symbols)
-	{
-		var call = (InvocationExpressionSyntax)context.Node;
-
-		if (call.ArgumentList.Arguments.LastOrDefault() is ArgumentSyntax handler
-			&& MarkupSymbols.IsNamedLikeEventMethod(call)
-			&& TryGetCall(call, context.SemanticModel, symbols, context.CancellationToken, out var method, out var handledEvent)
-			&& FindAsyncHandler(handler.Expression, context.SemanticModel, context.CancellationToken) is Location location)
-		{
-			context.ReportDiagnostic(Diagnostic.Create(rule, location, method.Name, $"{handledEvent.ContainingType.Name}.{handledEvent.Name}", method.Parameters[0].Name, handledEvent.Name));
-		}
-	}
-
 	/// <summary>Finds the On[Event] method that a call uses and its event, when that method has no overload that awaits its handler.</summary>
 	/// <param name="method">The extension method, with the control as its first parameter.</param>
 	internal static bool TryGetCall(InvocationExpressionSyntax call, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken, [NotNullWhen(true)] out IMethodSymbol? method, [NotNullWhen(true)] out IEventSymbol? handledEvent)
@@ -60,18 +47,6 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 
 		return method is not null && handledEvent is not null;
 	}
-
-	static bool HasAsyncOverload(IMethodSymbol method) => method.ContainingType.GetMembers(method.Name).OfType<IMethodSymbol>().Any(TakesAsyncHandler);
-
-	static bool TakesAsyncHandler(IMethodSymbol method) => method.Parameters.Last().Type is INamedTypeSymbol { DelegateInvokeMethod.ReturnsVoid: false };
-
-	static Location? FindAsyncHandler(ExpressionSyntax handler, SemanticModel semanticModel, CancellationToken cancellationToken) => FluentChain.StripParentheses(handler) switch
-	{
-		AnonymousFunctionExpressionSyntax function when function.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) => function.AsyncKeyword.GetLocation(),
-		LambdaExpressionSyntax lambda => FindDroppedTask(lambda, semanticModel, cancellationToken)?.GetLocation(),
-		var methodGroup when FindMethods(methodGroup, semanticModel, cancellationToken).FirstOrDefault() is IMethodSymbol method && (method.IsAsync || CanBeAwaited(method.ReturnType)) => methodGroup.GetLocation(),
-		_ => null
-	};
 
 	/// <summary>Finds the task that a lambda such as <c>e => SaveAsync(e.Url)</c> starts and drops. A block body can set the value first and start the work after that.</summary>
 	internal static ExpressionSyntax? FindDroppedTask(LambdaExpressionSyntax lambda, SemanticModel semanticModel, CancellationToken cancellationToken)
@@ -87,6 +62,31 @@ public sealed class AsyncEventHandlerAnalyzer : DiagnosticAnalyzer
 			&& semanticModel.GetSymbolInfo(methodGroup, cancellationToken) is var symbolInfo
 				? (symbolInfo.Symbol is ISymbol symbol ? [symbol] : symbolInfo.CandidateSymbols).OfType<IMethodSymbol>()
 				: [];
+
+	static void AnalyzeCall(SyntaxNodeAnalysisContext context, MarkupSymbols symbols)
+	{
+		var call = (InvocationExpressionSyntax)context.Node;
+
+		if (call.ArgumentList.Arguments.LastOrDefault() is ArgumentSyntax handler
+			&& MarkupSymbols.IsNamedLikeEventMethod(call)
+			&& TryGetCall(call, context.SemanticModel, symbols, context.CancellationToken, out var method, out var handledEvent)
+			&& FindAsyncHandler(handler.Expression, context.SemanticModel, context.CancellationToken) is Location location)
+		{
+			context.ReportDiagnostic(Diagnostic.Create(rule, location, method.Name, $"{handledEvent.ContainingType.Name}.{handledEvent.Name}", method.Parameters[0].Name, handledEvent.Name));
+		}
+	}
+
+	static bool HasAsyncOverload(IMethodSymbol method) => method.ContainingType.GetMembers(method.Name).OfType<IMethodSymbol>().Any(TakesAsyncHandler);
+
+	static bool TakesAsyncHandler(IMethodSymbol method) => method.Parameters.Last().Type is INamedTypeSymbol { DelegateInvokeMethod.ReturnsVoid: false };
+
+	static Location? FindAsyncHandler(ExpressionSyntax handler, SemanticModel semanticModel, CancellationToken cancellationToken) => FluentChain.StripParentheses(handler) switch
+	{
+		AnonymousFunctionExpressionSyntax function when function.AsyncKeyword.IsKind(SyntaxKind.AsyncKeyword) => function.AsyncKeyword.GetLocation(),
+		LambdaExpressionSyntax lambda => FindDroppedTask(lambda, semanticModel, cancellationToken)?.GetLocation(),
+		var methodGroup when FindMethods(methodGroup, semanticModel, cancellationToken).FirstOrDefault() is IMethodSymbol method && (method.IsAsync || CanBeAwaited(method.ReturnType)) => methodGroup.GetLocation(),
+		_ => null
+	};
 
 	// `e => viewModel?.SaveAsync()` is a `ValueTask?` when SaveAsync returns a ValueTask
 	static bool CanBeAwaited(ITypeSymbol type)

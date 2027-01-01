@@ -217,14 +217,6 @@ public static partial class VisualElementExtensions
 		return visualElement;
 	}
 
-	// Not a binding: one with the element as its source would keep the element alive as long as the behavior.
-	// Not the BindingContext property: that would replace the behavior's own context, and typed bindings would throw when a page gets its host's context before its own.
-	static void FollowBindingContext(Behavior behavior, VisualElement visualElement)
-	{
-		BindableObject.SetInheritedBindingContext(behavior, visualElement.BindingContext);
-		visualElement.BindingContextChanged += (sender, _) => BindableObject.SetInheritedBindingContext(behavior, (sender as BindableObject)?.BindingContext);
-	}
-
 	/// <summary>
 	/// Sets the <see cref="VisualElement.AnchorX"/> property to the supplied <paramref name="anchorX"/>
 	/// and the <see cref="VisualElement.AnchorY"/> property to the supplied <paramref name="anchorY"/>
@@ -274,4 +266,12 @@ public static partial class VisualElementExtensions
 	/// </returns>
 	public static TVisualElement Scale<TVisualElement>(this TVisualElement element, double scale) where TVisualElement : VisualElement
 		=> element.ScaleX(scale).ScaleY(scale);
+
+	// Not a binding: one with the element as its source would keep the element alive as long as the behavior.
+	// Not the BindingContext property: that would replace the behavior's own context, and typed bindings would throw when a page gets its host's context before its own.
+	static void FollowBindingContext(Behavior behavior, VisualElement visualElement)
+	{
+		BindableObject.SetInheritedBindingContext(behavior, visualElement.BindingContext);
+		visualElement.BindingContextChanged += (sender, _) => BindableObject.SetInheritedBindingContext(behavior, (sender as BindableObject)?.BindingContext);
+	}
 }

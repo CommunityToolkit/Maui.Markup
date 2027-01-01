@@ -344,19 +344,6 @@ class EventMethodTests : BaseMarkupTestFixture
 		}
 	}
 
-	sealed class DerivedButton : Button;
-
-	sealed class ThemedPage : ContentPage
-	{
-		public static AppTheme StaticHandlerTheme { get; set; }
-
-		public static void HandleThemeInStaticMethod(AppThemeChangedEventArgs e) => StaticHandlerTheme = e.RequestedTheme;
-
-		public void UpdateColors(AppThemeChangedEventArgs e) => BackgroundColor = e.RequestedTheme is AppTheme.Dark ? Colors.Black : Colors.White;
-
-		public void UpdateTitle(AppThemeChangedEventArgs e) => Title = e.RequestedTheme.ToString();
-	}
-
 	// Each async method shares one of these three shapes, and an app's async void handler would post its exception the same way
 	[Test]
 	public void AsyncHandlers_ThatThrow_SurfaceOnTheContextThatRaisedTheEvent()
@@ -452,8 +439,6 @@ class EventMethodTests : BaseMarkupTestFixture
 		_ => (BindableObject)Activator.CreateInstance(declaringType)!
 	};
 
-	sealed class CustomCell : Cell;
-
 	// The generated methods and Shell's hand-written async ones
 	static List<MethodInfo> GetEventMethods() =>
 	[
@@ -495,4 +480,19 @@ class EventMethodTests : BaseMarkupTestFixture
 			? parameters.Select(static list => $"Action({list})")
 			: parameters.SelectMany(static list => new[] { $"Action({list})", $"Func({(list.Length is 0 ? "" : list + ", ")}Task)" });
 	}
+
+	sealed class DerivedButton : Button;
+
+	sealed class ThemedPage : ContentPage
+	{
+		public static AppTheme StaticHandlerTheme { get; set; }
+
+		public static void HandleThemeInStaticMethod(AppThemeChangedEventArgs e) => StaticHandlerTheme = e.RequestedTheme;
+
+		public void UpdateColors(AppThemeChangedEventArgs e) => BackgroundColor = e.RequestedTheme is AppTheme.Dark ? Colors.Black : Colors.White;
+
+		public void UpdateTitle(AppThemeChangedEventArgs e) => Title = e.RequestedTheme.ToString();
+	}
+
+	sealed class CustomCell : Cell;
 }

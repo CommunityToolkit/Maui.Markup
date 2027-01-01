@@ -324,26 +324,6 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 		Assert.That(Bindable.Behaviors, Is.EquivalentTo(new[] { behavior }));
 	}
 
-	class DerivedFromBoxView : BoxView
-	{
-	}
-
-	class BoxViewBehavior : Behavior<BoxView>
-	{
-
-	}
-
-	class ContextRecordingBehavior : Behavior<BoxView>
-	{
-		public object? ContextWhenAttached { get; private set; }
-
-		protected override void OnAttachedTo(BoxView bindable)
-		{
-			base.OnAttachedTo(bindable);
-			ContextWhenAttached = BindingContext;
-		}
-	}
-
 	[Test]
 	public void MaxSize_WidthAndHeight_SetsEachMaximum()
 	{
@@ -728,5 +708,25 @@ class VisualElementExtensionsTests : BaseMarkupTestFixture<BoxView>
 		var element = new BoxView().Behaviors(true, behavior);
 		element.BindingContext = bindingContext;
 		return new WeakReference(element);
+	}
+
+	class DerivedFromBoxView : BoxView
+	{
+	}
+
+	class BoxViewBehavior : Behavior<BoxView>
+	{
+
+	}
+
+	class ContextRecordingBehavior : Behavior<BoxView>
+	{
+		public object? ContextWhenAttached { get; private set; }
+
+		protected override void OnAttachedTo(BoxView bindable)
+		{
+			base.OnAttachedTo(bindable);
+			ContextWhenAttached = BindingContext;
+		}
 	}
 }

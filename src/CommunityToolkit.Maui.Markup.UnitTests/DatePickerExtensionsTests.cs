@@ -276,13 +276,6 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 		}
 	}
 
-	static IEnumerable<TestCaseData> LimitsThatMoveTheDate()
-	{
-		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1))), new DateTime(2030, 1, 1), new DateTime(2035, 5, 5)).SetArgDisplayNames("Range");
-		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.MinimumDate(new DateTime(2030, 1, 1))), new DateTime(2030, 1, 1), new DateTime(2035, 5, 5)).SetArgDisplayNames("MinimumDate");
-		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.MaximumDate(new DateTime(2020, 1, 1))), new DateTime(2020, 1, 1), new DateTime(2015, 5, 5)).SetArgDisplayNames("MaximumDate");
-	}
-
 	[TestCaseSource(nameof(LimitsThatMoveTheDate))]
 	public void Limits_SetAfterAOneWayBinding_StopItWhenTheyMoveTheDate(Func<DatePicker, DatePicker> setLimits, DateTime movedDate, DateTime dateInsideTheLimits)
 	{
@@ -391,7 +384,12 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 		}
 	}
 
-	class DerivedDatePicker : DatePicker;
+	static IEnumerable<TestCaseData> LimitsThatMoveTheDate()
+	{
+		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.Range(new DateTime(2030, 1, 1), new DateTime(2040, 1, 1))), new DateTime(2030, 1, 1), new DateTime(2035, 5, 5)).SetArgDisplayNames("Range");
+		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.MinimumDate(new DateTime(2030, 1, 1))), new DateTime(2030, 1, 1), new DateTime(2035, 5, 5)).SetArgDisplayNames("MinimumDate");
+		yield return new TestCaseData(new Func<DatePicker, DatePicker>(static datePicker => datePicker.MaximumDate(new DateTime(2020, 1, 1))), new DateTime(2020, 1, 1), new DateTime(2015, 5, 5)).SetArgDisplayNames("MaximumDate");
+	}
 
 	internal sealed class BookingViewModel : System.ComponentModel.INotifyPropertyChanged
 	{
@@ -409,4 +407,6 @@ class DatePickerExtensionsTests : BaseMarkupTestFixture<DatePicker>
 			}
 		}
 	}
+
+	class DerivedDatePicker : DatePicker;
 }

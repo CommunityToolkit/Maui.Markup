@@ -29,6 +29,42 @@ class RegistrationTests
 		("Color", "TextColor")
 	];
 
+	static readonly string otherLibrary = AppModeHost.Usings +
+		$$"""
+		namespace UiLibrary;
+
+		public class Gauge : View
+		{
+		{{BindableMember("string", "Text", "Gauge")}}
+		}
+
+		public class Panel
+		{
+			public class Header : View
+			{
+			{{BindableMember("string", "Text", "Header")}}
+			}
+		}
+
+		public class ListBase<T> : View
+		{
+		{{BindableMember("string", "Text", "ListBase<T>")}}
+		}
+		""";
+
+	static readonly string otherLibraryApp = AppModeHost.App(
+		$$"""
+		[GenerateMarkupExtensions]
+		public class Names : UiLibrary.ListBase<string> { }
+
+		[GenerateMarkupExtensions]
+		public class Card : View
+		{
+		{{BindableMember("string", "Text", "Card")}}
+		}
+		""",
+		"[assembly: GenerateMarkupExtensions(typeof(UiLibrary.Gauge))]\n[assembly: GenerateMarkupExtensions(typeof(UiLibrary.Panel.Header))]");
+
 	[Test]
 	public void RegistersThePropertiesShippedSettersLookUp()
 	{
@@ -327,42 +363,6 @@ class RegistrationTests
 			Assert.That(AppModeHost.GetMarkupFiles(result).Select(static file => file.HintName), Is.EqualTo(new[] { fileName }));
 		}
 	}
-
-	static readonly string otherLibrary = AppModeHost.Usings +
-		$$"""
-		namespace UiLibrary;
-
-		public class Gauge : View
-		{
-		{{BindableMember("string", "Text", "Gauge")}}
-		}
-
-		public class Panel
-		{
-			public class Header : View
-			{
-			{{BindableMember("string", "Text", "Header")}}
-			}
-		}
-
-		public class ListBase<T> : View
-		{
-		{{BindableMember("string", "Text", "ListBase<T>")}}
-		}
-		""";
-
-	static readonly string otherLibraryApp = AppModeHost.App(
-		$$"""
-		[GenerateMarkupExtensions]
-		public class Names : UiLibrary.ListBase<string> { }
-
-		[GenerateMarkupExtensions]
-		public class Card : View
-		{
-		{{BindableMember("string", "Text", "Card")}}
-		}
-		""",
-		"[assembly: GenerateMarkupExtensions(typeof(UiLibrary.Gauge))]\n[assembly: GenerateMarkupExtensions(typeof(UiLibrary.Panel.Header))]");
 
 	static string GetModuleInitializer(string registrations) => registrations[registrations.IndexOf("[global::System.Runtime.CompilerServices.ModuleInitializer]", StringComparison.Ordinal)..registrations.IndexOf("static global::Microsoft.Maui.Controls.BindableProperty? FindProperty(", StringComparison.Ordinal)];
 

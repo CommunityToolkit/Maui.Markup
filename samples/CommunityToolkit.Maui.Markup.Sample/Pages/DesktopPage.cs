@@ -9,10 +9,6 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 	readonly Switch titleBarSwitch;
 
-	enum Row { Header, TitleBarSwitch, Status, Notes }
-
-	enum Column { Label, Switch }
-
 	public DesktopPage(DesktopViewModel desktopViewModel) : base(desktopViewModel, "Desktop")
 	{
 		this.ToolbarItems(
@@ -79,6 +75,10 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 					.ItemTemplate(new DataTemplate(() => CreateNoteView(desktopViewModel)))
 					.EmptyView("No notes"));
 	}
+
+	enum Row { Header, TitleBarSwitch, Status, Notes }
+
+	enum Column { Label, Switch }
 
 	protected override void OnDisappearing()
 	{

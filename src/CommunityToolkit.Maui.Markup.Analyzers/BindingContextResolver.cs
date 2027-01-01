@@ -561,6 +561,41 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	static bool CanReturn(StatementSyntax statement)
 		=> statement.DescendantNodesAndSelf(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)).Any(static node => node is ReturnStatementSyntax);
 
+	static bool IsNameOf(InvocationExpressionSyntax invocation)
+		=> invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
+
+	// A local function declared after the binding can still run before it.
+	static bool IsInLocalFunctionOf(SyntaxNode methodBody, SyntaxNode reference)
+		=> reference.Ancestors().TakeWhile(ancestor => ancestor != methodBody).Any(static ancestor => ancestor is LocalFunctionStatementSyntax);
+
+	static LambdaExpressionSyntax? FindFunctionReturning(ExpressionSyntax value)
+	{
+		SyntaxNode current = value;
+		while (current.Parent is ParenthesizedExpressionSyntax or SwitchExpressionArmSyntax or SwitchExpressionSyntax
+			|| (current.Parent is ConditionalExpressionSyntax conditional && conditional.Condition != current))
+		{
+			current = current.Parent;
+		}
+
+		return current.Parent switch
+		{
+			LambdaExpressionSyntax lambda when lambda.ExpressionBody == current => lambda,
+			ReturnStatementSyntax statement => statement.Ancestors().FirstOrDefault(static ancestor => ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax) as LambdaExpressionSyntax,
+			_ => null
+		};
+	}
+
+	static bool ReferencesItemsProperty(InvocationExpressionSyntax call, string templateName, string contextPropertyName)
+		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier
+			=> (contextPropertyName is "ItemsSource" && identifier.Identifier.ValueText is "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty")
+				|| string.Equals(identifier.Identifier.ValueText, $"{templateName}Property", StringComparison.Ordinal)
+				|| string.Equals(identifier.Identifier.ValueText, $"{contextPropertyName}Property", StringComparison.Ordinal));
+
+	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
+		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
+			? initializer.Expressions.OfType<AssignmentExpressionSyntax>().FirstOrDefault(assignment => assignment.Left is IdentifierNameSyntax name && string.Equals(name.Identifier.ValueText, memberName, StringComparison.Ordinal))
+			: null;
+
 	bool IsChangedIn(BlockSyntax? body, IParameterSymbol parameter)
 		=> body is not null && !(semanticModel.AnalyzeDataFlow(body) is DataFlowAnalysis { Succeeded: true } dataFlow && !dataFlow.WrittenInside.Contains(parameter, SymbolEqualityComparer.Default));
 
@@ -572,9 +607,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		=> assembly is not null
 			&& (SymbolEqualityComparer.Default.Equals(assembly, symbols.ControlsAssembly)
 				|| assembly.Name is "System.Runtime" or "System.Private.CoreLib" or "System.Collections" or "System.Linq" or "System.ObjectModel" or "netstandard" or "mscorlib" or "Microsoft.Maui" or "Microsoft.Maui.Controls.Xaml" or "Microsoft.Maui.Graphics");
-
-	static bool IsNameOf(InvocationExpressionSyntax invocation)
-		=> invocation.Expression is IdentifierNameSyntax { Identifier.ValueText: "nameof" };
 
 	bool TryGetContextOfLocal(IdentifierNameSyntax identifier, FluentChain chain, int bindingCallIndex, out ProvenBindingContext context)
 	{
@@ -673,10 +705,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		return TryGetAssignedType(assignedBindingContext, BindingContextOrigin.SetOnLocal, local.Name, out context);
 	}
-
-	// A local function declared after the binding can still run before it.
-	static bool IsInLocalFunctionOf(SyntaxNode methodBody, SyntaxNode reference)
-		=> reference.Ancestors().TakeWhile(ancestor => ancestor != methodBody).Any(static ancestor => ancestor is LocalFunctionStatementSyntax);
 
 	bool IsHarmlessLocalReference(IdentifierNameSyntax reference)
 	{
@@ -789,23 +817,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 				&& (template.OwnerName is not "TemplatedView" || symbols.DerivesFrom(semanticModel.GetTypeInfo(controlCreation, cancellationToken).Type, symbols.FindControlsType("ContentView")))
 				&& TryGetContextOfCreatedObject(controlCreation, controlChain, null, depth, out context, templateCall is null ? null : controlChain.IndexOf(templateCall)),
 			string contextPropertyName => TryGetContextFromItemsView(template, contextPropertyName, controlChain, depth, out context)
-		};
-	}
-
-	static LambdaExpressionSyntax? FindFunctionReturning(ExpressionSyntax value)
-	{
-		SyntaxNode current = value;
-		while (current.Parent is ParenthesizedExpressionSyntax or SwitchExpressionArmSyntax or SwitchExpressionSyntax
-			|| (current.Parent is ConditionalExpressionSyntax conditional && conditional.Condition != current))
-		{
-			current = current.Parent;
-		}
-
-		return current.Parent switch
-		{
-			LambdaExpressionSyntax lambda when lambda.ExpressionBody == current => lambda,
-			ReturnStatementSyntax statement => statement.Ancestors().FirstOrDefault(static ancestor => ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax) as LambdaExpressionSyntax,
-			_ => null
 		};
 	}
 
@@ -1030,12 +1041,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		return false;
 	}
 
-	static bool ReferencesItemsProperty(InvocationExpressionSyntax call, string templateName, string contextPropertyName)
-		=> call.ArgumentList.DescendantNodes().OfType<IdentifierNameSyntax>().Any(identifier
-			=> (contextPropertyName is "ItemsSource" && identifier.Identifier.ValueText is "ItemTemplateProperty" or "ItemTemplateSelectorProperty" or "IsGroupedProperty" or "IsGroupingEnabledProperty")
-				|| string.Equals(identifier.Identifier.ValueText, $"{templateName}Property", StringComparison.Ordinal)
-				|| string.Equals(identifier.Identifier.ValueText, $"{contextPropertyName}Property", StringComparison.Ordinal));
-
 	bool TryGetElementType(ITypeSymbol collectionType, [NotNullWhen(true)] out ITypeSymbol? elementType)
 	{
 		elementType = null;
@@ -1202,11 +1207,6 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		return false;
 	}
-
-	static AssignmentExpressionSyntax? FindObjectInitializerAssignment(BaseObjectCreationExpressionSyntax creation, string memberName)
-		=> creation.Initializer is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
-			? initializer.Expressions.OfType<AssignmentExpressionSyntax>().FirstOrDefault(assignment => assignment.Left is IdentifierNameSyntax name && string.Equals(name.Identifier.ValueText, memberName, StringComparison.Ordinal))
-			: null;
 
 	bool TryGetAssignedType(ExpressionSyntax value, BindingContextOrigin origin, string ownerName, out ProvenBindingContext context)
 	{

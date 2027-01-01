@@ -10,6 +10,15 @@ readonly record struct Alignment(string OldIndentation, string NewIndentation, b
 	public static TNode MoveTo<TNode>(TNode node, SyntaxNode replacedNode) where TNode : SyntaxNode
 		=> new Alignment(GetLineIndentation(node), GetLineIndentation(replacedNode), StartsLine: false).MoveLinesOf(node);
 
+	public static string GetIndentationStep(string indentation) => indentation.EndsWith(" ", StringComparison.Ordinal) ? "    " : "\t";
+
+	public static string GetLineIndentation(SyntaxNode node)
+	{
+		var text = node.SyntaxTree.GetText();
+		var line = text.ToString(text.Lines.GetLineFromPosition(node.SpanStart).Span);
+		return line.Substring(0, line.Length - line.TrimStart().Length);
+	}
+
 	// Only the spaces in front of a line's first token change, never the text of a multi-line string.
 	public TNode MoveLinesOf<TNode>(TNode node) where TNode : SyntaxNode
 	{
@@ -33,14 +42,5 @@ readonly record struct Alignment(string OldIndentation, string NewIndentation, b
 				: item;
 			isAtLineStart = item.IsKind(SyntaxKind.EndOfLineTrivia) || item.IsDirective || item.IsKind(SyntaxKind.DisabledTextTrivia);
 		}
-	}
-
-	public static string GetIndentationStep(string indentation) => indentation.EndsWith(" ", StringComparison.Ordinal) ? "    " : "\t";
-
-	public static string GetLineIndentation(SyntaxNode node)
-	{
-		var text = node.SyntaxTree.GetText();
-		var line = text.ToString(text.Lines.GetLineFromPosition(node.SpanStart).Span);
-		return line.Substring(0, line.Length - line.TrimStart().Length);
 	}
 }

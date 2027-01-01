@@ -7,17 +7,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class TypedBindingContextTypePageSetupTests
 {
-	// iOSSpecific has its own Page and NavigationPage, which would make the Controls names ambiguous.
-	const string platformUsings =
-		"""
-		using Microsoft.Maui.Graphics;
-		using Microsoft.Maui.Controls.PlatformConfiguration;
-		using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
-		using NavigationPage = Microsoft.Maui.Controls.NavigationPage;
-		using Page = Microsoft.Maui.Controls.Page;
-
-		""";
-
 	internal const string Locator =
 		/* language=C#-test */
 		//lang=csharp
@@ -49,6 +38,17 @@ public class TypedBindingContextTypePageSetupTests
 
 			public static void Create(out object? viewModel) => viewModel = new CompanyViewModel();
 		}
+		""";
+
+	// iOSSpecific has its own Page and NavigationPage, which would make the Controls names ambiguous.
+	const string platformUsings =
+		"""
+		using Microsoft.Maui.Graphics;
+		using Microsoft.Maui.Controls.PlatformConfiguration;
+		using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
+		using NavigationPage = Microsoft.Maui.Controls.NavigationPage;
+		using Page = Microsoft.Maui.Controls.Page;
+
 		""";
 
 	const string setupHelpers =

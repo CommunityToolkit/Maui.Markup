@@ -10,6 +10,8 @@ readonly record struct GetterMember(ISymbol Symbol, ITypeSymbol? Type, ITypeSymb
 /// <summary>What a getter lambda reads: its item itself, or a path of properties and fields. A getter with any other logic has no path.</summary>
 sealed class GetterPath
 {
+	readonly SemanticModel semanticModel;
+
 	GetterPath(string? itemName, bool startsAtItem, IReadOnlyList<GetterMember> members, SemanticModel semanticModel)
 	{
 		ItemName = itemName;
@@ -17,8 +19,6 @@ sealed class GetterPath
 		Members = members;
 		this.semanticModel = semanticModel;
 	}
-
-	readonly SemanticModel semanticModel;
 
 	public string? ItemName { get; }
 
@@ -149,6 +149,23 @@ sealed class GetterPath
 			: $"static ({ItemName}, {valueName}) => {assignment}";
 	}
 
+	static string GetIdentifier(ISymbol member)
+		=> SyntaxFacts.GetKeywordKind(member.Name) is SyntaxKind.None ? member.Name : $"@{member.Name}";
+
+	static ExpressionSyntax GetConditionalOwner(MemberBindingExpressionSyntax memberBinding)
+		=> memberBinding.Ancestors().OfType<ConditionalAccessExpressionSyntax>().First(conditional => conditional.WhenNotNull.Span.Contains(memberBinding.Span)).Expression;
+
+	// Casts, parentheses, ! and ?. leave no member of their own in the getter's path.
+	static ExpressionSyntax Unwrap(ExpressionSyntax expression) => expression switch
+	{
+		ParenthesizedExpressionSyntax parenthesized => Unwrap(parenthesized.Expression),
+		CastExpressionSyntax cast => Unwrap(cast.Expression),
+		CheckedExpressionSyntax checkedExpression => Unwrap(checkedExpression.Expression),
+		ConditionalAccessExpressionSyntax conditional => Unwrap(conditional.WhenNotNull),
+		PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed => Unwrap(suppressed.Operand),
+		_ => expression
+	};
+
 	bool CanCallingCodeWrite(InvocationExpressionSyntax invocation)
 	{
 		var within = (ISymbol?)semanticModel.GetEnclosingSymbol(invocation.SpanStart)?.ContainingType ?? semanticModel.Compilation.Assembly;
@@ -175,21 +192,4 @@ sealed class GetterPath
 
 		return true;
 	}
-
-	static string GetIdentifier(ISymbol member)
-		=> SyntaxFacts.GetKeywordKind(member.Name) is SyntaxKind.None ? member.Name : $"@{member.Name}";
-
-	static ExpressionSyntax GetConditionalOwner(MemberBindingExpressionSyntax memberBinding)
-		=> memberBinding.Ancestors().OfType<ConditionalAccessExpressionSyntax>().First(conditional => conditional.WhenNotNull.Span.Contains(memberBinding.Span)).Expression;
-
-	// Casts, parentheses, ! and ?. leave no member of their own in the getter's path.
-	static ExpressionSyntax Unwrap(ExpressionSyntax expression) => expression switch
-	{
-		ParenthesizedExpressionSyntax parenthesized => Unwrap(parenthesized.Expression),
-		CastExpressionSyntax cast => Unwrap(cast.Expression),
-		CheckedExpressionSyntax checkedExpression => Unwrap(checkedExpression.Expression),
-		ConditionalAccessExpressionSyntax conditional => Unwrap(conditional.WhenNotNull),
-		PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed => Unwrap(suppressed.Operand),
-		_ => expression
-	};
 }

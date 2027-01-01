@@ -24,10 +24,8 @@ sealed partial class SettingsPage : BaseContentPage<SettingsViewModel>
 					.TextBottom()
 					.Assign(out var topNewsStoriesToFetchLabel),
 
-				new Entry
-				{
-					Keyboard = Keyboard.Numeric
-				}
+				new Entry()
+				.Keyboard(Keyboard.Numeric)
 				.BackgroundColor(Colors.White)
 				.Placeholder($"Provide a value between {SettingsService.MinimumStoriesToFetch} and {SettingsService.MaximumStoriesToFetch}", Colors.Grey)
 				.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.WidthProportional)

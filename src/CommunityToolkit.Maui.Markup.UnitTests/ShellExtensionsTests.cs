@@ -9,6 +9,13 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 	// A deferral that never completes must fail its test, not stop the whole run
 	static readonly TimeSpan navigationTimeout = TimeSpan.FromSeconds(10);
 
+	static IEnumerable<TestCaseData<Func<Shell, Task, Shell>>> AsyncOverloads =>
+	[
+		new TestCaseData<Func<Shell, Task, Shell>>(static (shell, handledTask) => shell.OnNavigating(() => handledTask)).SetArgDisplayNames("no parameters"),
+		new TestCaseData<Func<Shell, Task, Shell>>(static (shell, handledTask) => shell.OnNavigating(e => handledTask)).SetArgDisplayNames("args"),
+		new TestCaseData<Func<Shell, Task, Shell>>(static (shell, handledTask) => shell.OnNavigating((navigatingShell, e) => navigatingShell == shell ? handledTask : Task.CompletedTask)).SetArgDisplayNames("sender and args")
+	];
+
 	[TestCase(true, "//edit")]
 	[TestCase(false, "//list")]
 	public async Task OnNavigating_AsyncHandlerAnswersAfterAwait_ShellWaitsForTheAnswer(bool isCanceled, string expectedLocation)
@@ -36,13 +43,6 @@ class ShellExtensionsTests : BaseMarkupTestFixture
 			Assert.That(GetLocation(shell), Is.EqualTo(expectedLocation));
 		}
 	}
-
-	static IEnumerable<TestCaseData<Func<Shell, Task, Shell>>> AsyncOverloads =>
-	[
-		new TestCaseData<Func<Shell, Task, Shell>>(static (shell, handledTask) => shell.OnNavigating(() => handledTask)).SetArgDisplayNames("no parameters"),
-		new TestCaseData<Func<Shell, Task, Shell>>(static (shell, handledTask) => shell.OnNavigating(e => handledTask)).SetArgDisplayNames("args"),
-		new TestCaseData<Func<Shell, Task, Shell>>(static (shell, handledTask) => shell.OnNavigating((navigatingShell, e) => navigatingShell == shell ? handledTask : Task.CompletedTask)).SetArgDisplayNames("sender and args")
-	];
 
 	// One overload per Shell: next to a handler that makes it wait, one that doesn't can't be seen
 	[TestCaseSource(nameof(AsyncOverloads))]

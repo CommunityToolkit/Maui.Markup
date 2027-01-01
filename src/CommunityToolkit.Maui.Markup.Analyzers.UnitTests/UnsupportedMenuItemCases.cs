@@ -11,6 +11,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 /// </summary>
 static class UnsupportedMenuItemCases
 {
+	public const string Members = """
+		class ViewModel
+		{
+			public string Name { get; } = "";
+		}
+
+		class FileMenu : MenuBarItem { }
+		""";
+
 	public static IEnumerable<TestCaseData> Reported()
 	{
 		yield return Case("NewMenuItem", "menu.Items({|#0:new MenuItem|}());", "menu.Items(new MenuFlyoutItem());", "0:MenuItem");
@@ -76,18 +85,6 @@ static class UnsupportedMenuItemCases
 		yield return Case("BindWithoutAPropertyOnMenuItem", "menu.Items({|#0:new MenuItem|}().Bind(nameof(ViewModel.Name)));", "menu.Items(new MenuFlyoutItem().Bind(nameof(ViewModel.Name)));", "0:MenuItem");
 	}
 
-	public const string Members = """
-		class ViewModel
-		{
-			public string Name { get; } = "";
-		}
-
-		class FileMenu : MenuBarItem { }
-		""";
-
-	static TestCaseData Case(string name, string statements, string fixedStatements, params string[] diagnostics)
-		=> new TestCaseData(statements, fixedStatements, diagnostics).SetArgDisplayNames(name);
-
 	public static DiagnosticResult[] CreateDiagnostics(string[] diagnostics)
 		=> [.. diagnostics.Select(static diagnostic =>
 		{
@@ -97,4 +94,7 @@ static class UnsupportedMenuItemCases
 
 			return Diagnostic().WithLocation(use).WithLocation(creation).WithArguments(parts[^1]);
 		})];
+
+	static TestCaseData Case(string name, string statements, string fixedStatements, params string[] diagnostics)
+		=> new TestCaseData(statements, fixedStatements, diagnostics).SetArgDisplayNames(name);
 }

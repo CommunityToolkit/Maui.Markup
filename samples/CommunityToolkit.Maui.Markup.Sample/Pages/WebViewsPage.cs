@@ -4,8 +4,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class WebViewsPage : BaseContentPage<WebViewsViewModel>
 {
-	enum Row { Header, HtmlHeading, Html, HybridHeading, Hybrid }
-
 	public WebViewsPage(WebViewsViewModel webViewsViewModel) : base(webViewsViewModel, "Web Views")
 	{
 		// A web view has no size of its own, so each one gets a Star row
@@ -42,6 +40,8 @@ sealed partial class WebViewsPage : BaseContentPage<WebViewsViewModel>
 					.HybridRoot("web")
 					.Invoke(static hybridWebView => hybridWebView.SetInvokeJavaScriptTarget(new TemperatureConverter(CultureInfo.CurrentCulture), WebViewsJsonContext.Default)));
 	}
+
+	enum Row { Header, HtmlHeading, Html, HybridHeading, Hybrid }
 
 	static Label CreateHeading(string text) => new Label()
 		.Text(text)

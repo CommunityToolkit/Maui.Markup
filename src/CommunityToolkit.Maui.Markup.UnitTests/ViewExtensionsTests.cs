@@ -89,8 +89,6 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 						Is.InstanceOf<DerivedFromView>());
 		}
 
-		class DerivedFromView : BoxView { }
-
 		[Test]
 		public void Margin_FourEdges_SetsEachEdge()
 		{
@@ -104,6 +102,8 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			// Act & Assert
 			Assert.That(new DerivedFromView().Margin(1, 2, 3, 4), Is.InstanceOf<DerivedFromView>());
 		}
+
+		class DerivedFromView : BoxView { }
 	}
 }
 

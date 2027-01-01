@@ -160,23 +160,6 @@ class TypedBindingMissingSetterTraceTests : BaseMarkupTestFixture
 		Assert.Throws<InvalidOperationException>(() => control.Bind(AppControl.TextProperty, static (TraceViewModel vm) => vm.Quiet + "!"));
 	}
 
-	internal sealed class AppEntry : Entry;
-
-	sealed class PassingConverter : IValueConverter
-	{
-		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
-
-		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
-	}
-
-	internal sealed class AppControl : View
-	{
-		public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(AppControl), null, BindingMode.TwoWay);
-		public static readonly BindableProperty OtherTextProperty = BindableProperty.Create("OtherText", typeof(string), typeof(AppControl), null, BindingMode.TwoWay);
-		public static readonly BindableProperty OneWayTextProperty = BindableProperty.Create("OneWayText", typeof(string), typeof(AppControl), null);
-		public static readonly BindableProperty SourceOnlyProperty = BindableProperty.Create("SourceOnly", typeof(string), typeof(AppControl), null, BindingMode.OneWayToSource);
-	}
-
 	[TestCase(nameof(TraceViewModel.Computed))]
 	[TestCase(nameof(TraceViewModel.InitOnly))]
 	[TestCase(nameof(TraceViewModel.ReadOnlyField))]
@@ -220,8 +203,20 @@ class TypedBindingMissingSetterTraceTests : BaseMarkupTestFixture
 		Assert.That(warnings.Messages, Has.Exactly(1).EndsWith("Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay."));
 	}
 
+	internal sealed class AppEntry : Entry;
+
+	internal sealed class AppControl : View
+	{
+		public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(AppControl), null, BindingMode.TwoWay);
+		public static readonly BindableProperty OtherTextProperty = BindableProperty.Create("OtherText", typeof(string), typeof(AppControl), null, BindingMode.TwoWay);
+		public static readonly BindableProperty OneWayTextProperty = BindableProperty.Create("OneWayText", typeof(string), typeof(AppControl), null);
+		public static readonly BindableProperty SourceOnlyProperty = BindableProperty.Create("SourceOnly", typeof(string), typeof(AppControl), null, BindingMode.OneWayToSource);
+	}
+
 	internal sealed class TraceViewModel
 	{
+		public readonly string ReadOnlyField = "read-only field";
+
 		public string Name { get; set; } = "name";
 
 		public string First { get; set; } = "first";
@@ -248,8 +243,13 @@ class TypedBindingMissingSetterTraceTests : BaseMarkupTestFixture
 
 		public string InitOnly { get; init; } = "init only";
 
-		public readonly string ReadOnlyField = "read-only field";
-
 		public string PrivatelySet { get; private set; } = "privately set";
+	}
+
+	sealed class PassingConverter : IValueConverter
+	{
+		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
+
+		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value;
 	}
 }
