@@ -108,9 +108,7 @@ static class TypedBindingCall
 	// The gesture methods bind the recognizer they create, not the view they are called on.
 	static bool CanBeTheBoundObject(IMethodSymbol method, ITypeSymbol bindingContextType, MarkupSymbols symbols)
 		=> method.Name is "Bind" or "BindTwoWay" or "BindCommand"
-			&& bindingContextType is INamedTypeSymbol boundType
-			&& symbols.DerivesFrom(boundType, symbols.BindableObject)
-			&& IsBuiltInImplicitConversion(symbols.Compilation, method.TypeArguments[0], boundType);
+			&& IsBuiltInImplicitConversion(symbols.Compilation, method.TypeArguments[0], bindingContextType);
 
 	// Relative.Self hands the getter the object itself, so an operator the type declares never runs
 	static bool IsBuiltInImplicitConversion(Compilation compilation, ITypeSymbol from, ITypeSymbol to)

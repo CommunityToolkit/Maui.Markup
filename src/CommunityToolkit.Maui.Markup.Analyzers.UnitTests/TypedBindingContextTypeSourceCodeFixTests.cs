@@ -175,6 +175,35 @@ public class TypedBindingContextTypeSourceCodeFixTests
 		await test.RunAsync();
 	}
 
+	[Test]
+	public async Task PassSource_GetterOfAnInterfaceTheControlImplements_AddsRelativeSelf()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views
+			{
+				Entry Create(SealedPersonViewModel person) => new Entry { BindingContext = {|#1:person|} }
+					.Bind(Entry.PlaceholderProperty, static ({|#0:Microsoft.Maui.ITextInput|} input) => input.Text);
+			}
+			""";
+
+		const string fixedCode =
+			"""
+			class Views
+			{
+				Entry Create(SealedPersonViewModel person) => new Entry { BindingContext = person }
+					.Bind(Entry.PlaceholderProperty, static (Microsoft.Maui.ITextInput input) => input.Text, source: Relative.Self);
+			}
+			""";
+
+		var expected = Diagnostic().WithLocation(0).WithLocation(1)
+			.WithArguments("Bind getter", "ITextInput", "SealedPersonViewModel", "set on this Entry", "source", "Relative.Self for the control itself, or Relative.AncestorBindingContext<Microsoft.Maui.ITextInput>()");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Self");
+	}
+
 	[TestCase("new NumericEntry<int>()")]
 	[TestCase("new IntEntry()")]
 	public async Task PassSource_GetterOfAGenericControlsOwnType_AddsRelativeSelf(string control)
