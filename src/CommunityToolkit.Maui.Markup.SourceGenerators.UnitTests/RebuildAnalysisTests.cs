@@ -111,6 +111,71 @@ class RebuildAnalysisTests
 		Assert.That(GetStatements(result), Is.EqualTo(new[] { "Build();" }), result.Failure?.ToString());
 	}
 
+	// .NET MAUI uses the target type as the key, and adding it again throws
+	[TestCase("void Build() { Style labels = new(typeof(Label)); Resources.Add(labels); Content = new Label(); }", "", TestName = "ImplicitStyleOfATypedLocal_RemovesItsKeyFirst")]
+	[TestCase("void Build() { Resources.Add(CreateLabelStyle()); Content = new Label(); } static Style CreateLabelStyle() { var style = new Style(typeof(Label)); return style; }", "", TestName = "ImplicitStyleOfAMethod_RemovesItsKeyFirst")]
+	[TestCase("readonly Style labels = new(typeof(Label)); void Build() { Resources.Add(labels); Content = new Label(); }", "", TestName = "ImplicitStyleOfAField_RemovesItsKeyFirst")]
+	[TestCase("static Style Labels { get; } = new(typeof(Label)); void Build() { Resources.Add(Labels); Content = new Label(); }", "", TestName = "ImplicitStyleOfAPropertyWithAnInitializer_RemovesItsKeyFirst")]
+	[TestCase("static Style<Label> Labels => new(); void Build() { Resources.Add(Labels); Content = new Label(); }", "", TestName = "ImplicitStyleOfAnExpressionBodiedProperty_RemovesItsKeyFirst")]
+	[TestCase("void Build() { Resources.Add(Styles.Labels); Content = new Label(); }", "static class Styles { public static readonly Style Labels = CreateLabels(); static Style CreateLabels() => new Style<Label>().CanCascade(true); }", TestName = "ImplicitStyleOfAnotherClass_RemovesItsKeyFirst")]
+	[TestCase("void Build() { Resources.Add(new Style<Label>().ApplyToDerivedTypes(true)); Content = new Label(); }", "", TestName = "ImplicitStyleAfterAMethodOfMarkup_RemovesItsKeyFirst")]
+	public void MethodThatAddsAnImplicitStyle_RemovesItsKeyFirst(string members, string otherTypes)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() => Build(); {members} }}\n{otherTypes}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
+			Assert.That(GetStatements(result).TakeLast(2), Is.EqualTo(new[] { "this.Resources.Remove(typeof(global::Microsoft.Maui.Controls.Label).FullName);", "Build();" }), result.Failure?.ToString());
+		});
+	}
+
+	[TestCase("void Build() { Resources.Add(CreateStyle(Width > 0)); Content = new Label(); } static Style CreateStyle(bool isWide) { if (isWide) { return new(typeof(Label)); } return new(typeof(Button)); }", TestName = "StyleOfAMethodWithTwoReturns_IsReported")]
+	[TestCase("Style? labels; void Build() { labels ??= new(typeof(Label)); Resources.Add(labels); Content = new Label(); }", TestName = "StyleOfAFieldWithoutAnInitializer_IsReported")]
+	[TestCase("void Build() { AddStyle(new Style(typeof(Label))); Content = new Label(); } void AddStyle(Style style) => Resources.Add(style);", TestName = "StyleOfAParameter_IsReported")]
+	[TestCase("static Style Labels => Labels; void Build() { Resources.Add(Labels); Content = new Label(); }", TestName = "StyleOfAPropertyThatReturnsItself_IsReported")]
+	public void MethodThatAddsAStyleWithoutAKnownCreation_IsReported(string members)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() => Build(); {members} }}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
+			Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.OtherWork));
+			Assert.That(result.Failure?.MessageArguments.Last(), Does.StartWith("Resources.Add("));
+		});
+	}
+
+	// .NET MAUI gives these no key that is still there, so adding them again doesn't throw
+	[TestCase("void Build() { Resources.Clear(); AddStyle(new Style(typeof(Label))); Content = new Label(); } void AddStyle(Style style) => Resources.Add(style);", TestName = "StyleWithoutAKnownCreationAfterClear_IsRebuilt")]
+	[TestCase("void Build() { Resources.Add(CreateHeaderStyle()); Content = new Label(); } static Style CreateHeaderStyle() => new(typeof(Label)) { Class = \"Header\" };", TestName = "StyleWithAClassOfAMethod_IsRebuilt")]
+	[TestCase("void Build() { Resources.Add(CreateColors()); Content = new Label(); } static ResourceDictionary CreateColors() => new();", TestName = "ResourceDictionaryOfAMethod_IsRebuilt")]
+	public void MethodThatAddsAResourceThatCanBeAddedAgain_IsRebuilt(string members)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() => Build(); {members} }}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
+			Assert.That(GetStatements(result), Is.EqualTo(new[] { "Build();" }), result.Failure?.ToString());
+		});
+	}
+
 	// The first line that the app runs again would throw, so no edit would ever show
 	[TestCase("static string StyleKey => \"Title\"; void Build() { Resources.Add(StyleKey, new Style(typeof(Label))); Content = new Label(); }", true)]
 	[TestCase("void Build() { AddStyle(\"Title\"); Content = new Label(); } void AddStyle(string key) => Resources.Add(key, new Style(typeof(Label)));", true)]

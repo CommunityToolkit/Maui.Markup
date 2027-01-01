@@ -346,6 +346,15 @@ sealed class StatementReader : CSharpSyntaxWalker
 		_ => null
 	};
 
+	// The initializer of a local, field or property, or what a method returns when it has one return
+	static ExpressionSyntax? FindOnlyValue(SyntaxNode declaration) => declaration switch
+	{
+		VariableDeclaratorSyntax variable => variable.Initializer?.Value,
+		PropertyDeclarationSyntax property => property.Initializer?.Value ?? property.ExpressionBody?.Expression,
+		MethodDeclarationSyntax or LocalFunctionStatementSyntax => CodeSymbols.GetReturnedExpressions(declaration).Take(2).ToList() is [ExpressionSyntax returned] ? returned : null,
+		_ => null
+	};
+
 	static bool IsGiven(ExpressionSyntax expression)
 	{
 		SyntaxNode value = expression;
@@ -643,7 +652,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 			facts.AddedResourceKeys.Add(key);
 		}
 		// The rebuild can't remove a key that only the running app knows, and adding it again throws
-		else if (call.ArgumentList.Arguments.Count is 2 && !IsResourcesCheckedOrCleared())
+		else if ((call.ArgumentList.Arguments.Count is 2 || IsStyleWithUnknownCreation(call.ArgumentList)) && !IsResourcesCheckedOrCleared())
 		{
 			facts.UnrepeatableCode.Add(new(call, currentCall ?? call));
 		}
@@ -669,19 +678,50 @@ sealed class StatementReader : CSharpSyntaxWalker
 		_ => null
 	};
 
+	// A ResourceDictionary and a StyleSheet have no key, so .NET MAUI adds them again without an exception
+	bool IsStyleWithUnknownCreation(ArgumentListSyntax arguments) =>
+		arguments.Arguments is [var style] && symbols.GetTypeOf(style.Expression) is { Name: "Style" } && FindCreation(style.Expression) is null;
+
 	ITypeSymbol? FindTargetOfImplicitStyle(ExpressionSyntax style) =>
-		FindCreation(style) is not ObjectCreationExpressionSyntax creation || SetsStyleClass(creation.Initializer) ? null
-		: symbols.GetDeclaredType(creation.Type) switch
+		FindCreation(style) is not BaseObjectCreationExpressionSyntax creation || SetsStyleClass(creation.Initializer) ? null
+		: symbols.GetTypeOf(creation) switch
 		{
 			INamedTypeSymbol { Name: "Style", TypeArguments: [ITypeSymbol target] } => target,
 			{ Name: "Style" } when creation.ArgumentList?.Arguments is [{ Expression: TypeOfExpressionSyntax target }] => symbols.GetDeclaredType(target.Type),
 			_ => null
 		};
 
-	// var style = new Style(typeof(Label));  Resources.Add(style);
-	ObjectCreationExpressionSyntax? FindCreation(ExpressionSyntax value) => symbols.GetSymbol(value) is ILocalSymbol local
-		? symbols.GetDeclarations<VariableDeclaratorSyntax>([local]).Select(static declaration => declaration.Initializer?.Value).OfType<ObjectCreationExpressionSyntax>().FirstOrDefault()
-		: value as ObjectCreationExpressionSyntax;
+	// Resources.Add(labelStyle);  Resources.Add(Styles.Labels);  Resources.Add(CreateLabelStyle().CanCascade(true));
+	BaseObjectCreationExpressionSyntax? FindCreation(ExpressionSyntax value, HashSet<ISymbol>? followedSymbols = null)
+	{
+		switch (value)
+		{
+			case BaseObjectCreationExpressionSyntax creation:
+				return creation;
+			// The methods of Markup's Style<T> return the style that they are called on
+			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call when IsMethodOfMarkupStyle(call):
+				return FindCreation(access.Expression, followedSymbols);
+		}
+
+		if (symbols.GetSymbol(value) is not ISymbol symbol)
+		{
+			return null;
+		}
+
+		if (symbol is IMethodSymbol method && symbols.IsOwnMember(method))
+		{
+			symbol = symbols.GetImplementation(method);
+		}
+
+		// Properties can return each other
+		followedSymbols ??= new(SymbolEqualityComparer.Default);
+		return followedSymbols.Add(symbol) && symbols.GetDeclarations<SyntaxNode>([symbol.OriginalDefinition]).Select(FindOnlyValue).FirstOrDefault() is ExpressionSyntax source
+			? FindCreation(source, followedSymbols)
+			: null;
+	}
+
+	bool IsMethodOfMarkupStyle(InvocationExpressionSyntax call) =>
+		symbols.GetSymbol(call) is IMethodSymbol { IsStatic: false, ContainingType: { Name: "Style", ContainingAssembly.Name: "CommunityToolkit.Maui.Markup" } };
 
 	// Null for a call that only gets a value, such as Math.Min(width, 300)
 	ChangeKind? FindKindOfCall(InvocationExpressionSyntax call, bool isResultUsed)
