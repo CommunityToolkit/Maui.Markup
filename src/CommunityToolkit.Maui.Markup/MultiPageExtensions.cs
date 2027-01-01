@@ -26,7 +26,7 @@ public static partial class MultiPageExtensions
 		return multiPage;
 	}
 
-	// .NET MAUI accepts null and creates the pages without a template, and the app crashes when it shows one of them
+	// .NET MAUI accepts null and creates the pages without a template; 11.0.20 and earlier crash when they show one (dotnet/maui#42438)
 	/// <summary>Sets <see cref="MultiPage{T}.ItemTemplate"/>: the template that creates the page for each item of <see cref="MultiPage{T}.ItemsSource"/>. The template must create a <see cref="ContentPage"/> or another page that .NET MAUI can show.</summary>
 	/// <typeparam name="TMultiPage">The type of the <paramref name="multiPage"/>.</typeparam>
 	/// <param name="multiPage">The <see cref="MultiPage{T}"/> to change.</param>
