@@ -835,9 +835,13 @@ public static partial class TypedBindingExtensions
 
 	// A page's limit that equals the control's default changes nothing on the control when it arrives, so no wait for it would ever end.
 	static bool IsDefaultValue(BindableProperty property, object? value)
-		=> property.DefaultValue is double number && value is not null && IsNumber(value.GetType())
-			? Convert.ToDouble(value, CultureInfo.InvariantCulture).Equals(number)
-			: Equals(value, property.DefaultValue);
+		=> (property.DefaultValue, value) switch
+		{
+			// .NET MAUI converts a text limit with the current culture
+			(double number, string text) => double.TryParse(text, CultureInfo.CurrentCulture, out var limit) && limit.Equals(number),
+			(double number, not null) when IsNumber(value.GetType()) => Convert.ToDouble(value, CultureInfo.InvariantCulture).Equals(number),
+			_ => Equals(value, property.DefaultValue)
+		};
 
 	static bool IsLimitStillToCome(BindableObject bindable) => GetLimitsStillToCome(bindable).Any();
 

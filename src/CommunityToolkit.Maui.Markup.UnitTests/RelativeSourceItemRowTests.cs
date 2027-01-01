@@ -30,7 +30,8 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	{
 		AsItIs,
 		Converted,
-		Null
+		Null,
+		Text
 	}
 
 	[Test]
@@ -1145,13 +1146,14 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		{
 			PageMaximum.Converted => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, convert: static (double half) => half * 2, source: source),
 			PageMaximum.Null => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Cap, source: source, targetNullValue: defaultMaximum),
+			PageMaximum.Text => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.MaximumText, source: source),
 			_ => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source)
 		};
 		_ = isBoundWithASetter
 			? stepper.Bind(Stepper.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
 			: stepper.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
 		stepper.BindingContext = answer;
-		var page = new SurveyViewModel { Maximum = pageMaximum is PageMaximum.Converted ? defaultMaximum / 2 : defaultMaximum };
+		var page = new SurveyViewModel { Maximum = pageMaximum is PageMaximum.Converted ? defaultMaximum / 2 : defaultMaximum, MaximumText = "100" };
 		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
 
 		// Act
@@ -1166,18 +1168,44 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
-	public void MinimumOfThePageEqualsTheDefault_UserMovesToItWhileTheItemIsAboveTheMaximum_WritesTheEdit([Values] bool isBoundWithASetter)
+	[SetCulture("tr-TR")]
+	public void MaximumTextWithADecimalCommaEqualsTheDefault_ItemIsSetAboveItInAWindow_ChangesToItAndWarnsOnce([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		const double defaultMaximum = 100;
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = 80 };
+		var stepper = new Stepper().Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.MaximumText, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		_ = isBoundWithASetter
+			? stepper.Bind(Stepper.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+			: stepper.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { MaximumText = "100,0" }, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		answer.Stars = 130;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((answer.Stars, stepper.Value), Is.EqualTo((defaultMaximum, defaultMaximum)));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	[Test]
+	public void MinimumOfThePageEqualsTheDefault_UserMovesToItWhileTheItemIsAboveTheMaximum_WritesTheEdit([Values] bool isMinimumText, [Values] bool isBoundWithASetter)
 	{
 		// Arrange
 		var answer = new Answer { Stars = 100 };
 		var source = Relative.AncestorBindingContext<SurveyViewModel>();
-		var slider = BindStars(
-			new Slider()
-				.Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source)
-				.Bind(Slider.MinimumProperty, static (SurveyViewModel survey) => survey.Minimum, source: source),
-			isBoundWithASetter);
+		var limitedSlider = new Slider().Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source);
+		_ = isMinimumText
+			? limitedSlider.Bind(Slider.MinimumProperty, static (SurveyViewModel survey) => survey.MinimumText, source: source)
+			: limitedSlider.Bind(Slider.MinimumProperty, static (SurveyViewModel survey) => survey.Minimum, source: source);
+		var slider = BindStars(limitedSlider, isBoundWithASetter);
 		slider.BindingContext = answer;
-		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { Minimum = 0, Maximum = 100 }, Content = new VerticalStackLayout { slider } });
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel { Minimum = 0, MinimumText = "0", Maximum = 100 }, Content = new VerticalStackLayout { slider } });
 		answer.Stars = 130;
 
 		// Act
@@ -1386,6 +1414,8 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public double Minimum { get; init; }
 		public double Maximum { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Maximum))); } } = 1;
 		public double? Cap { get; init; }
+		public string? MinimumText { get; init; }
+		public string? MaximumText { get; init; }
 		public Color? Accent { get; init; }
 		public bool CanAnswer { get; init; } = true;
 		public DateTime? FirstDay { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(FirstDay))); } }
