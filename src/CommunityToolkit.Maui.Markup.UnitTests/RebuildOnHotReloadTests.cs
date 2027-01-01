@@ -812,6 +812,49 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public void MethodThatBuildsThePageOnlyOnce_LosesNoResource()
+	{
+		// Arrange
+		var page = new PageThatAddsItsTitleStyleOnce();
+		OpenWindow(page);
+		var (content, titleStyle) = (page.Content, page.Resources["TitleStyle"]);
+
+		// Act
+		page.Accent = Colors.Red;
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.SameAs(content));
+			Assert.That(page.Resources, Does.Contain(new KeyValuePair<string, object>("TitleStyle", titleStyle)));
+			Assert.That(page.Resources["Accent"], Is.EqualTo(Colors.Red));
+		});
+	}
+
+	// Otherwise the page would hide the edit
+	[Test]
+	public void ResourceThatTheEditNoLongerAdds_IsGone()
+	{
+		// Arrange
+		var page = new PageWithACompactStyle();
+		OpenWindow(page);
+		var content = page.Content;
+
+		// Act
+		page.IsCompact = false;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.Not.SameAs(content));
+			Assert.That(page.Resources, Is.Empty);
+		});
+	}
+
+	[Test]
 	public void DerivedPageThatChangesTheContentOfItsBasePage_GetsBothAgain()
 	{
 		// Arrange
@@ -1421,6 +1464,44 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 			}
 
 			ToolbarItems.Add(new ToolbarItem { Text = "Refresh" });
+			Content = new Label();
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageThatAddsItsTitleStyleOnce : ContentPage
+	{
+		public PageThatAddsItsTitleStyleOnce() => InitializeComponent();
+
+		public Color Accent { get; set; } = Colors.Blue;
+
+		void InitializeComponent()
+		{
+			Resources.Add("Accent", Accent);
+			if (Content is not null)
+			{
+				return;
+			}
+
+			Resources.Add("TitleStyle", new Style(typeof(Label)));
+			Content = new Label();
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithACompactStyle : ContentPage
+	{
+		public PageWithACompactStyle() => InitializeComponent();
+
+		public bool IsCompact { get; set; } = true;
+
+		void InitializeComponent()
+		{
+			if (IsCompact)
+			{
+				Resources.Add(new Style(typeof(Label)));
+			}
+
 			Content = new Label();
 		}
 	}

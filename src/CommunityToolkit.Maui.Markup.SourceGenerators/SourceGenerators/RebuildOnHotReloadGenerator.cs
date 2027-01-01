@@ -267,7 +267,7 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			{{putBack}}
 			throw;
 			}
-			this.__startValues = __GetStartValues();
+			{{(copy.RemovesResources ? "previousUI.PutBackResourcesOfUnchangedContent();\n" : "")}}this.__startValues = __GetStartValues();
 			values.GiveToNewViews();
 			this.__ListValuesOfOtherCode(values);
 			""", copy.NeedsOnAppearing, copy.RunsOnSizeAllocated) + GetValueMembers(values);

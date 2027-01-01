@@ -29,7 +29,7 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	public static string GetTokenText(string statement) => string.Join(" ", SyntaxFactory.ParseTokens(statement).Select(static token => token.Text));
 
 	/// <summary>A method that sets Content runs again as a whole, and Resources.Add throws when the key is already there</summary>
-	public static string WriteRemovalOfResource(string key) => $"this.Resources.Remove({key});";
+	public static string WriteRemovalOfResource(string key) => $"{ObjectReference.Resources}.Remove({key});";
 
 	/// <summary>Takes everything out of the collection, one after the other: after Clear(), .NET MAUI leaves the page as the parent of an old ToolbarItem</summary>
 	public static string WriteRemovalOfItems(string collection) =>
@@ -43,6 +43,8 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		$"{(owner is ObjectReference.Page ? "KeepViewsAndCollections" : "KeepViews")}({WriteAccess(owner)}, typeof({declaringType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}))";
 
 	public static string WriteKeepItems(string collection) => $"KeepItems({collection})";
+
+	public static string WriteKeepResource(string key) => $"KeepResource({ObjectReference.Resources}, {key})";
 
 	public static string WriteKeepContent(ISymbol bindableProperty) => $"KeepContent(this, {bindableProperty.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.{bindableProperty.Name})";
 

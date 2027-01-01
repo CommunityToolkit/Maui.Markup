@@ -227,6 +227,41 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
+	public void RebuildThatThrows_PutsBackTheResourcesOfThePage([Values(DashboardBuild.ThrowsAfterTheViews, DashboardBuild.ThrowsAfterTheContent)] DashboardBuild build)
+	{
+		// Arrange
+		var page = new CatalogPage();
+		OpenWindow(page);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		(page.Build, page.Accent, page.TitleSize) = (build, Colors.Red, 30);
+		ApplyHotReload();
+		var laterLabel = new Label();
+		page.Rows.Add(laterLabel);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(OrdersPage.ExceptionMessage));
+			Assert.That(page.Resources, Has.Count.EqualTo(2));
+			Assert.That(page.Resources, Does.Contain(new KeyValuePair<string, object>("Accent", Colors.Blue)));
+			Assert.That(page.Rows.Children, Has.All.Property(nameof(Label.FontSize)).EqualTo(20));
+		});
+
+		// Act
+		page.Build = DashboardBuild.Succeeds;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Resources, Does.Contain(new KeyValuePair<string, object>("Accent", Colors.Red)));
+			Assert.That(page.Rows.Children, Has.All.Property(nameof(Label.FontSize)).EqualTo(30));
+		});
+	}
+
+	[Test]
 	public void RebuildThatThrows_LeavesTheDataThatTheUICodeLoadedIntoTheViewModel()
 	{
 		// Arrange
@@ -601,6 +636,34 @@ partial class RebuildOnHotReloadTests
 			Products = [];
 			ProductList = new CollectionView { ItemsSource = Products };
 			Content = Build is DashboardBuild.ThrowsAfterTheViews ? throw new InvalidOperationException(OrdersPage.ExceptionMessage) : new Grid { button, price, ProductList };
+
+			if (Build is DashboardBuild.ThrowsAfterTheContent)
+			{
+				throw new InvalidOperationException(OrdersPage.ExceptionMessage);
+			}
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class CatalogPage : ContentPage
+	{
+		public CatalogPage() => BuildContent();
+
+		public DashboardBuild Build { get; set; }
+
+		public Color Accent { get; set; } = Colors.Blue;
+
+		public double TitleSize { get; set; } = 20;
+
+		public VerticalStackLayout Rows { get; private set; }
+
+		[MemberNotNull(nameof(Rows))]
+		void BuildContent()
+		{
+			Rows = Build is DashboardBuild.ThrowsAfterTheViews ? throw new InvalidOperationException(OrdersPage.ExceptionMessage) : [new Label()];
+			Resources.Add("Accent", Accent);
+			Resources.Add(new Style<Label>((Label.FontSizeProperty, TitleSize)));
+			Content = Rows;
 
 			if (Build is DashboardBuild.ThrowsAfterTheContent)
 			{

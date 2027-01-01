@@ -12,6 +12,8 @@ public sealed class __PreviousUI
 #pragma warning restore IDE1006
 {
 	readonly List<Action> putBackActions = [];
+	readonly List<(ResourceDictionary Resources, string Key, object Resource)> removedResources = [];
+	Func<bool> isContentReplaced = static () => true;
 
 	/// <summary>Runs OnAppearing after the UI code threw an exception, and logs the exception of OnAppearing, so that it doesn't replace the one of the UI code</summary>
 	/// <param name="runOnAppearing">The OnAppearing of the page</param>
@@ -50,12 +52,26 @@ public sealed class __PreviousUI
 		});
 	}
 
+	/// <summary>Remembers a resource that the rebuild removes, because the UI code adds it again</summary>
+	/// <param name="resources">The resources of the page</param>
+	/// <param name="key">The key of the resource</param>
+	public void KeepResource(ResourceDictionary resources, string key)
+	{
+		if (resources.ContainsKey(key))
+		{
+			var resource = resources[key];
+			removedResources.Add((resources, key, resource));
+			putBackActions.Add(() => resources[key] = resource);
+		}
+	}
+
 	/// <summary>Remembers the Content, the title view of the navigation bar, and which layout each view is in</summary>
 	/// <param name="element">The page or view</param>
 	/// <param name="contentProperty">The property of .NET MAUI, because the app can have a Content property of its own that does more</param>
 	public void KeepContent(Element element, BindableProperty contentProperty)
 	{
 		var content = element.GetValue(contentProperty);
+		isContentReplaced = () => !ReferenceEquals(element.GetValue(contentProperty), content);
 		var titleViews = new[] { Shell.TitleViewProperty, NavigationPage.TitleViewProperty }.Select(property => (Property: property, WasSet: element.IsSet(property), TitleView: element.GetValue(property))).ToList();
 		var parents = RemovedViewBindings.GetViewAndDescendants(element).Select(static view => (View: view, view.Parent)).ToList();
 		putBackActions.Add(() => RemovedViewBindings.PauseDuring(element, () =>
@@ -88,6 +104,21 @@ public sealed class __PreviousUI
 		foreach (var putBack in putBackActions)
 		{
 			RebuildFailures.RunAndLog(GetType(), putBack);
+		}
+	}
+
+	/// <summary>Puts back the resources that the old Content still needs, when the UI code stops before it adds them again: <c>if (Content is not null) { return; }</c></summary>
+	public void PutBackResourcesOfUnchangedContent()
+	{
+		// With a new Content, a resource is missing because the edit no longer adds it
+		if (isContentReplaced())
+		{
+			return;
+		}
+
+		foreach (var (resources, key, resource) in removedResources.Where(static removed => !removed.Resources.ContainsKey(removed.Key)))
+		{
+			resources.Add(key, resource);
 		}
 	}
 

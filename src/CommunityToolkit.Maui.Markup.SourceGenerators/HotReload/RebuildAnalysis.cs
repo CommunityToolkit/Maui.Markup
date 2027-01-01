@@ -398,6 +398,7 @@ sealed class RebuildAnalysis
 			{
 				RunsOnHandlerChanging = codeInsteadOfCopy is not null,
 				PreviousUI = WritePreviousUI(ui, hasBaseClass: baseClass is not null),
+				RemovesResources = ui.Copied.Any(static statement => statement.AddedResourceKeys.Count > 0),
 				FindValuesOfOtherCode = () => new ValuesOfOtherCode(ui, codeInsteadOfCopy, runsOnAppearing: needsOnAppearing, symbols, references).Find()
 			};
 			if (copy is not null && !string.Equals(CopyWriter.GetTokenText(copy), CopyWriter.GetTokenText(current), StringComparison.Ordinal))
@@ -419,6 +420,8 @@ sealed class RebuildAnalysis
 			.Select(static view => CopyWriter.WriteKeepViews(view.Place.Substring(0, view.Place.LastIndexOf('.')), view.DeclaringType))
 			.Distinct(),
 		.. ui.EmptiedCollections.Select(CopyWriter.WriteKeepItems),
+		// Before the Content, because its views look up their styles when they return to the page
+		.. ui.Copied.SelectMany(static statement => statement.AddedResourceKeys).Distinct().Select(CopyWriter.WriteKeepResource),
 		// The base class has finished its Content, and its views have the values of other code already
 		.. !hasBaseClass && symbols.FindBindableProperty(type, "Content") is ISymbol content ? [CopyWriter.WriteKeepContent(content)] : ImmutableArray<string>.Empty
 	];

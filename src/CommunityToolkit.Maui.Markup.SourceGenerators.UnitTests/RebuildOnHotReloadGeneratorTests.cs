@@ -58,6 +58,7 @@ class RebuildOnHotReloadGeneratorTests
 		{
 			Assert.That(problems, Is.Empty);
 			Assert.That(code.Split('\n').Where(static line => line.StartsWith("previousUI.Keep", StringComparison.Ordinal)), Is.EqualTo(expectedCalls.Select(static call => $"previousUI.{call};")));
+			Assert.That(code.Contains("previousUI.PutBackResourcesOfUnchangedContent();", StringComparison.Ordinal), Is.EqualTo(expectedCalls.Any(static call => call.StartsWith("KeepResource(", StringComparison.Ordinal))));
 		});
 	}
 
@@ -701,6 +702,7 @@ class RebuildOnHotReloadGeneratorTests
 		yield return PutsBack("FieldOfABaseClass", "abstract class BasePage : ContentPage { protected Label? title; }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() { title = new Label(); Content = title; } }", KeepViews("this", "Page"), KeepViews("this", "BasePage"), contentOfPage);
 		yield return PutsBack("ViewsOfAViewModel", "class Model { public Label? Title { get; set; } public Label? Text { get; set; } }\n[RebuildOnHotReload] partial class Page : ContentPage { readonly Model _model; public Page(Model model) { _model = model; _model.Title = new Label(); _model.Text = new Label(); Content = new VerticalStackLayout().Children(_model.Title, _model.Text); } }", KeepViews("this", "Page"), KeepViews("this._model", "Model"), contentOfPage);
 		yield return PutsBack("ToolbarItems", "partial class Page : ContentPage { public Page() => Build(); void Build() { ToolbarItems.Add(new ToolbarItem()); Content = new Label(); } }", KeepViews("this", "Page"), "KeepItems(this.ToolbarItems)", contentOfPage);
+		yield return PutsBack("Resources", "partial class Page : ContentPage { public Page() => Build(); void Build() { Resources.Add(\"Spacing\", 10d); Resources.Add(new Style(typeof(Label))); Content = new Label(); } }", KeepViews("this", "Page"), "KeepResource(this.Resources, \"Spacing\")", "KeepResource(this.Resources, typeof(global::Microsoft.Maui.Controls.Label).FullName)", contentOfPage);
 		// The base page has finished its Content
 		yield return PutsBack("DerivedPage", "[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Label(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => Content.Scale = 2; }", KeepViews("this", "Page"));
 		// The setter of the app can do more than .NET MAUI's
