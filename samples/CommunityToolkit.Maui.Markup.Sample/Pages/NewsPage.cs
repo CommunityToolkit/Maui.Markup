@@ -38,6 +38,9 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 
 		Content = new RefreshView()
 			.Content(new CollectionView()
+				.Header(new Label()
+					.Text("The tabs are a Shell TabBar, and the search box is a Shell SearchHandler. Type in the box to find a story, or tap a story to read it.")
+					.Padding(10, 8))
 				.SelectionMode(SelectionMode.Single)
 				.BackgroundColor(Colors.Transparent)
 				.ItemTemplate(new StoryDataTemplate())
