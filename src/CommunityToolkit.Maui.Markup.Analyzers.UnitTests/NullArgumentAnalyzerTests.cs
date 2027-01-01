@@ -143,6 +143,7 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("labelStyle.Add(Label.TextColorProperty, null);")]
 	[TestCase("labelStyle.AddAppThemeBinding(Label.TextColorProperty, null, Colors.White);")]
 	[TestCase("labelStyle.BasedOn(null);")]
+	[TestCase("labelStyle.AddAppThemeBinding(Label.TextColorProperty, Colors.Black, null);")]
 	[TestCase("new FuncMultiConverter<string, object>(static values => \"\").Convert([], null, null, null);")]
 	[TestCase("new FuncMultiConverter<string, object>(static values => \"\").ConvertBack(\"\", null, null, null);")]
 	public async Task Argument_NullThatWorkedIn900_ReportsNothing(string statement)
