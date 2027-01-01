@@ -16,7 +16,7 @@ class TypedBindingRelativeWriteBackTests : BaseMarkupTestFixture
 		var first = new SearchViewModel { Query = "first" };
 		var second = new SearchViewModel { Query = "second" };
 		var entry = new Entry().BindTwoWay(Entry.TextProperty, static (SearchViewModel vm) => vm.Query, source: Relative.AncestorBindingContext<SearchViewModel>());
-		var page = new ContentPage { BindingContext = first, Content = new VerticalStackLayout { entry } };
+		var page = new SearchPage { BindingContext = first, Content = new VerticalStackLayout { entry } };
 
 		// Act
 		((ITextInput)entry).Text = "typed in the first";
@@ -118,7 +118,7 @@ class TypedBindingRelativeWriteBackTests : BaseMarkupTestFixture
 		var viewModel = new SearchViewModel();
 
 		// Act
-		_ = new ContentPage { BindingContext = viewModel, Content = new VerticalStackLayout { entry } };
+		_ = new SearchPage { BindingContext = viewModel, Content = new VerticalStackLayout { entry } };
 
 		// Assert
 		Assert.That((entry.Text, viewModel.Query), Is.EqualTo(("kept", "")));
@@ -165,7 +165,7 @@ class TypedBindingRelativeWriteBackTests : BaseMarkupTestFixture
 			convert: static (double volume) => volume.ToString(CultureInfo.InvariantCulture),
 			convertBack: static (string? text) => double.Parse(text!, CultureInfo.InvariantCulture),
 			source: Relative.AncestorBindingContext<SearchViewModel>());
-		_ = new ContentPage { BindingContext = viewModel, Content = new VerticalStackLayout { entry } };
+		_ = new SearchPage { BindingContext = viewModel, Content = new VerticalStackLayout { entry } };
 		var firstText = entry.Text;
 
 		// Act
@@ -186,7 +186,7 @@ class TypedBindingRelativeWriteBackTests : BaseMarkupTestFixture
 			convert: static (double volume) => volume.ToString(CultureInfo.InvariantCulture),
 			convertBack: static (string? text) => double.Parse(text!, CultureInfo.InvariantCulture),
 			source: Relative.AncestorBindingContext<SearchViewModel>());
-		_ = new ContentPage { BindingContext = viewModel, Content = new VerticalStackLayout { entry } };
+		_ = new SearchPage { BindingContext = viewModel, Content = new VerticalStackLayout { entry } };
 		var firstText = entry.Text;
 
 		// Act
@@ -230,6 +230,11 @@ class TypedBindingRelativeWriteBackTests : BaseMarkupTestFixture
 
 	sealed class SearchPage : ContentPage
 	{
+		// An element holds its parent weakly, so without this a garbage collection could take the page away in the middle of a test
+		static SearchPage? shownPage;
+
+		public SearchPage() => shownPage = this;
+
 		public string Summary { get; } = "summary";
 
 		public string Filter => PrivateFilter;
