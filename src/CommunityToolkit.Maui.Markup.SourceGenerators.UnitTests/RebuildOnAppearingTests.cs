@@ -269,6 +269,7 @@ class RebuildOnAppearingTests
 	[TestCase("[RebuildOnHotReload(shouldRunOnAppearing: false)] class Page : MiddlePage { }", TestName = "OnAppearingOfTheBasePage_NeedsNoCodeInTheDerivedPage")]
 	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() { base.OnAppearing(); Content.Scale = 2; } }", TestName = "OnAppearingThatTheBasePageAlreadyRuns_NeedsNoCodeInTheDerivedPage")]
 	[TestCase("[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingWithoutAView_NeedsNoCodeInTheDerivedPage")]
+	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingThatReplacesTheOneOfTheBasePage_NeedsNoCodeInTheDerivedPage")]
 	public void DerivedPageThatInheritsEverything_HasNothingToReport(string page)
 	{
 		// Arrange
@@ -279,6 +280,28 @@ class RebuildOnAppearingTests
 
 		// Assert
 		Assert.That(result, Is.EqualTo(new RebuildResult(null, null, InheritsRebuild: true)));
+	}
+
+	// The code of the base page would call the OnAppearing of this page
+	[TestCase("protected override void OnAppearing() { base.OnAppearing(); _model.Loaded += (sender, args) => Title = \"a\"; }", false, TestName = "DerivedPageThatAddsAHandlerForever_GetsOnlyTheUIOfItsBasePageAgain")]
+	[TestCase("public Page() => Content.Scale = 2; protected override void OnAppearing() { base.OnAppearing(); _model.Loaded += (sender, args) => Title = \"a\"; }", false, TestName = "DerivedPageThatChangesTheUIAndAddsAHandlerForever_GetsOnlyTheUIAgain")]
+	[TestCase("readonly CancellationTokenSource _source = new(); protected override void OnDisappearing() { _source.Cancel(); base.OnDisappearing(); }", false, TestName = "DerivedPageThatCancelsForever_GetsOnlyTheUIOfItsBasePageAgain")]
+	[TestCase("public Page() => Content.Scale = 2; protected override void OnAppearing() { base.OnAppearing(); Title = \"a\"; }", true, TestName = "DerivedPageThatChangesTheUI_RunsOnAppearingOfItsBasePage")]
+	public void DerivedPageOfAPageThatRunsOnAppearing(string members, bool runsAgain)
+	{
+		// Act
+		var (problems, generated) = Generate($$"""
+			[RebuildOnHotReload] partial class BasePage : ContentPage { readonly Label _status = new(); protected BasePage() => Content = _status; protected override void OnAppearing() => _status.Text = "a"; }
+			[RebuildOnHotReload] partial class Page : BasePage { readonly Model _model = new(); {{members}} }
+			""");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(generated, Does.Contain("this.__RebuildContent_Demo_BasePage_").And.Not.Contain("base.__RebuildContent("));
+			Assert.That(generated.Contains("this.OnAppearing();", StringComparison.Ordinal), Is.EqualTo(runsAgain));
+		});
 	}
 
 	[Test]

@@ -8,9 +8,10 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 sealed class LifecycleMethods(CodeSymbols symbols, ObjectReferenceFinder references)
 {
 	/// <summary>Whether OnAppearing uses a view that the copy creates again. Until it runs, the new view stays empty</summary>
-	public bool NeedsOnAppearing(IReadOnlyCollection<string> replacedMembers, IEnumerable<IMethodSymbol> methodsOfCopy) =>
+	/// <param name="isNeededByBaseClass">Whether the base class needs it. The OnAppearing of this class runs then, and may do more</param>
+	public bool NeedsOnAppearing(IReadOnlyCollection<string> replacedMembers, IEnumerable<IMethodSymbol> methodsOfCopy, bool isNeededByBaseClass = false) =>
 		ReadOnAppearing(GetMethodsToSkip(methodsOfCopy)) is StatementFacts onAppearing
-		&& UsesNewView(onAppearing, replacedMembers)
+		&& (isNeededByBaseClass || UsesNewView(onAppearing, replacedMembers))
 		&& CanRunAgain(onAppearing, replacedMembers);
 
 	/// <summary>Whether OnSizeAllocated uses a view that the copy creates again. .NET MAUI only calls it when the size changes</summary>

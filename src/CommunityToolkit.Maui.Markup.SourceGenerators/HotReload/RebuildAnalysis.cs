@@ -330,7 +330,7 @@ sealed class RebuildAnalysis
 		if (changing.IsEmpty)
 		{
 			// The class inherits the rebuild, but the code of the base class doesn't know what the OnAppearing and the OnSizeAllocated of this class use
-			var needsOnAppearing = baseCopy is { NeedsOnAppearing: true } || lifecycle.NeedsOnAppearing(placesOfBaseClass, methodsOfCopy: []);
+			var needsOnAppearing = lifecycle.NeedsOnAppearing(placesOfBaseClass, methodsOfCopy: [], isNeededByBaseClass: baseCopy is { NeedsOnAppearing: true });
 			var runsOnSizeAllocated = lifecycle.NeedsOnSizeAllocated(placesOfBaseClass, methodsOfCopy: []);
 			var needsMoreThanBaseClass = (needsOnAppearing, runsOnSizeAllocated) != (baseCopy is { NeedsOnAppearing: true }, baseCopy is { RunsOnSizeAllocated: true });
 
