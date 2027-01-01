@@ -29,6 +29,7 @@ class TemplateMethodTests : BaseMarkupTestFixture
 			"IndicatorViewExtensions.IndicatorTemplate",
 			"ItemsViewExtensions.EmptyViewTemplate",
 			"ItemsViewExtensions.ItemTemplate",
+			"MultiPageExtensions.ItemTemplate",
 			"StructuredItemsViewExtensions.FooterTemplate",
 			"StructuredItemsViewExtensions.HeaderTemplate",
 			"TemplatedPageExtensions.ControlTemplate",
@@ -222,6 +223,7 @@ class TemplateMethodTests : BaseMarkupTestFixture
 			nameof(IndicatorView) => new IndicatorView(),
 			nameof(TemplatedView) => new ContentView(),
 			nameof(TemplatedPage) => new ContentPage(),
+			"MultiPage`1" => new TabbedPage(),
 			// The methods for the items of a layout
 			nameof(BindableObject) => new VerticalStackLayout(),
 			_ => throw new NotSupportedException($"Add a {constraint.Name} to CreateControl")

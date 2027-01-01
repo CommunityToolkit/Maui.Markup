@@ -6,7 +6,7 @@ abstract class BaseContentPage<T> : ContentPage where T : BaseViewModel
 	{
 		this.BindingContext(viewModel);
 
-		Title = pageTitle;
+		this.Title(pageTitle);
 	}
 
 	protected new T BindingContext => (T)base.BindingContext;

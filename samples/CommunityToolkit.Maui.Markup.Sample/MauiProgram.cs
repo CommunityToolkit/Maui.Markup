@@ -18,6 +18,11 @@ public class MauiProgram
 				handlers.AddHandler<CollectionView, Microsoft.Maui.Controls.Handlers.Items2.CollectionViewHandler2>();
 				handlers.AddHandler<CarouselView, Microsoft.Maui.Controls.Handlers.Items2.CarouselViewHandler2>();
 #endif
+#if WINDOWS
+				// Works around dotnet/maui#42447: a tab from an ItemsSource is blank after a click on it.
+				// Not for an app that replaces its ItemsSource: the old page would stay on the screen.
+				Microsoft.Maui.Handlers.TabbedViewHandler.Mapper.ModifyMapping(nameof(TabbedPage.SelectedItem), static (_, _, _) => { });
+#endif
 			});
 
 		// App Shell
@@ -53,6 +58,7 @@ public class MauiProgram
 		builder.Services.AddTransient<OnboardingPage, OnboardingViewModel>();
 		builder.Services.AddTransient<TextPage, TextViewModel>();
 		builder.Services.AddTransient<WebViewsPage, WebViewsViewModel>();
+		builder.Services.AddTransient<PagesSampleFlyoutPage>();
 
 		return builder.Build();
 	}

@@ -97,6 +97,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Call '{0}' only when there is a value.
+        /// </summary>
+        internal static string CallOnlyWithValueTitle {
+            get {
+                return ResourceManager.GetString("CallOnlyWithValueTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cast the '{0}' resource to '{1}'.
         /// </summary>
         internal static string CastResourceTitle {
@@ -132,6 +141,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
 
+        /// <summary>
+        ///   Looks up a localized string similar to Use an empty list when there is no value.
+        /// </summary>
+        internal static string EmptyListTitle {
+            get {
+                return ResourceManager.GetString("EmptyListTitle", resourceCulture);
+            }
+        }
+        
         /// <summary>
         ///   Looks up a localized string similar to Fix all of these styles.
         /// </summary>
@@ -228,6 +246,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string RemoveAsyncTitle {
             get {
                 return ResourceManager.GetString("RemoveAsyncTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the '{0}' call.
+        /// </summary>
+        internal static string RemoveCallTitle {
+            get {
+                return ResourceManager.GetString("RemoveCallTitle", resourceCulture);
             }
         }
         

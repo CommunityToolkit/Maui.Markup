@@ -127,6 +127,68 @@ class LibraryModeAttachedTests
 	}
 
 	[Test]
+	public void AttachedColorAndBrush_OnAnElement_AlsoEmitALightDarkMethod()
+	{
+		// Arrange
+		const string marker =
+			"""
+			public static class Marker
+			{
+				public static readonly BindableProperty InkProperty = BindableProperty.CreateAttached("Ink", typeof(Microsoft.Maui.Graphics.Color), typeof(Marker), null);
+
+				public static void SetInk(BindableObject target, Microsoft.Maui.Graphics.Color? value) => target.SetValue(InkProperty, value);
+
+				public static readonly BindableProperty PaperProperty = BindableProperty.CreateAttached("Paper", typeof(Brush), typeof(Marker), Brush.White);
+
+				public static void SetPaper(BindableObject target, Brush value) => target.SetValue(PaperProperty, value);
+
+				public static readonly BindableProperty WidthProperty = BindableProperty.CreateAttached("Width", typeof(int), typeof(Marker), 0);
+
+				public static void SetWidth(BindableObject target, int value) => target.SetValue(WidthProperty, value);
+			}
+			""";
+		var source = LibraryModeHost.Source(
+			marker,
+			"""
+			[assembly: MarkupAttached(typeof(Marker), nameof(Marker.InkProperty), typeof(Element))]
+			[assembly: MarkupAttached(typeof(Marker), nameof(Marker.PaperProperty), typeof(View))]
+			[assembly: MarkupAttached(typeof(Marker), nameof(Marker.WidthProperty), typeof(View))]
+			""");
+
+		// Act
+		var generated = LibraryModeHost.Generate(source);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(generated, Does.Contain("MarkerInk<TElement>(this TElement element, global::Microsoft.Maui.Graphics.Color? light, global::Microsoft.Maui.Graphics.Color? dark)"));
+			Assert.That(generated, Does.Contain("MarkerPaper<TView>(this TView view, global::Microsoft.Maui.Controls.Brush light, global::Microsoft.Maui.Controls.Brush dark)"));
+			Assert.That(generated, Does.Contain("Marker.InkProperty\"/> to <paramref name=\"light\"/>"));
+			Assert.That(generated, Does.Not.Contain("int light"));
+			LibraryModeHost.AssertCalls(source,
+				"new Label().MarkerInk(light: Microsoft.Maui.Graphics.Colors.Black, dark: null).MarkerPaper(light: Brush.White, dark: Brush.Black)");
+		}
+	}
+
+	// .NET MAUI tells only an Element that the theme changed
+	[Test]
+	public void AttachedColor_OnABindableObject_EmitsNoLightDarkMethod()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source("", """[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TitleColorProperty), typeof(BindableObject))]""");
+
+		// Act
+		var generated = LibraryModeHost.Generate(source);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(generated, Does.Contain("ShellTitleColor<TBindableObject>"));
+			Assert.That(generated, Does.Not.Contain("dark"));
+		}
+	}
+
+	[Test]
 	public void AttachedTemplate_AlsoEmitsAMethodThatTakesItsLambda()
 	{
 		// Arrange

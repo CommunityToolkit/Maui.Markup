@@ -13,9 +13,9 @@ public static partial class RadioButtonGroupExtensions
 	/// </remarks>
 	/// <typeparam name="TLayout">The type of the <paramref name="layout"/>.</typeparam>
 	/// <param name="layout">The layout that holds the radio buttons.</param>
-	/// <param name="groupName">The name of the group, different from the other groups on the page.</param>
+	/// <param name="groupName">The name of the group, different from the other groups on the page, or <see langword="null"/> to remove the name from the layout and from the radio buttons that got it from the layout.</param>
 	/// <returns>The same <paramref name="layout"/>.</returns>
-	public static TLayout RadioButtonGroupName<TLayout>(this TLayout layout, string groupName)
+	public static TLayout RadioButtonGroupName<TLayout>(this TLayout layout, string? groupName)
 		where TLayout : BindableObject, Microsoft.Maui.ILayout
 	{
 		RadioButtonGroup.SetGroupName(layout, groupName);

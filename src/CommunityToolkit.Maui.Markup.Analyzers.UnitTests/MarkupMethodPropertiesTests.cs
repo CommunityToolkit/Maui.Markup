@@ -200,6 +200,8 @@ public class MarkupMethodPropertiesTests
 				.Where(name => bindable is not Picker || name is not (nameof(Picker.SelectedIndex) or nameof(Picker.SelectedItem)) || method.Name is not (nameof(Picker.Items) or nameof(Picker.ItemsSource)))
 				// A SearchBar sets IsEnabled again when its command or parameter changes
 				.Where(name => bindable is not SearchBar || name is not "IsEnabled" || method.Name == name)
+				// A TabbedPage selects a page when its pages change
+				.Where(name => bindable is not TabbedPage || name is not ("SelectedItem" or "CurrentPage") || method.Name == name)
 		];
 		return true;
 	}
@@ -225,7 +227,11 @@ public class MarkupMethodPropertiesTests
 			return;
 		}
 
-		method.Invoke(null, [bindable, .. method.DeclaringType == typeof(PathExtensions) && valueTypes is [Type textType] && textType == typeof(string) ? ["M0,0 L1,1"] : valueTypes.Select(CreateValue)]);
+		// A FlyoutPage is already closed, so false changes nothing
+		object?[] values = method.Name is nameof(FlyoutPage.IsPresented)
+			? [true]
+			: method.DeclaringType == typeof(PathExtensions) && valueTypes is [Type textType] && textType == typeof(string) ? ["M0,0 L1,1"] : [.. valueTypes.Select(CreateValue)];
+		method.Invoke(null, [bindable, .. values]);
 	}
 
 	// Reflection can't pass a span
@@ -279,8 +285,9 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(IndicatorView) => new IndicatorView(),
 		var valueType when valueType == typeof(IList<object>) => new List<object> { "text" },
 		var valueType when valueType == typeof(Span) => new Span(),
+		// A FlyoutPage's flyout needs a title
+		var valueType when valueType == typeof(Page) => new ContentPage { Title = "7" },
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
-		var valueType when valueType == typeof(Page) => new ContentPage(),
 		var valueType when valueType == typeof(ITitleBar) => new TitleBar(),
 		var valueType when valueType == typeof(FlyoutBase) => new MenuFlyout(),
 		var valueType when valueType == typeof(IMenuElement) => new MenuFlyoutItem(),

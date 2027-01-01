@@ -63,7 +63,11 @@ public class FuncMultiConverter<TDest, TParam> : IMultiValueConverter
 	}
 
 	/// <inheritdoc />
-	public object? Convert(object[] values, Type targetType, object? parameter, CultureInfo culture)
+	/// <param name="values">The values of the <see cref="MultiBinding" />'s bindings.</param>
+	/// <param name="targetType">The type of the target property. The converter doesn't use it.</param>
+	/// <param name="parameter">The <c>ConverterParameter</c>, for a callback that takes one.</param>
+	/// <param name="culture">The culture for the callback that takes one. <see langword="null" /> passes <see cref="CultureInfo.CurrentUICulture" />, as <see cref="MultiBinding" /> does when its <c>ConverterCulture</c> isn't set.</param>
+	public object? Convert(object[] values, Type? targetType, object? parameter, CultureInfo? culture)
 	{
 		if (convert is not null)
 		{
@@ -79,17 +83,22 @@ public class FuncMultiConverter<TDest, TParam> : IMultiValueConverter
 
 		if (convertWithParamAndCulture != null)
 		{
+			// The culture that .NET MAUI's MultiBinding passes when its ConverterCulture isn't set
 			return convertWithParamAndCulture(
 				values,
 				parameter != null ? (TParam)parameter : default,
-				culture);
+				culture ?? CultureInfo.CurrentUICulture);
 		}
 
 		return BindableProperty.UnsetValue;
 	}
 
 	/// <inheritdoc />
-	public object?[]? ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture)
+	/// <param name="value">The value of the target property.</param>
+	/// <param name="targetTypes">The types of the source values. The converter doesn't use them.</param>
+	/// <param name="parameter">The <c>ConverterParameter</c>, for a callback that takes one.</param>
+	/// <param name="culture">The culture for the callback that takes one. <see langword="null" /> passes <see cref="CultureInfo.CurrentUICulture" />, as <see cref="MultiBinding" /> does when its <c>ConverterCulture</c> isn't set.</param>
+	public object?[]? ConvertBack(object? value, Type[]? targetTypes, object? parameter, CultureInfo? culture)
 	{
 		if (convertBack != null)
 		{
@@ -107,7 +116,7 @@ public class FuncMultiConverter<TDest, TParam> : IMultiValueConverter
 		return convertBackWithParamAndCulture?.Invoke(
 			value != null ? (TDest)value : default,
 			parameter != null ? (TParam)parameter : default,
-			culture);
+			culture ?? CultureInfo.CurrentUICulture);
 
 	}
 }
