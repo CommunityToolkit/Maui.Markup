@@ -179,6 +179,32 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	[SetCulture("en-US")]
+	[SetUICulture("tr-TR")]
+	public void FuncMultiConverter_NullCulture_UsesTheUICultureLikeMultiBinding()
+	{
+		// Arrange
+		var converter = new FuncMultiConverter<string, object>(
+			static (values, _, culture) => ((double)values[0]).ToString("N1", culture.NumberFormat),
+			static (text, _, culture) => [double.Parse(text ?? "0", culture.NumberFormat)]);
+
+		var label = new Label();
+		label.SetBinding(Label.TextProperty, new MultiBinding { Bindings = { new Binding(".", source: 3.5) }, Converter = converter });
+
+		// Act
+		var text = converter.Convert([3.5], null, null, null);
+		var values = converter.ConvertBack("3,5", null, null, null);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(text, Is.EqualTo("3,5"));
+			Assert.That(text, Is.EqualTo(label.Text));
+			Assert.That(values, Is.EqualTo(new object[] { 3.5 }));
+		}
+	}
+
+	[Test]
 	public void ItemTemplate_NullOnATabbedPage_Throws()
 	{
 		// Act & Assert
