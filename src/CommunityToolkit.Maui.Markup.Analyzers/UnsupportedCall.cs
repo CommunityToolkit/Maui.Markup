@@ -14,7 +14,7 @@ sealed record UnsupportedCall(string MethodName, string ControlName, MauiPlatfor
 		new("IsOpen", "DatePicker", MauiPlatforms.MacCatalyst, false),
 		// MapIsOpen is empty: https://github.com/dotnet/maui/issues/42462
 		new("IsOpen", "TimePicker", MauiPlatforms.MacCatalyst, false),
-		// true opens the list. .NET 12 has the fix for false, so this row goes with that upgrade.
+		// true opens the list. From .NET MAUI 11.0.30, false closes it in an app with the Mac idiom, so this row goes with that upgrade.
 		new("IsOpen", "Picker", MauiPlatforms.MacCatalyst, true)
 	];
 

@@ -10,6 +10,45 @@ public class UnsupportedCallAnalyzerTests
 {
 	static readonly VerifyAsyncDelegate verifyAsync = UnsupportedCallSources.VerifyAsync;
 
+	// When .NET MAUI fixes one of these methods, its row has to go, or the analyzer warns about a call that works
+	[Test]
+	public void FindCalls_IsOpenOnMacCatalyst_AreTheOnesThatTheListWasMadeFrom()
+	{
+		// Arrange
+		var readInMaui = new Dictionary<string, (string Method, string[] Calls)>
+		{
+			["DatePicker"] = ("SyncOpenState",
+			[
+				"DatePickerHandler.SetVirtualOpenState",
+				"Object.GetType",
+				"Type.GetTypeFromHandle",
+				"Type.op_Equality",
+				"UIControl.get_Enabled",
+				"UIResponder.BecomeFirstResponder",
+				"UIResponder.ResignFirstResponder",
+				"UIResponder.get_IsFirstResponder",
+				"UIView.get_UserInteractionEnabled",
+				"generic type.get_PlatformView"
+			]),
+			["Picker"] = ("MapIsOpen", ["IPickerHandler.get_PlatformView", "PickerExtensions.UpdateIsOpen"]),
+			["TimePicker"] = ("MapIsOpen", [])
+		};
+
+		// Act
+		var calls = readInMaui.ToDictionary(static row => row.Key, static row => MauiPlatformCode.FindCalls("maccatalyst", $"{row.Key}Handler", row.Value.Method).ToArray());
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(UnsupportedCall.All.Select(static call => call.ControlName), Is.EquivalentTo(readInMaui.Keys), "Each row of UnsupportedCall.All needs the calls that .NET MAUI makes for it.");
+
+			foreach (var (control, (method, expectedCalls)) in readInMaui)
+			{
+				Assert.That(calls[control], Is.EqualTo(expectedCalls), $"{control}Handler.{method} changed in .NET MAUI. Read it again, and remove the row of UnsupportedCall.All that .NET MAUI fixed.");
+			}
+		}
+	}
+
 	[TestCase("datePicker", "true", "DatePicker")]
 	[TestCase("datePicker", "false", "DatePicker")]
 	[TestCase("timePicker", "true", "TimePicker")]
