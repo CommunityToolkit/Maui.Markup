@@ -368,8 +368,10 @@ partial class RebuildOnHotReloadTests
 		{
 			Balance = new Label { Text = "$0" };
 			Sections = new VerticalStackLayout();
-			Content = new VerticalStackLayout { Balance, Sections };
+			Content = BaseShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : new VerticalStackLayout { Balance, Sections };
 		}
+
+		public bool BaseShouldThrow { get; set; }
 
 		public Label Balance { get; private set; }
 
@@ -388,8 +390,8 @@ partial class RebuildOnHotReloadTests
 
 		public SavingsPage()
 		{
-			Sections.Add(ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : goal);
-			Sections.Add(deposits);
+			Sections.Add(goal);
+			Sections.Add(ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : deposits);
 		}
 
 		public bool ShouldThrow { get; set; }

@@ -685,7 +685,7 @@ class RebuildOnHotReloadGeneratorTests
 		static TestCaseData PutsBack(string name, string declarations, params string[] expected) =>
 			new TestCaseData(declarations.Contains("[RebuildOnHotReload]", StringComparison.Ordinal) ? declarations : Attribute(declarations), expected).SetArgDisplayNames(name);
 
-		static string KeepViews(string owner, string type) => $"KeepViews({owner}, typeof(global::Demo.{type}))";
+		static string KeepViews(string owner, string type) => $"{(owner is "this" ? "KeepViewsAndCollections" : "KeepViews")}({owner}, typeof(global::Demo.{type}))";
 	}
 
 	static IEnumerable<TestCaseData> FailingShapes()

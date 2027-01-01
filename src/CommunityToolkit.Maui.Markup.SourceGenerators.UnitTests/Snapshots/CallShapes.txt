@@ -1151,6 +1151,8 @@ rebuildOnHotReload.__RebuildContent(true, false);
 valuesOfOtherCode.GiveToNewViews();
 valuesOfOtherCode.KeepValue(label, Label.TextProperty, "label.Text=-");
 valuesOfOtherCode.KeepChildren(grid, "grid.Children=-");
+__PreviousUI.StartAgain(static () => { });
+previousUI.KeepViewsAndCollections(page, typeof(Page));
 previousUI.KeepViews(label, typeof(Label));
 previousUI.KeepItems(page.ToolbarItems);
 previousUI.KeepContent(page, ContentPage.ContentProperty);

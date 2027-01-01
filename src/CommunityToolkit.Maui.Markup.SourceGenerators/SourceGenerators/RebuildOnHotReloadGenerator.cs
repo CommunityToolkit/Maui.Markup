@@ -233,28 +233,43 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			calls = ["if (this.Handler is global::Microsoft.Maui.IElementHandler handler)\n{\nthis.OnHandlerChanging(new global::Microsoft.Maui.Controls.HandlerChangingEventArgs(handler, handler));\n}"];
 		}
 
+		var flagOfBaseClass = "";
+		var putBack = "previousUI.PutBack();";
 		if (copy.BaseClass is INamedTypeSymbol baseClass)
 		{
-			calls.Insert(copy.Parts.Count(static part => part.RunsBeforeBaseClass), $"this.{RebuildAnalysis.GetNameOfRebuildMethod(baseClass)}();");
+			calls.Insert(copy.Parts.Count(static part => part.RunsBeforeBaseClass), $"this.{RebuildAnalysis.GetNameOfRebuildMethod(baseClass)}();\ndidBaseClassFinish = true;");
+			flagOfBaseClass = "var didBaseClassFinish = false;\n";
+			// The new Content of the base class stays on screen then, and it can have the new views of this class
+			putBack = $$"""
+				if (didBaseClassFinish)
+				{
+				values.GiveToNewViews();
+				this.__ListValuesOfOtherCode(values);
+				}
+				else
+				{
+				{{putBack}}
+				}
+				""";
 		}
 
 		return GetOwnRebuildMethods(type, $$"""
 			var previousUI = new global::CommunityToolkit.Maui.Markup.__PreviousUI();
 			{{string.Concat(copy.PreviousUI.Select(static call => $"previousUI.{call};\n"))}}var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
 			this.__ListValuesOfOtherCode(values);
-			try
+			{{flagOfBaseClass}}try
 			{
 			{{string.Join("\n", calls)}}
 			}
 			catch
 			{
-			previousUI.PutBack();
+			{{putBack}}
 			throw;
 			}
 			this.__startValues = __GetStartValues();
 			values.GiveToNewViews();
 			this.__ListValuesOfOtherCode(values);
-			""", copy.NeedsOnAppearing, copy.RunsOnSizeAllocated) + GetValueMembers(values);
+			""", copy.NeedsOnAppearing, copy.RunsOnSizeAllocated, copy.HasOnDisappearing) + GetValueMembers(values);
 	}
 
 	// Every class has these members, because .NET Hot Reload can refuse an edit that removes one. The field initializer never changes, so no edit changes a constructor.
@@ -272,18 +287,18 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 
 		""";
 
-	static string GetOwnRebuildMethods(INamedTypeSymbol type, string calls, bool needsOnAppearing, bool runsOnSizeAllocated = false)
+	static string GetOwnRebuildMethods(INamedTypeSymbol type, string calls, bool needsOnAppearing, bool runsOnSizeAllocated = false, bool hasOnDisappearing = false)
 	{
 		if (type.IsSealed)
 		{
-			return GetRebuildContent(calls, needsOnAppearing, runsOnSizeAllocated);
+			return GetRebuildContent(calls, needsOnAppearing, runsOnSizeAllocated, hasOnDisappearing);
 		}
 
 		// A derived class that only changes this Content calls the method first
 		var method = RebuildAnalysis.GetNameOfRebuildMethod(type);
 
 		return $$"""
-			{{GetRebuildContent($"this.{method}();", needsOnAppearing, runsOnSizeAllocated)}}
+			{{GetRebuildContent($"this.{method}();", needsOnAppearing, runsOnSizeAllocated, hasOnDisappearing)}}
 			[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 			protected void {{method}}()
 			{
@@ -293,7 +308,7 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			""";
 	}
 
-	static string GetRebuildContent(string calls, bool needsOnAppearing, bool runsOnSizeAllocated = false)
+	static string GetRebuildContent(string calls, bool needsOnAppearing, bool runsOnSizeAllocated = false, bool hasOnDisappearing = false)
 	{
 		if (runsOnSizeAllocated)
 		{
@@ -301,9 +316,14 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 			calls += "\nif (this.Width >= 0 && this.Height >= 0)\n{\nthis.OnSizeAllocated(this.Width, this.Height);\n}";
 		}
 
-		// The finally blocks also run when OnDisappearing or the UI code throws, and Markup logs the exception afterwards. OnAppearing starts what OnDisappearing stopped, also for the UI that stays on screen
+		const string content = "this.GetValue(global::Microsoft.Maui.Controls.ContentPage.ContentProperty)";
+		var hasNewContent = $"!global::System.Object.ReferenceEquals(previousContent, {content})";
+
+		// The finally block also runs when OnDisappearing throws, and Markup logs the exception afterwards.
+		// After the UI code threw, OnAppearing only starts what OnDisappearing stopped, and fills new views that are on screen all the same, such as those of a base class. For other pages, it would add its views or handlers a second time
 		var body = needsOnAppearing
 			? $$"""
+				var previousContent = {{content}};
 				try
 				{
 				if (shouldRunOnDisappearing)
@@ -317,12 +337,17 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 				{
 				{{calls}}
 				}
-				finally
+				catch
 				{
+				if (shouldRunOnAppearing && {{(hasOnDisappearing ? $"(shouldRunOnDisappearing || {hasNewContent})" : hasNewContent)}})
+				{
+				global::CommunityToolkit.Maui.Markup.__PreviousUI.StartAgain(this.OnAppearing);
+				}
+				throw;
+				}
 				if (shouldRunOnAppearing)
 				{
 				this.OnAppearing();
-				}
 				}
 				}
 				"""

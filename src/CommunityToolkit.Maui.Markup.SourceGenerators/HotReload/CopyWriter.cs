@@ -39,7 +39,8 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	public static string WriteReturnOfItems(string collection) =>
 		$"if ({collection}.Count is 0) {{ foreach (var __item in {GetNameOfOldItems(collection)}) {{ {collection}.Add(__item); }} }}";
 
-	public static string WriteKeepViews(string owner, INamedTypeSymbol declaringType) => $"KeepViews({WriteAccess(owner)}, typeof({declaringType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}))";
+	public static string WriteKeepViews(string owner, INamedTypeSymbol declaringType) =>
+		$"{(owner is ObjectReference.Page ? "KeepViewsAndCollections" : "KeepViews")}({WriteAccess(owner)}, typeof({declaringType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}))";
 
 	public static string WriteKeepItems(string collection) => $"KeepItems({collection})";
 

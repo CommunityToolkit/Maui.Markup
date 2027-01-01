@@ -11,26 +11,23 @@ namespace CommunityToolkit.Maui.Markup;
 public sealed class __PreviousUI
 #pragma warning restore IDE1006
 {
-	readonly List<Action> returns = [];
+	readonly List<Action> putBackActions = [];
 
-	/// <summary>Remembers the views in the fields and properties that one class declares, also in readonly ones and in lists. Other objects stay as the UI code leaves them: it can have disposed the previous one</summary>
-	/// <param name="owner">The page, or a view model that the page gives views to</param>
+	/// <summary>Runs OnAppearing after the UI code threw an exception, and logs the exception of OnAppearing, so that it doesn't replace the one of the UI code</summary>
+	/// <param name="runOnAppearing">The OnAppearing of the page</param>
+	public static void StartAgain(Action runOnAppearing) => RebuildFailures.RunAndLog(runOnAppearing.Target?.GetType() ?? typeof(__PreviousUI), runOnAppearing);
+
+	/// <summary>Remembers the views and the collections in the fields and properties that one class of the page declares, also in readonly ones. A list on screen shows the previous collection. Other objects stay as the UI code leaves them: it can have disposed the previous one</summary>
+	/// <param name="element">The page or view</param>
 	/// <param name="type">The class that declares the fields and properties</param>
-	public void KeepViews(object? owner, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type)
-	{
-		if (owner is null)
-		{
-			return;
-		}
+	public void KeepViewsAndCollections(Element element, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type) =>
+		KeepFields(element, type, static value => value is IElement or (IEnumerable and not string));
 
-		foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-		{
-			if (field.GetValue(owner) is object value && HoldsViews(value))
-			{
-				returns.Add(() => field.SetValue(owner, value));
-			}
-		}
-	}
+	/// <summary>Remembers the views in the fields and properties of another object, also in readonly ones and in lists. Its other values stay as the UI code leaves them, because they are data of the app</summary>
+	/// <param name="owner">An object that the page gives views to, such as its view model</param>
+	/// <param name="type">The class that declares the fields and properties</param>
+	public void KeepViews(object? owner, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type) =>
+		KeepFields(owner, type, static value => value is IElement or IEnumerable<IElement> or IDictionary { Values: IEnumerable<IElement> });
 
 	/// <summary>Remembers the items of a collection that the UI code empties, such as <c>ToolbarItems</c></summary>
 	/// <typeparam name="T">The type of the items</typeparam>
@@ -38,7 +35,7 @@ public sealed class __PreviousUI
 	public void KeepItems<T>(IList<T> collection)
 	{
 		var items = collection.ToArray();
-		returns.Add(() =>
+		putBackActions.Add(() =>
 		{
 			// After Clear(), .NET MAUI leaves the page as the parent of a ToolbarItem
 			while (collection.Count > 0)
@@ -53,16 +50,30 @@ public sealed class __PreviousUI
 		});
 	}
 
-	/// <summary>Remembers the Content, and which layout each view is in</summary>
+	/// <summary>Remembers the Content, the title view of the navigation bar, and which layout each view is in</summary>
 	/// <param name="element">The page or view</param>
 	/// <param name="contentProperty">The property of .NET MAUI, because the app can have a Content property of its own that does more</param>
 	public void KeepContent(Element element, BindableProperty contentProperty)
 	{
 		var content = element.GetValue(contentProperty);
+		var titleViews = new[] { Shell.TitleViewProperty, NavigationPage.TitleViewProperty }.Select(property => (Property: property, WasSet: element.IsSet(property), TitleView: element.GetValue(property))).ToList();
 		var parents = RemovedViewBindings.GetViewAndDescendants(element).Select(static view => (View: view, view.Parent)).ToList();
-		returns.Add(() => RemovedViewBindings.PauseDuring(element, () =>
+		putBackActions.Add(() => RemovedViewBindings.PauseDuring(element, () =>
 		{
 			element.SetValue(contentProperty, content);
+			foreach (var (property, wasSet, titleView) in titleViews)
+			{
+				if (wasSet)
+				{
+					element.SetValue(property, titleView);
+				}
+				else
+				{
+					// A page whose title view is set to null hides the one of its Shell
+					element.ClearValue(property);
+				}
+			}
+
 			// The old layout still lists a view that the new layout has taken, such as the view of a tab
 			foreach (var (view, parent) in parents.Where(static previous => !ReferenceEquals(previous.View.Parent, previous.Parent)))
 			{
@@ -74,11 +85,25 @@ public sealed class __PreviousUI
 	/// <summary>Puts everything back</summary>
 	public void PutBack()
 	{
-		foreach (var putBack in returns)
+		foreach (var putBack in putBackActions)
 		{
 			RebuildFailures.RunAndLog(GetType(), putBack);
 		}
 	}
 
-	static bool HoldsViews(object value) => value is IElement or IEnumerable<IElement> or IDictionary { Values: IEnumerable<IElement> };
+	void KeepFields(object? owner, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type, Func<object, bool> shouldKeep)
+	{
+		if (owner is null)
+		{
+			return;
+		}
+
+		foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+		{
+			if (field.GetValue(owner) is object value && shouldKeep(value))
+			{
+				putBackActions.Add(() => field.SetValue(owner, value));
+			}
+		}
+	}
 }

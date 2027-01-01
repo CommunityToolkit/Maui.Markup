@@ -71,6 +71,9 @@ sealed record RebuildCopy(ImmutableArray<RebuildCode> Parts, INamedTypeSymbol? B
 	/// <summary>OnHandlerChanging builds the UI and cleans up what it did before, so it runs instead of the copy</summary>
 	public bool RunsOnHandlerChanging { get; init; }
 
+	/// <summary>Whether the app stops something in OnDisappearing. OnAppearing starts it again, also when the UI code throws</summary>
+	public bool HasOnDisappearing { get; init; }
+
 	/// <summary>The calls of <c>__PreviousUI</c> that remember what the copy replaces</summary>
 	public ImmutableArray<string> PreviousUI { get; init; } = [];
 

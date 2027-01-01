@@ -29,6 +29,10 @@ class RebuildOnAppearingTests
 
 	const string basePage = "[RebuildOnHotReload] partial class BasePage : ContentPage { protected Label Header { get; private set; } protected BasePage() { Header = new Label(); Content = new Grid { Header }; } }\n";
 
+	const string basePageThatFillsItsHeader = "[RebuildOnHotReload] partial class BasePage : ContentPage { protected Label Header { get; private set; } protected BasePage() { Header = new Label(); Content = new Grid { Header }; } protected override void OnAppearing() => Header.Text = \"a\"; }\n";
+
+	const string pageThatFillsItsLabel = "[RebuildOnHotReload] partial class Page : ContentPageOrBasePage { readonly Label _label = new(); public Page() => Content = _label; protected override void OnAppearing() => _label.Text = \"a\";";
+
 	[TestCaseSource(nameof(PagesThatUseARebuiltView))]
 	public void OnAppearingThatUsesARebuiltView_RunsAgain(string declarations)
 	{
@@ -118,7 +122,7 @@ class RebuildOnAppearingTests
 
 	[TestCase("sealed ", """
 		var previousUI = new global::CommunityToolkit.Maui.Markup.__PreviousUI();
-		previousUI.KeepViews(this, typeof(global::Demo.Page));
+		previousUI.KeepViewsAndCollections(this, typeof(global::Demo.Page));
 		previousUI.KeepContent(this, global::Microsoft.Maui.Controls.ContentPage.ContentProperty);
 		var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
 		this.__ListValuesOfOtherCode(values);
@@ -136,7 +140,7 @@ class RebuildOnAppearingTests
 		this.__ListValuesOfOtherCode(values);
 		""")]
 	[TestCase("", "this.__RebuildContent_Demo_Page_#();")]
-	public void OnAppearing_RunsAfterTheRebuild_AlsoWhenTheCodeBeforeItThrows(string modifier, string rebuild)
+	public void OnAppearing_RunsAfterTheRebuild_AndAfterAnExceptionOnlyForNewContent(string modifier, string rebuild)
 	{
 		// Arrange
 		var declarations = $"[RebuildOnHotReload] {modifier}partial class Page : ContentPage {{ public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }}";
@@ -144,6 +148,7 @@ class RebuildOnAppearingTests
 			$$"""
 			public void __RebuildContent(bool shouldRunOnDisappearing, bool shouldRunOnAppearing)
 			{
+			var previousContent = this.GetValue(global::Microsoft.Maui.Controls.ContentPage.ContentProperty);
 			try
 			{
 			if (shouldRunOnDisappearing)
@@ -157,12 +162,17 @@ class RebuildOnAppearingTests
 			{
 			{{rebuild}}
 			}
-			finally
+			catch
 			{
+			if (shouldRunOnAppearing && !global::System.Object.ReferenceEquals(previousContent, this.GetValue(global::Microsoft.Maui.Controls.ContentPage.ContentProperty)))
+			{
+			global::CommunityToolkit.Maui.Markup.__PreviousUI.StartAgain(this.OnAppearing);
+			}
+			throw;
+			}
 			if (shouldRunOnAppearing)
 			{
 			this.OnAppearing();
-			}
 			}
 			}
 			}
@@ -173,6 +183,26 @@ class RebuildOnAppearingTests
 
 		// Assert
 		Assert.That(HideHashes(generated), Does.Contain(expected.ReplaceLineEndings("\n")));
+	}
+
+	[TestCase($"{pageThatFillsItsLabel} protected override void OnDisappearing() {{ }} }}", true, TestName = "OnDisappearingOfThePage_IsFollowedByOnAppearing_WhenTheUICodeThrows")]
+	[TestCase($"abstract class BasePage : ContentPage {{ protected override void OnDisappearing() {{ }} }}\n{pageThatFillsItsLabel} }}", true, TestName = "OnDisappearingOfABasePageWithoutTheAttribute_IsFollowedByOnAppearing_WhenTheUICodeThrows")]
+	[TestCase($"abstract class BasePage : ContentPage {{ }}\n{pageThatFillsItsLabel} }}", false, TestName = "PageWithoutOnDisappearing_HasNothingToStartAgain_WhenTheUICodeThrows")]
+	// The code of the base page doesn't know the OnDisappearing of this page
+	[TestCase($"{basePageThatFillsItsHeader}[RebuildOnHotReload] partial class Page : BasePage {{ protected override void OnDisappearing() {{ }} }}", true, TestName = "OnDisappearingThatOnlyTheDerivedPageHas_IsFollowedByOnAppearing_WhenTheUICodeThrows")]
+	public void OnDisappearingOfTheApp_DecidesWhetherOnAppearingAlsoRunsAfterAnException(string declarations, bool startsAgain)
+	{
+		// Act
+		var (problems, generated) = Generate(declarations.Replace("ContentPageOrBasePage", declarations.Contains("class BasePage", StringComparison.Ordinal) ? "BasePage" : "ContentPage", StringComparison.Ordinal));
+		var page = generated[generated.IndexOf("partial class Page", StringComparison.Ordinal)..];
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(problems, Is.Empty);
+			Assert.That(page, Does.Contain("this.OnAppearing();"));
+			Assert.That(page.Contains("if (shouldRunOnAppearing && (shouldRunOnDisappearing || ", StringComparison.Ordinal), Is.EqualTo(startsAgain));
+		});
 	}
 
 	[TestCaseSource(nameof(PagesThatFillANewViewInOnSizeAllocated))]
@@ -187,9 +217,9 @@ class RebuildOnAppearingTests
 			this.OnSizeAllocated(this.Width, this.Height);
 			}
 			}
-			finally
+			catch
 			{
-			if (shouldRunOnAppearing)
+			if (shouldRunOnAppearing && !global::System.Object.ReferenceEquals(
 			""";
 
 		// Act
@@ -301,6 +331,7 @@ class RebuildOnAppearingTests
 	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() { base.OnAppearing(); Content.Scale = 2; } }", TestName = "OnAppearingThatTheBasePageAlreadyRuns_NeedsNoCodeInTheDerivedPage")]
 	[TestCase("[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingWithoutAView_NeedsNoCodeInTheDerivedPage")]
 	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingThatReplacesTheOneOfTheBasePage_NeedsNoCodeInTheDerivedPage")]
+	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnDisappearing() => Title = \"a\"; }", TestName = "OnDisappearingOfAPageThatIsNotPartial_IsNoReasonForAWarning")]
 	public void DerivedPageThatInheritsEverything_HasNothingToReport(string page)
 	{
 		// Arrange
@@ -318,7 +349,7 @@ class RebuildOnAppearingTests
 	[TestCase("public Page() => Content.Scale = 2; protected override void OnAppearing() { base.OnAppearing(); _model.Loaded += (sender, args) => Title = \"a\"; }", false, TestName = "DerivedPageThatChangesTheUIAndAddsAHandlerForever_GetsOnlyTheUIAgain")]
 	[TestCase("readonly CancellationTokenSource _source = new(); protected override void OnDisappearing() { _source.Cancel(); base.OnDisappearing(); }", false, TestName = "DerivedPageThatCancelsForever_GetsOnlyTheUIOfItsBasePageAgain")]
 	[TestCase("public Page() => Content.Scale = 2; protected override void OnAppearing() { base.OnAppearing(); Title = \"a\"; }", true, TestName = "DerivedPageThatChangesTheUI_RunsOnAppearingOfItsBasePage")]
-	public void DerivedPageOfAPageThatRunsOnAppearing(string members, bool runsAgain)
+	public void DerivedPageOfAPageThatRunsOnAppearing_RunsItOnlyWhenRepeatingItIsSafe(string members, bool runsAgain)
 	{
 		// Act
 		var (problems, generated) = Generate($$"""

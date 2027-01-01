@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using NUnit.Framework;
@@ -62,6 +63,168 @@ partial class RebuildOnHotReloadTests
 			Assert.That(page.IsTimerRunning, Is.True);
 			Assert.That(page.CountOfDisappearing, Is.EqualTo(1));
 		});
+	}
+
+	[TestCaseSource(nameof(PagesWhoseOnDisappearingDoesNotRun))]
+	public void RebuildThatThrows_DoesNotRunOnAppearing_WhenNoOnDisappearingRan(PageThatAddsARowWhenItAppears page)
+	{
+		// Arrange
+		OpenWindow(page);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Rows.Children, Has.Count.EqualTo(1));
+
+		// Act
+		page.ShouldThrow = false;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Rows.Children, Has.Count.EqualTo(1));
+	}
+
+	// Such as an edit that adds a label and fills it in OnAppearing, with a mistake before it creates the label
+	[Test]
+	public void OnAppearingThatThrowsAfterTheUICode_DoesNotHideTheExceptionOfTheUICode()
+	{
+		// Arrange
+		const string exceptionMessage = "OnAppearing failed";
+		var page = new OrdersPage();
+		OpenWindow(page);
+		page.RunInOnAppearing = static () => throw new InvalidOperationException(exceptionMessage);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.Build = DashboardBuild.ThrowsAfterTheViews;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(OrdersPage.ExceptionMessage));
+			Assert.That(console.Text, Does.Contain(exceptionMessage));
+		});
+	}
+
+	[Test]
+	public void OnSizeAllocatedThatThrowsAfterTheRebuild_IsLogged_AndOnAppearingFillsTheNewViews()
+	{
+		// Arrange
+		var page = new PageThatResizesItsHeader();
+		OpenWindow(page);
+		page.Arrange(new Rect(0, 0, 400, 800));
+		var (header, appearingCount) = (page.Header, page.AppearingCount);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(OrdersPage.ExceptionMessage));
+			Assert.That(page.Header, Is.Not.SameAs(header));
+			Assert.That(page.Header.Window, Is.Not.Null);
+			Assert.That(page.AppearingCount, Is.EqualTo(appearingCount + 1));
+		});
+	}
+
+	[Test]
+	public void RebuildThatThrows_LeavesTheTitleViewInItsField([Values] bool isInShell, [Values(DashboardBuild.ThrowsAfterTheViews, DashboardBuild.ThrowsAfterTheContent)] DashboardBuild build)
+	{
+		// Arrange
+		var titleViewProperty = isInShell ? Shell.TitleViewProperty : NavigationPage.TitleViewProperty;
+		var page = new PageWithTitleView(titleViewProperty);
+		OpenWindow(isInShell ? new Shell { Items = { page } } : new NavigationPage(page));
+		var title = page.TitleLabel;
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.Build = build;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(OrdersPage.ExceptionMessage));
+			Assert.That(page.TitleLabel, Is.SameAs(title));
+			Assert.That(page.GetValue(titleViewProperty), Is.SameAs(title));
+		});
+
+		// Act
+		page.Build = DashboardBuild.Succeeds;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.TitleLabel, Is.Not.SameAs(title));
+			Assert.That(page.GetValue(titleViewProperty), Is.SameAs(page.TitleLabel));
+		});
+	}
+
+	[Test]
+	public void RebuildThatThrows_RemovesTheTitleViewThatOnlyTheEditAdded()
+	{
+		// Arrange
+		var page = new PageWithTitleView(Shell.TitleViewProperty);
+		OpenWindow(page);
+		page.ClearValue(Shell.TitleViewProperty);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.Build = DashboardBuild.ThrowsAfterTheContent;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.IsSet(Shell.TitleViewProperty), Is.False);
+	}
+
+	[Test]
+	public void RebuildThatThrows_LeavesTheCollectionsOfThePageThatItsOldUIUses([Values(DashboardBuild.ThrowsAfterTheViews, DashboardBuild.ThrowsAfterTheContent)] DashboardBuild build)
+	{
+		// Arrange
+		var page = new ShopPage();
+		OpenWindow(page);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.Build = build;
+		ApplyHotReload();
+		page.Products.Add("Bike");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(OrdersPage.ExceptionMessage));
+			Assert.That(page.ProductList.Window, Is.Not.Null);
+			Assert.That(page.ProductList.ItemsSource, Is.EqualTo(new[] { "Bike" }));
+			Assert.That(page.Tabs.Select(static tab => tab.Button.Window), Has.Exactly(1).Items.And.All.Not.Null);
+			Assert.That(page.Prices.Keys.Select(static label => label.Window), Has.Exactly(1).Items.And.All.Not.Null);
+		});
+	}
+
+	[Test]
+	public void RebuildThatThrows_LeavesTheDataThatTheUICodeLoadedIntoTheViewModel()
+	{
+		// Arrange
+		var player = new PlayerViewModel();
+		var page = new PlayerPage(player);
+		OpenWindow(page);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(player.Songs, Is.EqualTo(new[] { "Song 2" }));
 	}
 
 	[Test]
@@ -133,7 +296,7 @@ partial class RebuildOnHotReloadTests
 		OpenWindow(page);
 		page.ShowBalance("$100");
 		page.ShowGoal("Bike");
-		var oldBalance = page.Balance;
+		var (oldBalance, oldAppearingCount) = (page.Balance, page.AppearingCount);
 		using var console = new RecordingErrorConsole();
 
 		// Act
@@ -146,9 +309,13 @@ partial class RebuildOnHotReloadTests
 			Assert.That(page.Balance, Is.Not.SameAs(oldBalance));
 			Assert.That(page.Balance.Window, Is.Not.Null);
 			Assert.That(page.Balance.Text, Is.EqualTo("$100"));
+			Assert.That(page.Goal.Window, Is.Not.Null);
+			Assert.That(page.Goal.Text, Is.EqualTo("Bike"));
+			Assert.That(page.AppearingCount, Is.EqualTo(oldAppearingCount + 1));
 		});
 
 		// Act
+		page.ShowGoal("Car");
 		page.ShouldThrow = false;
 		ApplyHotReload();
 
@@ -156,8 +323,33 @@ partial class RebuildOnHotReloadTests
 		Assert.Multiple(() =>
 		{
 			Assert.That(page.Balance.Text, Is.EqualTo("$100"));
-			Assert.That(page.Goal.Text, Is.EqualTo("Bike"));
+			Assert.That(page.Goal.Text, Is.EqualTo("Car"));
 			Assert.That(page.Goal.Window, Is.Not.Null);
+		});
+	}
+
+	[Test]
+	public void BasePageThatThrows_LeavesTheDerivedPageAsItWas()
+	{
+		// Arrange
+		var page = new SavingsPage();
+		OpenWindow(page);
+		page.ShowGoal("Bike");
+		var (content, goal, appearingCount) = (page.Content, page.Goal, page.AppearingCount);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.BaseShouldThrow = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.SameAs(content));
+			Assert.That(page.Goal, Is.SameAs(goal));
+			Assert.That(page.Goal.Window, Is.Not.Null);
+			Assert.That(page.Goal.Text, Is.EqualTo("Bike"));
+			Assert.That(page.AppearingCount, Is.EqualTo(appearingCount));
 		});
 	}
 
@@ -223,6 +415,135 @@ partial class RebuildOnHotReloadTests
 		}
 	}
 
+	static IEnumerable<TestCaseData> PagesWhoseOnDisappearingDoesNotRun()
+	{
+		yield return new TestCaseData(new PageThatAddsARowWhenItAppears()).SetArgDisplayNames("Page without an OnDisappearing");
+		yield return new TestCaseData(new PageThatOnlyRunsOnAppearing()).SetArgDisplayNames("Attribute that turns OnDisappearing off");
+	}
+
+	[RebuildOnHotReload]
+	public partial class PageThatAddsARowWhenItAppears : ContentPage
+	{
+		public PageThatAddsARowWhenItAppears() => BuildContent();
+
+		public bool ShouldThrow { get; set; }
+
+		public VerticalStackLayout Rows { get; private set; }
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+			Rows.Add(new Label());
+		}
+
+		[MemberNotNull(nameof(Rows))]
+		void BuildContent()
+		{
+			Rows = new VerticalStackLayout();
+			Content = ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : new ScrollView { Content = Rows };
+		}
+	}
+
+	[RebuildOnHotReload(shouldRunOnDisappearing: false)]
+	sealed partial class PageThatOnlyRunsOnAppearing : PageThatAddsARowWhenItAppears
+	{
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+			Rows.Clear();
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageThatResizesItsHeader : ContentPage
+	{
+		readonly Label header = new();
+
+		public PageThatResizesItsHeader() => Content = header;
+
+		public bool ShouldThrow { get; set; }
+
+		public int AppearingCount { get; private set; }
+
+		public Label Header => header;
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+			header.Text = "Loaded";
+			AppearingCount++;
+		}
+
+		protected override void OnSizeAllocated(double width, double height)
+		{
+			base.OnSizeAllocated(width, height);
+			header.WidthRequest = ShouldThrow ? throw new InvalidOperationException(OrdersPage.ExceptionMessage) : width / 2;
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithTitleView : ContentPage
+	{
+		readonly BindableProperty titleViewProperty;
+
+		public PageWithTitleView(BindableProperty titleViewProperty)
+		{
+			this.titleViewProperty = titleViewProperty;
+			BuildContent();
+		}
+
+		public DashboardBuild Build { get; set; }
+
+		public Label TitleLabel { get; private set; }
+
+		[MemberNotNull(nameof(TitleLabel))]
+		void BuildContent()
+		{
+			TitleLabel = new Label();
+			SetValue(titleViewProperty, TitleLabel);
+			Content = Build is DashboardBuild.ThrowsAfterTheViews ? throw new InvalidOperationException(OrdersPage.ExceptionMessage) : new Grid();
+
+			if (Build is DashboardBuild.ThrowsAfterTheContent)
+			{
+				throw new InvalidOperationException(OrdersPage.ExceptionMessage);
+			}
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class ShopPage : ContentPage
+	{
+		readonly List<(Button Button, string Category)> tabs = [];
+
+		public ShopPage() => BuildContent();
+
+		public DashboardBuild Build { get; set; }
+
+		public IReadOnlyList<(Button Button, string Category)> Tabs => tabs;
+
+		public Dictionary<Label, decimal> Prices { get; private set; }
+
+		public ObservableCollection<string> Products { get; private set; }
+
+		public CollectionView ProductList { get; private set; }
+
+		[MemberNotNull(nameof(Prices), nameof(Products), nameof(ProductList))]
+		void BuildContent()
+		{
+			var (button, price) = (new Button(), new Label());
+			tabs.Add((button, "All"));
+			Prices = new() { [price] = 10 };
+			Products = [];
+			ProductList = new CollectionView { ItemsSource = Products };
+			Content = Build is DashboardBuild.ThrowsAfterTheViews ? throw new InvalidOperationException(OrdersPage.ExceptionMessage) : new Grid { button, price, ProductList };
+
+			if (Build is DashboardBuild.ThrowsAfterTheContent)
+			{
+				throw new InvalidOperationException(OrdersPage.ExceptionMessage);
+			}
+		}
+	}
+
 	[RebuildOnHotReload]
 	sealed partial class OrdersPage : ContentPage
 	{
@@ -243,6 +564,8 @@ partial class RebuildOnHotReloadTests
 
 		public Label Header { get; }
 
+		public Action RunInOnAppearing { get; set; } = static () => { };
+
 		public IReadOnlyList<View> ViewsInMembers => [Header, status, .. tabs, .. actions, .. filters.Values];
 
 		public List<WeakReference> CreatedLabels { get; } = [];
@@ -256,6 +579,7 @@ partial class RebuildOnHotReloadTests
 			base.OnAppearing();
 			status.Text = "Loaded";
 			IsTimerRunning = true;
+			RunInOnAppearing();
 		}
 
 		protected override void OnDisappearing()
@@ -304,13 +628,20 @@ partial class RebuildOnHotReloadTests
 		void BuildContent()
 		{
 			player.SongLabel = new Label();
+			player.Load();
 			Content = ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : new VerticalStackLayout { player.SongLabel };
 		}
 	}
 
 	sealed class PlayerViewModel
 	{
+		int countOfLoads;
+
 		public Label? SongLabel { get; set; }
+
+		public IReadOnlyList<string> Songs { get; private set; } = [];
+
+		public void Load() => Songs = [$"Song {++countOfLoads}"];
 
 		public void Play(string song) => SongLabel?.Text = song;
 	}
