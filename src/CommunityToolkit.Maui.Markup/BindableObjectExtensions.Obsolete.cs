@@ -167,10 +167,12 @@ public static partial class BindableObjectExtensions
 	{
 		var (commandProperty, parameterProperty) = DefaultBindableProperties.GetCommandAndCommandParameterProperty<TBindable>();
 
+		TypedBindingExtensions.ForgetAncestorSource(bindable, commandProperty);
 		bindable.SetBinding(commandProperty, new Binding(path: path, source: BindingSourceHelpers.ReplaceSelfSource(source, bindable)));
 
 		if (parameterPath is not null)
 		{
+			TypedBindingExtensions.ForgetAncestorSource(bindable, parameterProperty);
 			bindable.SetBinding(parameterProperty, new Binding(path: parameterPath, source: BindingSourceHelpers.ReplaceSelfSource(parameterSource, bindable)));
 		}
 

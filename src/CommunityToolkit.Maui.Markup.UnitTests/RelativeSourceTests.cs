@@ -664,6 +664,29 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That(rating.Choice, Is.EqualTo("typed"));
 	}
 
+	[TestCase(nameof(NewsViewModel.Hint), "typed")]
+	[TestCase(null, "a")]
+	public void AncestorCommandReplacedByAPathOutsideAWindow_EditOfTheItem_IsWrittenOnceNoAncestorSourceIsLeft(string? parameterPath, string expectedChoice)
+	{
+		// Arrange
+		var rating = new Rating { Choice = "a" };
+		var viewModel = new NewsViewModel();
+		var entry = new Entry { BindingContext = rating }
+			.BindCommand(
+				static (NewsViewModel vm) => vm.OpenCommand,
+				source: Relative.AncestorBindingContext<NewsViewModel>(),
+				parameterGetter: static (NewsViewModel vm) => vm.Hint,
+				parameterSource: Relative.AncestorBindingContext<NewsViewModel>())
+			.BindTwoWay(Entry.TextProperty, static (Rating rating) => rating.Choice);
+
+		// Act
+		entry.BindCommand(nameof(NewsViewModel.OpenCommand), source: viewModel, parameterPath: parameterPath, parameterSource: viewModel);
+		entry.Text = "typed";
+
+		// Assert
+		Assert.That(rating.Choice, Is.EqualTo(expectedChoice));
+	}
+
 	[Test]
 	public void AncestorSourceNotFoundOnThePage_EditOfTheItem_IsWritten()
 	{
