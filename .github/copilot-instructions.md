@@ -21,6 +21,7 @@ This document provides guidelines for using GitHub Copilot to contribute to the 
 * Follow the project's coding style and best practices as outlined in the [contributing](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md) document.
 
 ### .NET and .NET MAUI Versions
+* We don't guarantee backwards compatibility beyond the .NET version the library targets, and that includes its C# version: no code, tests, docs or release notes for older .NET versions or older `LangVersion` settings. Full rules: [CONTRIBUTING.md](https://github.com/CommunityToolkit/Maui.Markup/blob/main/CONTRIBUTING.md#supported-net-and-c-versions).
 * The library targets `net11.0` (`NetVersion` in `Directory.Build.props`) and pins the .NET SDK in `global.json` (11.0.100).
 * It builds and tests against the .NET MAUI version in `MauiPackageVersion` in `Directory.Build.props`, and the unit tests reference the released `CommunityToolkit.Maui` package (`MauiCommunityToolkitPackageVersion`).
 * Raise a pinned version only when a bug fix or a feature requires it.

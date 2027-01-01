@@ -321,6 +321,14 @@ The library must stay fully trim-safe and NativeAOT-safe. Every `IL2xxx`, `IL3xx
 
 ## Contributing Code - Best Practices
 
+### Supported .NET and C# versions
+
+The library targets one .NET version. We don't guarantee backwards compatibility beyond that version, and that includes its C# version.
+
+* Code, tests, docs and release notes cover the targeted .NET version and the C# version that ships with it. They don't cover an older .NET version or an older `LangVersion` setting.
+* When a change needs a newer C# feature, it isn't a breaking change for that reason, and it needs no note for older language versions.
+* When you review a PR, don't ask for support, tests or notes for older versions.
+
 ### Mark OS-version limits with [SupportedOSPlatform]
 
 When a feature needs a newer OS version than the library's minimum for that platform, mark its public API with `[SupportedOSPlatform("<platform><version>")]`. The platform compatibility analyzer (CA1416) then warns developers whose apps target older versions at build time, instead of failing at run time. `net11.0` code can call platform-attributed APIs, so the rule applies even though Markup has no platform-specific API today.
