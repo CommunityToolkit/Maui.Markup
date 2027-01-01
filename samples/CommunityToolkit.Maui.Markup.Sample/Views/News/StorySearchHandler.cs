@@ -9,6 +9,8 @@ sealed partial class StorySearchHandler : SearchHandler
 		this.openStory = openStory;
 
 		this.Placeholder("Search these stories")
+			// iOS's own color is faint on the Shell's orange bar. Elsewhere the box follows the theme, where black can't be read in dark mode.
+			.PlaceholderColor(OperatingSystem.IsIOS() ? AppStyles.BlackColor : null)
 			.ShowsResults(true)
 			.ItemTemplate(CreateResultLabel)
 			.OnQueryChanged(query => ItemsSource = FindStories(stories, query));
