@@ -651,6 +651,12 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: MarkupSetter(typeof(TabbedPage), nameof(TabbedPage.BarBackground),
 	// MAUI's summary doesn't say which of the two bar backgrounds wins
 	Description = "Gets or sets the brush that paints the tab bar's background. When it is set, it wins over <see cref=\"global::Microsoft.Maui.Controls.TabbedPage.BarBackgroundColor\"/>.")]
+[assembly: MarkupSetter(typeof(TabbedPage), nameof(TabbedPage.BarBackgroundColor),
+	// MAUI's summary doesn't say that iOS 26 can ignore it
+	Description = "Gets or sets the background color of the tab bar. iOS 26 and Mac Catalyst 26 or later can ignore it.")]
+[assembly: MarkupSetter(typeof(TabbedPage), nameof(TabbedPage.UnselectedTabColor),
+	// MAUI's summary doesn't say that iOS 26 can ignore it
+	Description = "Gets or sets the color of unselected tabs. iOS 26 and Mac Catalyst 26 or later can ignore it.")]
 [assembly: MarkupSetter(typeof(FlyoutPage), nameof(FlyoutPage.IsPresented),
 	// MAUI's summary doesn't say when it throws
 	Description = "Gets or sets whether the flyout is open. <see langword=\"false\"/> throws <see cref=\"global::System.InvalidOperationException\"/> while the flyout and the detail page stand side by side, which <see cref=\"global::Microsoft.Maui.Controls.FlyoutPage.FlyoutLayoutBehavior\"/> can cause on any device but a phone. To keep a view model in sync when the user opens or closes the flyout, bind it with <see cref=\"global::Microsoft.Maui.Controls.BindingMode.TwoWay\"/>: the default is one-way.")]
