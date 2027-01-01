@@ -82,6 +82,8 @@ sealed partial class BindingContextResolver
 			case InvocationExpressionSyntax lastCall:
 				var chain = FluentChain.FromCall(lastCall);
 				if (chain.Root is not IdentifierNameSyntax calledLocal
+					// TryGetSingleContextCall looks up every call, which is too slow for the chains that set no context
+					|| !chain.Calls.Any(IsNamedBindingContext)
 					|| !TryGetSingleContextCall(chain.Calls, out var contextCall)
 					|| chain.Calls.Any(IsAssignCall))
 				{
