@@ -212,7 +212,7 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
-	public void InputThatThePageKeeps_FollowsTheNextBindingContext()
+	public void InputThatThePageKeeps_FollowsTheNextBindingContext([Values] bool hasBoundBindingContext)
 	{
 		// Arrange
 		var firstViewModel = new OrderViewModel();
@@ -221,6 +221,11 @@ partial class RebuildOnHotReloadTests
 		var page = new RebuildablePage { BindingContext = firstViewModel };
 		page.AssignContent = () => page.Content = new Grid { picker };
 		page.AssignContent();
+		if (hasBoundBindingContext)
+		{
+			picker.SetBinding(BindableObject.BindingContextProperty, new Binding(nameof(BindableObject.BindingContext), source: page));
+		}
+
 		OpenWindow(page);
 		ApplyHotReload();
 		ApplyHotReload();
@@ -394,6 +399,39 @@ partial class RebuildOnHotReloadTests
 		{
 			Assert.That(entry.BindingContext, Is.SameAs(item));
 			Assert.That(item.Note, Is.EqualTo("typed"));
+		});
+	}
+
+	// A cached input with its own BindingContext, while the page has the same one for now
+	[Test]
+	public void InputWithItsOwnBindingContext_KeepsIt_WhenThePageHadTheSameOneDuringTheEdit([Values] bool wasRebuiltBefore)
+	{
+		// Arrange
+		var ownViewModel = new OrderViewModel();
+		var nextViewModel = new OrderViewModel();
+		var entry = (Entry)inputs.Single(static input => input.Name is "Entry").Create();
+		var page = new RebuildablePage { BindingContext = ownViewModel, Content = new Grid { entry } };
+		page.AssignContent = () => page.Content = new Grid { entry };
+		OpenWindow(page);
+		if (wasRebuiltBefore)
+		{
+			page.BindingContext = new OrderViewModel();
+			ApplyHotReload();
+			page.BindingContext = ownViewModel;
+		}
+
+		entry.BindingContext = ownViewModel;
+
+		// Act
+		ApplyHotReload();
+		page.BindingContext = nextViewModel;
+		entry.Text = "typed";
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(ownViewModel.Note, Is.EqualTo("typed"));
+			Assert.That(nextViewModel.Note, Is.EqualTo(new OrderViewModel().Note));
 		});
 	}
 

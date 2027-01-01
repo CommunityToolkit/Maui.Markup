@@ -52,7 +52,7 @@ static class RemovedViewBindings
 		{
 			if (IsInput(view) && InheritsBindingContext(view))
 			{
-				SetFallbackBindingContext(view, view.BindingContext);
+				SetFallbackBindingContext(view);
 			}
 
 			// After the BindingContext, because .NET MAUI applies all bindings again when that changes
@@ -105,9 +105,16 @@ static class RemovedViewBindings
 	}
 
 	// The value that a removed binding leaves behind ranks below the BindingContext of a parent, so the view still follows its next parent
-	static void SetFallbackBindingContext(Element view, object? bindingContext)
+	static void SetFallbackBindingContext(Element view)
 	{
-		view.SetBinding(BindableObject.BindingContextProperty, new TypedBinding<Element, object?>(_ => (bindingContext, true), null, null) { Source = view });
+		var bindingContext = view.BindingContext;
+		// GetValue doesn't return an inherited one. One that the app set itself can be the same object as the page's, and has to stay when the page gets another
+		if (!ReferenceEquals(view.GetValue(BindableObject.BindingContextProperty), bindingContext))
+		{
+			view.SetBinding(BindableObject.BindingContextProperty, new TypedBinding<Element, object?>(_ => (bindingContext, true), null, null) { Source = view });
+		}
+
+		// Also a binding of the app. While the BindingContext has one, ApplyBindings applies only that
 		view.RemoveBinding(BindableObject.BindingContextProperty);
 	}
 
