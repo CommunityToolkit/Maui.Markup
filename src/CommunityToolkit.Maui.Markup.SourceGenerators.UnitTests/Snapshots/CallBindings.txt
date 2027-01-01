@@ -1049,7 +1049,7 @@ valuesOfOtherCode.GiveToNewViews(); => CommunityToolkit.Maui.Markup.__ValuesOfOt
 valuesOfOtherCode.KeepValue(label, Label.TextProperty, "label.Text=-"); => CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.KeepValue(Microsoft.Maui.Controls.BindableObject view, Microsoft.Maui.Controls.BindableProperty property, string startValue)
 valuesOfOtherCode.KeepChildren(grid, "grid.Children=-"); => CommunityToolkit.Maui.Markup.__ValuesOfOtherCode.KeepChildren(Microsoft.Maui.Controls.Layout layout, string startValue)
 __PreviousUI.StartAgain(static () => { }); => CommunityToolkit.Maui.Markup.__PreviousUI.StartAgain(System.Action runOnAppearing)
-previousUI.KeepViewsAndCollections(page, typeof(Page)); => CommunityToolkit.Maui.Markup.__PreviousUI.KeepViewsAndCollections(Microsoft.Maui.Controls.Element element, System.Type type)
+previousUI.KeepViewsAndCollections(page, typeof(Page)); => CommunityToolkit.Maui.Markup.__PreviousUI.KeepViewsAndCollections(object element, System.Type type)
 previousUI.KeepViews(label, typeof(Label)); => CommunityToolkit.Maui.Markup.__PreviousUI.KeepViews(object owner, System.Type type)
 previousUI.KeepItems(page.ToolbarItems); => CommunityToolkit.Maui.Markup.__PreviousUI.KeepItems<T>(System.Collections.Generic.IList<T> collection)
 previousUI.KeepContent(page, ContentPage.ContentProperty); => CommunityToolkit.Maui.Markup.__PreviousUI.KeepContent(Microsoft.Maui.Controls.Element element, Microsoft.Maui.Controls.BindableProperty contentProperty)

@@ -544,6 +544,24 @@ class RebuildOnHotReloadGeneratorTests
 		});
 	}
 
+	// The developer gets the error of the base class, and the generated file must not add one of its own
+	[Test]
+	public void PageWhoseBaseClassDoesNotResolve_GetsNoOtherErrorFromTheGeneratedFile()
+	{
+		// Arrange
+		var source = Source(Attribute("partial class Page : MissingPage { public Page() => Content = new Label(); }"));
+
+		// Act
+		var (errors, files) = Generate([source]);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(files.Single().Text, Does.Contain("previousUI.KeepViewsAndCollections(this, typeof(global::Demo.Page));"));
+			Assert.That(errors.Select(static error => error.Id).Distinct(), Is.EquivalentTo(new[] { "CS0246", "CS0103" }));
+		});
+	}
+
 	[Test]
 	public void PartialDerivedPageWithoutContent_CallsTheRebuildOfItsBasePage()
 	{

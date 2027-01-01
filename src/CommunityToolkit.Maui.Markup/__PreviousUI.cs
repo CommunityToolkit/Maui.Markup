@@ -18,9 +18,9 @@ public sealed class __PreviousUI
 	public static void StartAgain(Action runOnAppearing) => RebuildFailures.RunAndLog(runOnAppearing.Target?.GetType() ?? typeof(__PreviousUI), runOnAppearing);
 
 	/// <summary>Remembers the views and the collections in the fields and properties that one class of the page declares, also in readonly ones. A list on screen shows the previous collection. Other objects stay as the UI code leaves them: it can have disposed the previous one</summary>
-	/// <param name="element">The page or view</param>
+	/// <param name="element">The page or view. It is an <see cref="object"/>, so that a class whose base class doesn't resolve gets no second error from the generated code</param>
 	/// <param name="type">The class that declares the fields and properties</param>
-	public void KeepViewsAndCollections(Element element, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type) =>
+	public void KeepViewsAndCollections(object element, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.NonPublicFields)] Type type) =>
 		KeepFields(element, type, static value => value is IElement or (IEnumerable and not string));
 
 	/// <summary>Remembers the views in the fields and properties of another object, also in readonly ones and in lists. Its other values stay as the UI code leaves them, because they are data of the app</summary>
