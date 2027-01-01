@@ -16,6 +16,7 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 {
 	const string bindablePropertySuffix = "Property";
 
+	static readonly string[] layoutsWithAttachedProperties = ["Grid", "AbsoluteLayout", "FlexLayout", "BindableLayout"];
 	static readonly string[] generatedFileEndings = [".g.cs", ".g.i.cs", ".sg.cs", ".generated.cs"];
 	static readonly ConditionalWeakTable<Compilation, ProjectClasses> projects = new();
 
@@ -118,6 +119,9 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		return IsOrDerivesFrom(FindType(layout), "Layout") ? layout : null;
 	}
 
+	/// <summary>The Add method that <c>{ label, 0, 1 }</c> calls in a collection initializer</summary>
+	public IMethodSymbol? FindAddMethod(InitializerExpressionSyntax element) => GetModel(element).GetCollectionInitializerSymbolInfo(element, token).Symbol as IMethodSymbol;
+
 	/// <summary>Text for <c>Label.TextProperty</c>, and null for everything else</summary>
 	public string? FindNameOfBindableProperty(ExpressionSyntax expression) =>
 		expression is SimpleNameSyntax or MemberAccessExpressionSyntax && GetSymbol(expression) is ISymbol { IsStatic: true } symbol && IsBindableProperty(symbol)
@@ -128,6 +132,31 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 	public ISymbol? FindBindableProperty(ITypeSymbol? view, string property) => GetTypeAndBaseTypes(view)
 		.SelectMany(current => current.GetMembers($"{property}{bindablePropertySuffix}"))
 		.FirstOrDefault(member => IsBindableProperty(member) && compilation.IsSymbolAccessibleWithin(member, type));
+
+	/// <summary>Such as <c>Grid.RowProperty</c> for "Row". Null when no layout of .NET MAUI has an attached property with this name</summary>
+	public ISymbol? FindAttachedProperty(string property) => layoutsWithAttachedProperties
+		.Select(name => compilation.GetTypeByMetadataName($"Microsoft.Maui.Controls.{name}"))
+		// A Grid also has RowSpacing, which isn't attached
+		.Where(layout => layout?.GetMembers($"Set{property}").Any(static member => member.IsStatic) is true)
+		.Select(layout => FindBindableProperty(layout, property))
+		.FirstOrDefault(static found => found is not null);
+
+	/// <summary>The view and the property of <c>Grid.SetRow(label, 1)</c> and <c>grid.SetRow(label, 1)</c></summary>
+	public (ExpressionSyntax View, string Property)? FindAttachedSetter(InvocationExpressionSyntax call)
+	{
+		if (GetSymbol(call) is not IMethodSymbol { Parameters: [IParameterSymbol view, _] } method || !method.Name.StartsWith("Set", StringComparison.Ordinal))
+		{
+			return null;
+		}
+
+		var property = method.Name.Substring("Set".Length);
+		var arguments = call.ArgumentList.Arguments;
+		var argumentOfView = arguments.FirstOrDefault(argument => string.Equals(argument.NameColon?.Name.Identifier.ValueText, view.Name, StringComparison.Ordinal)) ?? arguments.FirstOrDefault();
+
+		return argumentOfView is not null && SymbolEqualityComparer.Default.Equals(FindAttachedProperty(property)?.ContainingType, method.ContainingType)
+			? (argumentOfView.Expression, property)
+			: null;
+	}
 
 	/// <summary>Whether the code of the symbol is in this project. An IDE also shows the code of the projects that this one references</summary>
 	public bool IsInThisProject(ISymbol symbol) => symbol.DeclaringSyntaxReferences.Any(IsInThisProject);

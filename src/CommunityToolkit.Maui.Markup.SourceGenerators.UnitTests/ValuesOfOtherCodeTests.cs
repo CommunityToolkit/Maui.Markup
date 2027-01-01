@@ -23,6 +23,7 @@ class ValuesOfOtherCodeTests
 		using Microsoft.Maui.ApplicationModel;
 		using Microsoft.Maui.Controls;
 		using Microsoft.Maui.Graphics;
+		using Microsoft.Maui.Layouts;
 
 		namespace Demo;
 
@@ -160,6 +161,41 @@ class ValuesOfOtherCodeTests
 			Assert.That(before.KeptValues.Select(GetName), Is.EqualTo(["_label.Text"]));
 			Assert.That(after.KeptValues.Select(GetName), Is.EqualTo(["_label.Text"]));
 			Assert.That(after.KeptValues, Is.Not.EqualTo(before.KeptValues));
+		});
+	}
+
+	[TestCaseSource(nameof(EditsOfAnAttachedStartValue))]
+	public void EditOfAnAttachedStartValue_ChangesIt(string members, string oldCode, string newCode, string keptValue)
+	{
+		// Arrange
+		Assert.That(members, Does.Contain(oldCode));
+
+		// Act
+		var before = Generate(members);
+		var after = Generate(members.Replace(oldCode, newCode, StringComparison.Ordinal));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(before.KeptValues.Select(GetName), Does.Contain(keptValue));
+			Assert.That(after.KeptValues.Select(GetName), Does.Contain(keptValue));
+			Assert.That(after.KeptValues, Does.Not.Contain(before.KeptValues.FirstOrDefault(value => GetName(value) == keptValue)));
+		});
+	}
+
+	// A class of the app that has its own Order, and a StackLayout, which has no RowSpacing
+	[TestCase("readonly Ranked _label = new(); public Page() => Content = _label; void Show() => _label.Order = 1; class Ranked : Label { public static readonly BindableProperty OrderProperty = BindableProperty.Create(nameof(Order), typeof(int), typeof(Ranked), 0); public int Order { get => (int)GetValue(OrderProperty); set => SetValue(OrderProperty, value); } }", "global::Demo.Page.Ranked.OrderProperty", TestName = "PropertyOfTheViewItself")]
+	[TestCase("readonly VerticalStackLayout _stack = []; public Page() => Content = _stack; void Show() => _stack.Spacing(3);", "global::Microsoft.Maui.Controls.StackBase.SpacingProperty", TestName = "PropertyThatOnlyAGridHasToo")]
+	public void PropertyOfTheViewType_ComesBeforeTheAttachedOne(string members, string property)
+	{
+		// Act
+		var page = Generate(members);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.KeptValues, Has.Length.EqualTo(1));
+			Assert.That(page.Text, Does.Contain(property));
 		});
 	}
 
@@ -405,6 +441,45 @@ class ValuesOfOtherCodeTests
 
 	static IEnumerable<TestCaseData> ValuesThatOtherCodeSets()
 	{
+		yield return Kept("AttachedSettersOfAGrid", """
+			readonly Label _label = new();
+			readonly Grid _grid;
+			public Page() => Content = _grid = new Grid { _label };
+			void Move() { Grid.SetRow(_label, 1); Grid.SetRowSpan(_label, 2); _grid.SetColumn(_label, 1); Microsoft.Maui.Controls.Grid.SetColumnSpan(_label, 2); }
+			""", "_label.Row", "_label.RowSpan", "_label.Column", "_label.ColumnSpan");
+		yield return Kept("MarkupMethodsForRowsAndColumns", """
+			enum Line { First, Last }
+			readonly Label _label = new(), _other = new();
+			public Page() => Content = new Grid { _label, _other };
+			void Move() { _label.Row(Line.Last).Column(1, 2); _other.Row(0, 1).Column(Line.First).RowSpan(2).ColumnSpan(2); }
+			""", "_label.Column", "_label.ColumnSpan", "_label.Row", "_other.ColumnSpan", "_other.RowSpan", "_other.Column", "_other.Row");
+		yield return Kept("AttachedValuesOfAbsoluteAndFlexLayout", """
+			readonly Label _label = new(), _other = new();
+			public Page() => Content = new VerticalStackLayout { _label, _other };
+			void Move()
+			{
+				AbsoluteLayout.SetLayoutBounds(_label, new Rect(0, 0, 1, 1));
+				_label.LayoutFlags(AbsoluteLayoutFlags.All);
+				FlexLayout.SetGrow(_label, 1);
+				FlexLayout.SetShrink(_label, 0);
+				_other.Order(1).AlignSelf(FlexAlignSelf.End).Basis(0.5f, true);
+			}
+			""", "_label.LayoutBounds", "_label.LayoutFlags", "_label.Grow", "_label.Shrink", "_other.Basis", "_other.AlignSelf", "_other.Order");
+		yield return Kept("ItemsOfALayout", """
+			readonly VerticalStackLayout _stack = [];
+			readonly Grid _grid = [];
+			public Page() => Content = new VerticalStackLayout { _stack, _grid };
+			void Load(List<string> items) { _stack.ItemsSource(items); BindableLayout.SetEmptyView(_grid, "none"); }
+			""", "_stack.ItemsSource", "_grid.EmptyView");
+		yield return Kept("ColumnsAndPositionFromASizeChangedHandlerOfThePage", """
+			readonly Grid _table;
+			readonly Label _details = new();
+			public Page() { Content = _table = new Grid { new Label(), _details }; SizeChanged += OnPageSizeChanged; }
+			void OnPageSizeChanged(object? sender, EventArgs e)
+			{
+				if (Width > Height) { _table.ColumnDefinitions = [new ColumnDefinition(300), new ColumnDefinition()]; Grid.SetColumn(_details, 1); }
+			}
+			""", "_table.ColumnDefinitions", "_details.Column");
 		yield return Kept("AssignmentInAnotherMethod", """
 			readonly Label _title = new();
 			public Page() => Content = _title;
@@ -639,6 +714,32 @@ class ValuesOfOtherCodeTests
 
 	static IEnumerable<TestCaseData> ValuesThatStayWithTheOldView()
 	{
+		yield return LeftOut("AttachedPropertyOfAnotherClass", """
+			readonly Label _label = new();
+			public Page() => Content = _label;
+			void Show() { SemanticProperties.SetDescription(_label, "a"); _label.SemanticDescription("b"); AutomationProperties.SetName(_label, "c"); }
+			""");
+		yield return LeftOut("ViewOfTheCopyAsTheEmptyView", """
+			readonly VerticalStackLayout _stack = [];
+			readonly Label _label = new();
+			public Page() => Content = new VerticalStackLayout { _stack, _label };
+			void Show() => BindableLayout.SetEmptyView(_stack, _label);
+			""");
+		yield return LeftOut("PositionFromTheUser", """
+			readonly Label _label = new();
+			readonly Slider _slider = new();
+			public Page() => Content = new Grid { _label, _slider };
+			void Show() => Grid.SetRow(_label, (int)_slider.Value);
+			""");
+		yield return LeftOut("PositionThatAHandlerOfTheUserSets", """
+			readonly Label _label = new();
+			public Page() { var slider = new Slider(); slider.ValueChanged += (_, _) => Grid.SetColumn(_label, 1); Content = new Grid { _label, slider }; }
+			""");
+		yield return LeftOut("BoundPosition", """
+			readonly Label _label = new();
+			public Page() => Content = _label.Bind(Grid.RowProperty, "Row");
+			void Show() => Grid.SetRow(_label, 1);
+			""");
 		yield return LeftOut("ChildrenOfALayoutThatAStaticMemberOfTheAppCanHold", """
 			readonly VerticalStackLayout _details;
 			public Page() => Content = new VerticalStackLayout { Children = { new Label().Registered().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
@@ -1086,6 +1187,99 @@ class ValuesOfOtherCodeTests
 
 		static TestCaseData Edit(string name, string members, string oldCode, string newCode) =>
 			new TestCaseData($"{members} void Show() => _label.Text = \"other\";", oldCode, newCode).SetArgDisplayNames(name);
+	}
+
+	static IEnumerable<TestCaseData> EditsOfAnAttachedStartValue()
+	{
+		const string label = "readonly Label _label = new();";
+		const string showOnALabel = "_label.Row(3).Column(3).RowSpan(3).ColumnSpan(3).LayoutBounds(3, 3).LayoutFlags(AbsoluteLayoutFlags.All).Grow(3).Shrink(3).Order(3).Basis(3).AlignSelf(FlexAlignSelf.End);";
+
+		// Rows and columns
+		yield return InGrid("Row", "_label.Row(1); Content = _label;", "Row(1)", "Row(2)", "Row");
+		yield return InGrid("RowName", "_label.Row(Line.Title); Content = _label;", "Row(Line.Title)", "Row(Line.Body)", "Row");
+		yield return InGrid("RowAndSpan", "_label.Row(0, 2); Content = _label;", "Row(0, 2)", "Row(0, 4)", "RowSpan");
+		yield return InGrid("FirstAndLastRowName", "_label.Row(Line.Title, Line.Body); Content = _label;", "Line.Title, Line.Body", "Line.Title, Line.Footer", "RowSpan");
+		yield return InGrid("Column", "_label.Column(1); Content = _label;", "Column(1)", "Column(2)", "Column");
+		yield return InGrid("ColumnAndSpan", "_label.Column(0, 2); Content = _label;", "Column(0, 2)", "Column(0, 4)", "ColumnSpan");
+		yield return InGrid("FirstAndLastColumnName", "_label.Column(Line.Title, Line.Body); Content = _label;", "Line.Title, Line.Body", "Line.Title, Line.Footer", "ColumnSpan");
+		yield return InGrid("RowSpan", "_label.RowSpan(1); Content = _label;", "RowSpan(1)", "RowSpan(2)", "RowSpan");
+		yield return InGrid("ColumnSpan", "_label.ColumnSpan(1); Content = _label;", "ColumnSpan(1)", "ColumnSpan(2)", "ColumnSpan");
+		yield return InGrid("SetRow", "Grid.SetRow(_label, 1); Content = _label;", "_label, 1", "_label, 2", "Row");
+		yield return InGrid("SetColumn", "Grid.SetColumn(_label, 1); Content = _label;", "_label, 1", "_label, 2", "Column");
+		yield return InGrid("SetRowSpan", "Grid.SetRowSpan(_label, 1); Content = _label;", "_label, 1", "_label, 2", "RowSpan");
+		yield return InGrid("SetColumnSpan", "Grid.SetColumnSpan(_label, 1); Content = _label;", "_label, 1", "_label, 2", "ColumnSpan");
+		yield return InGrid("NamedArguments", "Grid.SetRow(value: 1, bindable: _label); Content = _label;", "value: 1", "value: 2", "Row");
+		yield return InGrid("SetterOfTheGrid", "var grid = new Grid(); grid.SetRow(_label, 1); Content = grid;", "_label, 1", "_label, 2", "Row");
+		yield return InGrid("SetValue", "_label.SetValue(Grid.RowProperty, 1); Content = _label;", "RowProperty, 1", "RowProperty, 2", "Row");
+		yield return InGrid("AddInAColumn", "var grid = new Grid(); grid.Add(_label, 1); Content = grid;", "_label, 1", "_label, 2", "Column");
+		yield return InGrid("AddInARow", "var grid = new Grid(); grid.Add(_label, 0, 1); Content = grid;", "_label, 0, 1", "_label, 0, 2", "Row");
+		yield return InGrid("AddThatGetsAColumn", "var grid = new Grid(); grid.Add(_label); Content = grid;", "Add(_label)", "Add(_label, 1)", "Column");
+		yield return InGrid("AddBetweenEdges", "var grid = new Grid(); grid.Add(_label, 0, 1, 0, 1); Content = grid;", "0, 1, 0, 1", "0, 1, 0, 2", "RowSpan");
+		yield return InGrid("AddWithSpan", "var grid = new Grid(); grid.AddWithSpan(_label, 0, 0, 1, 2); Content = grid;", "0, 0, 1, 2", "0, 0, 1, 3", "ColumnSpan");
+		yield return InGrid("CollectionInitializer", "Content = new Grid { { _label, 0, 1 } };", "_label, 0, 1", "_label, 0, 2", "Row");
+		yield return InGrid("AddOfTheAppInACollectionInitializer", "Content = new Grid { { _label, Spot.Top } };", "Spot.Top", "Spot.Bottom", "Row");
+		yield return InGrid("MethodOfThePage", "Place(_label, 1); Content = _label;", "_label, 1", "_label, 2", "Row");
+		yield return InGrid("MethodOfAnotherClass", "var grid = new Grid(); Spots.Place(grid, _label, 1); Content = grid;", "_label, 1", "_label, 2", "Column");
+		yield return InGrid("ExtensionOfTheApp", "_label.AtRow(1); Content = _label;", "AtRow(1)", "AtRow(2)", "Row");
+		yield return InGrid("Invoke", "_label.Invoke(label => Grid.SetRow(label, 1)); Content = _label;", "label, 1", "label, 2", "Row");
+		yield return Form("ControlOfTheApp", "Footer _label = new(); class Footer : Label { public Footer() => Grid.SetRow(this, 1); }", "Content = _label;", showOnALabel, "this, 1", "this, 2", "_label.Row");
+		yield return Form("CallbackOfTheAppsControl", "Tag _label = new() { Kind = 1 }; class Tag : Label { public static readonly BindableProperty KindProperty = BindableProperty.Create(\"Kind\", typeof(int), typeof(Tag), 0, propertyChanged: static (bindable, _, _) => Grid.SetRow((Tag)bindable, 1)); public int Kind { set => SetValue(KindProperty, value); } }", "Content = _label;", showOnALabel, "bindable, 1", "bindable, 2", "_label.Row");
+
+		// AbsoluteLayout
+		yield return InLayout("BoundsAtAPosition", "_label.LayoutBounds(1, 1); Content = _label;", "(1, 1)", "(1, 2)", "LayoutBounds");
+		yield return InLayout("BoundsAtAPoint", "_label.LayoutBounds(new Point(1, 1)); Content = _label;", "(1, 1)", "(1, 2)", "LayoutBounds");
+		yield return InLayout("BoundsFromARect", "_label.LayoutBounds(new Rect(1, 1, 1, 1)); Content = _label;", "(1, 1, 1, 1)", "(1, 1, 1, 2)", "LayoutBounds");
+		yield return InLayout("BoundsFromAPointAndASize", "_label.LayoutBounds(new Point(1, 1), new Size(2, 2)); Content = _label;", "Size(2, 2)", "Size(2, 3)", "LayoutBounds");
+		yield return InLayout("BoundsFromAPositionAndASize", "_label.LayoutBounds(1, 1, new Size(2, 2)); Content = _label;", "Size(2, 2)", "Size(2, 3)", "LayoutBounds");
+		yield return InLayout("BoundsFromAPointWidthAndHeight", "_label.LayoutBounds(new Point(1, 1), 2, 2); Content = _label;", "2, 2)", "2, 3)", "LayoutBounds");
+		yield return InLayout("BoundsFromFourNumbers", "_label.LayoutBounds(1, 1, 2, 2); Content = _label;", "2, 2)", "2, 3)", "LayoutBounds");
+		yield return InLayout("SetLayoutBounds", "AbsoluteLayout.SetLayoutBounds(_label, new Rect(1, 1, 1, 1)); Content = _label;", "(1, 1, 1, 1)", "(1, 1, 1, 2)", "LayoutBounds");
+		yield return InLayout("SetterOfTheAbsoluteLayout", "var layout = new AbsoluteLayout(); layout.SetLayoutBounds(_label, new Rect(1, 1, 1, 1)); Content = layout;", "(1, 1, 1, 1)", "(1, 1, 1, 2)", "LayoutBounds");
+		yield return InLayout("Flag", "_label.LayoutFlags(AbsoluteLayoutFlags.XProportional); Content = _label;", "XProportional", "YProportional", "LayoutFlags");
+		yield return InLayout("Flags", "_label.LayoutFlags(AbsoluteLayoutFlags.XProportional, AbsoluteLayoutFlags.YProportional); Content = _label;", "YProportional)", "WidthProportional)", "LayoutFlags");
+		yield return InLayout("ClearLayoutFlags", "_label.LayoutFlags(AbsoluteLayoutFlags.XProportional).ClearLayoutFlags(); Content = _label;", ".ClearLayoutFlags()", "", "LayoutFlags");
+		yield return InLayout("SetLayoutFlags", "AbsoluteLayout.SetLayoutFlags(_label, AbsoluteLayoutFlags.XProportional); Content = _label;", "XProportional", "YProportional", "LayoutFlags");
+
+		// FlexLayout
+		yield return InLayout("Grow", "_label.Grow(1); Content = _label;", "Grow(1)", "Grow(2)", "Grow");
+		yield return InLayout("Shrink", "_label.Shrink(1); Content = _label;", "Shrink(1)", "Shrink(2)", "Shrink");
+		yield return InLayout("Order", "_label.Order(1); Content = _label;", "Order(1)", "Order(2)", "Order");
+		yield return InLayout("AlignSelf", "_label.AlignSelf(FlexAlignSelf.Start); Content = _label;", "FlexAlignSelf.Start", "FlexAlignSelf.Center", "AlignSelf");
+		yield return InLayout("Basis", "_label.Basis(new FlexBasis(1)); Content = _label;", "FlexBasis(1)", "FlexBasis(2)", "Basis");
+		yield return InLayout("RelativeBasis", "_label.Basis(0.5f, true); Content = _label;", "0.5f", "0.6f", "Basis");
+		yield return InLayout("BasisPercentage", "_label.BasisPercentage(50); Content = _label;", "Percentage(50)", "Percentage(60)", "Basis");
+		yield return InLayout("SetGrow", "FlexLayout.SetGrow(_label, 1); Content = _label;", "_label, 1", "_label, 2", "Grow");
+
+		// BindableLayout
+		yield return OfItems("ItemsSource", "_stack.ItemsSource(new[] { \"a\" });", "\"a\"", "\"b\"", "ItemsSource");
+		yield return OfItems("SetItemsSource", "BindableLayout.SetItemsSource(_stack, new[] { \"a\" });", "\"a\"", "\"b\"", "ItemsSource");
+		yield return OfItems("EmptyView", "_stack.EmptyView(\"a\");", "\"a\"", "\"b\"", "EmptyView");
+		yield return OfItems("EmptyViewTemplate", "_stack.EmptyViewTemplate(() => new Label { Text = \"a\" });", "\"a\"", "\"b\"", "EmptyViewTemplate");
+		yield return OfItems("ItemTemplate", "_stack.ItemTemplate(() => new Label { Text = \"a\" });", "\"a\"", "\"b\"", "ItemTemplate");
+		yield return OfItems("ItemTemplateSelector", "_stack.ItemTemplateSelector(new Selector(1));", "Selector(1)", "Selector(2)", "ItemTemplateSelector");
+
+		static TestCaseData InGrid(string name, string build, string oldCode, string newCode, string property) =>
+			Form(name, label, build, showOnALabel, oldCode, newCode, $"_label.{property}");
+
+		static TestCaseData InLayout(string name, string build, string oldCode, string newCode, string property) => InGrid(name, build, oldCode, newCode, property);
+
+		static TestCaseData OfItems(string name, string build, string oldCode, string newCode, string property) => Form(
+			name,
+			"readonly VerticalStackLayout _stack = []; class Selector(int number) : DataTemplateSelector { protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => new(); }",
+			$"{build} Content = _stack;",
+			"_stack.ItemsSource(new[] { \"x\" }).EmptyView(\"x\").EmptyViewTemplate(() => new Button()).ItemTemplate(() => new Button()).ItemTemplateSelector(new Selector(3));",
+			oldCode,
+			newCode,
+			$"_stack.{property}");
+
+		// The brace after the members of Page closes it, so that the app can have an extension method
+		static TestCaseData Form(string name, string fields, string build, string show, string oldCode, string newCode, string keptValue) => new TestCaseData(
+			$"{fields} enum Line {{ Title, Body, Footer }} public Page() {{ {build} }} void Show() {{ {show} }} static void Place(View view, int row) => Grid.SetRow(view, row); }} "
+				+ "enum Spot { Top, Bottom } static class Spots { public static void Add(this Grid grid, View view, Spot spot) => grid.Add(view, 0, (int)spot); "
+				+ "public static void Place(Grid grid, View view, int column) => grid.Add(view, column); public static T AtRow<T>(this T view, int row) where T : View => view.Row(row);",
+			oldCode,
+			newCode,
+			keptValue).SetArgDisplayNames(name);
 	}
 
 	static IEnumerable<TestCaseData> PagesWithManyCallsOfTheApp()

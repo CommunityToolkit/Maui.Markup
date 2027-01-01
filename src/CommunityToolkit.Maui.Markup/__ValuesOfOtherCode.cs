@@ -11,8 +11,8 @@ namespace CommunityToolkit.Maui.Markup;
 public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 #pragma warning restore IDE1006
 {
-	// For a new layout that didn't get on screen: the one on screen, which still has the rows and children
-	static readonly ConditionalWeakTable<BindableObject, Layout> layoutsOnScreen = [];
+	// For a new view that didn't get on screen: the one on screen, which still has its rows, children and Content
+	static readonly ConditionalWeakTable<BindableObject, VisualElement> viewsOnScreen = [];
 
 	readonly Queue<BindableObject?> oldViews = new();
 	readonly List<(BindableObject OldView, BindableProperty Property, object? Value)> takenValues = [];
@@ -26,7 +26,7 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 	/// <param name="view">The view that the page has now</param>
 	/// <param name="property">The property that other code sets</param>
 	/// <param name="startValue">What the UI code sets the property to: its name with a hash of that code</param>
-	public void KeepValue(BindableObject? view, BindableProperty property, string startValue) => Keep(view, startValue, (oldView, newView) =>
+	public void KeepValue(BindableObject? view, BindableProperty property, string startValue) => Keep(view, startValue, IsOnlyInOneView(property), (oldView, newView) =>
 	{
 		switch (oldView.GetValue(property), newView.GetValue(property))
 		{
@@ -47,13 +47,16 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 	/// <summary>Moves the children of the old layout to the new one</summary>
 	/// <param name="layout">The layout that the page has now</param>
 	/// <param name="startValue">Says that the UI code adds no children itself</param>
-	public void KeepChildren(Layout? layout, string startValue) => Keep(layout, startValue, static (oldLayout, newLayout) =>
+	public void KeepChildren(Layout? layout, string startValue) => Keep(layout, startValue, isOnlyInOneView: true, static (oldLayout, newLayout) =>
 	{
 		if (newLayout.Count is 0)
 		{
 			Move(oldLayout, newLayout);
 		}
 	});
+
+	static bool IsOnlyInOneView(BindableProperty property) =>
+		property.ReturnType == typeof(RowDefinitionCollection) || property.ReturnType == typeof(ColumnDefinitionCollection) || typeof(View).IsAssignableFrom(property.ReturnType);
 
 	static void Move<T>(ICollection<T> source, ICollection<T> target)
 	{
@@ -88,7 +91,7 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 		return true;
 	}
 
-	void Keep<T>(T? view, string startValue, Action<T, T> give) where T : BindableObject
+	void Keep<T>(T? view, string startValue, bool isOnlyInOneView, Action<T, T> give) where T : BindableObject
 	{
 		if (!hasNewViews)
 		{
@@ -98,12 +101,12 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 
 		if (oldViews.Dequeue() is T oldView && view is not null)
 		{
-			var source = layoutsOnScreen.TryGetValue(oldView, out var layout) && layout is T layoutOnScreen ? layoutOnScreen : oldView;
+			var source = isOnlyInOneView && viewsOnScreen.TryGetValue(oldView, out var found) && found is T viewOnScreen ? viewOnScreen : oldView;
 
-			// The UI code threw after it created the new layout, so the old one is still on screen
-			if (source is Layout { Window: not null } visibleLayout && view is Layout { Window: null })
+			// The UI code threw after it created the new view, so the old one is still on screen
+			if (isOnlyInOneView && source is VisualElement { Window: not null } visibleView && view is VisualElement { Window: null })
 			{
-				layoutsOnScreen.AddOrUpdate(view, visibleLayout);
+				viewsOnScreen.AddOrUpdate(view, visibleView);
 			}
 			// Giving a grid its own rows would remove them, for example after an early return
 			else if (!ReferenceEquals(source, view) && startValuesOfPage?.Contains($"|{startValue}|", StringComparison.Ordinal) is true)

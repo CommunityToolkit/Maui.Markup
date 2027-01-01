@@ -420,6 +420,56 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
+	public void ContentThatOtherCodeSet_StaysOnScreen_WhenTheUICodeThrowsAfterItCreatedTheHost()
+	{
+		// Arrange
+		var page = new TabsPage();
+		OpenWindow(page);
+		page.ShowTab("Orders");
+		var hostOnScreen = page.Host;
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That((hostOnScreen.Content as Label)?.Text, Is.EqualTo("Orders"));
+
+		// Act
+		page.ShouldThrow = false;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Host, Is.Not.SameAs(hostOnScreen));
+			Assert.That((page.Host.Content as Label)?.Text, Is.EqualTo("Orders"));
+		});
+	}
+
+	// The page loads data while an edit has a mistake
+	[Test]
+	public void ValueThatOtherCodeSetAfterARebuildThatThrew_IsOnTheNextNewView()
+	{
+		// Arrange
+		var page = new TabsPage();
+		OpenWindow(page);
+		page.SetIsBusy(true);
+		using var console = new RecordingErrorConsole();
+		page.ShouldThrow = true;
+		ApplyHotReload();
+
+		// Act
+		page.SetIsBusy(false);
+		page.ShouldThrow = false;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Overlay.IsVisible, Is.False);
+	}
+
+	[Test]
 	public void ColumnsAndPositionThatASizeChangedHandlerSets_AreOnTheNewViews()
 	{
 		// Arrange
@@ -616,6 +666,36 @@ partial class RebuildOnHotReloadTests
 			}
 
 			Content = new VerticalStackLayout { Log };
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class TabsPage : ContentPage
+	{
+		public TabsPage() => BuildContent();
+
+		public bool ShouldThrow { get; set; }
+
+		public ContentView Host { get; private set; }
+
+		public Grid Overlay { get; private set; }
+
+		public void ShowTab(string name) => Host.Content = new Label { Text = name };
+
+		public void SetIsBusy(bool isBusy) => Overlay.IsVisible = isBusy;
+
+		[MemberNotNull(nameof(Host), nameof(Overlay))]
+		void BuildContent()
+		{
+			Host = new ContentView();
+			Overlay = new Grid();
+
+			if (ShouldThrow)
+			{
+				throw new InvalidOperationException("Build failed after the host");
+			}
+
+			Content = new VerticalStackLayout { Host, Overlay };
 		}
 	}
 

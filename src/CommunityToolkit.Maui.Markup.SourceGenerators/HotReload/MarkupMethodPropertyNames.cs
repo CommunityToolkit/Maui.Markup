@@ -12,7 +12,8 @@ static class MarkupMethodPropertyNames
 		_ when SetsCommand(method, valueCount) => [method, method + "Parameter"],
 		("Height", 1) => ["HeightRequest"],
 		("Width", 1) => ["WidthRequest"],
-		("Size", 1 or 2) => ["WidthRequest", "HeightRequest"],
+		// A FontImageSource has a Size property
+		("Size", 1 or 2) => ["WidthRequest", "HeightRequest", "Size"],
 		("MinHeight", 1) => ["MinimumHeightRequest"],
 		("MinWidth", 1) => ["MinimumWidthRequest"],
 		("MinSize", 1 or 2) => ["MinimumWidthRequest", "MinimumHeightRequest"],
@@ -28,6 +29,10 @@ static class MarkupMethodPropertyNames
 		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],
 		// Image and ImageButton have a Source property; on a Button or a menu item, Source sets another one
 		("Source", 1) => ["Source", "ImageSource", "IconImageSource"],
+		("Row", 2) => ["Row", "RowSpan"],
+		("Column", 2) => ["Column", "ColumnSpan"],
+		("BasisPercentage", 1) => ["Basis"],
+		("ClearLayoutFlags", 0) => ["LayoutFlags"],
 		("Margins", 4) => ["Margin"],
 		("Paddings", 4) => ["Padding"],
 		("SourceFromStream", 1) => ["Source"],
@@ -46,7 +51,8 @@ static class MarkupMethodPropertyNames
 		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
 		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
 		("VerticalList" or "HorizontalList" or "VerticalGrid" or "HorizontalGrid", _) => ["ItemsLayout"],
-		("ItemTemplateSelector", 1) => ["ItemTemplate"],
+		// BindableLayout has a property for the selector; a CollectionView takes it as its ItemTemplate
+		("ItemTemplateSelector", 1) => ["ItemTemplate", "ItemTemplateSelector"],
 		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
 		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
 		("AddSpans", 1) => ["FormattedText"],

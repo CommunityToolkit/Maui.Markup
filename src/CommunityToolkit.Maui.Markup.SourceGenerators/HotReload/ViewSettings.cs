@@ -28,6 +28,7 @@ sealed class ViewSettings
 	public const string Children = nameof(Children);
 
 	static readonly ViewSetting handler = new(ViewSettingKind.Handles, null, []);
+	static readonly string?[] positionsInGrid = ["Row", "RowSpan", "Column", "ColumnSpan"];
 
 	readonly CodeSymbols symbols;
 	readonly ObjectReferenceFinder references;
@@ -188,6 +189,7 @@ sealed class ViewSettings
 				if (creation.Initializer?.IsKind(SyntaxKind.CollectionInitializerExpression) is true)
 				{
 					settings.Add((creation, Set(Children, creation)));
+					AddSettingsOfViews(creation.Initializer.Expressions.OfType<InitializerExpressionSyntax>().SelectMany(ReadSettingsOfElement));
 				}
 
 				settings.AddRange(ReadSettingsOfControl(creation).Select(setting => ((object)creation, setting)));
@@ -248,6 +250,34 @@ sealed class ViewSettings
 			Ui.AddChange(value, assignment.Right);
 		}
 	}
+
+	void AddSettingsOfViews(IEnumerable<(ExpressionSyntax View, ViewSetting Setting)> settingsOfViews) =>
+		settings.AddRange(settingsOfViews.Select(given => (Resolve(given.View), given.Setting)));
+
+	/// <summary>What a call does to the views among its arguments: <c>Grid.SetRow(label, 1)</c> and <c>grid.Add(label, 0, 1)</c></summary>
+	IEnumerable<(ExpressionSyntax View, ViewSetting Setting)> ReadSettingsOfArguments(InvocationExpressionSyntax call) =>
+		symbols.FindAttachedSetter(call) is (ExpressionSyntax view, string property) ? [(view, Set(property, GetCode(call)))]
+		: symbols.GetSymbol(call) is IMethodSymbol method && IsAddOfGrid(method) ? SetOnViews(call.ArgumentList.Arguments.Select(static argument => argument.Expression), positionsInGrid, GetCode(call))
+		: [];
+
+	// new Grid { { label, 0, 1 } } calls Add(label, 0, 1). An Add of the app can set any property
+	IEnumerable<(ExpressionSyntax View, ViewSetting Setting)> ReadSettingsOfElement(InitializerExpressionSyntax element)
+	{
+		var add = symbols.FindAddMethod(element);
+
+		return SetOnViews(
+			element.Expressions,
+			add is not null && IsAddOfGrid(add) ? positionsInGrid : [null],
+			[.. element.Expressions.Where(expression => symbols.GetKind(expression) is not ValueKind.View), .. add is null ? [] : symbols.GetDeclarations<SyntaxNode>([add])]);
+	}
+
+	IEnumerable<(ExpressionSyntax View, ViewSetting Setting)> SetOnViews(IEnumerable<ExpressionSyntax> values, string?[] properties, ImmutableArray<SyntaxNode> code) =>
+		from view in values
+		where symbols.GetKind(view) is ValueKind.View
+		from property in properties
+		select (view, Set(property, code));
+
+	static bool IsAddOfGrid(IMethodSymbol method) => method is { Name: "Add" or "AddWithSpan", ContainingType.Name: "GridExtensions" } && CodeSymbols.IsMauiSymbol(method);
 
 	// style.Setters.Add(...) and Resources["Title"] = ... change what a view gets from the style and from the resources
 	void AddChange(ExpressionSyntax changed, SyntaxNode change)
@@ -314,6 +344,8 @@ sealed class ViewSettings
 	// Theme.Apply(this) in the constructor, and ((Tag)bindable).Text = "a" in a propertyChanged callback
 	IEnumerable<ViewSetting> ReadSettingThroughOtherCode(SyntaxNode node, INamedTypeSymbol control) => node switch
 	{
+		// Grid.SetRow((Tag)bindable, 1) in a propertyChanged callback
+		InvocationExpressionSyntax call when symbols.FindAttachedSetter(call) is (ExpressionSyntax view, string property) && IsOtherNameOfControl(view, control) => [Set(property, GetCode(call))],
 		InvocationExpressionSyntax call when IsCodeOfApp(call) && call.ArgumentList.Arguments.Any(static argument => argument.Expression is ThisExpressionSyntax) => [Set(null, GetCode(call))],
 		AssignmentExpressionSyntax assignment when IsOtherNameOfControl(ObjectReferenceFinder.GetObjectOfMember(assignment.Left), control) => [Set(ObjectReferenceFinder.GetNameOfMember(assignment.Left)?.Identifier.ValueText, assignment.Right)],
 		InvocationExpressionSyntax call when IsOtherNameOfControl(GetReceiver(call), control) => ReadSettings(call),
@@ -330,6 +362,7 @@ sealed class ViewSettings
 	{
 		AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax, Left: SimpleNameSyntax name } assignment => [Set(name.Identifier.ValueText, assignment.Right)],
 		AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax } access } assignment => [Set(access.Name.Identifier.ValueText, assignment.Right)],
+		InvocationExpressionSyntax call when symbols.FindAttachedSetter(call) is (ThisExpressionSyntax, string property) => [Set(property, GetCode(call))],
 		InvocationExpressionSyntax call when GetReceiver(call) is ThisExpressionSyntax || (GetReceiver(call) is null && symbols.GetSymbol(call) is IMethodSymbol method && CodeSymbols.IsMauiSymbol(method)) => ReadSettings(call),
 		// public Heading() : this("start") and class Heading() : Title("start")
 		ConstructorInitializerSyntax or PrimaryConstructorBaseTypeSyntax when node.ChildNodes().OfType<ArgumentListSyntax>().First() is var arguments && GetCode(arguments) is { IsEmpty: false } code => [Set(null, code)],
@@ -359,6 +392,8 @@ sealed class ViewSettings
 				AddChange(argument.Expression, call);
 			}
 		}
+
+		AddSettingsOfViews(ReadSettingsOfArguments(call));
 
 		if (!UiCode.IsHandlerMethod(StatementReader.GetNameOfMethod(call)))
 		{

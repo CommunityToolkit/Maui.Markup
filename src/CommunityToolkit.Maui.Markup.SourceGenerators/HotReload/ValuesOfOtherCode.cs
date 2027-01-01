@@ -213,6 +213,8 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 				return FindViews(target).SelectMany(view => CreateWrites(view, [name.Identifier.ValueText], ViewSettingKind.Sets, node, [assignment.Right]));
 			case InvocationExpressionSyntax call when symbols.FindLayoutOfNewChild(call) is ExpressionSyntax layout:
 				return FindViews(layout).Select(view => new Write(view, ViewSettings.Children, null, ViewSettingKind.Sets, node, GetArguments(call)));
+			case InvocationExpressionSyntax call when symbols.FindAttachedSetter(call) is (ExpressionSyntax view, string property):
+				return FindViews(view).SelectMany(found => CreateWrites(found, [property], ViewSettingKind.Sets, node, [.. GetArguments(call).Where(argument => argument != view)]));
 			// grid.RowDefinitions.Add(new RowDefinition());
 			case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Add", Expression: ExpressionSyntax definitions } } call
 				when ObjectReferenceFinder.GetNameOfMember(definitions)?.Identifier.ValueText is string property && definitionsOfGrids.Contains(property) && ObjectReferenceFinder.GetObjectOfMember(definitions) is ExpressionSyntax grid:
@@ -228,7 +230,7 @@ sealed class ValuesOfOtherCode(UiStatements ui, StatementFacts? onHandlerChangin
 
 	IEnumerable<Write> CreateWrites(string view, ImmutableArray<string> properties, ViewSettingKind kind, SyntaxNode site, ImmutableArray<ExpressionSyntax> values) =>
 		from property in properties
-		let bindableProperty = symbols.FindBindableProperty(views[view], property)
+		let bindableProperty = symbols.FindBindableProperty(views[view], property) ?? symbols.FindAttachedProperty(property)
 		where bindableProperty is not null
 		select new Write(view, property, bindableProperty, kind, site, values);
 
