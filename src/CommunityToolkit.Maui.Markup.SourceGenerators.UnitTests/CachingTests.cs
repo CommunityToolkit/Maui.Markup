@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Reflection;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
@@ -305,6 +307,41 @@ class CachingTests
 		}
 	}
 
+	// The IDE runs the generator again after every edit, so a search through the whole project must not run again for each page
+	[Test]
+	public void PagesThatFillTheirToolbar_ReadAnotherFileOnce()
+	{
+		// Arrange
+		var parseOptions = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG"]);
+		var pages = string.Concat(Enumerable.Range(0, 5).Select(static number => $$"""
+			[CommunityToolkit.Maui.Markup.RebuildOnHotReload]
+			partial class Page{{number}} : Microsoft.Maui.Controls.ContentPage
+			{
+				public Page{{number}}() => Build();
+
+				void Build()
+				{
+					ToolbarItems.Add(new Microsoft.Maui.Controls.ToolbarItem());
+					Content = new Microsoft.Maui.Controls.Label();
+				}
+			}
+
+			"""));
+		var text = new CountingText(SourceText.From("class Unrelated { }"));
+		var compilation = GeneratorTestHost.CreateCompilation("App", [GeneratorTestHost.Parse(pages, "Pages.cs", parseOptions), CSharpSyntaxTree.ParseText(text, parseOptions, unrelatedFileName)]);
+		var readsBefore = text.ReadCount;
+
+		// Act
+		var result = GeneratorTestHost.Run(compilation, parseOptions).Result;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result.GeneratedTrees.Select(static tree => tree.ToString()).Where(static code => code.Contains("this.ToolbarItems", StringComparison.Ordinal)), Has.Exactly(5).Items);
+			Assert.That(text.ReadCount - readsBefore, Is.EqualTo(1));
+		}
+	}
+
 	[Test]
 	public void RebuildPipelineValues_HoldNoRoslynObjects()
 	{
@@ -494,6 +531,26 @@ class CachingTests
 			{
 				FindRoslynObjects(field.GetValue(value), $"{path}.{field.Name}", visited, offenders);
 			}
+		}
+	}
+
+	sealed class CountingText(SourceText text) : SourceText
+	{
+		public int ReadCount { get; private set; }
+
+		public override Encoding? Encoding => text.Encoding;
+
+		public override int Length => text.Length;
+
+		public override char this[int position] => text[position];
+
+		public override void CopyTo(int sourceIndex, char[] destination, int destinationIndex, int count) => text.CopyTo(sourceIndex, destination, destinationIndex, count);
+
+		public override string ToString(TextSpan span)
+		{
+			ReadCount++;
+
+			return text.ToString(span);
 		}
 	}
 }

@@ -18,12 +18,12 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 
 	static readonly string[] layoutsWithAttachedProperties = ["Grid", "AbsoluteLayout", "FlexLayout", "BindableLayout"];
 	static readonly string[] generatedFileEndings = [".g.cs", ".g.i.cs", ".sg.cs", ".generated.cs"];
-	static readonly ConditionalWeakTable<Compilation, ProjectClasses> projects = new();
+	static readonly ConditionalWeakTable<Compilation, ProjectSearches> projects = new();
 
 	readonly Dictionary<SyntaxTree, SemanticModel> models = [];
 	readonly Dictionary<SyntaxTree, bool> generatedFiles = [];
 	readonly HashSet<ISymbol> localsBeingRead = new(SymbolEqualityComparer.Default);
-	readonly ProjectClasses projectClasses = projects.GetValue(compilation, static compilation => new(compilation));
+	readonly ProjectSearches projectSearches = projects.GetValue(compilation, static compilation => new(compilation));
 
 	public INamedTypeSymbol Type => type;
 
@@ -190,9 +190,10 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 
 	public MethodDeclarationSyntax? FindDeclaration(IMethodSymbol method) => GetDeclarations<MethodDeclarationSyntax>([method.OriginalDefinition]).FirstOrDefault();
 
-	/// <summary>The files that the developer wrote and that contain all the texts</summary>
-	public IEnumerable<SyntaxNode> GetFilesWith(params IReadOnlyList<string> texts) => compilation.SyntaxTrees
-		.Where(tree => !IsGeneratedFile(tree) && tree.GetText(token).ToString() is string code && texts.All(code.Contains))
+	/// <summary>The files that the developer wrote and that contain the text and the name</summary>
+	public IEnumerable<SyntaxNode> GetFilesWith(string text, string name = "") => projectSearches.FilesWithText
+		.GetOrAdd(text, searched => [.. compilation.SyntaxTrees.Where(tree => HasText(tree, searched) && !IsGeneratedFile(tree))])
+		.Where(tree => HasText(tree, name))
 		.Select(tree => tree.GetRoot(token));
 
 	/// <summary>Whether the generated part of the class can contain the call</summary>
@@ -247,9 +248,9 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 			return [];
 		}
 
-		return projectClasses.Implementations.GetOrAdd(member, searched =>
+		return projectSearches.Implementations.GetOrAdd(member, searched =>
 		[
-			.. projectClasses.All.Value
+			.. projectSearches.Classes.Value
 				.SelectMany(declared => FindImplementationsIn(declared, searched))
 				.OfType<ISymbol>()
 				.Select(static implementation => implementation.OriginalDefinition)
@@ -261,7 +262,10 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 				.SelectMany(contract => contract.GetMembers(member.Name))
 				.Where(other => SymbolEqualityComparer.Default.Equals(other.OriginalDefinition, member))
 				.Select(declared.FindImplementationForInterfaceMember)
-			: declared.GetMembers(member.Name).Where(other => Overrides(other, member));
+			: GetTypeAndBaseTypes(declared.BaseType).Any(baseClass => SymbolEqualityComparer.Default.Equals(baseClass.OriginalDefinition, member.ContainingType))
+				// The first GetMembers of a class makes Roslyn read all of its members, so only the derived classes get one
+				? declared.GetMembers(member.Name).Where(other => Overrides(other, member))
+				: [];
 
 		static bool Overrides(ISymbol candidate, ISymbol member)
 		{
@@ -404,6 +408,8 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		};
 	}
 
+	bool HasText(SyntaxTree tree, string text) => tree.GetText(token).ToString().Contains(text);
+
 	bool IsInThisProject(SyntaxReference reference) => compilation.ContainsSyntaxTree(reference.SyntaxTree);
 
 	bool IsGenerated(ISymbol symbol)
@@ -413,10 +419,12 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		return IsInThisProject(definition) && definition.DeclaringSyntaxReferences.All(reference => IsGeneratedFile(reference.SyntaxTree));
 	}
 
-	/// <summary>The classes of the project. Every page of a compilation shares them, because a search reads all of them</summary>
-	sealed class ProjectClasses(Compilation compilation)
+	/// <summary>What the searches through the whole project find. Every page of a compilation shares it, so that each search runs once after an edit, and only when a page needs it</summary>
+	sealed class ProjectSearches(Compilation compilation)
 	{
-		public Lazy<ImmutableArray<INamedTypeSymbol>> All { get; } = new(() => FindClasses(compilation.Assembly.GlobalNamespace));
+		public ConcurrentDictionary<string, ImmutableArray<SyntaxTree>> FilesWithText { get; } = new(StringComparer.Ordinal);
+
+		public Lazy<ImmutableArray<INamedTypeSymbol>> Classes { get; } = new(() => FindClasses(compilation.Assembly.GlobalNamespace));
 
 		public ConcurrentDictionary<ISymbol, ImmutableArray<ISymbol>> Implementations { get; } = new(SymbolEqualityComparer.Default);
 
