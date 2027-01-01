@@ -98,7 +98,7 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 			(expression is MemberAccessExpressionSyntax access ? access.Name : expression as SimpleNameSyntax)?.Identifier.ValueText ?? "";
 	}
 
-	// new { title } names its property after the parameter
+	// new { title } names its property after the parameter or local
 	public override void VisitAnonymousObjectMemberDeclarator(AnonymousObjectMemberDeclaratorSyntax node)
 	{
 		if (node.NameEquals is null && FindReplacedName(node.Expression) is string name)
@@ -109,10 +109,12 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		base.VisitAnonymousObjectMemberDeclarator(node);
 	}
 
-	// (title, 1) names its first element after the parameter
+	// (title, 1) names its first element after the parameter or local, but (title, title) names none
 	public override void VisitArgument(ArgumentSyntax node)
 	{
-		if (node is { Parent: TupleExpressionSyntax, NameColon: null } && FindReplacedName(node.Expression) is string name)
+		if (node is { Parent: TupleExpressionSyntax, NameColon: null }
+			&& FindReplacedName(node.Expression) is string name
+			&& string.Equals(symbols.GetDeclaredSymbol(node)?.Name, name, StringComparison.Ordinal))
 		{
 			nameToInsert = $"{Escape(name)}: ";
 		}
@@ -188,8 +190,9 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 			? WriteGetOnlyProperty(property)
 			: null;
 
+	// (title, subtitle) = ... names nothing: C# doesn't allow element names there
 	string? FindReplacedName(ExpressionSyntax expression) =>
-		expression is IdentifierNameSyntax name && symbols.GetSymbol(name) is ISymbol symbol && keptValues.ContainsKey(symbol) ? symbol.Name : null;
+		expression is IdentifierNameSyntax name && !KeptValues.IsWritten(name) && FindNewText(name.Identifier) is not null ? name.Identifier.ValueText : null;
 
 	void WriteText(SyntaxTriviaList leadingTrivia, string code, SyntaxTriviaList trailingTrivia)
 	{
