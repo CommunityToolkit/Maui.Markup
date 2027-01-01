@@ -905,6 +905,7 @@ new ActivityIndicator().Color(light: Colors.Black, dark: Colors.White); => Commu
 new ActivityIndicator().Color(null); => CommunityToolkit.Maui.Markup.ActivityIndicatorExtensions.Color<TActivityIndicator>(this TActivityIndicator activityIndicator, Microsoft.Maui.Graphics.Color color)
 stackLayout.RadioButtonGroupName("size"); => CommunityToolkit.Maui.Markup.RadioButtonGroupExtensions.RadioButtonGroupName<TLayout>(this TLayout layout, string groupName)
 grid.RadioButtonGroupName(groupName: "size"); => CommunityToolkit.Maui.Markup.RadioButtonGroupExtensions.RadioButtonGroupName<TLayout>(this TLayout layout, string groupName)
+grid.RadioButtonGroupName(groupName: null); => CommunityToolkit.Maui.Markup.RadioButtonGroupExtensions.RadioButtonGroupName<TLayout>(this TLayout layout, string groupName)
 stackLayout.RadioButtonGroupSelectedValue(5); => CommunityToolkit.Maui.Markup.RadioButtonGroupExtensions.RadioButtonGroupSelectedValue<TLayout>(this TLayout layout, object selectedValue)
 grid.RadioButtonGroupSelectedValue(selectedValue: null); => CommunityToolkit.Maui.Markup.RadioButtonGroupExtensions.RadioButtonGroupSelectedValue<TLayout>(this TLayout layout, object selectedValue)
 grid.SafeAreaEdges(SafeAreaEdges.All); => CommunityToolkit.Maui.Markup.SafeAreaElementMarkupExtensions.SafeAreaEdges<TSafeAreaElement>(this TSafeAreaElement safeAreaElement, Microsoft.Maui.SafeAreaEdges safeAreaEdges)

@@ -990,6 +990,7 @@ new ActivityIndicator().Color(null);
 // RadioButtonGroupExtensions
 stackLayout.RadioButtonGroupName("size");
 grid.RadioButtonGroupName(groupName: "size");
+grid.RadioButtonGroupName(groupName: null);
 stackLayout.RadioButtonGroupSelectedValue(5);
 grid.RadioButtonGroupSelectedValue(selectedValue: null);
 

@@ -112,6 +112,7 @@ public class NullArgumentAnalyzerTests(string nullable)
 	[TestCase("new MenuFlyoutItem().KeyboardAccelerators(flag ? new KeyboardAccelerator() : null);")]
 	[TestCase("new Picker().Items(\"Red\", flag ? \"Blue\" : null);")]
 	[TestCase("new WebView().Source(null);")]
+	[TestCase("new VerticalStackLayout().RadioButtonGroupName(flag ? \"size\" : null);")]
 	// .NET MAUI's conversion from a string or a Uri doesn't throw for null, so MCTM018 doesn't follow it
 	[TestCase("image.Source((string)null);")]
 	[TestCase("image.Source((Uri)null);")]
