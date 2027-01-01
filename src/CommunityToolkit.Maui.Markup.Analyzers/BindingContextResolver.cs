@@ -1073,7 +1073,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	bool IsPlacedWhereNothingElseCanReachIt(ExpressionSyntax placedExpression)
 		=> FluentChain.GetContainingNode(placedExpression, out var expression) switch
 		{
-			AssignmentExpressionSyntax assignment => assignment.Right == expression && IsChildContentProperty(assignment.Left) && (IsObjectInitializerMember(assignment) || (assignment.Parent is ExpressionStatementSyntax && IsThisMember(assignment.Left))),
+			AssignmentExpressionSyntax assignment => assignment.Right == expression && IsChildContentProperty(assignment.Left) && (IsObjectInitializerMember(assignment) || (assignment.Parent is ExpressionStatementSyntax or ArrowExpressionClauseSyntax && IsThisMember(assignment.Left))),
 			InitializerExpressionSyntax initializer => initializer.IsKind(SyntaxKind.CollectionInitializerExpression),
 			LambdaExpressionSyntax lambda => lambda.ExpressionBody == expression,
 			ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call } => IsPlacingCall(call),
