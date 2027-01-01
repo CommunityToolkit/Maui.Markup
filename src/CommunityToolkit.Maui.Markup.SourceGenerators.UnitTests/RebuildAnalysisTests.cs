@@ -139,6 +139,49 @@ class RebuildAnalysisTests
 		});
 	}
 
+	// The rebuild can't log an exception of an async method, and protects the view model only until the first await
+	[TestCase("public Page() => Build(); async void Build() { var text = await LoadAsync(); Content = new Label { Text = text }; }", "await LoadAsync()", TestName = "AsyncMethodThatTheConstructorCalls_IsReported")]
+	[TestCase("public Page() { _ = BuildAsync(); } async Task BuildAsync() => Content = new Label { Text = await LoadAsync() };", "await LoadAsync()", TestName = "AsyncMethodWhoseTaskIsDiscarded_IsReported")]
+	[TestCase("public Page() => Build(); async void Build() { Content = new Label(); await LoadAsync(); }", "await LoadAsync()", TestName = "AsyncMethodThatSetsContentBeforeItsAwait_IsReported")]
+	[TestCase("public Page() => Load(); async void Load() { var text = await LoadAsync(); Build(text); } void Build(string text) => Content = new Label { Text = text };", "await LoadAsync()", TestName = "AsyncMethodThatCallsTheOneThatSetsContent_IsReported")]
+	[TestCase("public Page() { Build(); async void Build() { await LoadAsync(); Content = new Label(); } }", "await LoadAsync()", TestName = "AsyncLocalFunction_IsReported")]
+	[TestCase("async void Build() { var text = await LoadAsync(); Content = new Label { Text = text }; }", "await LoadAsync()", TestName = "AsyncMethodThatOtherCodeCalls_IsReported")]
+	[TestCase("async void Build() { await foreach (var text in LoadAllAsync()) { Content = new Label { Text = text }; } } async IAsyncEnumerable<string> LoadAllAsync() { yield return await LoadAsync(); }", "await foreach (var text in LoadAllAsync()) { Content = new L...", TestName = "AsyncMethodWithALoop_IsReported")]
+	[TestCase("public Page() => Build(); void Build() { Content = new Label(); _ = LoadAsync(); }", null, TestName = "MethodThatStartsATask_IsRebuilt")]
+	[TestCase("async void Load() { await LoadAsync(); Title = \"a\"; } public Page() { Load(); Content = new Label(); }", null, TestName = "AsyncMethodNextToTheUI_IsNotReported")]
+	[TestCase("public Page() => Build(); void Build() { var button = new Button(); button.Clicked += async (_, _) => button.Text = await LoadAsync(); Content = button; }", null, TestName = "AsyncEventHandlerInTheUI_IsRebuilt")]
+	[TestCase("void Build() => Content = new Button { Command = new Command(async () => { await LoadAsync(); Content = new Label(); }) };", null, TestName = "AsyncLambdaThatReplacesTheUILater_IsRebuilt")]
+	[TestCase("public Page() => Build(); void Build() { Content = new Label(); async void Load() => Title = await LoadAsync(); Loaded += (_, _) => Load(); }", null, TestName = "AsyncLocalFunctionInTheUI_IsRebuilt")]
+	[TestCase("readonly Label _label = new(); public Page() => Content = _label; protected override async void OnAppearing() => _label.Text = await LoadAsync();", null, TestName = "AsyncOnAppearing_IsRebuilt")]
+	public void PageWithAsyncCode_IsReportedOnlyWhenAnAsyncMethodSetsContent(string members, string? reportedCode)
+	{
+		// Arrange
+		var compilation = Compile($"[RebuildOnHotReload] partial class Page : ContentPage {{ {members} async Task<string> LoadAsync() {{ await Task.Delay(1); return \"a\"; }} }}");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		AssertAwaitIsReported(compilation, result, reportedCode);
+	}
+
+	[TestCase("async void Build() { var text = await LoadAsync(); Content = new Label { Text = text }; }", "await LoadAsync()", TestName = "AsyncMethodThatABaseConstructorCalls_IsReported")]
+	[TestCase("void Build() { Content = new Label(); _ = LoadAsync(); }", null, TestName = "MethodThatABaseConstructorCallsAndThatStartsATask_IsRebuilt")]
+	public void PageWhoseBaseConstructorCallsItsMethod_IsReportedOnlyWhenThatIsAsync(string build, string? reportedCode)
+	{
+		// Arrange
+		var compilation = Compile($$"""
+			abstract class BasePage : ContentPage { protected BasePage() => Build(); protected abstract void Build(); }
+			[RebuildOnHotReload] partial class Page : BasePage { protected override {{build}} async Task<string> LoadAsync() { await Task.Delay(1); return "a"; } }
+			""");
+
+		// Act
+		var result = Analyze(compilation);
+
+		// Assert
+		AssertAwaitIsReported(compilation, result, reportedCode);
+	}
+
 	// Emptying the collection would lose what the other code added
 	[TestCase("class BaseView : ContentView { protected BaseView() => GestureRecognizers.Add(new PanGestureRecognizer()); }", false)]
 	[TestCase("class BaseView : ContentView { protected void AddGesture() => this.Padding(5).TapGesture(static () => { }); }", false)]
@@ -1405,6 +1448,15 @@ class RebuildAnalysisTests
 
 	static ImmutableArray<Diagnostic> GetErrorsWithGeneratedCode(CSharpCompilation compilation) =>
 		[.. GeneratorTestHost.Run(compilation, debugOptions).Output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)];
+
+	static void AssertAwaitIsReported(CSharpCompilation compilation, RebuildResult result, string? reportedCode) => Assert.Multiple(() =>
+	{
+		Assert.That(GetErrorsWithGeneratedCode(compilation), Is.Empty);
+		Assert.That(result.Copy, reportedCode is null ? Is.Not.Null : Is.Null);
+		Assert.That(result.Failure?.Reason, Is.EqualTo(reportedCode is null ? (RebuildFailureReason?)null : RebuildFailureReason.OtherWork));
+		Assert.That(result.Failure?.MessageArguments.Last(), Is.EqualTo(reportedCode));
+		Assert.That(result.Failure?.Location.SourceTree?.ToString().Substring(result.Failure.Location.SourceSpan.Start), reportedCode is null ? Is.Null : Does.StartWith("await "));
+	});
 
 	static RebuildResult Analyze(Compilation compilation)
 	{

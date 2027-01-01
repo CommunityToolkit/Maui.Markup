@@ -14,7 +14,8 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 	readonly ImmutableArray<SyntaxNode> copiedNodes = [.. ui.Copied.Select(static statement => statement.Node)];
 
 	public RebuildFailure? FindFailure() =>
-		FindWorkThatWouldHappenTwice()
+		FindUnrepeatableCode()
+		?? FindWorkThatWouldHappenTwice()
 		?? FindHandlerThatWouldKeepOldView()
 		?? FindBindingWithLambda()
 		?? FindValueWithoutField()
@@ -51,6 +52,11 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 			KeptValues = GetKeptValues()
 		};
 
+	RebuildFailure? FindUnrepeatableCode() => ui.Copied.SelectMany(static statement => statement.UnrepeatableCode).FirstOrDefault() is UnrepeatableCode code
+		// A method of a base class can contain the code
+		? CreateFailure(RebuildFailureReason.OtherWork, symbols.GetClassDeclarations().Any(declaration => declaration.Contains(code.Site)) ? code.Site : code.Call, GetCodeForMessage(code.Site))
+		: null;
+
 	RebuildFailure? FindWorkThatWouldHappenTwice()
 	{
 		foreach (var change in ui.Copied.SelectMany(static statement => statement.Changes))
@@ -70,11 +76,6 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 
 	bool IsHarmlessTwice(Change change)
 	{
-		if (change.ThrowsWhenRepeated)
-		{
-			return false;
-		}
-
 		// A method that sets Content runs again as a whole
 		if (change.IsInContentMethod || change.Target.IsNew || ui.IsCopied(change.Target))
 		{

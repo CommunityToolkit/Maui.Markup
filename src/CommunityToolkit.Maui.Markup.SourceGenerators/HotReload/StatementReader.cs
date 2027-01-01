@@ -238,8 +238,8 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		if (!TryReadCalledCode(node) && FindKindOfCall(node, isResultUsed) is ChangeKind kind)
 		{
-			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node), filledCollection: collections.FindFilledBy(node), throwsWhenRepeated: ThrowsWhenRepeated(node));
-			AddResourceKey(node);
+			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node), filledCollection: collections.FindFilledBy(node));
+			ReadAddedResource(node);
 		}
 
 		// vm.Attach(label.Row(1)); hands over the label
@@ -320,6 +320,11 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 	}
 
+	// Also await foreach and await using, but not the await of a lambda
+	static SyntaxNode? FindFirstAwait(SyntaxNode body) => body
+		.DescendantTokens(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+		.FirstOrDefault(static syntaxToken => syntaxToken.IsKind(SyntaxKind.AwaitKeyword)).Parent;
+
 	static void MarkChangesOfContentMethod(StatementFacts facts, int firstChange)
 	{
 		for (var index = firstChange; index < facts.Changes.Count; index++)
@@ -379,8 +384,8 @@ sealed class StatementReader : CSharpSyntaxWalker
 	static ExpressionSyntax GetAssignedValue(AssignmentExpressionSyntax assignment) =>
 		assignment.Right is AssignmentExpressionSyntax inner && inner.IsKind(SyntaxKind.SimpleAssignmentExpression) ? GetAssignedValue(inner) : assignment.Right;
 
-	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null, bool replacesHandler = false, bool throwsWhenRepeated = false) =>
-		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection, ReplacesHandler = replacesHandler, ThrowsWhenRepeated = throwsWhenRepeated });
+	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null, bool replacesHandler = false) =>
+		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection, ReplacesHandler = replacesHandler });
 
 	void AddDeclaredLocal(SyntaxNode declaration)
 	{
@@ -602,6 +607,12 @@ sealed class StatementReader : CSharpSyntaxWalker
 		if (facts.SetsContent)
 		{
 			MarkChangesOfContentMethod(facts, firstChange);
+
+			// The rebuild can't log an exception of an async method, and protects the view model only until the first await
+			if (FindFirstAwait(body) is SyntaxNode firstAwait)
+			{
+				facts.UnrepeatableCode.Add(new(firstAwait, currentCall ?? call));
+			}
 		}
 
 		facts.SetsContent |= hasSetContentBefore;
@@ -620,21 +631,23 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 	}
 
-	void AddResourceKey(InvocationExpressionSyntax call)
+	void ReadAddedResource(InvocationExpressionSyntax call)
 	{
-		if (AddsToResources(call) && FindResourceKey(call.ArgumentList) is string key)
+		if (symbols.GetSymbol(call) is not IMethodSymbol { Name: "Add", ContainingType.Name: "ResourceDictionary" } || references.FindReceiver(call).Places is not [ObjectReference.Resources, ..])
+		{
+			return;
+		}
+
+		if (FindResourceKey(call.ArgumentList) is string key)
 		{
 			facts.AddedResourceKeys.Add(key);
 		}
+		// The rebuild can't remove a key that only the running app knows, and adding it again throws
+		else if (call.ArgumentList.Arguments.Count is 2 && !IsResourcesCheckedOrCleared())
+		{
+			facts.UnrepeatableCode.Add(new(call, currentCall ?? call));
+		}
 	}
-
-	bool AddsToResources(InvocationExpressionSyntax call) =>
-		symbols.GetSymbol(call) is IMethodSymbol { Name: "Add", ContainingType.Name: "ResourceDictionary" }
-		&& references.FindReceiver(call).Places is [ObjectReference.Resources, ..];
-
-	// The rebuild can't remove a key that only the running app knows
-	bool ThrowsWhenRepeated(InvocationExpressionSyntax call) =>
-		call.ArgumentList.Arguments.Count is 2 && AddsToResources(call) && FindResourceKey(call.ArgumentList) is null && !IsResourcesCheckedOrCleared();
 
 	// Resources.ContainsKey(key), Resources.Clear() and Resources = [] can be in another method than the Add
 	bool IsResourcesCheckedOrCleared() => symbols.GetTypeAndBaseTypes()

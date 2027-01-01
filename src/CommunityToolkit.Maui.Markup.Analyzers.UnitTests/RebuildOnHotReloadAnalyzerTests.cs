@@ -50,6 +50,17 @@ public class RebuildOnHotReloadAnalyzerTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(Source("[RebuildOnHotReload] class {|#0:INFO|} : ContentPage { public INFO() => Content = new Label(); }"), expected);
 	}
+
+	[Test]
+	public async Task Message_ForAnAsyncMethodThatSetsContent_NamesTheAwait()
+	{
+		// Arrange
+		var expected = Diagnostic().WithLocation(0).WithMessage("'Page' isn't rebuilt after a Hot Reload, because 'await LoadAsync()' would happen twice. It is part of the code that builds the UI. Move it out of that code.");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(Source("[RebuildOnHotReload] partial class Page : ContentPage { public Page() => Build(); async void Build() { var data = {|#0:await LoadAsync()|}; Content = new Label().Text(data); } System.Threading.Tasks.Task<string> LoadAsync() => System.Threading.Tasks.Task.FromResult(\"a\"); }"), expected);
+	}
+
 	// A Grid has no Content, so the message can't only say to set it
 	[Test]
 	public async Task Message_ForAViewWithoutContent_SaysWhereTheAttributeGoes()

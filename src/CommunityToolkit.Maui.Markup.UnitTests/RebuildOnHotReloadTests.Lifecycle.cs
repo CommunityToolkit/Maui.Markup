@@ -113,24 +113,24 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
-	public async Task PageThatLoadsItsDataBeforeItBuildsItsUI_ShowsItsNewUIWhenTheDataIsThere()
+	public async Task PageThatLoadsItsDataBeforeItBuildsItsUI_KeepsItsOldUI_AndSaysSo()
 	{
 		// Arrange
 		var page = new ForecastPage();
 		OpenWindow(page);
 		await page.LoadAsync("Sunny");
 		var previousContent = page.Content;
+		using var log = new RecordingTraceListener();
 
 		// Act
 		ApplyHotReload();
-		var contentWhileItLoads = page.Content;
-		await page.LoadAsync("Rainy");
 
 		// Assert
 		Assert.Multiple(() =>
 		{
-			Assert.That(contentWhileItLoads, Is.SameAs(previousContent));
-			Assert.That(((Label)page.Content).Text, Is.EqualTo("Rainy"));
+			Assert.That(page.Content, Is.SameAs(previousContent));
+			Assert.That(page.BuildCount, Is.EqualTo(1));
+			Assert.That(log.Text, Does.Contain($"{nameof(ForecastPage)} keeps its old UI after a Hot Reload"));
 		});
 	}
 
@@ -242,23 +242,25 @@ partial class RebuildOnHotReloadTests
 	[RebuildOnHotReload]
 	sealed partial class ForecastPage : ContentPage
 	{
-		TaskCompletionSource<string> forecastSource = new();
-		TaskCompletionSource contentShownSource = new();
+		readonly TaskCompletionSource<string> forecastSource = new();
+		readonly TaskCompletionSource contentShownSource = new();
 
 		public ForecastPage() => Build();
 
+		public int BuildCount { get; private set; }
+
 		public Task LoadAsync(string forecast)
 		{
-			contentShownSource = new();
-			var loadingSource = forecastSource;
-			forecastSource = new();
-			loadingSource.SetResult(forecast);
+			forecastSource.SetResult(forecast);
 			return contentShownSource.Task;
 		}
 
 		async void Build()
 		{
+			BuildCount++;
+#pragma warning disable MCTM024 // The test proves what the warning says
 			Content = new Label { Text = await forecastSource.Task };
+#pragma warning restore MCTM024
 			contentShownSource.SetResult();
 		}
 	}

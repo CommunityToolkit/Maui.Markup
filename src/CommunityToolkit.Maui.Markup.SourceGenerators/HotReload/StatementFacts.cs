@@ -47,12 +47,14 @@ sealed record Change(ChangeKind Kind, ObjectReference Target, SyntaxNode Site, S
 	/// <summary>Doing it again changes nothing, for example <c>Shell.SetNavBarIsVisible(this, false);</c></summary>
 	public bool IsPageSetting { get; init; }
 
-	/// <summary>Doing it again throws: <c>Resources.Add(key, style);</c> with a key that only the running app knows</summary>
-	public bool ThrowsWhenRepeated { get; init; }
-
 	/// <summary>It is inside a method that sets Content. Such a method runs again as a whole, whatever it does</summary>
 	public bool IsInContentMethod { get; init; }
 }
+
+/// <summary>Code that can't run again, not even in a method that sets Content</summary>
+/// <param name="Site">The code itself</param>
+/// <param name="Call">The part of the statement that runs it: <paramref name="Site"/>, or the call of the method</param>
+sealed record UnrepeatableCode(SyntaxNode Site, SyntaxNode Call);
 
 /// <summary>An assignment to a local, a field or a property</summary>
 /// <param name="Place">What is assigned</param>
@@ -92,6 +94,9 @@ sealed class StatementFacts(SyntaxNode node)
 	public List<Assignment> Assignments { get; } = [];
 
 	public List<Change> Changes { get; } = [];
+
+	/// <summary>An <c>await</c> in a method that sets Content, and <c>Resources.Add(key, style);</c> with a key that only the running app knows</summary>
+	public List<UnrepeatableCode> UnrepeatableCode { get; } = [];
 
 	public List<GivenValue> GivenValues { get; } = [];
 
