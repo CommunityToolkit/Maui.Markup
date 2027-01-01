@@ -151,6 +151,7 @@ public class ShellCallAnalyzerTests
 	[TestCase("if (OperatingSystem.IsIOS() is false) { return; } item.ShellFlyoutWidth(300);")]
 	[TestCase("if (OperatingSystem.IsIOS() == false) { return; } item.ShellFlyoutWidth(300);")]
 	[TestCase("if (OperatingSystem.IsIOS() != false) { item.ShellFlyoutWidth(300); }")]
+	[TestCase("if (false != OperatingSystem.IsIOS()) { item.ShellFlyoutWidth(300); }")]
 	[TestCase("if (OperatingSystem.IsAndroid()) { this.FlyoutWidth(300); } else if (OperatingSystem.IsWindows()) { } else { item.ShellFlyoutWidth(300); }")]
 	[TestCase("item.ShellFlyoutWidth(OperatingSystem.IsIOS() ? 300 : -1);")]
 	[TestCase("item.ShellFlyoutWidth(isAdmin switch { true when OperatingSystem.IsIOS() => 300, _ => -1 });")]

@@ -139,6 +139,8 @@ public class UnsupportedCallAnalyzerTests
 	[TestCase("if (OperatingSystem.IsMacCatalyst() is not true) { datePicker.IsOpen(true); }")]
 	[TestCase("if (OperatingSystem.IsMacCatalyst() != false) { return; } datePicker.IsOpen(true);")]
 	[TestCase("datePicker.IsOpen(OperatingSystem.IsMacCatalyst() != true);")]
+	[TestCase("if (false == OperatingSystem.IsMacCatalyst()) { datePicker.IsOpen(true); }")]
+	[TestCase("datePicker.IsOpen(true != OperatingSystem.IsMacCatalyst());")]
 	public async Task Analyze_LimitedWithOperatingSystem_ReportsNothing(string code)
 	{
 		// Arrange

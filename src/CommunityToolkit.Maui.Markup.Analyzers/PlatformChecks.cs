@@ -182,6 +182,8 @@ static class PlatformChecks
 		IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: bool expected } } } comparison => HasValueOn(comparison.Value, platform, expected),
 		IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals, RightOperand.ConstantValue: { HasValue: true, Value: bool expected } } comparison => HasValueOn(comparison.LeftOperand, platform, expected),
 		IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals, RightOperand.ConstantValue: { HasValue: true, Value: bool excluded } } comparison => HasValueOn(comparison.LeftOperand, platform, !excluded),
+		IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals, LeftOperand.ConstantValue: { HasValue: true, Value: bool expected } } comparison => HasValueOn(comparison.RightOperand, platform, expected),
+		IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals, LeftOperand.ConstantValue: { HasValue: true, Value: bool excluded } } comparison => HasValueOn(comparison.RightOperand, platform, !excluded),
 		_ => null
 	};
 
