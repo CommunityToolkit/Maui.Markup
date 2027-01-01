@@ -137,7 +137,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 	Description = "Gets or sets the command that runs when the user finishes editing, which is when the editor loses focus. The return key adds a new line instead.")]
 [assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchCommand),
 	// MAUI's summary doesn't say that the command disables the search bar, or that the text isn't passed
-	Description = "Gets or sets the command that runs when the user submits the search. The search bar is disabled while the command can't run. The search text isn't passed by itself: bind <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommandParameter\"/> to it.")]
+	Description = "Gets or sets the command that runs when the user submits the search. The search bar is disabled while the command can't run, so with a <c>CanExecute</c> that needs text, the user can't type in an empty search bar. The search text isn't passed by itself: bind <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommandParameter\"/> to it.")]
 [assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchCommandParameter),
 	// MAUI's summary doesn't say that a value set here doesn't follow the typed text
 	Description = "Gets or sets the parameter that <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommand\"/> gets. A value set here doesn't follow what the user types: to pass the search text, bind this property to <see cref=\"global::Microsoft.Maui.Controls.InputView.Text\"/>.")]
