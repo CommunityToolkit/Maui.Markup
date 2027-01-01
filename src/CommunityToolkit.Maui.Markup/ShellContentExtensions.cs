@@ -20,6 +20,7 @@ public static partial class ShellContentExtensions
 	/// <summary>Sets <see cref="ShellContent.ContentTemplate"/> to a template that creates a <typeparamref name="TPage"/> when it is shown first.</summary>
 	/// <remarks>
 	/// The app's services create the page, so its constructor can take registered services. The page itself doesn't have to be registered.
+	/// A page that is registered as transient is created again when the user comes back from another flyout item or tab bar; a page that isn't registered is kept.
 	/// It returns a <see cref="ShellContent"/>, so call the methods of your own subclass before it.
 	/// </remarks>
 	/// <typeparam name="TPage">The type of the page to create.</typeparam>
