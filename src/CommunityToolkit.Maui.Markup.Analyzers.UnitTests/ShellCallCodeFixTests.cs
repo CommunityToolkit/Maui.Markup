@@ -515,6 +515,21 @@ public class ShellCallCodeFixTests
 		await AssertEveryProject(workspace, CreateHeader(fixedStatement));
 	}
 
+	// The removal of the outer call takes the inner one with it
+	[TestCase("new Grid().ShellTitleView(new Label().ShellNavBarIsVisible(false)).Padding(12);\n\t\theader.ShellTabBarIsVisible(false).Padding(12);", "new Grid().Padding(12);\n\t\theader.Padding(12);")]
+	[TestCase("new ShellContent().ShellBackButtonBehavior(new BackButtonBehavior().ShellForegroundColor(Microsoft.Maui.Graphics.Colors.Red)).Title(\"Home\");\n\t\theader.ShellTabBarIsVisible(false).Padding(12);", "new ShellContent().Title(\"Home\");\n\t\theader.Padding(12);")]
+	public async Task FixAll_RemovedCallInTheValueOfAnotherRemovedCall_RemovesBothAndFixesTheOtherCalls(string statements, string fixedStatements)
+	{
+		// Arrange
+		using var workspace = await CreateAppForFourPlatforms(("Header.cs", CreateHeader(statements)));
+
+		// Act
+		await FixAllRunner.FixAllAsync(workspace, remove, new ShellCallCodeFixProvider(), new ShellCallAnalyzer());
+
+		// Assert
+		await AssertEveryProject(workspace, CreateHeader(fixedStatements));
+	}
+
 	static string CreateHeader(string statement) => $$"""
 		using CommunityToolkit.Maui.Markup;
 		using Microsoft.Maui.Controls;

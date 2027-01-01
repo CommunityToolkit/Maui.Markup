@@ -25,7 +25,7 @@ sealed record CallFix(string Title, string EquivalenceKey, ImmutableArray<(Docum
 		}
 	}
 
-	/// <returns><see langword="null"/> when the changed code wouldn't compile, for example because a moved value uses something that only its own class has.</returns>
+	/// <returns><see langword="null"/> when the changed code wouldn't compile, for example because a moved value uses something that only its own class has, or when two changes overlap.</returns>
 	public static async Task<Solution?> ApplyAsync(Solution solution, IEnumerable<(DocumentId DocumentId, TextChange Change)> changes, CancellationToken cancellationToken)
 	{
 		var changedSolution = solution;
@@ -36,8 +36,15 @@ sealed record CallFix(string Title, string EquivalenceKey, ImmutableArray<(Docum
 			.ToLookup(static change => change.DocumentId, static change => change.Change);
 		foreach (var documentChanges in changedDocuments)
 		{
+			TextChange[] orderedChanges = [.. documentChanges.OrderBy(static change => change.Span.Start).ThenBy(static change => change.Span.End)];
+			// The value of a removed call can hold another reported call
+			if (orderedChanges.Zip(orderedChanges.Skip(1), static (change, nextChange) => change.Span.End > nextChange.Span.Start).Contains(true))
+			{
+				return null;
+			}
+
 			var text = await solution.GetDocument(documentChanges.Key)!.GetTextAsync(cancellationToken).ConfigureAwait(false);
-			changedSolution = changedSolution.WithDocumentText(documentChanges.Key, text.WithChanges(documentChanges.OrderBy(static change => change.Span.Start)));
+			changedSolution = changedSolution.WithDocumentText(documentChanges.Key, text.WithChanges(orderedChanges));
 		}
 
 		foreach (var documentId in changedDocuments.Select(static documentChanges => documentChanges.Key))
