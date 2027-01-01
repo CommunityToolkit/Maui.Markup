@@ -92,6 +92,7 @@ static class RemovedViewBindings
 			}
 
 			ApplyBindings(view);
+			ApplyBindingsExceptBindingContext(view, false);
 		}
 	}
 
@@ -118,10 +119,8 @@ static class RemovedViewBindings
 		if (!ReferenceEquals(view.GetValue(BindableObject.BindingContextProperty), bindingContext))
 		{
 			view.SetBinding(BindableObject.BindingContextProperty, new TypedBinding<Element, object?>(_ => (bindingContext, true), null, null) { Source = view });
+			view.RemoveBinding(BindableObject.BindingContextProperty);
 		}
-
-		// Also a binding of the app. While the BindingContext has one, ApplyBindings applies only that
-		view.RemoveBinding(BindableObject.BindingContextProperty);
 	}
 
 	// Both are protected. The public RemoveBinding needs the names of all properties of all controls, and a view that returns couldn't get its bindings back
@@ -130,4 +129,8 @@ static class RemovedViewBindings
 
 	[UnsafeAccessor(UnsafeAccessorKind.Method)]
 	static extern void ApplyBindings(BindableObject bindable);
+
+	// While the BindingContext has a binding of the app, ApplyBindings applies only that one. This private method applies the others
+	[UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ApplyBindings")]
+	static extern void ApplyBindingsExceptBindingContext(BindableObject bindable, bool fromBindingContextChanged);
 }

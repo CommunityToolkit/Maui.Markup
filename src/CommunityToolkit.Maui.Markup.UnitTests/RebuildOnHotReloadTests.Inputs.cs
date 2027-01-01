@@ -185,6 +185,48 @@ partial class RebuildOnHotReloadTests
 		GC.KeepAlive(keptPicker);
 	}
 
+	// Also covers the private method of .NET MAUI that this needs: without it, only the BindingContext gets its binding back
+	[Test]
+	public void KeptViewWithABoundBindingContext_FollowsItsItemAfterARebuild()
+	{
+		// Arrange
+		var item = new OrderViewModel();
+		var selection = new ContentView { BindingContext = item };
+		var label = new Label().Bind(Label.TextProperty, static (OrderViewModel order) => order.Note);
+		label.SetBinding(BindableObject.BindingContextProperty, new Binding(nameof(BindableObject.BindingContext), source: selection));
+		var page = new RebuildablePage { BindingContext = new OrderViewModel(), Content = new Grid { label } };
+		page.AssignContent = () => page.Content = new Grid { label };
+		OpenWindow(page);
+		ApplyHotReload();
+
+		// Act
+		item.Note = "changed";
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("changed"));
+	}
+
+	// Such as a form for the selected item, while nothing is selected
+	[Test]
+	public void KeptInputWhoseBoundBindingContextIsNullDuringTheEdit_FollowsTheNextItem()
+	{
+		// Arrange
+		var item = new OrderViewModel();
+		var selection = new ContentView();
+		var entry = (Entry)inputs.Single(static input => input.Name is "Entry").Create();
+		entry.SetBinding(BindableObject.BindingContextProperty, new Binding(nameof(BindableObject.BindingContext), source: selection));
+		var page = new RebuildablePage { Content = new Grid { entry } };
+		page.AssignContent = () => page.Content = new Grid { entry };
+		OpenWindow(page);
+		ApplyHotReload();
+
+		// Act
+		selection.BindingContext = item;
+
+		// Assert
+		Assert.That(entry.Text, Is.EqualTo("note"));
+	}
+
 	// The app's handler of SelectionChanged often clears its details for an empty selection
 	[Test]
 	public void Rebuild_RaisesNoSelectionChangedForAnEmptySelection([Values(SelectionMode.Single, SelectionMode.Multiple)] SelectionMode selectionMode, [Values] bool isKeptByThePage)
