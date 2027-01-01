@@ -39,6 +39,7 @@ public class NullArgumentCodeFixTests
 	[TestCase("page?.ItemTemplate(flag ? template : [|null|]);", "page?.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(item is DataTemplate rows ? rows : [|null|]);", "page.Invoke(multiPage => { if (item is DataTemplate rows) { multiPage.ItemTemplate(rows); } });")]
 	[TestCase("var multiPage = template; page.ItemTemplate(flag ? multiPage : [|null|]);", "var multiPage = template; page.Invoke(multiPage1 => { if (flag) { multiPage1.ItemTemplate(multiPage); } });")]
+	[TestCase("var multiPage = new TabbedPage(); multiPage.ItemTemplate(flag ? template : [|null|]);", "var multiPage = new TabbedPage(); multiPage.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(flag ? [|null|] : template);", "page.Invoke(multiPage => { if (!flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(!flag ? [|null|] : template);", "page.Invoke(multiPage => { if (flag) { multiPage.ItemTemplate(template); } });")]
 	[TestCase("page.ItemTemplate(item is null ? [|null|] : template);", "page.Invoke(multiPage => { if (item is not null) { multiPage.ItemTemplate(template); } });")]
