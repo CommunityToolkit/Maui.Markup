@@ -40,7 +40,7 @@ static class CommunityToolkitMetadataUpdateHandler
 		foreach (var element in elements)
 		{
 			// The rebuild of a parent can remove or replace its children
-			if (GetElementsToRebuild(application).Contains(element))
+			if (IsInApplication((Element)element))
 			{
 				RebuildIfOutdated(element, element is Page page && IsOnScreen(application, page));
 			}
@@ -51,6 +51,17 @@ static class CommunityToolkitMetadataUpdateHandler
 
 	static List<__IRebuildOnHotReload> GetElementsToRebuild(Application application) =>
 		[.. application.GetVisualTreeDescendants().OfType<__IRebuildOnHotReload>().Where(HasAttribute)];
+
+	static bool IsInApplication(Element element)
+	{
+		var root = element;
+		while (root.Parent is Element parent)
+		{
+			root = parent;
+		}
+
+		return root is Application;
+	}
 
 	// A derived class inherits the interface, but Markup rebuilds it only when it has the attribute itself
 	static bool HasAttribute(__IRebuildOnHotReload element) => element.GetType().IsDefined(typeof(RebuildOnHotReloadAttribute), false);

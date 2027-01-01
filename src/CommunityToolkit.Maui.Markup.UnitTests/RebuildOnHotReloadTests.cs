@@ -73,13 +73,14 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 		});
 	}
 
-	[Test]
-	public void ChildThatBuildReplaces_IsNotRebuilt_AndItsReplacementIsNotBuiltAgain()
+	[TestCase(true)]
+	[TestCase(false)]
+	public void ChildThatBuildReplaces_IsNotRebuilt_AndItsReplacementIsNotBuiltAgain(bool hasControlTemplate)
 	{
 		// Arrange
 		var oldChild = new RebuildableView();
 		var newChild = new RebuildableView();
-		var page = new RebuildablePage { Content = oldChild };
+		var page = new RebuildablePage { ControlTemplate = hasControlTemplate ? new ControlTemplate(static () => new Grid { new ContentPresenter() }) : null, Content = oldChild };
 		page.AssignContent = () => page.Content = newChild;
 		OpenWindow(page);
 
@@ -91,6 +92,28 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 		{
 			Assert.That(oldChild.BuildCount, Is.Zero, "old child");
 			Assert.That(newChild.BuildCount, Is.Zero, "new child");
+		});
+	}
+
+	// Otherwise an edit gets slow on a page with a list of marked cards
+	[Test]
+	public void EachRebuild_ReadsOnlyItsOwnViews()
+	{
+		// Arrange
+		var layout = new ReadCountingLayout();
+		var cards = Enumerable.Range(0, 20).Select(static _ => new RebuildableView()).ToList();
+		cards.ForEach(layout.Add);
+		OpenWindow(new ContentPage { Content = layout });
+		layout.ReadCount = 0;
+
+		// Act
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(cards, Has.All.Property(nameof(RebuildableView.BuildCount)).EqualTo(1));
+			Assert.That(layout.ReadCount, Is.EqualTo(1));
 		});
 	}
 
@@ -1068,6 +1091,17 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 		{
 			BuildCount++;
 			Content = Content;
+		}
+	}
+
+	sealed class ReadCountingLayout : VerticalStackLayout, IVisualTreeElement
+	{
+		public int ReadCount { get; set; }
+
+		IReadOnlyList<IVisualTreeElement> IVisualTreeElement.GetVisualChildren()
+		{
+			ReadCount++;
+			return [.. Children.OfType<IVisualTreeElement>()];
 		}
 	}
 

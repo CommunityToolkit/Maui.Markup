@@ -82,8 +82,9 @@ static class RemovedViewBindings
 		List<IVisualTreeElement> elements = [view];
 		for (var index = 0; index < elements.Count; index++)
 		{
-			// A layout still lists a view that already moved to a new layout
-			elements.AddRange(elements[index].GetVisualChildren().Where(child => child is not Element { Parent: Element parent } || elements.Contains(parent)));
+			var element = elements[index];
+			// A layout still lists a view that already moved to a new layout. Searching the whole list for each child would be slow on a page with many views
+			elements.AddRange(element.GetVisualChildren().Where(child => child is not Element { Parent: Element parent } || ReferenceEquals(parent, element) || elements.Contains(parent)));
 		}
 
 		return [.. elements.OfType<Element>()];
