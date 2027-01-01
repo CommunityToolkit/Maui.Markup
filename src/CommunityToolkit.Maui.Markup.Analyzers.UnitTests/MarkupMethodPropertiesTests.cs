@@ -301,8 +301,6 @@ public class MarkupMethodPropertiesTests
 		// A FlyoutPage's flyout needs a title
 		var valueType when valueType == typeof(Page) => new ContentPage { Title = "7" },
 		var valueType when valueType == typeof(View) || valueType == typeof(IView) => new Label(),
-		var valueType when valueType == typeof(Page) => new ContentPage(),
-		var valueType when valueType == typeof(Keyboard) => Keyboard.Email,
 		// A Shell can't show a tab bar without a page
 		var valueType when valueType == typeof(ShellItem) => (ShellItem)new ContentPage(),
 		var valueType when valueType == typeof(ShellSection) => new Tab(),

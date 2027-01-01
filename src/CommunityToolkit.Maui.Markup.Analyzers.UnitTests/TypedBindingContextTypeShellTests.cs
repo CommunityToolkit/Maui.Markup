@@ -83,7 +83,6 @@ public class TypedBindingContextTypeShellTests
 	[TestCase("this.Items(new ShellContent().QueryParameters(new ShellContentQueryParameter().Name(\"id\").Bind(ShellContentQueryParameter.ValueProperty, static (PersonViewModel vm) => vm.Name)));")]
 	[TestCase("this.ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (BaseShellItem item) => item.Title)));")]
 	[TestCase("this.MenuItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (MenuItem item) => item.Text)));")]
-	[TestCase("this.ItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (BaseShellItem item) => item.Title)));")]
 	[TestCase("this.Items(new FlyoutItem().ShellItemTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (BaseShellItem item) => item.Title))));")]
 	[TestCase("this.FlyoutHeader(new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name));")]
 	[TestCase("this.FlyoutHeaderTemplate(new DataTemplate(() => new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name)));")]
