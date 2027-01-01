@@ -25,14 +25,12 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 	static readonly LocalizableString ignoredTitle = new LocalizableResourceString(nameof(Resources.ShellCallIgnoredTitle), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString ignoredDescription = new LocalizableResourceString(nameof(Resources.ShellCallIgnoredDescription), Resources.ResourceManager, typeof(Resources));
 	static readonly LocalizableString ignoredMessageFormat = new LocalizableResourceString(nameof(Resources.ShellCallIgnoredMessageFormat), Resources.ResourceManager, typeof(Resources));
-	static readonly LocalizableString ownRouteMessageFormat = new LocalizableResourceString(nameof(Resources.ShellCallOwnRouteMessageFormat), Resources.ResourceManager, typeof(Resources));
 
 	static readonly DiagnosticDescriptor noElementRule = new(CrashDiagnosticId, crashTitle, noElementMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: crashDescription, helpLinkUri: helpLinkUri + "mctm019");
 	static readonly DiagnosticDescriptor pageRule = new(CrashDiagnosticId, crashTitle, pageMessageFormat, category, DiagnosticSeverity.Error, isEnabledByDefault: true, description: crashDescription, helpLinkUri: helpLinkUri + "mctm019");
 	static readonly DiagnosticDescriptor ignoredRule = new(IgnoredDiagnosticId, ignoredTitle, ignoredMessageFormat, category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: ignoredDescription, helpLinkUri: helpLinkUri + "mctm020");
-	static readonly DiagnosticDescriptor ownRouteRule = new(IgnoredDiagnosticId, ignoredTitle, ownRouteMessageFormat, category, DiagnosticSeverity.Warning, isEnabledByDefault: true, description: ignoredDescription, helpLinkUri: helpLinkUri + "mctm020");
 
-	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [noElementRule, pageRule, ignoredRule, ownRouteRule];
+	public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [noElementRule, pageRule, ignoredRule];
 
 	public override void Initialize(AnalysisContext context)
 	{
@@ -45,25 +43,6 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 				compilationContext.RegisterOperationAction(operationContext => AnalyzeCall(operationContext, symbols), OperationKind.Invocation);
 			}
 		});
-	}
-
-	/// <summary>Whether an app's control has a <c>Route</c> property of its own, which the developer then most likely meant.</summary>
-	internal static bool HasOwnRoute(INamedTypeSymbol type, MarkupSymbols symbols)
-	{
-		if (symbols.DerivesFrom(type, symbols.FindControlsType("Page")) || symbols.DerivesFrom(type, symbols.FindControlsType("BaseShellItem")))
-		{
-			return false;
-		}
-
-		for (var current = type; current is not null && !symbols.IsControlsType(current); current = current.BaseType)
-		{
-			if (current.GetMembers("Route").OfType<IPropertySymbol>().Any(static property => property is { DeclaredAccessibility: Accessibility.Public, IsStatic: false }))
-			{
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	static void AnalyzeCall(OperationAnalysisContext context, MarkupSymbols symbols)
@@ -115,7 +94,7 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 			return;
 		}
 
-		var platformsThatRead = IsRouteOfPlacedPage(call, receiverType, symbols) ? MauiPlatforms.None : setting.FindPlatforms(receiverType, symbols);
+		var platformsThatRead = setting.FindPlatforms(receiverType, symbols);
 		if (platformsThatRead is MauiPlatforms.All)
 		{
 			return;
@@ -139,12 +118,6 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 			return;
 		}
 
-		if (call.TargetMethod.Name is "Route" && HasOwnRoute(receiverType, symbols))
-		{
-			context.ReportDiagnostic(Diagnostic.Create(ownRouteRule, location, MarkupSymbols.GetDisplayName(receiverType)));
-			return;
-		}
-
 		var condition = PlatformChecks.CreateLimitCondition(platformsThatRun, platformsThatRead, call.Syntax.SyntaxTree, location.SourceSpan.Start);
 		context.ReportDiagnostic(Diagnostic.Create(ignoredRule, location,
 			PlatformChecks.CreateProperties(condition),
@@ -154,14 +127,6 @@ public sealed class ShellCallAnalyzer : DiagnosticAnalyzer
 			setting.PlaceThatWorks,
 			condition is null ? string.Empty : string.Format(CultureInfo.InvariantCulture, Resources.ShellCallIgnoredLimitAdvice, condition)));
 	}
-
-	// .NET MAUI makes a ShellContent with a route of its own out of a page in Items or in a cast, and never reads the route of a page in Content. Any other page can have a route.
-	static bool IsRouteOfPlacedPage(IInvocationOperation call, INamedTypeSymbol receiverType, MarkupSymbols symbols)
-		=> call.TargetMethod.Name is "Route" && symbols.DerivesFrom(receiverType, symbols.FindControlsType("Page"))
-			&& call is { Syntax: InvocationExpressionSyntax syntax, SemanticModel: SemanticModel semanticModel }
-			&& FluentChain.FromCall(syntax).Outermost is ExpressionSyntax page
-			&& (ShellPlacement.FindPlacingCall(page, semanticModel, symbols) is not null
-				|| (page.Parent is CastExpressionSyntax cast && symbols.DerivesFrom(semanticModel.GetTypeInfo(cast).Type, symbols.FindControlsType("BaseShellItem"))));
 
 	/// <summary>Finds the values that a call can pass, without null and -1: with them, .NET MAUI looks at the next object, as it does without the call.</summary>
 	static IEnumerable<ExpressionSyntax> FindValuesThatChangeSomething(ExpressionSyntax value) => FluentChain.StripParentheses(value) switch

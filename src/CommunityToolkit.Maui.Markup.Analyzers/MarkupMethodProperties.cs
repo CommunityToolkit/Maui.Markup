@@ -18,12 +18,6 @@ static class MarkupMethodProperties
 			return [];
 		}
 
-		// Route takes any Element, as .NET MAUI's Routing does, but it sets a property only on a Shell item
-		if (method.Name is "Route" && symbols.FindControlsType("BaseShellItem") is INamedTypeSymbol shellItem && symbols.DerivesFrom(receiverType, shellItem))
-		{
-			constraintClass = shellItem;
-		}
-
 		var isForInterface = constraintTypes.Any(static type => type.TypeKind is TypeKind.Interface);
 		var names = GetPropertyNames(method, symbols);
 

@@ -135,7 +135,7 @@ public class ShellSettingTests
 	public void Cast_PageWithRoute_IsTheSameShellContentAsWithoutTheCast()
 	{
 		// Act
-		var shell = new Shell().Items(((ShellContent)new ContentPage { Title = "Home" }).Route("home"), new ContentPage { Title = "Other" }.Route("other"));
+		var shell = new Shell().Items(((ShellContent)new ContentPage { Title = "Home" }).Route("home"), CreateRoutedPage("Other", "other"));
 
 		// Assert
 		var contents = shell.Items.Select(static item => item.Items[0].Items[0]);
@@ -146,7 +146,7 @@ public class ShellSettingTests
 	public async Task Route_OnThePageOrOnItsShellContent_OnlyTheShellContentOpens()
 	{
 		// Arrange
-		var before = new Shell().Items(new ContentPage(), new ContentPage { Title = "Home" }.Route("home"));
+		var before = new Shell().Items(new ContentPage(), CreateRoutedPage("Home", "home"));
 		var after = new Shell().Items(new ContentPage(), ((ShellContent)new ContentPage { Title = "Home" }).Route("home"));
 
 		// Act
@@ -169,6 +169,13 @@ public class ShellSettingTests
 
 		// Act & Assert
 		Assert.Throws<NotSupportedException>(() => content.GetOrCreateContent());
+	}
+
+	static ContentPage CreateRoutedPage(string title, string route)
+	{
+		var page = new ContentPage { Title = title };
+		Routing.SetRoute(page, route);
+		return page;
 	}
 
 	static bool ThrowsInvalidCast(Action call)

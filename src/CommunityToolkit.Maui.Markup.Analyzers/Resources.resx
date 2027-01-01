@@ -261,9 +261,6 @@
   <data name="ShellCallNoElementMessageFormat" xml:space="preserve">
     <value>'{0}' on '{1}' throws an InvalidCastException. Set it on {2}.</value>
   </data>
-  <data name="ShellCallOwnRouteMessageFormat" xml:space="preserve">
-    <value>Markup's Route() doesn't set '{0}.Route'. Set the property directly.</value>
-  </data>
   <data name="ShellCallPageMessageFormat" xml:space="preserve">
     <value>Shell can't show a '{0}': it throws a NotSupportedException when the page opens. Use a ContentPage, because Shell has its own navigation, tabs and flyout.</value>
   </data>

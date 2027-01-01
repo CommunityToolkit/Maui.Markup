@@ -50,8 +50,7 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 		}
 
 		if (CallLimiter.FindCall(reportedCode, semanticModel, cancellationToken) is not var (call, name, receiverType)
-			|| !ShellSetting.TryFind(name.Identifier.ValueText, out var setting)
-			|| (name.Identifier.ValueText is "Route" && receiverType is INamedTypeSymbol control && ShellCallAnalyzer.HasOwnRoute(control, symbols)))
+			|| !ShellSetting.TryFind(name.Identifier.ValueText, out var setting))
 		{
 			return [];
 		}

@@ -780,7 +780,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 // Obsolete in .NET MAUI
 [assembly: MarkupSkip(typeof(SearchHandler), "DisplayMemberName")]
 
-// Hand-written in RoutingExtensions, for every Element as in .NET MAUI's Routing, and so that null throws at the call
+// Hand-written in BaseShellItemExtensions, so that null throws at the call
 [assembly: MarkupSkip(typeof(BaseShellItem), nameof(BaseShellItem.Route))]
 
 [assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBehavior),

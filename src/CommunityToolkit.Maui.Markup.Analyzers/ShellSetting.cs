@@ -31,8 +31,7 @@ sealed record ShellSetting(ImmutableArray<string> MethodNames, string PlaceThatW
 		new(["ShellFlyoutItemIsVisible"], "the ShellContent, Tab, FlyoutItem or MenuItem", false, ("BaseShellItem", MauiPlatforms.All), ("MenuItem", MauiPlatforms.All)),
 		// A TabBar is never a row of the flyout
 		new(["ShellItemTemplate"], "the ShellContent, Tab, FlyoutItem or Shell (for a MenuItem, call ShellMenuItemTemplate)", false, ("Shell", MauiPlatforms.All), ("BaseShellItem", MauiPlatforms.All), ("TabBar", MauiPlatforms.None)),
-		new(["ShellMenuItemTemplate"], "the MenuItem, its ShellContent or the Shell (for a FlyoutItem or Tab, call ShellItemTemplate)", false, ("Shell", MauiPlatforms.All), ("ShellContent", MauiPlatforms.All), ("MenuItem", MauiPlatforms.All)),
-		new(["Route"], "the ShellContent, Tab, FlyoutItem or TabBar", false, ("Page", MauiPlatforms.All), ("BaseShellItem", MauiPlatforms.All))
+		new(["ShellMenuItemTemplate"], "the MenuItem, its ShellContent or the Shell (for a FlyoutItem or Tab, call ShellItemTemplate)", false, ("Shell", MauiPlatforms.All), ("ShellContent", MauiPlatforms.All), ("MenuItem", MauiPlatforms.All))
 	];
 
 	static readonly ImmutableDictionary<string, ShellSetting> settings = All

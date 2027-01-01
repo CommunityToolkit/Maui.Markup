@@ -25,7 +25,6 @@ public class ShellCallAnalyzerTests
 	const string flyoutRow = "the ShellContent, Tab, FlyoutItem or MenuItem";
 	const string rowOrShell = "the ShellContent, Tab, FlyoutItem or Shell (for a MenuItem, call ShellMenuItemTemplate)";
 	const string menuItemOrAbove = "the MenuItem, its ShellContent or the Shell (for a FlyoutItem or Tab, call ShellItemTemplate)";
-	const string shellItem = "the ShellContent, Tab, FlyoutItem or TabBar";
 
 	static readonly string[] allPlatforms = [android, iOS, macCatalyst, windows];
 
@@ -55,11 +54,6 @@ public class ShellCallAnalyzerTests
 		new("new HomePage().{|#0:ShellItemTemplate|}(new DataTemplate());", "ShellItemTemplate", "HomePage", rowOrShell),
 		new("new HomePage().{|#0:ShellItemTemplate|}(() => new Label());", "ShellItemTemplate", "HomePage", rowOrShell),
 		new("new HomePage().{|#0:ShellMenuItemTemplate|}(new DataTemplate());", "ShellMenuItemTemplate", "HomePage", menuItemOrAbove),
-		new("this.Items(new HomePage().{|#0:Route|}(\"home\"));", "Route", "HomePage", shellItem),
-		new("this.Items(isAdmin ? [new HomePage().{|#0:Route|}(\"home\"), new DetailPage()] : [new DetailPage()]);", "Route", "HomePage", shellItem),
-		new("new Tab().Items(isAdmin ? new HomePage().{|#0:Route|}(\"home\") : new HomePage());", "Route", "HomePage", shellItem),
-		new("new ShellContent().Content(new HomePage().Padding(12).{|#0:Route|}(\"home\"));", "Route", "HomePage", shellItem),
-		new("var content = (ShellContent)new HomePage().{|#0:Route|}(\"home\");", "Route", "HomePage", shellItem),
 		// The Shell
 		new("this.{|#0:ShellSearchHandler|}(search);", "ShellSearchHandler", "AppShell", "the page"),
 		new("this.{|#0:ShellPresentationMode|}(PresentationMode.Modal);", "ShellPresentationMode", "AppShell", openedPage),
@@ -75,8 +69,6 @@ public class ShellCallAnalyzerTests
 		// Another object
 		new("new Grid().{|#0:ShellNavBarIsVisible|}(false);", "ShellNavBarIsVisible", "Grid", pageOrAbove),
 		new("new Label().{|#0:ShellBackgroundColor|}(Colors.Red);", "ShellBackgroundColor", "Label", pageOrAbove),
-		new("new Label().{|#0:Route|}(\"home\");", "Route", "Label", shellItem),
-		new("new MenuItem().{|#0:Route|}(\"home\");", "Route", "MenuItem", shellItem),
 		new("new SearchHandler().{|#0:ShellTitleView|}(new Label());", "ShellTitleView", "SearchHandler", pageOrAbove)
 	];
 
@@ -124,8 +116,6 @@ public class ShellCallAnalyzerTests
 	[TestCase("new ShellContent().ShellItemTemplate(() => new Label()).ShellMenuItemTemplate(() => new Label());")]
 	[TestCase("new HomePage().ShellSearchHandler(search).ShellBackButtonBehavior(new BackButtonBehavior()).ShellPresentationMode(PresentationMode.Modal).ShellTitleView(new Label()).ShellBackgroundColor(Colors.Red);")]
 	[TestCase("new MenuItem().ShellFlyoutItemIsVisible(false).ShellMenuItemTemplate(new DataTemplate());")]
-	// The name of the page that PushAsync opens
-	[TestCase("Navigation.PushAsync(new HomePage().Route(\"home\"));")]
 	[TestCase("this.Items(new ShellContent().Route(\"home\").Content(new HomePage()), ((ShellContent)new DetailPage()).Route(\"detail\"));")]
 	// A platform never has the setting, whatever the object is
 	[TestCase("new HomePage().ShellNavBarHasShadow(false).ShellNavBarVisibilityAnimationEnabled(false).ShellUnselectedColor(Colors.Red);")]
@@ -134,7 +124,7 @@ public class ShellCallAnalyzerTests
 	[TestCase("new HomePage().ShellTabBarTitleColor(null).ShellTabBarBackgroundColor(default);")]
 	[TestCase("new SearchHandler().ShellBackgroundColor(null);")]
 	// The variable can hold an object that works
-	[TestCase("unknownPage.ShellTabBarTitleColor(Colors.Red); unknownElement.ShellFlyoutWidth(300); unknownItem.ShellTabBarTitleColor(Colors.Red); unknownElement.Route(\"home\");")]
+	[TestCase("unknownPage.ShellTabBarTitleColor(Colors.Red); unknownElement.ShellFlyoutWidth(300); unknownItem.ShellTabBarTitleColor(Colors.Red);")]
 	public async Task Analyze_CallThatWorks_ReportsNothing(string code)
 	{
 		foreach (var symbol in PlatformSymbols)
@@ -226,31 +216,6 @@ public class ShellCallAnalyzerTests
 
 		// Act & Assert
 		await VerifyAsync(source, "ANDROID", Ignored("ShellFlyoutWidth", "FlyoutItem", "Android", $"the Shell{onIOS}"));
-	}
-
-	[TestCase("new NavigationTile().{|#0:Route|}(\"details\");", "NavigationTile")]
-	[TestCase("new DerivedTile().{|#0:Route|}(\"details\");", "DerivedTile")]
-	public async Task Analyze_ControlWithARouteOfItsOwn_NamesItsProperty(string code, string type)
-	{
-		// Arrange
-		var source = CreateShell(code, "class NavigationTile : ContentView { public string? Route { get; set; } } class DerivedTile : NavigationTile;");
-
-		foreach (var symbol in PlatformSymbols)
-		{
-			// Act & Assert
-			await VerifyAsync(source, symbol, new DiagnosticResult(ShellCallAnalyzer.IgnoredDiagnosticId, DiagnosticSeverity.Warning).WithLocation(0).WithMessage($"Markup's Route() doesn't set '{type}.Route'. Set the property directly."));
-		}
-	}
-
-	// A page's Route property doesn't name it for Shell, unlike a control's, which the developer meant to set
-	[Test]
-	public async Task Analyze_PageWithARouteOfItsOwn_NamesTheShellObjectsThatTakeARoute()
-	{
-		// Arrange
-		var source = CreateShell("this.Items(new ArticlePage().{|#0:Route|}(\"a\"));", "class ArticlePage : ContentPage { public string? Route { get; set; } }");
-
-		// Act & Assert
-		await VerifyAsync(source, null, Ignored("Route", "ArticlePage", "every platform", "the ShellContent, Tab, FlyoutItem or TabBar"));
 	}
 
 	[TestCase("new ShellContent().Content({|#0:new NavigationPage(new HomePage())|});", "NavigationPage")]

@@ -43,12 +43,11 @@ public class ShellCallCodeFixTests
 		// The next call must not become part of the comment
 		new("this.Items(new FlyoutItem()\n\t.Title(\"Home\") // the start page\n\t.{|MCTM020:ShellFlyoutWidth|}(300).Icon(\"home.png\"));", "this.FlyoutWidth(300).Items(new FlyoutItem()\n\t.Title(\"Home\") // the start page\n\t.Icon(\"home.png\"));", move),
 		// From a page to its own ShellContent
-		new("this.Items(new ShellContent().Route(\"home\").Content(new HomePage()), new ShellContent().Content(new DetailPage().{|MCTM020:Route|}(\"detail\")));", "this.Items(new ShellContent().Route(\"home\").Content(new HomePage()), new ShellContent().Route(\"detail\").Content(new DetailPage()));", move),
+		new("this.Items(new ShellContent().ShellTabBarTitleColor(Colors.Blue).Content(new HomePage()), new ShellContent().Content(new DetailPage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red)));", "this.Items(new ShellContent().ShellTabBarTitleColor(Colors.Blue).Content(new HomePage()), new ShellContent().ShellTabBarTitleColor(Colors.Red).Content(new DetailPage()));", move),
 		new("new ShellContent().Title(\"Home\").Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", "new ShellContent().Title(\"Home\").ShellTabBarTitleColor(Colors.Red).Content(new HomePage());", move),
 		new("new ShellContent().Content(new HomePage().{|MCTM020:ShellFlyoutItemIsVisible|}(false));", "new ShellContent().FlyoutItemIsVisible(false).Content(new HomePage());", move),
-		new("new ShellContent().Content(new HomePage().{|MCTM020:Route|}(\"home\"));", "new ShellContent().Route(\"home\").Content(new HomePage());", move),
-		new("this.Items(new HomePage().{|MCTM020:Route|}(\"home\"), new DetailPage());", "this.Items(((ShellContent)new HomePage()).Route(\"home\"), new DetailPage());", move),
-		new("this.Items(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red).Padding(12).{|MCTM020:Route|}(\"home\"));", "this.Items(((ShellContent)new HomePage().Padding(12)).ShellTabBarTitleColor(Colors.Red).Route(\"home\"));", move),
+		new("this.Items(new HomePage().{|MCTM020:ShellFlyoutItemIsVisible|}(false), new DetailPage());", "this.Items(((ShellContent)new HomePage()).FlyoutItemIsVisible(false), new DetailPage());", move),
+		new("this.Items(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red).Padding(12).{|MCTM020:ShellFlyoutItemIsVisible|}(false));", "this.Items(((ShellContent)new HomePage().Padding(12)).ShellTabBarTitleColor(Colors.Red).FlyoutItemIsVisible(false));", move),
 		new("new Tab().Items(((ShellContent)new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red)).Route(\"home\"));", "new Tab().Items(((ShellContent)new HomePage()).Route(\"home\").ShellTabBarTitleColor(Colors.Red));", move),
 		// To the platforms where it works
 		new("new FlyoutItem().{|MCTM020:ShellFlyoutWidth|}(300).Title(\"Home\");", "new FlyoutItem().Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } }).Title(\"Home\");", limit),
@@ -162,8 +161,8 @@ public class ShellCallCodeFixTests
 	[TestCase("new ShellContent().Content({|MCTM019:new NavigationPage(\n\t// The start page\n\tnew HomePage())|});", removeNavigationPage)]
 	// Set in another way
 	[TestCase("FlyoutWidth = 200; this.Items(new FlyoutItem().{|MCTM020:ShellFlyoutWidth|}(300));", move)]
-	[TestCase("new ShellContent { Route = \"start\" }.Content(new HomePage().{|MCTM020:Route|}(\"home\"));", move)]
-	[TestCase("var home = new ShellContent().Route(\"start\"); home.Content(new HomePage().{|MCTM020:Route|}(\"home\"));", move)]
+	[TestCase("new ShellContent { FlyoutItemIsVisible = true }.Content(new HomePage().{|MCTM020:ShellFlyoutItemIsVisible|}(false));", move)]
+	[TestCase("var home = new ShellContent().FlyoutItemIsVisible(true); home.Content(new HomePage().{|MCTM020:ShellFlyoutItemIsVisible|}(false));", move)]
 	// The other page would get it too
 	[TestCase("new ShellContent().Content(isAdmin ? new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red) : new DetailPage());", move)]
 	[TestCase("new ShellContent().Content({|MCTM019:new NavigationPage()|});", removeNavigationPage)]
@@ -178,7 +177,7 @@ public class ShellCallCodeFixTests
 	// The value would count on other platforms too, or the code wouldn't compile there
 	[TestCase("this.Items(new FlyoutItem()\n#if ANDROID\n, new FlyoutItem().Title(\"Print\").{|MCTM020:ShellFlyoutWidth|}(300)\n#endif\n);")]
 	[TestCase("new ShellContent().Content(new HomePage()\n#if ANDROID\n\t.Padding(12)\n\t.{|MCTM020:ShellTabBarTitleColor|}(Colors.Red)\n#endif\n);")]
-	[TestCase("this.Items(new HomePage()\n\t.{|MCTM020:Route|}(\"home\")\n#if ANDROID\n\t.Padding(12)\n#endif\n);")]
+	[TestCase("this.Items(new HomePage()\n\t.{|MCTM020:ShellTabBarTitleColor|}(Colors.Red)\n#if ANDROID\n\t.Padding(12)\n#endif\n);")]
 	public async Task Fix_ThatWouldLeaveOrEnterAnIfDirective_IsNotOffered(string code)
 	{
 		// Act & Assert
@@ -193,16 +192,6 @@ public class ShellCallCodeFixTests
 
 		// Act & Assert
 		await VerifyFixAsync(source, source, remove, "ANDROID");
-	}
-
-	[Test]
-	public async Task Fix_ControlWithARouteOfItsOwn_OffersNoRemoval()
-	{
-		// Arrange
-		var source = CreateShell("new NavigationTile().{|MCTM020:Route|}(\"details\");", "class NavigationTile : ContentView { public string? Route { get; set; } }");
-
-		// Act & Assert
-		await VerifyFixAsync(source, source, remove, null);
 	}
 
 	[TestCase("#if ANDROID\nnew FlyoutItem().{|MCTM020:ShellFlyoutWidth|}(300);\n#endif")]
@@ -333,7 +322,7 @@ public class ShellCallCodeFixTests
 							.Title("Windows")
 			#endif
 							.ShellFlyoutBackdrop(Brush.Red)
-							.Items(new HomePage().ShellTabBarTitleColor(Colors.Red).Route("home")),
+							.Items(new HomePage().ShellTabBarTitleColor(Colors.Red).ShellItemTemplate(new DataTemplate())),
 						new ShellContent().ShellSearchHandler(new SearchHandler()).ContentTemplate<LoginPage>());
 			}
 			""".ReplaceLineEndings("\n");
@@ -356,7 +345,7 @@ public class ShellCallCodeFixTests
 					.Replace("				.ShellFlyoutWidth(300)\n				.ShellFlyoutHeight(400)\n", "", StringComparison.Ordinal)
 					.Replace("				.ShellFlyoutBackdrop(Brush.Red)\n", "", StringComparison.Ordinal)
 					.Replace("		.Items(\n", "		.FlyoutWidth(300)\n		.FlyoutHeight(400)\n		.FlyoutBackdrop(Brush.Red)\n		.Items(\n", StringComparison.Ordinal)
-					.Replace("new HomePage().ShellTabBarTitleColor(Colors.Red).Route(\"home\")", "((ShellContent)new HomePage()).ShellTabBarTitleColor(Colors.Red).Route(\"home\")", StringComparison.Ordinal)
+					.Replace("new HomePage().ShellTabBarTitleColor(Colors.Red).ShellItemTemplate(new DataTemplate())", "((ShellContent)new HomePage()).ShellTabBarTitleColor(Colors.Red).ShellItemTemplate(new DataTemplate())", StringComparison.Ordinal)
 					.Replace(".ContentTemplate<LoginPage>()", ".ShellTabBarBackgroundColor(Colors.Red).FlyoutItemIsVisible(false).ContentTemplate<LoginPage>()", StringComparison.Ordinal)),
 			limit => (page, shell
 				.Replace(".ShellFlyoutWidth(300)", ".Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } })", StringComparison.Ordinal)
@@ -365,7 +354,7 @@ public class ShellCallCodeFixTests
 				.Replace(".ShellSearchHandler(new SearchHandler())", ".Invoke(shellContent => { if (OperatingSystem.IsWindows()) { shellContent.ShellSearchHandler(new SearchHandler()); } })", StringComparison.Ordinal)),
 			_ => (
 				page.Replace("		this.ShellFlyoutItemIsVisible(false);\n", "", StringComparison.Ordinal).Replace(".ShellNavBarIsVisible(false)", "", StringComparison.Ordinal),
-				shell.Replace(".Route(\"home\")", "", StringComparison.Ordinal))
+				shell.Replace(".ShellItemTemplate(new DataTemplate())", "", StringComparison.Ordinal))
 		};
 
 		// Act

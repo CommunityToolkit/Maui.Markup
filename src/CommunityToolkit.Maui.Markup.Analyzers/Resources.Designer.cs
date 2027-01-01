@@ -790,15 +790,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Markup&apos;s Route() doesn&apos;t set &apos;{0}.Route&apos;. Set the property directly..
-        /// </summary>
-        internal static string ShellCallOwnRouteMessageFormat {
-            get {
-                return ResourceManager.GetString("ShellCallOwnRouteMessageFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Shell can't show a '{0}': it throws a NotSupportedException when the page opens. Use a ContentPage, because Shell has its own navigation, tabs and flyout..
         /// </summary>
         internal static string ShellCallPageMessageFormat {
