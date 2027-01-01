@@ -270,26 +270,6 @@ class NullArgumentRuntimeTests : BaseMarkupTestFixture
 		}
 	}
 
-	// MCTM018 reports this for Border.Stroke and Shadow.Brush until https://github.com/dotnet/maui/issues/42426 is fixed
-	[Test]
-	public void BrushConversion_NullColor_CreatesABrushWithoutAColor()
-	{
-		// Arrange
-		Color? noColor = null;
-		Brush? noBrush = null;
-
-		// Act
-		Brush fromColor = noColor!;
-
-		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(((SolidColorBrush)fromColor).Color, Is.Null);
-			Assert.That(new Border { Stroke = noBrush! }.Stroke, Is.Null);
-			Assert.That(new Shadow { Brush = noBrush! }.Brush, Is.Null);
-		}
-	}
-
 	sealed class EmptyBehavior : Behavior<Label>;
 
 	sealed class RoundEffect : RoutingEffect;

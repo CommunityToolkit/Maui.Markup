@@ -90,9 +90,6 @@
   <data name="UseBindWithSetterTitle" xml:space="preserve">
     <value>Use Bind with a setter</value>
   </data>
-  <data name="UseBrushTitle" xml:space="preserve">
-    <value>Use a brush instead of a Color</value>
-  </data>
   <data name="UseInnerTemplateTitle" xml:space="preserve">
     <value>Use the template itself</value>
   </data>

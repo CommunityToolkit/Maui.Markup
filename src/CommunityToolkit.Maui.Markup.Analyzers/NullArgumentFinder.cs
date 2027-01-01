@@ -20,40 +20,6 @@ static class NullArgumentFinder
 		_ => FindChoices(value).SelectMany(FindNulls)
 	};
 
-	/// <summary>Finds a written null <c>Color</c> that .NET MAUI makes a brush without a color from.</summary>
-	public static IEnumerable<IOperation> FindNullColors(IOperation value) => value switch
-	{
-		IConversionOperation { OperatorMethod: null } conversion => FindNullColors(conversion.Operand),
-		// Not an app's own Brush, whose conversion can give a null brush for a null Color
-		IConversionOperation { OperatorMethod: { ContainingType: INamedTypeSymbol { Name: "Brush" } brush, Parameters: [{ Type: INamedTypeSymbol { Name: "Color" } color }] } } conversion
-			when IsInNamespace(brush, controlsNamespace) && IsInNamespace(color, "Microsoft.Maui.Graphics") => FindNulls(conversion.Operand),
-		_ => FindChoices(value).SelectMany(FindNullColors)
-	};
-
-	/// <summary>Gets the platform on which a brush without a color crashes the app when this parameter gets one, or <see langword="null"/> where it is harmless.</summary>
-	// Remove this check when .NET MAUI fixes https://github.com/dotnet/maui/issues/42426
-	public static string? FindPlatformThatCrashesOnNullColor(IParameterSymbol parameter)
-	{
-		if (parameter.ContainingSymbol is not IMethodSymbol method
-			|| parameter.Type is not INamedTypeSymbol { Name: "Brush" } brush
-			|| !IsInNamespace(brush, controlsNamespace)
-			|| (method.ReducedFrom ?? method).OriginalDefinition is not { IsExtensionMethod: true, Parameters: [{ Type: ITypeSymbol receiver }, ..] })
-		{
-			return null;
-		}
-
-		var control = receiver is ITypeParameterSymbol typeParameter ? typeParameter.ConstraintTypes.FirstOrDefault() : receiver;
-
-		return control is INamedTypeSymbol controlType && IsInNamespace(controlType, controlsNamespace)
-			? (method.Name, controlType.Name) switch
-			{
-				("Stroke", "Border") => "Windows",
-				("Brush", "Shadow") => "Android",
-				_ => null
-			}
-			: null;
-	}
-
 	/// <summary>Finds the items of a list that is written in the code, also of each list that <c>?:</c> or <c>switch</c> chooses between.</summary>
 	public static IEnumerable<IOperation> FindItems(IOperation value) => value switch
 	{
@@ -65,18 +31,6 @@ static class NullArgumentFinder
 	public static bool HasNull(ExpressionSyntax value, SemanticModel semanticModel, CancellationToken cancellationToken)
 		// Roslyn has no operation for `null!`, only for the null in it
 		=> semanticModel.GetOperation(StripNullForgiving(value), cancellationToken) is IOperation operation && FindNulls(operation).Any();
-
-	public static bool HasNullColor(ExpressionSyntax value, SemanticModel semanticModel, CancellationToken cancellationToken)
-	{
-		var operation = semanticModel.GetOperation(StripNullForgiving(value), cancellationToken);
-		// The value's own operation is still a Color: the conversion to a brush is its parent
-		while (operation?.Parent is IConversionOperation conversion)
-		{
-			operation = conversion;
-		}
-
-		return operation is not null && FindNullColors(operation).Any();
-	}
 
 	/// <summary>Gets <c>null</c> for <c>null!</c>, and <c>flag ? view : null</c> for <c>(flag ? view : null)!</c>.</summary>
 	public static ExpressionSyntax StripNullForgiving(ExpressionSyntax value)
