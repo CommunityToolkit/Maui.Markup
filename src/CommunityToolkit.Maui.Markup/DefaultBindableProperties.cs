@@ -279,6 +279,8 @@ public static class DefaultBindableProperties
 			{ typeof(BackButtonBehavior), static () => (BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty) },
 			{ typeof(Button), static () => (Button.CommandProperty, Button.CommandParameterProperty) },
 			{ typeof(CheckBox), static () => (CheckBox.CommandProperty, CheckBox.CommandParameterProperty) },
+			{ typeof(Editor), static () => (Editor.ReturnCommandProperty, Editor.ReturnCommandParameterProperty) },
+			{ typeof(Entry), static () => (Entry.ReturnCommandProperty, Entry.ReturnCommandParameterProperty) },
 #pragma warning disable CS0618 // Type or member is obsolete
 			{ typeof(TextCell), static () => (TextCell.CommandProperty, TextCell.CommandParameterProperty) },
 #pragma warning restore CS0618 // Type or member is obsolete

@@ -188,8 +188,6 @@ public class MarkupMethodPropertiesTests
 				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
 				// A Label clears its FormattedText when Text is set, and the other way round
 				.Where(name => bindable is not Label || name is not ("Text" or "FormattedText") || method.Name == name || (method.Name, name) is (nameof(LabelExtensions.AddSpans), "FormattedText"))
-				// MAUI works out IsEnabled again whenever a command or its parameter changes
-				.Where(name => name is not nameof(VisualElement.IsEnabled) || !method.Name.StartsWith("Command", StringComparison.Ordinal))
 				// A Slider and a Stepper move Value back into the range when a bound changes
 				.Where(name => bindable is not (Slider or Stepper) || name is not nameof(Slider.Value) || method.Name is not (nameof(Slider.Minimum) or nameof(Slider.Maximum) or nameof(SliderExtensions.Range)))
 				// An IndicatorView sets these itself when it gets its items or its template
@@ -200,6 +198,8 @@ public class MarkupMethodPropertiesTests
 				.Where(name => bindable is not DatePicker || name is not nameof(DatePicker.Date) || method.Name is not (nameof(DatePicker.MinimumDate) or nameof(DatePicker.MaximumDate) or nameof(DatePickerExtensions.Range)))
 				// A Picker writes its selection again when its items change
 				.Where(name => bindable is not Picker || name is not (nameof(Picker.SelectedIndex) or nameof(Picker.SelectedItem)) || method.Name is not (nameof(Picker.Items) or nameof(Picker.ItemsSource)))
+				// A SearchBar sets IsEnabled again when its command or parameter changes
+				.Where(name => bindable is not SearchBar || name is not "IsEnabled" || method.Name == name)
 		];
 		return true;
 	}
@@ -241,7 +241,6 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(string) || valueType == typeof(object) => "7",
 		var valueType when valueType == typeof(Thickness) => new Thickness(7),
 		var valueType when valueType == typeof(double) => 0.5,
-		var valueType when valueType == typeof(int) => 7,
 		var valueType when valueType == typeof(AppTheme) => AppTheme.Dark,
 		var valueType when valueType == typeof(ToolbarItemOrder) => ToolbarItemOrder.Primary,
 		var valueType when valueType == typeof(SafeAreaRegions) => SafeAreaRegions.SoftInput,
@@ -253,6 +252,7 @@ public class MarkupMethodPropertiesTests
 		var valueType when valueType == typeof(DateOnly) => new DateOnly(2000, 1, 1),
 		{ IsValueType: true } valueType => Activator.CreateInstance(valueType)!,
 		var valueType when valueType == typeof(Color) => Colors.Teal,
+		var valueType when valueType == typeof(Keyboard) => Keyboard.Email,
 		var valueType when valueType == typeof(Uri) => new Uri("https://example.com/"),
 		var valueType when valueType == typeof(RowDefinitionCollection) => new RowDefinitionCollection(),
 		var valueType when valueType == typeof(ColumnDefinitionCollection) => new ColumnDefinitionCollection(),

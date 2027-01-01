@@ -338,7 +338,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(ItemsLayout) or nameof(LinearItemsLayout) => new DerivedLinearItemsLayout(),
 			nameof(GridItemsLayout) => new DerivedGridItemsLayout(),
 			nameof(Editor) => new DerivedEditor(),
-			nameof(Entry) => new DerivedEntry(),
+			nameof(Entry) or nameof(InputView) => new DerivedEntry(),
 			"EntryCell" => new DerivedEntryCell(),
 			nameof(Picker) => new DerivedPicker(),
 			nameof(SearchBar) => new DerivedSearchBar(),
@@ -443,6 +443,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(Uri) => new Uri("https://example.com/image.png"),
 		_ when type == typeof(TimeSpan) => TimeSpan.FromMinutes(5),
 		_ when type == typeof(object) => listedItem,
+		_ when type == typeof(Keyboard) => Keyboard.Email,
 		_ => throw new NotSupportedException($"No value for {type}")
 	};
 
