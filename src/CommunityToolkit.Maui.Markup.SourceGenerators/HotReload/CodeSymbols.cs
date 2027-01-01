@@ -105,10 +105,10 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		}
 	}
 
-	/// <summary>The layout that gets a child from <c>layout.Children.Add(view);</c> or <c>layout.Add(view);</c></summary>
+	/// <summary>The layout that gets a child from <c>layout.Children.Add(view);</c>, <c>layout.Add(view);</c> or <c>layout.Children(view);</c></summary>
 	public ExpressionSyntax? FindLayoutOfNewChild(InvocationExpressionSyntax call)
 	{
-		if (ObjectReferenceFinder.GetNameOfMember(call.Expression)?.Identifier.ValueText is not ("Add" or "Insert")
+		if (ObjectReferenceFinder.GetNameOfMember(call.Expression)?.Identifier.ValueText is not ("Add" or "Insert" or "Children")
 			|| ObjectReferenceFinder.GetObjectOfMember(call.Expression) is not ExpressionSyntax target)
 		{
 			return null;

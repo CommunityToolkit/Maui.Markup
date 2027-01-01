@@ -537,7 +537,12 @@ sealed class ViewSettings
 
 	// An edit of a child is no edit of its container. What a lambda does counts for the view that it changes, but it can also return the value
 	ImmutableArray<SyntaxNode> GetCode(ArgumentListSyntax arguments) =>
-		[.. arguments.Arguments.Select(static argument => argument.Expression).Where(argument => argument is AnonymousFunctionExpressionSyntax ? ReturnsValue(argument) : symbols.GetKind(argument) is not ValueKind.View)];
+		[
+			.. arguments.Arguments
+				.Where(argument => argument.Expression is AnonymousFunctionExpressionSyntax lambda ? ReturnsValue(lambda) : symbols.GetKind(argument.Expression) is not ValueKind.View)
+				// Margins(left: 4) and Margins(top: 4)
+				.SelectMany(static argument => argument.NameColon is NameColonSyntax name ? new SyntaxNode[] { name, argument.Expression } : [argument.Expression])
+		];
 
 	bool ReturnsValue(ExpressionSyntax lambda) => symbols.GetSymbol(lambda) is IMethodSymbol { ReturnsVoid: false, ReturnType.Name: not ("Task" or "ValueTask") };
 

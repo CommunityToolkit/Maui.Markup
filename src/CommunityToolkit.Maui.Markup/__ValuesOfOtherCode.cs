@@ -12,15 +12,21 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 #pragma warning restore IDE1006
 {
 	// For a new view that didn't get on screen: the one on screen, which still has its rows, children and Content
-	static readonly ConditionalWeakTable<BindableObject, VisualElement> viewsOnScreen = [];
+	static readonly ConditionalWeakTable<BindableObject, BindableObject> viewsOnScreen = [];
 
 	readonly Queue<BindableObject?> oldViews = new();
 	readonly List<(BindableObject OldView, BindableProperty Property, object? Value)> takenValues = [];
 
 	bool hasNewViews;
+	bool didUICodeThrow;
 
 	/// <summary>From now on, <see cref="KeepValue"/> and <see cref="KeepChildren"/> get the new views</summary>
-	public void GiveToNewViews() => hasNewViews = true;
+	/// <param name="didUICodeThrow">Whether the UI code threw an exception, so the old views can still be on screen</param>
+	public void GiveToNewViews(bool didUICodeThrow)
+	{
+		hasNewViews = true;
+		this.didUICodeThrow = didUICodeThrow;
+	}
 
 	/// <summary>Gives the new view the value of the old one</summary>
 	/// <param name="view">The view that the page has now</param>
@@ -56,7 +62,8 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 	});
 
 	static bool IsOnlyInOneView(BindableProperty property) =>
-		property.ReturnType == typeof(RowDefinitionCollection) || property.ReturnType == typeof(ColumnDefinitionCollection) || typeof(View).IsAssignableFrom(property.ReturnType);
+		property.ReturnType == typeof(RowDefinitionCollection) || property.ReturnType == typeof(ColumnDefinitionCollection)
+		|| (typeof(Element).IsAssignableFrom(property.ReturnType) && !typeof(Brush).IsAssignableFrom(property.ReturnType));
 
 	static void Move<T>(ICollection<T> source, ICollection<T> target)
 	{
@@ -83,7 +90,7 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 		}
 
 		// .NET MAUI only logs a warning when a view, such as the Content of a ContentView, gets a second parent
-		if (value is not Element)
+		if (value is not Element or Brush)
 		{
 			takenValues.Add((oldView, property, value));
 		}
@@ -102,14 +109,15 @@ public sealed class __ValuesOfOtherCode(string? startValuesOfPage)
 		if (oldViews.Dequeue() is T oldView && view is not null)
 		{
 			var source = isOnlyInOneView && viewsOnScreen.TryGetValue(oldView, out var found) && found is T viewOnScreen ? viewOnScreen : oldView;
+			// The UI code can also throw after it set the Content
+			var isNeverShown = didUICodeThrow && view is VisualElement { Window: null };
 
-			// The UI code threw after it created the new view, so the old one is still on screen
-			if (isOnlyInOneView && source is VisualElement { Window: not null } visibleView && view is VisualElement { Window: null })
+			if (isNeverShown && isOnlyInOneView && source is VisualElement { Window: not null })
 			{
-				viewsOnScreen.AddOrUpdate(view, visibleView);
+				viewsOnScreen.AddOrUpdate(view, source);
 			}
-			// Giving a grid its own rows would remove them, for example after an early return
-			else if (!ReferenceEquals(source, view) && startValuesOfPage?.Contains($"|{startValue}|", StringComparison.Ordinal) is true)
+			// A view that is never shown only hands the value on, so that hides no edit. Giving a grid its own rows would remove them, for example after an early return
+			else if (!ReferenceEquals(source, view) && (isNeverShown || startValuesOfPage?.Contains($"|{startValue}|", StringComparison.Ordinal) is true))
 			{
 				RebuildFailures.RunAndLog(view.GetType(), () => give(source, view));
 			}

@@ -240,14 +240,16 @@ class RebuildOnHotReloadGenerator : IIncrementalGenerator
 		return GetOwnRebuildMethods(type, $$"""
 			var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
 			this.__ListValuesOfOtherCode(values);
+			var didThrow = true;
 			try
 			{
 			{{string.Join("\n", calls)}}
 			this.__startValues = __GetStartValues();
+			didThrow = false;
 			}
 			finally
 			{
-			values.GiveToNewViews();
+			values.GiveToNewViews(didThrow);
 			this.__ListValuesOfOtherCode(values);
 			}
 			""", copy.NeedsOnAppearing, copy.RunsOnSizeAllocated) + GetValueMembers(values);

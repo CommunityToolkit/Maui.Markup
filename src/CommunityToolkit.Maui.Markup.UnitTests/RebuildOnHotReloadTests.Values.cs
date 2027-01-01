@@ -420,31 +420,61 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
-	public void ContentThatOtherCodeSet_StaysOnScreen_WhenTheUICodeThrowsAfterItCreatedTheHost()
+	public void ValuesThatOtherCodeSet_StayOnScreen_WhenTheUICodeThrowsAfterItCreatedTheViews()
 	{
 		// Arrange
-		var page = new TabsPage();
+		var page = new DashboardPage();
 		OpenWindow(page);
 		page.ShowTab("Orders");
-		var hostOnScreen = page.Host;
+		page.SelectCard();
+		var (hostOnScreen, cardOnScreen) = (page.Host, page.Card);
 		using var console = new RecordingErrorConsole();
 
 		// Act
-		page.ShouldThrow = true;
+		page.Build = DashboardBuild.ThrowsAfterTheViews;
 		ApplyHotReload();
 
 		// Assert
-		Assert.That((hostOnScreen.Content as Label)?.Text, Is.EqualTo("Orders"));
+		AssertValues(hostOnScreen, cardOnScreen);
 
 		// Act
-		page.ShouldThrow = false;
+		page.Build = DashboardBuild.Succeeds;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Host, Is.Not.SameAs(hostOnScreen));
+		AssertValues(page.Host, page.Card);
+
+		static void AssertValues(ContentView host, Border card) => Assert.Multiple(() =>
+		{
+			Assert.That((host.Content as Label)?.Text, Is.EqualTo("Orders"));
+			Assert.That((card.Stroke as SolidColorBrush)?.Color, Is.EqualTo(Colors.Red));
+			Assert.That(card.Shadow?.Radius, Is.EqualTo(DashboardPage.ShadowRadiusOfSelectedCard));
+		});
+	}
+
+	[Test]
+	public void ValuesThatOtherCodeSet_AreOnTheNewViews_WhenTheUICodeThrowsAfterItSetTheContent()
+	{
+		// Arrange
+		var page = new DashboardPage();
+		OpenWindow(page);
+		page.ShowTab("Orders");
+		page.SetStatus("3 orders");
+		var oldHost = page.Host;
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.Build = DashboardBuild.ThrowsAfterTheContent;
 		ApplyHotReload();
 
 		// Assert
 		Assert.Multiple(() =>
 		{
-			Assert.That(page.Host, Is.Not.SameAs(hostOnScreen));
+			Assert.That(page.Host, Is.Not.SameAs(oldHost));
+			Assert.That(page.Host.Window, Is.Not.Null);
 			Assert.That((page.Host.Content as Label)?.Text, Is.EqualTo("Orders"));
+			Assert.That(page.Status.Text, Is.EqualTo("3 orders"));
 		});
 	}
 
@@ -453,20 +483,65 @@ partial class RebuildOnHotReloadTests
 	public void ValueThatOtherCodeSetAfterARebuildThatThrew_IsOnTheNextNewView()
 	{
 		// Arrange
-		var page = new TabsPage();
+		var page = new DashboardPage();
 		OpenWindow(page);
 		page.SetIsBusy(true);
 		using var console = new RecordingErrorConsole();
-		page.ShouldThrow = true;
+		page.Build = DashboardBuild.ThrowsAfterTheViews;
 		ApplyHotReload();
 
 		// Act
 		page.SetIsBusy(false);
-		page.ShouldThrow = false;
+		page.Build = DashboardBuild.Succeeds;
 		ApplyHotReload();
 
 		// Assert
 		Assert.That(page.Overlay.IsVisible, Is.False);
+	}
+
+	[TestCase(1)]
+	[TestCase(2)]
+	public void ValueThatOtherCodeSet_IsOnTheNewView_AfterTheUndoOfEditsThatChangedTheStartValueAndThrew(int editCount)
+	{
+		// Arrange
+		var page = new DashboardPage();
+		OpenWindow(page);
+		page.SetStatus("3 orders");
+		var startValuesBeforeTheEdit = ChangeStartValue(page, "Status.Text");
+		using var console = new RecordingErrorConsole();
+		(page.StartText, page.Build) = ("Please wait", DashboardBuild.ThrowsAfterTheViews);
+		for (var edit = 0; edit < editCount; edit++)
+		{
+			ApplyHotReload();
+		}
+
+		// Act
+		(page.StartText, page.Build) = (DashboardPage.FirstStartText, DashboardBuild.Succeeds);
+		SetStartValues(page, startValuesBeforeTheEdit);
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Status.Text, Is.EqualTo("3 orders"));
+	}
+
+	[Test]
+	public void EditedStartValue_IsOnTheNewView_WhenTheUICodeThrewBefore()
+	{
+		// Arrange
+		var page = new DashboardPage();
+		OpenWindow(page);
+		page.SetStatus("3 orders");
+		ChangeStartValue(page, "Status.Text");
+		using var console = new RecordingErrorConsole();
+		(page.StartText, page.Build) = ("Please wait", DashboardBuild.ThrowsAfterTheViews);
+		ApplyHotReload();
+
+		// Act
+		page.Build = DashboardBuild.Succeeds;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Status.Text, Is.EqualTo("Please wait"));
 	}
 
 	[Test]
@@ -556,13 +631,17 @@ partial class RebuildOnHotReloadTests
 	}
 
 	// The page was built with other code, as before an edit
-	static void ChangeStartValue(object page, string name)
+	static string ChangeStartValue(object page, string name)
 	{
-		var field = page.GetType().GetField("__startValues", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new MissingFieldException();
-		var startValues = field.GetValue(page) as string ?? throw new InvalidOperationException("The page has no start values");
+		var startValues = GetFieldOfStartValues(page).GetValue(page) as string ?? throw new InvalidOperationException("The page has no start values");
 		Assert.That(startValues, Does.Contain($"|{name}="));
-		field.SetValue(page, startValues.Replace($"|{name}=", $"|{name}=0", StringComparison.Ordinal));
+		SetStartValues(page, startValues.Replace($"|{name}=", $"|{name}=0", StringComparison.Ordinal));
+		return startValues;
 	}
+
+	static void SetStartValues(object page, string startValues) => GetFieldOfStartValues(page).SetValue(page, startValues);
+
+	static FieldInfo GetFieldOfStartValues(object page) => page.GetType().GetField("__startValues", BindingFlags.Instance | BindingFlags.NonPublic) ?? throw new MissingFieldException();
 
 	[RebuildOnHotReload]
 	sealed partial class DetailsPage : ContentPage
@@ -613,6 +692,13 @@ partial class RebuildOnHotReloadTests
 
 			return ShouldThrow ? throw new InvalidOperationException(ExceptionMessage) : new VerticalStackLayout { titleLabel, Favorite };
 		}
+	}
+
+	public enum DashboardBuild
+	{
+		Succeeds,
+		ThrowsAfterTheViews,
+		ThrowsAfterTheContent
 	}
 
 	public enum LogBuild
@@ -670,32 +756,56 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[RebuildOnHotReload]
-	sealed partial class TabsPage : ContentPage
+	sealed partial class DashboardPage : ContentPage
 	{
-		public TabsPage() => BuildContent();
+		public const string FirstStartText = "Loading";
+		public const float ShadowRadiusOfSelectedCard = 7;
 
-		public bool ShouldThrow { get; set; }
+		public DashboardPage() => BuildContent();
+
+		public DashboardBuild Build { get; set; }
+
+		public string StartText { get; set; } = FirstStartText;
 
 		public ContentView Host { get; private set; }
+
+		public Border Card { get; private set; }
+
+		public Label Status { get; private set; }
 
 		public Grid Overlay { get; private set; }
 
 		public void ShowTab(string name) => Host.Content = new Label { Text = name };
 
+		public void SelectCard()
+		{
+			Card.Stroke = Colors.Red;
+			Card.Shadow = new Shadow { Radius = ShadowRadiusOfSelectedCard };
+		}
+
 		public void SetIsBusy(bool isBusy) => Overlay.IsVisible = isBusy;
 
-		[MemberNotNull(nameof(Host), nameof(Overlay))]
+		public void SetStatus(string status) => Status.Text = status;
+
+		[MemberNotNull(nameof(Host), nameof(Card), nameof(Status), nameof(Overlay))]
 		void BuildContent()
 		{
 			Host = new ContentView();
+			Card = new Border();
+			Status = new Label { Text = StartText };
 			Overlay = new Grid();
 
-			if (ShouldThrow)
+			if (Build is DashboardBuild.ThrowsAfterTheViews)
 			{
-				throw new InvalidOperationException("Build failed after the host");
+				throw new InvalidOperationException("Build failed after the views");
 			}
 
-			Content = new VerticalStackLayout { Host, Overlay };
+			Content = new VerticalStackLayout { Host, Card, Status, Overlay };
+
+			if (Build is DashboardBuild.ThrowsAfterTheContent)
+			{
+				throw new InvalidOperationException("Build failed after the content");
+			}
 		}
 	}
 

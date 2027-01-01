@@ -88,14 +88,16 @@ class RebuildOnAppearingTests
 	[TestCase("sealed ", """
 		var values = new global::CommunityToolkit.Maui.Markup.__ValuesOfOtherCode(this.__startValues);
 		this.__ListValuesOfOtherCode(values);
+		var didThrow = true;
 		try
 		{
 		typeof(global::Demo.Page).GetProperty("__HotReloadContent", global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.NonPublic).SetMethod.Invoke(this, global::System.Reflection.BindingFlags.DoNotWrapExceptions, null, new object[] { (byte)0 }, null);
 		this.__startValues = __GetStartValues();
+		didThrow = false;
 		}
 		finally
 		{
-		values.GiveToNewViews();
+		values.GiveToNewViews(didThrow);
 		this.__ListValuesOfOtherCode(values);
 		}
 		""")]
@@ -180,6 +182,7 @@ class RebuildOnAppearingTests
 		const string expected =
 			"""
 			this.__ListValuesOfOtherCode(values);
+			var didThrow = true;
 			try
 			{
 			if (this.Handler is global::Microsoft.Maui.IElementHandler handler)
@@ -187,6 +190,7 @@ class RebuildOnAppearingTests
 			this.OnHandlerChanging(new global::Microsoft.Maui.Controls.HandlerChangingEventArgs(handler, handler));
 			}
 			this.__startValues = __GetStartValues();
+			didThrow = false;
 			}
 			finally
 			""";

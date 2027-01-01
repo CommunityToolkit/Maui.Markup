@@ -553,6 +553,11 @@ class ValuesOfOtherCodeTests
 			public Page() => Content = new VerticalStackLayout { (_presenter = []), _stack };
 			public void Show(View view) { _presenter.Children.Add(view); _stack.Insert(0, new Label()); }
 			""", "_presenter.Children", "_stack.Children");
+		yield return Kept("ChildrenFromTheMarkupMethod", """
+			readonly VerticalStackLayout _stack = [];
+			public Page() => Content = _stack;
+			void Show() => _stack.Children(new Label());
+			""", "_stack.Children");
 		yield return Kept("ChildrenOnAPageWithAMethodOfTheApp", """
 			readonly VerticalStackLayout _details;
 			public Page() => Content = new VerticalStackLayout { Children = { new Entry().Themed("dark"), new VerticalStackLayout().Assign(out _details) } };
@@ -1075,6 +1080,8 @@ class ValuesOfOtherCodeTests
 			class Header : Label { static readonly BindableProperty CaptionProperty = BindableProperty.Create(nameof(Caption), typeof(string), typeof(Header)); public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); } }
 			""");
 
+		yield return LeftOut("ChildrenFromTheMarkupMethodInALayoutThatTheUIFills", "readonly VerticalStackLayout _stack = []; public Page() => Content = _stack.Children(new Button()); void Show() => _stack.Children(new Label());");
+
 		static TestCaseData LeftOut(string name, string members) => new TestCaseData(members).SetArgDisplayNames(name);
 	}
 
@@ -1193,6 +1200,10 @@ class ValuesOfOtherCodeTests
 	{
 		const string label = "readonly Label _label = new();";
 		const string showOnALabel = "_label.Row(3).Column(3).RowSpan(3).ColumnSpan(3).LayoutBounds(3, 3).LayoutFlags(AbsoluteLayoutFlags.All).Grow(3).Shrink(3).Order(3).Basis(3).AlignSelf(FlexAlignSelf.End);";
+
+		// The names of arguments
+		yield return InGrid("ColumnInsteadOfRow", "var grid = new Grid(); grid.Add(_label, row: 1); Content = grid;", "row: 1", "column: 1", "Row");
+		yield return InLayout("BoundsWithNames", "_label.LayoutBounds(x: 1, y: 2); Content = _label;", "x: 1, y: 2", "y: 1, x: 2", "LayoutBounds");
 
 		// Rows and columns
 		yield return InGrid("Row", "_label.Row(1); Content = _label;", "Row(1)", "Row(2)", "Row");
