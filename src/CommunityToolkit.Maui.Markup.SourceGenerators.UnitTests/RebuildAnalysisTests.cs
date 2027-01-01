@@ -418,6 +418,33 @@ class RebuildAnalysisTests
 		});
 	}
 
+	// rows.Add(label); in a page in between changes the Content too, so its views are created again
+	[TestCaseSource(nameof(PagesBelowAPageThatAddsToTheLayoutOfItsBasePage))]
+	public void PageBelowAPageThatAddsToTheLayoutOfItsBasePage_RebuildsEachPageOnTopOfTheOneBelow(string declarations, string[] pagesFromTheBasePage)
+	{
+		// Arrange
+		var compilation = Compile(declarations);
+
+		// Act
+		var result = Analyze(compilation);
+		var (output, run) = GeneratorTestHost.Run(compilation, debugOptions);
+		// A page with a field that is created again has two generated files
+		var sources = run.Results.SelectMany(static generator => generator.GeneratedSources)
+			.GroupBy(static source => source.HintName.Split('_')[0])
+			.ToDictionary(static page => page.Key, static page => string.Concat(page.Select(static source => source.SourceText.ToString())));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(result.Copy?.BaseClass?.Name, Is.EqualTo(pagesFromTheBasePage[^2]));
+			Assert.That(output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
+			foreach (var (pageBelow, page) in pagesFromTheBasePage.Zip(pagesFromTheBasePage.Skip(1)))
+			{
+				Assert.That(sources[$"Demo.{page}"], Does.Contain($"this.__RebuildContent_Demo_{pageBelow}_").And.Contain($"Text = \"{page}\""));
+			}
+		});
+	}
+
 	// C# runs the initializers of Page before the constructor of BasePage too
 	[Test]
 	public void FieldsThatTheBasePageShows_AreCreatedAgainBeforeTheBasePage()
@@ -468,6 +495,7 @@ class RebuildAnalysisTests
 
 	[TestCase("[RebuildOnHotReload] class Page : BasePage<int> { public Page() { Title = \"a\"; } void ShowError() => base.Content = new Label(); }", TestName = "PageThatReplacesTheContentLater_InheritsTheRebuild")]
 	[TestCase("class MiddlePage : BasePage<int> { } [RebuildOnHotReload] class Page : MiddlePage { }", TestName = "PageBelowAPageWithoutUI_InheritsTheRebuild")]
+	[TestCase("[RebuildOnHotReload] partial class MiddlePage : BasePage<int> { public MiddlePage() => Root.Add(new Label()); } [RebuildOnHotReload] partial class Page : MiddlePage { }", TestName = "PageBelowAPageThatAddsToTheLayoutOfItsBasePage_InheritsTheRebuild")]
 	public void PageThatAddsNothingToTheContent_InheritsTheRebuild(string declarations)
 	{
 		// Act
@@ -480,6 +508,7 @@ class RebuildAnalysisTests
 	[TestCase("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] partial class Page : BasePage { public Page() => ((Grid)Content).Add(new Label()); }", "BasePage")]
 	[TestCase("class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\n[RebuildOnHotReload] class Page : BasePage { }", "BasePage")]
 	[TestCase("[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new Grid(); }\nclass MiddlePage : BasePage { public MiddlePage() => Content.Scale = 2; }\n[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => Content.Scale = 3; }", "MiddlePage")]
+	[TestCase("[RebuildOnHotReload] partial class BasePage : ContentPage { protected VerticalStackLayout rows = new(); public BasePage() => Content = rows; }\nclass MiddlePage : BasePage { public MiddlePage() => rows.Add(new Label()); }\n[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => rows.Add(new Label()); }", "MiddlePage")]
 	public void PageWhoseBasePageHasNoAttribute_NamesTheBasePage(string declarations, string baseClass)
 	{
 		// Act
@@ -630,6 +659,34 @@ class RebuildAnalysisTests
 
 		// Assert
 		Assert.That(result.Failure?.Reason, Is.EqualTo(RebuildFailureReason.BaseClassWithoutAttribute));
+	}
+
+	static IEnumerable<TestCaseData> PagesBelowAPageThatAddsToTheLayoutOfItsBasePage()
+	{
+		yield return Pages("ThroughAFieldOfTheBasePage", """
+			[RebuildOnHotReload] partial class BasePage : ContentPage { protected VerticalStackLayout rows = new(); public BasePage() => Content = rows; }
+			[RebuildOnHotReload] partial class MiddlePage : BasePage { public MiddlePage() => rows.Add(new Label { Text = "MiddlePage" }); }
+			[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => rows.Add(new Label { Text = "Page" }); }
+			""", "BasePage", "MiddlePage", "Page");
+		yield return Pages("ThroughAPropertyOfTheBasePage", """
+			[RebuildOnHotReload] partial class BasePage : ContentPage { protected VerticalStackLayout Rows { get; } = new(); public BasePage() => Content = Rows; }
+			[RebuildOnHotReload] partial class MiddlePage : BasePage { public MiddlePage() => Rows.Add(new Label { Text = "MiddlePage" }); }
+			[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => Rows.Add(new Label { Text = "Page" }); }
+			""", "BasePage", "MiddlePage", "Page");
+		yield return Pages("FourClasses", """
+			[RebuildOnHotReload] partial class BasePage : ContentPage { protected VerticalStackLayout rows = new(); public BasePage() => Content = rows; }
+			[RebuildOnHotReload] partial class MiddlePage : BasePage { protected readonly VerticalStackLayout inner = new(); public MiddlePage() { inner.Add(new Label { Text = "MiddlePage" }); rows.Add(inner); } }
+			[RebuildOnHotReload] partial class NextPage : MiddlePage { public NextPage() => inner.Add(new Label { Text = "NextPage" }); }
+			[RebuildOnHotReload] partial class Page : NextPage { public Page() => inner.Add(new Label { Text = "Page" }); }
+			""", "BasePage", "MiddlePage", "NextPage", "Page");
+		yield return Pages("ThroughContent", """
+			[RebuildOnHotReload] partial class BasePage : ContentPage { public BasePage() => Content = new VerticalStackLayout(); }
+			[RebuildOnHotReload] partial class MiddlePage : BasePage { public MiddlePage() => ((VerticalStackLayout)Content).Add(new Label { Text = "MiddlePage" }); }
+			[RebuildOnHotReload] partial class Page : MiddlePage { public Page() => ((VerticalStackLayout)Content).Add(new Label { Text = "Page" }); }
+			""", "BasePage", "MiddlePage", "Page");
+
+		static TestCaseData Pages(string name, string declarations, params string[] pagesFromTheBasePage) =>
+			new TestCaseData(declarations, pagesFromTheBasePage).SetArgDisplayNames(name);
 	}
 
 	static IEnumerable<TestCaseData> CopiedStatements()

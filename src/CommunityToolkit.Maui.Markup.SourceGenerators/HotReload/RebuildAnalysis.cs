@@ -307,7 +307,7 @@ sealed class RebuildAnalysis
 	}
 
 	bool HasContent() =>
-		ReadConstructors().Any(statements => SetsContent(statements) || FindUi(statements).Copied.Any())
+		ReadUi().Any(static ui => ui.Copied.Any())
 		|| (HasAttribute(type) && FindMethodThatBuildsContent(baseClass: null) is not null);
 
 	RebuildResult AnalyzeChangesOfBaseContent(ImmutableArray<ImmutableArray<StatementFacts>> constructors, INamedTypeSymbol baseClass)
@@ -347,7 +347,21 @@ sealed class RebuildAnalysis
 
 	ImmutableArray<string> FindReplacedMembers() => [.. ReadUi().SelectMany(static ui => ui.ReplacedMembers).Distinct()];
 
-	IEnumerable<UiStatements> ReadUi() => ReadConstructors().Select(statements => FindUi(statements));
+	IEnumerable<UiStatements> ReadUi()
+	{
+		var constructors = ReadConstructors();
+		// rows.Add(label); changes the UI when a base class creates rows
+		var placesOfBaseClass = constructors.Any(SetsContent) ? [] : FindPlacesOfBaseClass();
+
+		return constructors.Select(statements => FindUi(statements, placesOfBaseClass));
+	}
+
+	ImmutableArray<string> FindPlacesOfBaseClass() => FindBaseClassWithContent() switch
+	{
+		null => [],
+		INamedTypeSymbol baseClass when symbols.IsInThisProject(baseClass) => new RebuildAnalysis(baseClass.OriginalDefinition, compilation, token).FindReplacedMembers(),
+		_ => [ObjectReference.Content]
+	};
 
 	UiStatements FindUi(IReadOnlyList<StatementFacts> statements, ImmutableArray<string>? placesOfBaseClass = null, ImmutableArray<StatementFacts>? methodsOfBaseClass = null) =>
 		new(statements, placesOfBaseClass ?? [], methodsOfBaseClass ?? [], lifecycle.ReadOnAppearing(methodsToSkip: []), symbols, references, keptValues);

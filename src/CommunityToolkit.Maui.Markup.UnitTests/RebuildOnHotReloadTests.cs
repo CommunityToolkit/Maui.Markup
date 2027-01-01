@@ -831,6 +831,25 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public void EditOfAPageTwoClassesBelowItsBasePage_KeepsTheRowOfThePageInBetweenOnce()
+	{
+		// Arrange
+		var page = new PageThatAddsATotalRow();
+		OpenWindow(page);
+		var previousContent = page.Content;
+
+		// Act
+		ApplyHotReload(typeof(PageThatAddsATotalRow));
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.Not.SameAs(previousContent));
+			Assert.That(((VerticalStackLayout)page.Content).Children.OfType<Label>().Select(static label => label.Text), Is.EqualTo(new[] { "status", "total" }));
+		});
+	}
+
+	[Test]
 	public void ViewThatAReturningPageUsesAgain_IsRebuiltOnce()
 	{
 		// Arrange
@@ -1193,6 +1212,26 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	sealed partial class DerivedPageThatAddsToTheContent : BaseRebuildablePage
 	{
 		public DerivedPageThatAddsToTheContent() => ((Label)Content).Text += " and derived";
+	}
+
+	[RebuildOnHotReload]
+	partial class PageWithRows : ContentPage
+	{
+		public PageWithRows() => Content = Rows;
+
+		protected VerticalStackLayout Rows { get; } = new();
+	}
+
+	[RebuildOnHotReload]
+	partial class PageThatAddsAStatusRow : PageWithRows
+	{
+		public PageThatAddsAStatusRow() => Rows.Add(new Label { Text = "status" });
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageThatAddsATotalRow : PageThatAddsAStatusRow
+	{
+		public PageThatAddsATotalRow() => Rows.Add(new Label { Text = "total" });
 	}
 
 	[RebuildOnHotReload]
