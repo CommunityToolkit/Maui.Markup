@@ -12,10 +12,6 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 {
 	internal class Test : CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
 	{
-		public IReadOnlyList<Type> SourceGenerators { get; init; } = [];
-
-		protected override IEnumerable<Type> GetSourceGenerators() => SourceGenerators;
-
 		public Test()
 		{
 			ReferenceAssemblies = TestReferenceAssemblies.Current;
@@ -50,5 +46,9 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 				return solution.WithProjectCompilationOptions(projectId, compilationOptions);
 			});
 		}
+
+		public IReadOnlyList<Type> SourceGenerators { get; init; } = [];
+
+		protected override IEnumerable<Type> GetSourceGenerators() => SourceGenerators;
 	}
 }

@@ -180,11 +180,6 @@ public class MauiDefaultBindingModesTests
 		return (source.Value, value);
 	}
 
-	sealed class Holder<T>
-	{
-		public T? Value { get; set; }
-	}
-
 	static IEnumerable<string> GetOneWayFieldsThatTheUserChanges() => MauiDefaultBindingModes.OneWayFieldsThatTheUserChanges.Order(StringComparer.Ordinal);
 
 	static BindableProperty GetProperty(string key)
@@ -246,5 +241,10 @@ public class MauiDefaultBindingModesTests
 		}
 
 		return assemblies.Values;
+	}
+
+	sealed class Holder<T>
+	{
+		public T? Value { get; set; }
 	}
 }

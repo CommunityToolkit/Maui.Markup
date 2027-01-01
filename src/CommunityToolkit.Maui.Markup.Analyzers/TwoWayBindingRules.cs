@@ -7,6 +7,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers;
 /// <summary>What keeps BindTwoWay from working: MCTM008, then MCTM013, then MCTM012, at most one of them.</summary>
 static class TwoWayBindingRules
 {
+	enum LambdaKind
+	{
+		Member,
+		ItemItself,
+		Outside,
+		Indexer,
+		Calculation
+	}
+
+	enum ValueKind
+	{
+		Text,
+		Bool,
+		Number,
+		Date,
+		Time
+	}
+
 	/// <returns>False when the call passes anything that no BindTwoWay overload takes.</returns>
 	public static bool TakesEveryArgument(in TypedBindingArguments call)
 	{
@@ -52,6 +70,104 @@ static class TwoWayBindingRules
 			? problem with { NeedsOneWayMode = call.GetTargetProperty() is not { IsDeclaredByMaui: true } property || MauiDefaultBindingModes.OneTimeFields.Contains(property.Key) }
 			: null;
 	}
+
+	/// <summary>Whether the call finds no default property that takes its value, and so throws.</summary>
+	public static BindingProblem? CheckDefaultProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter)
+	{
+		if (call.Method.Parameters.Any(static parameter => parameter.Name is "targetProperty")
+			|| call.GetBindableType() is not INamedTypeSymbol bindableType)
+		{
+			return null;
+		}
+
+		if (call.GetTargetProperty() is ControlProperty property)
+		{
+			if (FindCommandType(property) is not ITypeSymbol commandType
+				|| GetBoundType(call, getterName) is not ITypeSymbol { TypeKind: not TypeKind.TypeParameter } boundType
+				|| call.SemanticModel.Compilation.HasImplicitConversion(boundType, commandType)
+				|| call.SemanticModel.Compilation.HasImplicitConversion(commandType, boundType))
+			{
+				return null;
+			}
+
+			var suggestion = bindableType.Name switch
+			{
+				"SearchBar" => Resources.NameSearchBarProperty,
+				"SearchHandler" => Resources.NameSearchHandlerProperty,
+				"RefreshView" => Resources.NameRefreshViewProperty,
+				_ => Resources.NameProperty
+			};
+
+			return new(BindingRule.CommandDefaultProperty, getterName, getter, bindableType.Name, property.Name, DescribeGetter(call, getterName), suggestion, call.Method.Name);
+		}
+
+		return HasNoDefaultProperty(call, bindableType)
+			? new(BindingRule.NoDefaultProperty, getterName, getter, bindableType.Name, call.Method.Name)
+			: null;
+	}
+
+	/// <summary>Whether the control gives back a value that can't become the source's type, without converters that would translate it.</summary>
+	public static bool IsSourceTypeMismatch(in TypedBindingArguments call, string getterName)
+	{
+		if ((call.HasArgument("convert") && call.HasArgument("convertBack"))
+			|| call.HasArgument("converter")
+			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
+			|| call.GetSourceType(getterName) is not ITypeSymbol sourceType)
+		{
+			return false;
+		}
+
+		var controlType = UnwrapNullable(propertyType);
+		sourceType = UnwrapNullable(sourceType);
+		if (GetValueKind(controlType) is null
+			|| sourceType.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic)
+		{
+			return false;
+		}
+
+		// A string can hold a number, but never the position of an item that the developer had in mind.
+		if (MauiDefaultBindingModes.IndexFields.Contains(property.Key) && sourceType.SpecialType is SpecialType.System_String or SpecialType.System_Object)
+		{
+			return true;
+		}
+
+		return !IsAlready(call.SemanticModel.Compilation, controlType, sourceType) && !CanChangeType(controlType.SpecialType, sourceType.SpecialType);
+	}
+
+	/// <summary>Finds the type that convertBack takes, when the control's value never is one, and so Markup never calls it.</summary>
+	/// <param name="takesAnyNumber">BindTwoWay converts any number to the number that convertBack takes. Bind doesn't.</param>
+	public static (ITypeSymbol Taken, ITypeSymbol Given, ControlProperty Property)? FindUnreachableConvertBack(in TypedBindingArguments call, bool takesAnyNumber)
+	{
+		var converterName = call.HasArgument("convertBack") ? "convertBack" : "convert";
+		if (!call.HasArgument(converterName)
+			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
+			|| call.Method.Parameters.FirstOrDefault(parameter => string.Equals(parameter.Name, converterName, StringComparison.Ordinal))?.Type is not INamedTypeSymbol { TypeArguments.Length: > 1 } function)
+		{
+			return null;
+		}
+
+		var given = UnwrapNullable(propertyType);
+		var taken = UnwrapNullable(converterName is "convert" ? function.TypeArguments[function.TypeArguments.Length - 1] : function.TypeArguments[0]);
+		var compilation = call.SemanticModel.Compilation;
+
+		// An object, or a type more derived than the property's, may well be what the control holds at run time.
+		if (given.TypeKind is TypeKind.TypeParameter or TypeKind.Error
+			|| taken.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic
+			|| IsAlready(compilation, given, taken)
+			|| IsAlready(compilation, taken, given)
+			|| (takesAnyNumber && IsNumber(given.SpecialType) && IsNumber(taken.SpecialType)))
+		{
+			return null;
+		}
+
+		return (taken, given, property);
+	}
+
+	public static bool IsPickerIndex(ControlProperty property)
+		=> string.Equals(property.Key, "Microsoft.Maui.Controls.Picker.SelectedIndexProperty", StringComparison.Ordinal);
+
+	public static bool IsEnumSource(in TypedBindingArguments call, string getterName)
+		=> call.GetSourceType(getterName) is ITypeSymbol sourceType && UnwrapNullable(sourceType).TypeKind is TypeKind.Enum;
 
 	static BindingProblem? CheckLambda(in TypedBindingArguments call, string getterName)
 	{
@@ -145,15 +261,6 @@ static class TwoWayBindingRules
 		return conversion.IsUserDefined || !conversion.IsImplicit || from.IsValueType || to.IsValueType;
 	}
 
-	enum LambdaKind
-	{
-		Member,
-		ItemItself,
-		Outside,
-		Indexer,
-		Calculation
-	}
-
 	static (LambdaKind Kind, ISymbol? Member) Classify(SemanticModel semanticModel, ExpressionSyntax body, IParameterSymbol item, CancellationToken cancellationToken)
 	{
 		ISymbol? returnedMember = null;
@@ -217,41 +324,6 @@ static class TwoWayBindingRules
 		PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } suppressed => StripWrappers(suppressed.Operand),
 		_ => expression
 	};
-
-	/// <summary>Whether the call finds no default property that takes its value, and so throws.</summary>
-	public static BindingProblem? CheckDefaultProperty(in TypedBindingArguments call, string getterName, ArgumentSyntax getter)
-	{
-		if (call.Method.Parameters.Any(static parameter => parameter.Name is "targetProperty")
-			|| call.GetBindableType() is not INamedTypeSymbol bindableType)
-		{
-			return null;
-		}
-
-		if (call.GetTargetProperty() is ControlProperty property)
-		{
-			if (FindCommandType(property) is not ITypeSymbol commandType
-				|| GetBoundType(call, getterName) is not ITypeSymbol { TypeKind: not TypeKind.TypeParameter } boundType
-				|| call.SemanticModel.Compilation.HasImplicitConversion(boundType, commandType)
-				|| call.SemanticModel.Compilation.HasImplicitConversion(commandType, boundType))
-			{
-				return null;
-			}
-
-			var suggestion = bindableType.Name switch
-			{
-				"SearchBar" => Resources.NameSearchBarProperty,
-				"SearchHandler" => Resources.NameSearchHandlerProperty,
-				"RefreshView" => Resources.NameRefreshViewProperty,
-				_ => Resources.NameProperty
-			};
-
-			return new(BindingRule.CommandDefaultProperty, getterName, getter, bindableType.Name, property.Name, DescribeGetter(call, getterName), suggestion, call.Method.Name);
-		}
-
-		return HasNoDefaultProperty(call, bindableType)
-			? new(BindingRule.NoDefaultProperty, getterName, getter, bindableType.Name, call.Method.Name)
-			: null;
-	}
 
 	// Mirrors TypedBindingExtensions.Bind, which looks for the property that takes what convert returns.
 	static ITypeSymbol? GetBoundType(in TypedBindingArguments call, string getterName)
@@ -376,63 +448,6 @@ static class TwoWayBindingRules
 		return false;
 	}
 
-	/// <summary>Whether the control gives back a value that can't become the source's type, without converters that would translate it.</summary>
-	public static bool IsSourceTypeMismatch(in TypedBindingArguments call, string getterName)
-	{
-		if ((call.HasArgument("convert") && call.HasArgument("convertBack"))
-			|| call.HasArgument("converter")
-			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
-			|| call.GetSourceType(getterName) is not ITypeSymbol sourceType)
-		{
-			return false;
-		}
-
-		var controlType = UnwrapNullable(propertyType);
-		sourceType = UnwrapNullable(sourceType);
-		if (GetValueKind(controlType) is null
-			|| sourceType.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic)
-		{
-			return false;
-		}
-
-		// A string can hold a number, but never the position of an item that the developer had in mind.
-		if (MauiDefaultBindingModes.IndexFields.Contains(property.Key) && sourceType.SpecialType is SpecialType.System_String or SpecialType.System_Object)
-		{
-			return true;
-		}
-
-		return !IsAlready(call.SemanticModel.Compilation, controlType, sourceType) && !CanChangeType(controlType.SpecialType, sourceType.SpecialType);
-	}
-
-	/// <summary>Finds the type that convertBack takes, when the control's value never is one, and so Markup never calls it.</summary>
-	/// <param name="takesAnyNumber">BindTwoWay converts any number to the number that convertBack takes. Bind doesn't.</param>
-	public static (ITypeSymbol Taken, ITypeSymbol Given, ControlProperty Property)? FindUnreachableConvertBack(in TypedBindingArguments call, bool takesAnyNumber)
-	{
-		var converterName = call.HasArgument("convertBack") ? "convertBack" : "convert";
-		if (!call.HasArgument(converterName)
-			|| call.GetTargetProperty() is not { ValueType: ITypeSymbol propertyType } property
-			|| call.Method.Parameters.FirstOrDefault(parameter => string.Equals(parameter.Name, converterName, StringComparison.Ordinal))?.Type is not INamedTypeSymbol { TypeArguments.Length: > 1 } function)
-		{
-			return null;
-		}
-
-		var given = UnwrapNullable(propertyType);
-		var taken = UnwrapNullable(converterName is "convert" ? function.TypeArguments[function.TypeArguments.Length - 1] : function.TypeArguments[0]);
-		var compilation = call.SemanticModel.Compilation;
-
-		// An object, or a type more derived than the property's, may well be what the control holds at run time.
-		if (given.TypeKind is TypeKind.TypeParameter or TypeKind.Error
-			|| taken.TypeKind is TypeKind.TypeParameter or TypeKind.Error or TypeKind.Dynamic
-			|| IsAlready(compilation, given, taken)
-			|| IsAlready(compilation, taken, given)
-			|| (takesAnyNumber && IsNumber(given.SpecialType) && IsNumber(taken.SpecialType)))
-		{
-			return null;
-		}
-
-		return (taken, given, property);
-	}
-
 	// What "value is T" accepts: the type itself, a base type or interface, and a boxed value. C#'s numeric and user-defined conversions don't count.
 	static bool IsAlready(Compilation compilation, ITypeSymbol from, ITypeSymbol to)
 		=> compilation.ClassifyCommonConversion(from, to) is { Exists: true, IsImplicit: true, IsNumeric: false, IsUserDefined: false };
@@ -453,15 +468,6 @@ static class TwoWayBindingRules
 
 	static bool IsNumber(SpecialType type) => type is >= SpecialType.System_SByte and <= SpecialType.System_Double;
 
-	enum ValueKind
-	{
-		Text,
-		Bool,
-		Number,
-		Date,
-		Time
-	}
-
 	// A control's value of any other type, such as an object or a Color, is not judged.
 	static ValueKind? GetValueKind(ITypeSymbol controlType) => controlType.SpecialType switch
 	{
@@ -479,12 +485,6 @@ static class TwoWayBindingRules
 		=> type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol underlyingType] }
 			? underlyingType
 			: type;
-
-	public static bool IsPickerIndex(ControlProperty property)
-		=> string.Equals(property.Key, "Microsoft.Maui.Controls.Picker.SelectedIndexProperty", StringComparison.Ordinal);
-
-	public static bool IsEnumSource(in TypedBindingArguments call, string getterName)
-		=> call.GetSourceType(getterName) is ITypeSymbol sourceType && UnwrapNullable(sourceType).TypeKind is TypeKind.Enum;
 
 	static BindingProblem? CheckSourceType(in TypedBindingArguments call, string getterName, ArgumentSyntax getter, string sourceName)
 	{

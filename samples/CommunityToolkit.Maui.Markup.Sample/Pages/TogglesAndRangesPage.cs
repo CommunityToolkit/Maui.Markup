@@ -11,10 +11,6 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 							trackColorLight = Color.FromArgb("#767676"),
 							trackColorDark = Color.FromArgb("#A0A0A0");
 
-	enum Row { Header, Notifications, Terms, TermsMessage, VolumeValue, Volume, Quantity, DeliveryHeading, Delivery, DeliveryValue, Download, DownloadProgress, DownloadValue }
-
-	enum Column { Label, Input }
-
 	public TogglesAndRangesPage(TogglesAndRangesViewModel togglesAndRangesViewModel) : base(togglesAndRangesViewModel, "Toggles and Ranges")
 	{
 		Content = new ScrollView()
@@ -140,6 +136,10 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 						.Row(Row.DownloadValue).Column(Column.Label, Column.Input)
 						.Bind(Label.TextProperty, static (TogglesAndRangesViewModel vm) => vm.DownloadProgress, convert: static (double progress) => string.Format(CultureInfo.CurrentCulture, "Downloaded: {0:P0}", progress))));
 	}
+
+	enum Row { Header, Notifications, Terms, TermsMessage, VolumeValue, Volume, Quantity, DeliveryHeading, Delivery, DeliveryValue, Download, DownloadProgress, DownloadValue }
+
+	enum Column { Label, Input }
 
 	static Label CreateLabel(string text = "") => new Label()
 		.Text(text)

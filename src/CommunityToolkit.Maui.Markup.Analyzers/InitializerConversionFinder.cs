@@ -10,6 +10,9 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 {
 	const string childrenPropertyName = "Children";
 
+	// Only the overload matters, and binding the whole template again is slow
+	static readonly ExpressionSyntax standInCreateContent = SyntaxFactory.ParseExpression("() => default(object)");
+
 	readonly GridDefinitionsReader gridDefinitionsReader = new(semanticModel, symbols, cancellationToken);
 
 	public bool TryFind(BaseObjectCreationExpressionSyntax creation, [NotNullWhen(true)] out InitializerConversion? conversion)
@@ -59,6 +62,45 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		conversion = new(creation, createdType, keptMemberCount, [.. calls]);
 		return true;
 	}
+
+	// An app's `Box<T>` also has `TextStart<TAssignable, T>`, which `new Box<int>().TextStart()` can't call: nothing tells the compiler what T is.
+	static bool HasAllTypeArguments(IMethodSymbol method) => method.TypeArguments.All(static argument => argument is not ITypeParameterSymbol);
+
+	static bool IsEventOrDelegate(ISymbol member)
+		=> member is IEventSymbol or IPropertySymbol { Type.TypeKind: TypeKind.Delegate } or IFieldSymbol { Type.TypeKind: TypeKind.Delegate };
+
+	static bool IsObsolete(IMethodSymbol method) => method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute");
+
+	// The generated methods take a double for a float property, so that `0.5` compiles.
+	static bool IsWiderNumber(ITypeSymbol parameterType, ITypeSymbol propertyType)
+		=> (parameterType.SpecialType, propertyType.SpecialType) is (SpecialType.System_Double, SpecialType.System_Single);
+
+	// Markup's Invoke runs its action at once. Other lambdas, such as event handlers and templates, run after the view is built.
+	static bool IsActionOfInvoke(SyntaxNode lambda)
+		=> lambda.Parent?.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Invoke" } };
+
+	/// <summary>Gets the object whose property is read, or null when the property is written or belongs to the class itself.</summary>
+	static ExpressionSyntax? GetObjectReadBy(SimpleNameSyntax propertyName) => propertyName.Parent switch
+	{
+		MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax } => null,
+		MemberAccessExpressionSyntax { Parent: AssignmentExpressionSyntax assignment } access when assignment.Left == access => null,
+		MemberAccessExpressionSyntax access when access.Name == propertyName => access.Expression,
+		MemberBindingExpressionSyntax binding => binding.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression,
+		_ => null
+	};
+
+	// In an app for several platforms, each project changes only the code that its `#if` includes, and Fix All can't merge two versions of the same lines.
+	// The calls after the initializer count too, because they move with it.
+	static bool HasDirective(BaseObjectCreationExpressionSyntax creation, InitializerExpressionSyntax initializer)
+	{
+		var chain = FluentChain.FromRoot(creation);
+
+		return initializer.ContainsDirectives
+			|| chain.Calls.Any(static call => call.ArgumentList.ContainsDirectives || ((MemberAccessExpressionSyntax)call.Expression).OperatorToken.ContainsDirectives)
+			|| FluentChain.IsContinuedByCallOfAnotherPlatform(chain.Outermost);
+	}
+
+	static bool IsSameType(ITypeSymbol first, ITypeSymbol? second) => SymbolEqualityComparer.Default.Equals(first, second);
 
 	bool HoldsViews(ExpressionSyntax member)
 	{
@@ -127,6 +169,18 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return true;
 		}
 
+		// The method makes a template of the lambda.
+		if (value is BaseObjectCreationExpressionSyntax { Initializer: null, ArgumentList.Arguments: [{ Expression: AnonymousFunctionExpressionSyntax } createContent] }
+			&& symbols.IsDataTemplateOrControlTemplate(semanticModel.GetTypeInfo(value, cancellationToken).Type)
+			&& FindMarkupMethods(createdType, property.Name, value.SpanStart).Count > 0
+			&& BindCall(createdType, property.Name, value.SpanStart, [createContent.WithExpression(standInCreateContent)]) is { Parameters: [{ Type.TypeKind: TypeKind.Delegate }] } templateMethod
+			&& IsSameType(templateMethod.ReturnType, createdType)
+			&& SetsOnly(templateMethod, createdType, property))
+		{
+			call = new(property.Name, MarkupCallArgument.OwnArguments);
+			return true;
+		}
+
 		// The name as written keeps the @ of a property whose name is a keyword.
 		var renamedMethodName = symbols.FindRenamedSetter(property.Name);
 		call = new(renamedMethodName ?? propertyName.Identifier.Text, MarkupCallArgument.Value);
@@ -149,7 +203,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 		if (gridDefinitionsReader.TryGetDefineCall(value, out var defineCall, out var defineMethod))
 		{
-			call = new(property.Name, MarkupCallArgument.DefineArguments);
+			call = new(property.Name, MarkupCallArgument.OwnArguments);
 			return SetsDefinitionsFrom(defineCall.ArgumentList.Arguments, defineMethod.Parameters[0].Type);
 		}
 
@@ -203,9 +257,6 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 		};
 	}
 
-	// An app's `Box<T>` also has `TextStart<TAssignable, T>`, which `new Box<int>().TextStart()` can't call: nothing tells the compiler what T is.
-	static bool HasAllTypeArguments(IMethodSymbol method) => method.TypeArguments.All(static argument => argument is not ITypeParameterSymbol);
-
 	bool HasValueMethod(INamedTypeSymbol createdType, IPropertySymbol property, string methodName, ExpressionSyntax value)
 	{
 		var setters = FindMarkupMethods(createdType, methodName, value.SpanStart).FindAll(static method => method.Parameters.Length is 1);
@@ -233,11 +284,6 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			.ToList();
 		return !members.Any(IsEventOrDelegate) && methods.TrueForAll(method => symbols.IsMarkupFluentMethod(method) && !IsObsolete(method)) ? methods : [];
 	}
-
-	static bool IsEventOrDelegate(ISymbol member)
-		=> member is IEventSymbol or IPropertySymbol { Type.TypeKind: TypeKind.Delegate } or IFieldSymbol { Type.TypeKind: TypeKind.Delegate };
-
-	static bool IsObsolete(IMethodSymbol method) => method.GetAttributes().Any(static attribute => attribute.AttributeClass?.Name is "ObsoleteAttribute");
 
 	// An app chooses another type, such as ObservableCollection for an IList, for a reason.
 	bool CreatesPropertyType(ExpressionSyntax value, ITypeSymbol propertyType)
@@ -278,10 +324,6 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	bool AcceptsValue(IParameterSymbol parameter, IPropertySymbol property, ExpressionSyntax value)
 		=> (IsSameType(parameter.Type, property.Type) || IsWiderNumber(parameter.Type, property.Type) || symbols.IsMarkupStyle(parameter.Type))
 			&& AcceptsNullability(parameter.Type, value);
-
-	// The generated methods take a double for a float property, so that `0.5` compiles.
-	static bool IsWiderNumber(ITypeSymbol parameterType, ITypeSymbol propertyType)
-		=> (parameterType.SpecialType, propertyType.SpecialType) is (SpecialType.System_Double, SpecialType.System_Single);
 
 	bool AcceptsNullability(ITypeSymbol parameterType, ExpressionSyntax value)
 	{
@@ -339,36 +381,4 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 				&& semanticModel.GetSymbolInfo(readObject, cancellationToken).Symbol is not IParameterSymbol { ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.AnonymousFunction } }
 				&& semanticModel.GetSymbolInfo(name, cancellationToken).Symbol is IPropertySymbol property
 				&& symbols.IsControlsType(property.ContainingType));
-
-	// Markup's Invoke runs its action at once. Other lambdas, such as event handlers and templates, run after the view is built.
-	static bool IsActionOfInvoke(SyntaxNode lambda)
-		=> lambda.Parent?.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Invoke" } };
-
-	/// <summary>Gets the object whose property is read, or null when the property is written or belongs to the class itself.</summary>
-	static ExpressionSyntax? GetObjectReadBy(SimpleNameSyntax propertyName) => propertyName.Parent switch
-	{
-		MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax } => null,
-		MemberAccessExpressionSyntax { Parent: AssignmentExpressionSyntax assignment } access when assignment.Left == access => null,
-		MemberAccessExpressionSyntax access when access.Name == propertyName => access.Expression,
-		MemberBindingExpressionSyntax binding => binding.FirstAncestorOrSelf<ConditionalAccessExpressionSyntax>()?.Expression,
-		_ => null
-	};
-
-	// In an app for several platforms, each project changes only the code that its `#if` includes, and Fix All can't merge two versions of the same lines.
-	// The calls after the initializer count too, because they move with it.
-	static bool HasDirective(BaseObjectCreationExpressionSyntax creation, InitializerExpressionSyntax initializer)
-	{
-		var chain = FluentChain.FromRoot(creation);
-
-		return initializer.ContainsDirectives
-			|| chain.Calls.Any(static call => call.ArgumentList.ContainsDirectives || ((MemberAccessExpressionSyntax)call.Expression).OperatorToken.ContainsDirectives)
-			|| IsContinuedByCallOfAnotherPlatform(chain.Outermost);
-	}
-
-	// `#if IOS .Padding(20) #endif` as the last call is disabled text in front of the next token on the other platforms. A comment can stand in front of its dot.
-	static bool IsContinuedByCallOfAnotherPlatform(ExpressionSyntax chain)
-		=> chain.GetLastToken().GetNextToken().LeadingTrivia.Any(static trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)
-			&& SyntaxFactory.ParseTokens(trivia.ToString()).FirstOrDefault().IsKind(SyntaxKind.DotToken));
-
-	static bool IsSameType(ITypeSymbol first, ITypeSymbol? second) => SymbolEqualityComparer.Default.Equals(first, second);
 }

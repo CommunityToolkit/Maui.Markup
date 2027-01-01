@@ -84,9 +84,6 @@ static class MarkupPropertyRules
 
 	public static ITypeSymbol GetParameterType(IPropertySymbol property, Compilation compilation) => GetParameterType(property.Type, compilation);
 
-	static ITypeSymbol GetParameterType(ITypeSymbol valueType, Compilation compilation) =>
-		valueType.SpecialType is SpecialType.System_Single ? compilation.GetSpecialType(SpecialType.System_Double) : valueType;
-
 	// For a property that has a one-value method. MAUI's AppThemeBinding sets a BindableProperty, and only an Element can hear of a new theme: SearchHandler, which isn't one, would keep the old color.
 	public static bool CanHaveLightDarkSetter(IPropertySymbol property) =>
 		IsColorOrBrush(property.Type)
@@ -137,23 +134,6 @@ static class MarkupPropertyRules
 	public static MarkupValueModel CreateValue(string propertyName, string parameterName, IParameterSymbol setMethodValue, Compilation compilation) =>
 		CreateValue(propertyName, parameterName, setMethodValue.Type, AllowsNull(setMethodValue.GetAttributes()), compilation);
 
-	static MarkupValueModel CreateValue(string propertyName, string parameterName, ITypeSymbol valueType, bool allowsNull, Compilation compilation)
-	{
-		var parameterType = GetParameterType(valueType, compilation);
-
-		// Code without nullable annotations doesn't say that null is rejected
-		if (parameterType.IsReferenceType && (parameterType.NullableAnnotation is NullableAnnotation.None || allowsNull))
-		{
-			parameterType = parameterType.WithNullableAnnotation(NullableAnnotation.Annotated);
-		}
-
-		return new(
-			propertyName,
-			parameterName,
-			parameterType.ToDisplayString(annotatedTypeNameFormat),
-			valueType.SpecialType is SpecialType.System_Single ? "float" : null);
-	}
-
 	public static MarkupSetterModel CreateSetter(INamedTypeSymbol declaringType, string methodName, ImmutableArray<MarkupValueModel> values, string summary, ImmutableArray<string> copiedAttributes, string? shippedReceiverName = null)
 	{
 		var receiverName = shippedReceiverName ?? GetParameterName(declaringType.Name);
@@ -173,6 +153,15 @@ static class MarkupPropertyRules
 			values,
 			ImmutableArray<HidingTypeModel>.Empty);
 	}
+
+	public static bool IsTemplate(ITypeSymbol type) => GetTypeName(type) is "global::Microsoft.Maui.Controls.DataTemplate" or "global::Microsoft.Maui.Controls.ControlTemplate";
+
+	// MAUI's template constructors take the same Func<object>. The lower priority keeps `ItemTemplate(null)` on the method that takes a template.
+	public static MarkupSetterModel CreateTemplateLambdaSetter(MarkupSetterModel setter, ITypeSymbol templateType) => setter with
+	{
+		CopiedAttributes = setter.CopiedAttributes.AsImmutableArray().Add("[global::System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]"),
+		Values = ImmutableArray.Create(new MarkupValueModel(setter.Values.AsImmutableArray().Single().PropertyName, "loadTemplate", "global::System.Func<object>", null, GetTypeName(templateType)))
+	};
 
 	public static MarkupSetterModel CreateLightDarkSetter(INamedTypeSymbol declaringType, string methodName, IPropertySymbol property, MarkupValueModel value, ImmutableArray<string> copiedAttributes, string? shippedReceiverName = null) =>
 		CreateLightDarkSetter(
@@ -214,6 +203,29 @@ static class MarkupPropertyRules
 		_ => false
 	};
 
+	public static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
+		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
+
+	static ITypeSymbol GetParameterType(ITypeSymbol valueType, Compilation compilation) =>
+		valueType.SpecialType is SpecialType.System_Single ? compilation.GetSpecialType(SpecialType.System_Double) : valueType;
+
+	static MarkupValueModel CreateValue(string propertyName, string parameterName, ITypeSymbol valueType, bool allowsNull, Compilation compilation)
+	{
+		var parameterType = GetParameterType(valueType, compilation);
+
+		// Code without nullable annotations doesn't say that null is rejected
+		if (parameterType.IsReferenceType && (parameterType.NullableAnnotation is NullableAnnotation.None || allowsNull))
+		{
+			parameterType = parameterType.WithNullableAnnotation(NullableAnnotation.Annotated);
+		}
+
+		return new(
+			propertyName,
+			parameterName,
+			parameterType.ToDisplayString(annotatedTypeNameFormat),
+			valueType.SpecialType is SpecialType.System_Single ? "float" : null);
+	}
+
 	static bool IsAttribute(AttributeData attribute, string namespaceName, string typeName) =>
 		attribute.AttributeClass is INamedTypeSymbol attributeClass && attributeClass.Name == typeName && attributeClass.ContainingNamespace.ToDisplayString() == namespaceName;
 
@@ -224,9 +236,6 @@ static class MarkupPropertyRules
 		attributes.Any(static attribute => IsAttribute(attribute, "System.Diagnostics.CodeAnalysis", "AllowNullAttribute"));
 
 	static bool IsMauiWindow(INamedTypeSymbol type) => type.Name is "Window" && type.ContainingNamespace.ToDisplayString() is "Microsoft.Maui.Controls";
-
-	public static bool IsNeverBrowsable(ISymbol symbol) => symbol.GetAttributes().Any(static attribute =>
-		IsAttribute(attribute, "System.ComponentModel", "EditorBrowsableAttribute") && attribute.ConstructorArguments is [{ Value: 1 }]);
 
 	// [Obsolete(error: true)] is an error that the generated file's #pragma can't suppress
 	static bool IsObsoleteError(ISymbol symbol) => symbol.GetAttributes()

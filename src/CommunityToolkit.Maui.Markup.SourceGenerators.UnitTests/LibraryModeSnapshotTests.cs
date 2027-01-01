@@ -71,6 +71,27 @@ class LibraryModeSnapshotTests
 	}
 
 	[Test]
+	public void TemplateProperty_AlsoTakesALambda()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(
+			"""
+			public class Board : View
+			{
+				/// <summary>Gets or sets the template of each card.</summary>
+				public DataTemplate? CardTemplate { get; set; }
+
+				public ControlTemplate? ControlTemplate { get; set; }
+			}
+			""",
+			"[assembly: GenerateMarkupExtensions(typeof(Board))]");
+
+		// Act & Assert
+		AssertSnapshot(source);
+		LibraryModeHost.AssertCalls(source, "new Board().CardTemplate(() => new Label()).CardTemplate(new DataTemplate(typeof(Label))).CardTemplate(null).ControlTemplate(() => new Label())");
+	}
+
+	[Test]
 	public void WholeType_UsesTheClosedRenames()
 	{
 		// Arrange
@@ -163,6 +184,37 @@ class LibraryModeSnapshotTests
 		AssertSnapshot(source);
 		LibraryModeHost.AssertCalls(source, "new Dial().Notches(notches: 1).Angle(angle: 2)");
 		Assert.That(LibraryModeHost.CompileCalls(source, "new Dial().Ticks(1)"), Is.Not.Empty);
+	}
+
+	[Test]
+	public void RowThatAllowsNull_MakesTheParameterNullable()
+	{
+		// Arrange
+		var source = LibraryModeHost.Source(
+			"""
+			public class Gauge : View
+			{
+				public Brush Needle { get; set; } = Brush.Red;
+
+				public Brush Scale { get; set; } = Brush.Red;
+			}
+			""",
+			"""
+			[assembly: MarkupSetter(typeof(Gauge), nameof(Gauge.Needle), AllowsNull = true)]
+			[assembly: MarkupSetter(typeof(Gauge), nameof(Gauge.Scale))]
+			""");
+
+		// Act
+		var generated = LibraryModeHost.Generate(source);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(generated, Does.Contain("global::Microsoft.Maui.Controls.Brush? needle)"));
+			Assert.That(generated, Does.Contain("gauge.Needle = needle!;"));
+			Assert.That(generated, Does.Contain("global::Microsoft.Maui.Controls.Brush scale)"));
+			Assert.That(generated, Does.Contain("gauge.Scale = scale;"));
+		}
 	}
 
 	[Test]

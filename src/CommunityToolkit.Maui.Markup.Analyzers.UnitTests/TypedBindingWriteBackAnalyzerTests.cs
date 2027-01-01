@@ -18,6 +18,62 @@ public class TypedBindingWriteBackAnalyzerTests
 	const string twoWayAdvice = "Use BindTwoWay, pass a setter, or only read with mode: BindingMode.OneWay.";
 	const string setterAdvice = "Pass a setter, or only read with mode: BindingMode.OneWay.";
 
+	const string library =
+		"""
+		namespace Library
+		{
+			public class LibraryViewModel
+			{
+				public string PublicSet { get; set; } = string.Empty;
+				public string ProtectedInternalSet { get; protected internal set; } = string.Empty;
+				public string GetOnly { get; } = string.Empty;
+				public string PrivateSet { get; private set; } = string.Empty;
+				public string InternalSet { get; internal set; } = string.Empty;
+				public string Init { get; init; } = string.Empty;
+			}
+		}
+		""";
+
+	const string libraryThatRegistersSearchBar =
+		"""
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+
+		namespace Shared;
+
+		public static class SharedSetup
+		{
+			public static void Use() => DefaultBindableProperties.Register<SearchBar>(SearchBar.TextProperty);
+		}
+		""";
+
+	const string libraryWithItsOwnControl =
+		"""
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+
+		namespace Shared;
+
+		public class ChipView : View
+		{
+			public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ChipView), null, BindingMode.TwoWay);
+		}
+
+		public static class SharedSetup
+		{
+			public static void Use() => DefaultBindableProperties.Register<ChipView>(ChipView.TextProperty);
+		}
+		""";
+
+	const string libraryWithoutMarkup =
+		"""
+		using Microsoft.Maui.Controls;
+
+		namespace Library;
+
+		public class RatingView : View;
+		""";
+
 	[Test]
 	public void SupportedDiagnostics_WriteBackAnalyzer_AreAnErrorForABindingThatThrowsAndAWarningOtherwise()
 	{
@@ -468,22 +524,6 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code);
 	}
 
-	const string library =
-		"""
-		namespace Library
-		{
-			public class LibraryViewModel
-			{
-				public string PublicSet { get; set; } = string.Empty;
-				public string ProtectedInternalSet { get; protected internal set; } = string.Empty;
-				public string GetOnly { get; } = string.Empty;
-				public string PrivateSet { get; private set; } = string.Empty;
-				public string InternalSet { get; internal set; } = string.Empty;
-				public string Init { get; init; } = string.Empty;
-			}
-		}
-		""";
-
 	// Markup may still write the internal setter, which the build can't see.
 	[TestCase("GetOnly", "may not write to 'GetOnly': the build sees no setter that this code can use")]
 	[TestCase("PrivateSet", "may not write to 'PrivateSet': the build sees no setter that this code can use")]
@@ -552,17 +592,6 @@ public class TypedBindingWriteBackAnalyzerTests
 			Assert.That(compilation.GetDiagnostics(cancellationToken).Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error), Is.Empty);
 			Assert.That(diagnostics, Has.Length.EqualTo(expectedReports));
 		});
-	}
-
-	// The major version is the first number after the hash algorithm in the Assembly table's only row.
-	static byte[] WithMajorVersion(byte[] assembly, int majorVersion)
-	{
-		using var peReader = new PEReader(new MemoryStream(assembly));
-		var offset = peReader.PEHeaders.MetadataStartOffset + peReader.GetMetadataReader().GetTableMetadataOffset(TableIndex.Assembly) + sizeof(int);
-		var changed = (byte[])assembly.Clone();
-		BinaryPrimitives.WriteUInt16LittleEndian(changed.AsSpan(offset), (ushort)majorVersion);
-
-		return changed;
 	}
 
 	// The advice and the fix come from one check, so no message advises a BindTwoWay that no fix can write.
@@ -944,37 +973,6 @@ public class TypedBindingWriteBackAnalyzerTests
 		await VerifyAnalyzerAsync(code);
 	}
 
-	const string libraryThatRegistersSearchBar =
-		"""
-		using CommunityToolkit.Maui.Markup;
-		using Microsoft.Maui.Controls;
-
-		namespace Shared;
-
-		public static class SharedSetup
-		{
-			public static void Use() => DefaultBindableProperties.Register<SearchBar>(SearchBar.TextProperty);
-		}
-		""";
-
-	const string libraryWithItsOwnControl =
-		"""
-		using CommunityToolkit.Maui.Markup;
-		using Microsoft.Maui.Controls;
-
-		namespace Shared;
-
-		public class ChipView : View
-		{
-			public static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(ChipView), null, BindingMode.TwoWay);
-		}
-
-		public static class SharedSetup
-		{
-			public static void Use() => DefaultBindableProperties.Register<ChipView>(ChipView.TextProperty);
-		}
-		""";
-
 	[TestCase("new SearchBar().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
 	[TestCase("new SearchBar().Bind(static (WritableViewModel vm) => vm.Name);")]
 	[TestCase("new Grid().BindTwoWay(static (WritableViewModel vm) => vm.Name);")]
@@ -1049,15 +1047,6 @@ public class TypedBindingWriteBackAnalyzerTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(code, globalUsings);
 	}
-
-	const string libraryWithoutMarkup =
-		"""
-		using Microsoft.Maui.Controls;
-
-		namespace Library;
-
-		public class RatingView : View;
-		""";
 
 	// The library may register its control's default property by a way that this project doesn't see.
 	[Test]
@@ -1139,6 +1128,17 @@ public class TypedBindingWriteBackAnalyzerTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(code, NeverWritesBack().WithMessage("Entry.Text is two-way by default, but this Bind has no setter, so a change in the control never reaches 'Count'. Pass a setter, or only read with mode: BindingMode.OneWay."));
+	}
+
+	// The major version is the first number after the hash algorithm in the Assembly table's only row.
+	static byte[] WithMajorVersion(byte[] assembly, int majorVersion)
+	{
+		using var peReader = new PEReader(new MemoryStream(assembly));
+		var offset = peReader.PEHeaders.MetadataStartOffset + peReader.GetMetadataReader().GetTableMetadataOffset(TableIndex.Assembly) + sizeof(int);
+		var changed = (byte[])assembly.Clone();
+		BinaryPrimitives.WriteUInt16LittleEndian(changed.AsSpan(offset), (ushort)majorVersion);
+
+		return changed;
 	}
 
 	static DiagnosticResult NothingToWriteBack() => new DiagnosticResult(TypedBindingWriteBackAnalyzer.NothingToWriteBackDiagnosticId, DiagnosticSeverity.Error).WithLocation(0);

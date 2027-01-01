@@ -10,24 +10,28 @@ sealed partial class LibraryAnalyzer
 
 	readonly List<(INamedTypeSymbol OwnerType, string FieldName, AttributeData Attribute)> attachedRows = [];
 
+	// HandlerProperties.DisconnectPolicy becomes HandlerDisconnectPolicy, as the shipped SemanticDescription did
+	static string GetOwnerPrefix(INamedTypeSymbol ownerType)
+		=> ownerType.Name.EndsWith(ownerSuffix, StringComparison.Ordinal) ? ownerType.Name.Substring(0, ownerType.Name.Length - ownerSuffix.Length) : ownerType.Name;
+
 	void AddAttachedSetters(List<(string ClassName, INamedTypeSymbol Type, MarkupSetterModel Setter)> setters)
 	{
 		foreach (var (ownerType, fieldName, attribute) in attachedRows)
 		{
 			token.ThrowIfCancellationRequested();
 
-			if (CreateAttachedSetter(ownerType, fieldName, attribute) is MarkupSetterModel setter)
+			foreach (var setter in CreateAttachedSetters(ownerType, fieldName, attribute))
 			{
 				setters.Add((ownerType.Name + "Extensions", ownerType, setter));
 			}
 		}
 	}
 
-	MarkupSetterModel? CreateAttachedSetter(INamedTypeSymbol ownerType, string fieldName, AttributeData attribute)
+	IEnumerable<MarkupSetterModel> CreateAttachedSetters(INamedTypeSymbol ownerType, string fieldName, AttributeData attribute)
 	{
 		if (attribute.ConstructorArguments is not [_, _, { Value: INamedTypeSymbol receiverType }])
 		{
-			return null;
+			return [];
 		}
 
 		if (ownerType.IsUnboundGenericType || receiverType.IsUnboundGenericType)
@@ -94,20 +98,21 @@ sealed partial class LibraryAnalyzer
 			attributes,
 			GetNamedArgument(attribute, "ReceiverName"));
 
-		return setter with
+		setter = setter with
 		{
 			UsesObsoleteMember = obsoleteSymbol is not null,
 			Attached = new(MarkupPropertyRules.GetTypeName(ownerType), setMethodName, $"{cref}.{fieldName}")
 		};
 
-		MarkupSetterModel? Reject(string problem)
+		var valueType = setMethod.Parameters[1].Type;
+		return MarkupPropertyRules.IsTemplate(valueType)
+			? [setter, MarkupPropertyRules.CreateTemplateLambdaSetter(setter, valueType)]
+			: [setter];
+
+		MarkupSetterModel[] Reject(string problem)
 		{
 			AddError(attribute, Describe(ownerType, fieldName), problem);
-			return null;
+			return [];
 		}
 	}
-
-	// HandlerProperties.DisconnectPolicy becomes HandlerDisconnectPolicy, as the shipped SemanticDescription did
-	static string GetOwnerPrefix(INamedTypeSymbol ownerType)
-		=> ownerType.Name.EndsWith(ownerSuffix, StringComparison.Ordinal) ? ownerType.Name.Substring(0, ownerType.Name.Length - ownerSuffix.Length) : ownerType.Name;
 }

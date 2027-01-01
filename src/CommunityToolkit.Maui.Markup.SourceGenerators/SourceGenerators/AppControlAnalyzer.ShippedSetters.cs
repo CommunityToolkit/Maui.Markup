@@ -29,16 +29,6 @@ sealed partial class AppControlAnalyzer
 	// Type.FullName has no @ before a keyword
 	static readonly SymbolDisplayFormat reflectionNamespaceFormat = SymbolDisplayFormat.CSharpErrorMessageFormat.RemoveMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
 
-	ImmutableArray<MarkupRegistrationModel> GetRegistrations() =>
-	[
-		.. declarations.Values.SelectMany(static properties => properties)
-			.Where(CanBeRegistered)
-			.Select(property => new MarkupRegistrationModel(MarkupPropertyRules.GetTypeName(property.ContainingType), GetIdentifier(property.ContainingType), GetReflectionName(property.ContainingType), CanBeRenamed(property.ContainingType), property.Name))
-	];
-
-	// An obfuscator renames the app's own types after the build, but not the names in the generated strings
-	bool CanBeRenamed(INamedTypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly);
-
 	// The reflection name of a generic type holds the versions of its type arguments' assemblies
 	static string? GetReflectionName(INamedTypeSymbol type)
 	{
@@ -54,6 +44,24 @@ sealed partial class AppControlAnalyzer
 		return containingName + type.MetadataName;
 	}
 
+	static bool HasType(IPropertySymbol property, RegisteredProperty registeredProperty) => MarkupPropertyRules.GetTypeName(property.Type) == registeredProperty.TypeName;
+
+	static MarkupDiagnosticModel CreateDoesNotSetDiagnostic(string methodName, IPropertySymbol property, string alternative) =>
+		new(MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty, ImmutableArray.Create(methodName, GetDisplayName(property.ContainingType), property.Name, alternative));
+
+	// The advised .Set(...) must compile for a generic or nested type too
+	static string GetDisplayName(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
+
+	ImmutableArray<MarkupRegistrationModel> GetRegistrations() =>
+	[
+		.. declarations.Values.SelectMany(static properties => properties)
+			.Where(CanBeRegistered)
+			.Select(property => new MarkupRegistrationModel(MarkupPropertyRules.GetTypeName(property.ContainingType), GetIdentifier(property.ContainingType), GetReflectionName(property.ContainingType), CanBeRenamed(property.ContainingType), property.Name))
+	];
+
+	// An obfuscator renames the app's own types after the build, but not the names in the generated strings
+	bool CanBeRenamed(INamedTypeSymbol type) => SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly);
+
 	// A property that hides a MAUI one stays unregistered, because Markup's setters already work for the MAUI property
 	bool CanBeRegistered(IPropertySymbol property) =>
 		RegisteredProperties.TryGet(property.Name, out var registeredProperty)
@@ -63,8 +71,6 @@ sealed partial class AppControlAnalyzer
 		&& MarkupPropertyRules.HasPublicBindableField(property)
 		&& !MarkupPropertyRules.IsUnusableType(property.ContainingType)
 		&& CanBeNamed(property.ContainingType, compilation);
-
-	static bool HasType(IPropertySymbol property, RegisteredProperty registeredProperty) => MarkupPropertyRules.GetTypeName(property.Type) == registeredProperty.TypeName;
 
 	ImmutableArray<MarkupDiagnosticModel> GetDiagnostics()
 	{
@@ -121,10 +127,4 @@ sealed partial class AppControlAnalyzer
 
 		return CreateDoesNotSetDiagnostic(name, property, alternative);
 	}
-
-	static MarkupDiagnosticModel CreateDoesNotSetDiagnostic(string methodName, IPropertySymbol property, string alternative) =>
-		new(MarkupDiagnosticIds.MarkupMethodDoesNotSetProperty, ImmutableArray.Create(methodName, GetDisplayName(property.ContainingType), property.Name, alternative));
-
-	// The advised .Set(...) must compile for a generic or nested type too
-	static string GetDisplayName(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
 }

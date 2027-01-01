@@ -20,6 +20,9 @@ sealed class MarkupSetterAttribute(Type declaringType, string propertyName) : At
 
 	// Replaces MAUI's summary of the property, for a row where that summary misleads
 	public string? Description { get; init; }
+
+	// For a property that MAUI marks as never null, although null is its default and works
+	public bool AllowsNull { get; init; }
 }
 
 // An attached property, named by its owner's BindableProperty field. The method calls the owner's Set<Name> method.

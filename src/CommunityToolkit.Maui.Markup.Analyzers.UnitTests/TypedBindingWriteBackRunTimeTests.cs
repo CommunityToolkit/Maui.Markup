@@ -223,47 +223,6 @@ public class TypedBindingWriteBackRunTimeTests
 	// Below .NET 5 a project declares IsExternalInit itself, so its init setters name another type than .NET's.
 	const string ownIsExternalInit = "namespace System.Runtime.CompilerServices { static class IsExternalInit; }";
 
-	[TestCase("WriteBackCases", "")]
-	[TestCase("WriteBackCasesWithOwnIsExternalInit", ownIsExternalInit)]
-	public async Task BindTwoWay_EveryCase_IsReportedExactlyWhenItThrowsOrItsEditIsLost(string assemblyName, string additionalSource)
-	{
-		// Arrange
-		DispatcherProvider.SetCurrent(new MockDispatcherProvider());
-		var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-			.Split(Path.PathSeparator)
-			// An assembly that uses Markup could register a default property, which silences MCTM008.
-			.Where(static path => !Path.GetFileName(path).StartsWith("CommunityToolkit.Maui.Markup.", StringComparison.Ordinal) || Path.GetFileName(path) is "CommunityToolkit.Maui.Markup.dll")
-			.Select(static path => MetadataReference.CreateFromFile(path));
-		var compilation = CSharpCompilation.Create(
-			assemblyName,
-			[
-				CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.CurrentContext.CancellationToken),
-				CSharpSyntaxTree.ParseText(additionalSource, cancellationToken: TestContext.CurrentContext.CancellationToken)
-			],
-			references,
-			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-
-		using var assemblyStream = new MemoryStream();
-		var emitResult = compilation.Emit(assemblyStream, cancellationToken: TestContext.CurrentContext.CancellationToken);
-		Assert.That(emitResult.Success, Is.True, () => string.Join(Environment.NewLine, emitResult.Diagnostics));
-
-		// Act
-		var reported = await GetReportedMethods(compilation);
-
-		assemblyStream.Position = 0;
-		var edits = RunEdits(AssemblyLoadContext.Default.LoadFromStream(assemblyStream), "Cases", "Model");
-
-		// Assert
-		Assert.Multiple(() =>
-		{
-			Assert.That(edits.Where(static edit => edit.Throws).Select(static edit => edit.Name), Is.EquivalentTo(reported.Where(static report => report.Id is "MCTM008").Select(static report => report.Method)));
-			Assert.That(edits.Where(static edit => !edit.Throws && !edit.IsWritten).Select(static edit => edit.Name), Is.EquivalentTo(reported.Where(static report => report.Id is "MCTM012").Select(static report => report.Method)));
-			Assert.That(reported.Where(static report => report.Id is not "MCTM008" and not "MCTM012"), Is.Empty);
-			Assert.That(edits, Has.Count.GreaterThan(50));
-			Assert.That(edits.Count(static edit => edit.Throws), Is.GreaterThan(15));
-		});
-	}
-
 	const string coreSource =
 		"""
 		namespace Core;
@@ -305,6 +264,88 @@ public class TypedBindingWriteBackRunTimeTests
 			public static bool Record() => Edit(e => e.BindTwoWay(static (CoreRecord m) => m.Name), new CoreRecord(""), m => m.Name);
 		}
 		""";
+
+	// Every control value kind that .NET MAUI converts an edit from, with edits that can change the source; text is tried with each content that a type parses. The year 1442 is also valid in the calendar that Arabic (Saudi Arabia) uses.
+	// A string source starts with InitialText, and shows ShownText when the control can read it.
+	static readonly (string Name, string Control, string Property, string Value, string[] Edits, string Setup, string InitialText, string ShownText)[] pairControls =
+	[
+		("Text", "Entry", "Entry.TextProperty", "Text", ["\"True\"", "\"x\"", "\"7\"", "\"1442-02-03\""], "", "", "7"),
+		("Toggled", "Switch", "Switch.IsToggledProperty", "IsToggled", ["true"], "", "False", "True"),
+		("Slider", "Slider", "Slider.ValueProperty", "Value", ["7"], "control.Maximum = 100;", "1", "7"),
+		("Index", "Picker", "Picker.SelectedIndexProperty", "SelectedIndex", ["7"], "for (var index = 0; index < 10; index++) { control.Items.Add($\"{index}\"); }", "1", "7"),
+		("Date", "DatePicker", "DatePicker.DateProperty", "Date", ["new DateTime(2020, 2, 3)"], "", "1/2/2020", "3/4/2021"),
+		("Time", "TimePicker", "TimePicker.TimeProperty", "Time", ["new TimeSpan(8, 30, 0)"], "", "01:02:00", "05:06:00")
+	];
+
+	// The types of the source's property, and a value of each that a control could show.
+	static readonly (string Name, string Type, string Value)[] pairSources =
+	[
+		("String", "string", "shown"),
+		("Object", "object?", "7"),
+		("Bool", "bool", "true"),
+		("Char", "char", "'7'"),
+		("Int", "int", "7"),
+		("Long", "long", "7"),
+		("Decimal", "decimal", "7"),
+		("Double", "double", "7"),
+		("DateTime", "DateTime", "new DateTime(2021, 3, 4, 5, 6, 0)"),
+		("DateOnly", "DateOnly", "new DateOnly(2021, 3, 4)"),
+		("TimeOnly", "TimeOnly", "new TimeOnly(5, 6)"),
+		("TimeSpan", "TimeSpan", "new TimeSpan(5, 6, 0)"),
+		("DateTimeOffset", "DateTimeOffset", "new DateTimeOffset(new DateTime(2021, 3, 4, 5, 6, 0))"),
+		("Guid", "Guid", "Guid.NewGuid()"),
+		("Uri", "Uri?", "new Uri(\"https://example.com\")"),
+		("Kind", "Kind", "Kind.Seven"),
+		("MaybeBool", "bool?", "true"),
+		("MaybeInt", "int?", "7"),
+		("MaybeDouble", "double?", "7"),
+		("MaybeDateTime", "DateTime?", "new DateTime(2021, 3, 4, 5, 6, 0)"),
+		("MaybeDateOnly", "DateOnly?", "new DateOnly(2021, 3, 4)"),
+		("MaybeTimeSpan", "TimeSpan?", "new TimeSpan(5, 6, 0)"),
+		("MaybeKind", "Kind?", "Kind.Seven"),
+		("Own", "Own?", "new Own()")
+	];
+
+	[TestCase("WriteBackCases", "")]
+	[TestCase("WriteBackCasesWithOwnIsExternalInit", ownIsExternalInit)]
+	public async Task BindTwoWay_EveryCase_IsReportedExactlyWhenItThrowsOrItsEditIsLost(string assemblyName, string additionalSource)
+	{
+		// Arrange
+		DispatcherProvider.SetCurrent(new MockDispatcherProvider());
+		var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
+			.Split(Path.PathSeparator)
+			// An assembly that uses Markup could register a default property, which silences MCTM008.
+			.Where(static path => !Path.GetFileName(path).StartsWith("CommunityToolkit.Maui.Markup.", StringComparison.Ordinal) || Path.GetFileName(path) is "CommunityToolkit.Maui.Markup.dll")
+			.Select(static path => MetadataReference.CreateFromFile(path));
+		var compilation = CSharpCompilation.Create(
+			assemblyName,
+			[
+				CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.CurrentContext.CancellationToken),
+				CSharpSyntaxTree.ParseText(additionalSource, cancellationToken: TestContext.CurrentContext.CancellationToken)
+			],
+			references,
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+		using var assemblyStream = new MemoryStream();
+		var emitResult = compilation.Emit(assemblyStream, cancellationToken: TestContext.CurrentContext.CancellationToken);
+		Assert.That(emitResult.Success, Is.True, () => string.Join(Environment.NewLine, emitResult.Diagnostics));
+
+		// Act
+		var reported = await GetReportedMethods(compilation);
+
+		assemblyStream.Position = 0;
+		var edits = RunEdits(AssemblyLoadContext.Default.LoadFromStream(assemblyStream), "Cases", "Model");
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(edits.Where(static edit => edit.Throws).Select(static edit => edit.Name), Is.EquivalentTo(reported.Where(static report => report.Id is "MCTM008").Select(static report => report.Method)));
+			Assert.That(edits.Where(static edit => !edit.Throws && !edit.IsWritten).Select(static edit => edit.Name), Is.EquivalentTo(reported.Where(static report => report.Id is "MCTM012").Select(static report => report.Method)));
+			Assert.That(reported.Where(static report => report.Id is not "MCTM008" and not "MCTM012"), Is.Empty);
+			Assert.That(edits, Has.Count.GreaterThan(50));
+			Assert.That(edits.Count(static edit => edit.Throws), Is.GreaterThan(15));
+		});
+	}
 
 	// A view model often lives in its own project, whose private and internal setters the build hides from the analyzer.
 	[TestCase("CoreWithDotNetsIsExternalInit", "")]
@@ -356,47 +397,6 @@ public class TypedBindingWriteBackRunTimeTests
 			Assert.That(reported.Select(static report => report.Method), Is.EquivalentTo(edits.Select(static edit => edit.Name).Except(["PublicSet"])));
 		});
 	}
-
-	// Every control value kind that .NET MAUI converts an edit from, with edits that can change the source; text is tried with each content that a type parses. The year 1442 is also valid in the calendar that Arabic (Saudi Arabia) uses.
-	// A string source starts with InitialText, and shows ShownText when the control can read it.
-	static readonly (string Name, string Control, string Property, string Value, string[] Edits, string Setup, string InitialText, string ShownText)[] pairControls =
-	[
-		("Text", "Entry", "Entry.TextProperty", "Text", ["\"True\"", "\"x\"", "\"7\"", "\"1442-02-03\""], "", "", "7"),
-		("Toggled", "Switch", "Switch.IsToggledProperty", "IsToggled", ["true"], "", "False", "True"),
-		("Slider", "Slider", "Slider.ValueProperty", "Value", ["7"], "control.Maximum = 100;", "1", "7"),
-		("Index", "Picker", "Picker.SelectedIndexProperty", "SelectedIndex", ["7"], "for (var index = 0; index < 10; index++) { control.Items.Add($\"{index}\"); }", "1", "7"),
-		("Date", "DatePicker", "DatePicker.DateProperty", "Date", ["new DateTime(2020, 2, 3)"], "", "1/2/2020", "3/4/2021"),
-		("Time", "TimePicker", "TimePicker.TimeProperty", "Time", ["new TimeSpan(8, 30, 0)"], "", "01:02:00", "05:06:00")
-	];
-
-	// The types of the source's property, and a value of each that a control could show.
-	static readonly (string Name, string Type, string Value)[] pairSources =
-	[
-		("String", "string", "shown"),
-		("Object", "object?", "7"),
-		("Bool", "bool", "true"),
-		("Char", "char", "'7'"),
-		("Int", "int", "7"),
-		("Long", "long", "7"),
-		("Decimal", "decimal", "7"),
-		("Double", "double", "7"),
-		("DateTime", "DateTime", "new DateTime(2021, 3, 4, 5, 6, 0)"),
-		("DateOnly", "DateOnly", "new DateOnly(2021, 3, 4)"),
-		("TimeOnly", "TimeOnly", "new TimeOnly(5, 6)"),
-		("TimeSpan", "TimeSpan", "new TimeSpan(5, 6, 0)"),
-		("DateTimeOffset", "DateTimeOffset", "new DateTimeOffset(new DateTime(2021, 3, 4, 5, 6, 0))"),
-		("Guid", "Guid", "Guid.NewGuid()"),
-		("Uri", "Uri?", "new Uri(\"https://example.com\")"),
-		("Kind", "Kind", "Kind.Seven"),
-		("MaybeBool", "bool?", "true"),
-		("MaybeInt", "int?", "7"),
-		("MaybeDouble", "double?", "7"),
-		("MaybeDateTime", "DateTime?", "new DateTime(2021, 3, 4, 5, 6, 0)"),
-		("MaybeDateOnly", "DateOnly?", "new DateOnly(2021, 3, 4)"),
-		("MaybeTimeSpan", "TimeSpan?", "new TimeSpan(5, 6, 0)"),
-		("MaybeKind", "Kind?", "Kind.Seven"),
-		("Own", "Own?", "new Own()")
-	];
 
 	[Test]
 	public async Task BindTwoWay_EveryPairOfControlAndSourceType_IsReportedWhenItsEditIsLostAndOffersToReadWhenTheValueShows()

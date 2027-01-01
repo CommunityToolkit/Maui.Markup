@@ -5,6 +5,17 @@ using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
+public class OptedInSafeAreaView : View, ISafeAreaElement
+{
+	public static readonly BindableProperty SafeAreaEdgesProperty = BindableProperty.Create(nameof(SafeAreaEdges), typeof(SafeAreaEdges), typeof(OptedInSafeAreaView), SafeAreaEdges.None);
+
+	public SafeAreaEdges SafeAreaEdges
+	{
+		get => (SafeAreaEdges)GetValue(SafeAreaEdgesProperty);
+		set => SetValue(SafeAreaEdgesProperty, value);
+	}
+}
+
 [TestFixture(typeof(Grid))]
 [TestFixture(typeof(ContentPage))]
 [TestFixture(typeof(ContentView))]
@@ -118,17 +129,6 @@ class DerivedSafeAreaContentView : ContentView;
 class DerivedSafeAreaBorder : Border;
 class DerivedSafeAreaScrollView : ScrollView;
 class DerivedSafeAreaRefreshView : RefreshView;
-
-public class OptedInSafeAreaView : View, ISafeAreaElement
-{
-	public static readonly BindableProperty SafeAreaEdgesProperty = BindableProperty.Create(nameof(SafeAreaEdges), typeof(SafeAreaEdges), typeof(OptedInSafeAreaView), SafeAreaEdges.None);
-
-	public SafeAreaEdges SafeAreaEdges
-	{
-		get => (SafeAreaEdges)GetValue(SafeAreaEdgesProperty);
-		set => SetValue(SafeAreaEdgesProperty, value);
-	}
-}
 
 class NotOptedInSafeAreaView : View, ISafeAreaElement
 {

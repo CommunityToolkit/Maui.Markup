@@ -168,24 +168,6 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 		});
 	}
 
-	static IEnumerable<TestCaseData> GettersThatCannotBeWritten()
-	{
-		yield return Case("ReadOnly", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnly));
-		yield return Case("Computed", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.Computed));
-		yield return Case("InitOnly", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.InitOnly));
-		yield return Case("PrivateSet", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.PrivateSet));
-		yield return Case("ProtectedSet", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ProtectedSet));
-		yield return Case("PrivateProtectedSet", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.PrivateProtectedSet));
-		yield return Case("ReadOnlyField", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnlyField));
-		yield return Case("ReadOnlyStructOnPath", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnlyLocation.Latitude));
-		yield return Case("ConvertWithoutConvertBack", static entry => entry.Bind(Entry.TextProperty, static (WriteBackViewModel vm) => vm.SelectedIndex, convert: static (int index) => $"{index}"));
-		yield return Case("ConvertWithParameterWithoutConvertBack", static entry => entry.Bind(Entry.TextProperty, static (WriteBackViewModel vm) => vm.SelectedIndex, convert: static (int index, string? unit) => $"{index}{unit}"));
-		yield return Case("OneWayToSource", static entry => entry.Bind(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnly, mode: BindingMode.OneWayToSource));
-		yield return Case("ValueConverter", static entry => entry.Bind<Entry, WriteBackViewModel, string, string>(Entry.TextProperty, static vm => vm.ReadOnly, converter: new ThrowingNotSupportedConverter()));
-
-		static TestCaseData Case(string name, Action<Entry> bind) => new TestCaseData(bind).SetArgDisplayNames(name);
-	}
-
 	[TestCaseSource(nameof(GettersThatCannotBeWritten))]
 	public void GetterThatCannotBeWrittenDoesNotThrowAndOnlyReads(Action<Entry> bind)
 	{
@@ -202,24 +184,6 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 		Assert.That(viewModel.GetValues(), Is.EqualTo(initialValues));
 	}
 
-	static IEnumerable<TestCaseData> ReadOnlyBindingsComparedWithMaui()
-	{
-		BindingMode[] modes = [BindingMode.Default, BindingMode.TwoWay, BindingMode.OneWayToSource];
-
-		foreach (var mode in modes)
-		{
-			yield return Case("Text", mode, static (entry, mode) => entry.SetBinding(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode),
-				static (entry, mode) => entry.Bind(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode: mode));
-			yield return Case("HandlersWithoutSetter", mode, static (entry, mode) => entry.SetBinding(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode),
-				static (entry, mode) => entry.Bind<Entry, ReadingViewModel, string, string>(Entry.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ReadingViewModel.Name))], mode: mode, converter: null));
-			yield return Case("ConvertWithoutConvertBack", mode, static (entry, mode) => entry.SetBinding(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode, new OneDirectionConverter()),
-				static (entry, mode) => entry.Bind(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode: mode, convert: static (string? name) => $"#{name}"));
-		}
-
-		static TestCaseData Case(string name, BindingMode mode, Action<Entry, BindingMode> bindWithMaui, Action<Entry, BindingMode> bindWithMarkup)
-			=> new TestCaseData(mode, bindWithMaui, bindWithMarkup).SetArgDisplayNames(name, mode.ToString());
-	}
-
 	[TestCaseSource(nameof(ReadOnlyBindingsComparedWithMaui))]
 	public void BindingThatCannotWriteBackShowsWhatMauiSetBindingShows(BindingMode mode, Action<Entry, BindingMode> bindWithMaui, Action<Entry, BindingMode> bindWithMarkup)
 	{
@@ -231,33 +195,6 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That(markupText, Is.EqualTo(mauiText));
-	}
-
-	// What an Entry shows when bound, after an edit, after the source raises PropertyChanged, and after a new BindingContext
-	static List<string> GetShownTexts(BindingMode mode, Action<Entry, BindingMode> bind)
-	{
-		var first = new ReadingViewModel("First");
-		var second = new ReadingViewModel("Second");
-		var entry = new Entry { BindingContext = first };
-		var shownTexts = new List<string>();
-
-		bind(entry, mode);
-		shownTexts.Add(entry.Text ?? string.Empty);
-
-		((ITextInput)entry).Text = "Typed";
-		shownTexts.Add(entry.Text ?? string.Empty);
-
-		first.RaiseNameChanged();
-		shownTexts.Add(entry.Text ?? string.Empty);
-
-		((ITextInput)entry).Text = "Typed again";
-		entry.BindingContext = second;
-		shownTexts.Add(entry.Text ?? string.Empty);
-
-		second.RaiseNameChanged();
-		shownTexts.Add(entry.Text ?? string.Empty);
-
-		return shownTexts;
 	}
 
 	[Test]
@@ -604,6 +541,76 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 		});
 	}
 
+	static IEnumerable<TestCaseData> GettersThatCannotBeWritten()
+	{
+		yield return Case("ReadOnly", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnly));
+		yield return Case("Computed", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.Computed));
+		yield return Case("InitOnly", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.InitOnly));
+		yield return Case("PrivateSet", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.PrivateSet));
+		yield return Case("ProtectedSet", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ProtectedSet));
+		yield return Case("PrivateProtectedSet", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.PrivateProtectedSet));
+		yield return Case("ReadOnlyField", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnlyField));
+		yield return Case("ReadOnlyStructOnPath", static entry => entry.BindTwoWay(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnlyLocation.Latitude));
+		yield return Case("ConvertWithoutConvertBack", static entry => entry.Bind(Entry.TextProperty, static (WriteBackViewModel vm) => vm.SelectedIndex, convert: static (int index) => $"{index}"));
+		yield return Case("ConvertWithParameterWithoutConvertBack", static entry => entry.Bind(Entry.TextProperty, static (WriteBackViewModel vm) => vm.SelectedIndex, convert: static (int index, string? unit) => $"{index}{unit}"));
+		yield return Case("OneWayToSource", static entry => entry.Bind(Entry.TextProperty, static (WriteBackViewModel vm) => vm.ReadOnly, mode: BindingMode.OneWayToSource));
+		yield return Case("ValueConverter", static entry => entry.Bind<Entry, WriteBackViewModel, string, string>(Entry.TextProperty, static vm => vm.ReadOnly, converter: new ThrowingNotSupportedConverter()));
+
+		static TestCaseData Case(string name, Action<Entry> bind) => new TestCaseData(bind).SetArgDisplayNames(name);
+	}
+
+	static IEnumerable<TestCaseData> ReadOnlyBindingsComparedWithMaui()
+	{
+		BindingMode[] modes = [BindingMode.Default, BindingMode.TwoWay, BindingMode.OneWayToSource];
+
+		foreach (var mode in modes)
+		{
+			yield return Case("Text", mode, static (entry, mode) => entry.SetBinding(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode),
+				static (entry, mode) => entry.Bind(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode: mode));
+			yield return Case("HandlersWithoutSetter", mode, static (entry, mode) => entry.SetBinding(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode),
+				static (entry, mode) => entry.Bind<Entry, ReadingViewModel, string, string>(Entry.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ReadingViewModel.Name))], mode: mode, converter: null));
+			yield return Case("ConvertWithoutConvertBack", mode, static (entry, mode) => entry.SetBinding(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode, new OneDirectionConverter()),
+				static (entry, mode) => entry.Bind(Entry.TextProperty, static (ReadingViewModel vm) => vm.Name, mode: mode, convert: static (string? name) => $"#{name}"));
+		}
+
+		static TestCaseData Case(string name, BindingMode mode, Action<Entry, BindingMode> bindWithMaui, Action<Entry, BindingMode> bindWithMarkup)
+			=> new TestCaseData(mode, bindWithMaui, bindWithMarkup).SetArgDisplayNames(name, mode.ToString());
+	}
+
+	// What an Entry shows when bound, after an edit, after the source raises PropertyChanged, and after a new BindingContext
+	static List<string> GetShownTexts(BindingMode mode, Action<Entry, BindingMode> bind)
+	{
+		var first = new ReadingViewModel("First");
+		var second = new ReadingViewModel("Second");
+		var entry = new Entry { BindingContext = first };
+		var shownTexts = new List<string>();
+
+		bind(entry, mode);
+		shownTexts.Add(entry.Text ?? string.Empty);
+
+		((ITextInput)entry).Text = "Typed";
+		shownTexts.Add(entry.Text ?? string.Empty);
+
+		first.RaiseNameChanged();
+		shownTexts.Add(entry.Text ?? string.Empty);
+
+		((ITextInput)entry).Text = "Typed again";
+		entry.BindingContext = second;
+		shownTexts.Add(entry.Text ?? string.Empty);
+
+		second.RaiseNameChanged();
+		shownTexts.Add(entry.Text ?? string.Empty);
+
+		return shownTexts;
+	}
+
+	internal struct Coordinate
+	{
+		public double Latitude { get; set; }
+
+		public double Longitude { get; set; }
+	}
+
 	internal class ReadingViewModel(string name) : INotifyPropertyChanged
 	{
 		public event PropertyChangedEventHandler? PropertyChanged;
@@ -618,13 +625,6 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => $"#{value}";
 
 		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
-	}
-
-	internal struct Coordinate
-	{
-		public double Latitude { get; set; }
-
-		public double Longitude { get; set; }
 	}
 
 	internal struct MapArea
@@ -700,14 +700,14 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 
 		public string? ProtectedInternalSet { get; protected internal set; }
 
-		public string GetValues()
-			=> string.Join('|', Email, Field, ReadOnlyField, SelectedIndex, Volume, OptionalQuantity, ReadOnly, InitOnly, PrivateSet, ProtectedSet, PrivateProtectedSet, ReadOnlyLocation.Latitude, Shared);
-
 		public string Rejecting
 		{
 			get => Email ?? "unchanged";
 			set => throw new ArgumentException("Rejected", nameof(value));
 		}
+
+		public string GetValues()
+			=> string.Join('|', Email, Field, ReadOnlyField, SelectedIndex, Volume, OptionalQuantity, ReadOnly, InitOnly, PrivateSet, ProtectedSet, PrivateProtectedSet, ReadOnlyLocation.Latitude, Shared);
 
 		void SetProperty<T>(ref T backingStore, T value, [CallerMemberName] string propertyName = "")
 		{

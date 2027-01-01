@@ -994,9 +994,6 @@ public class TypedBindingWriteBackCodeFixTests
 
 		public static SourceText CreateText(string accessibility) => SourceText.From(CreateSource(accessibility), Encoding.UTF8, SourceHashAlgorithm.Sha256);
 
-		static string CreateSource(string accessibility)
-			=> $"namespace Sample;\n#nullable enable\npublic partial class ViewModel {{ string? name; public partial string? Name {{ get => name; {accessibility}set => name = value; }} }}\n";
-
 		public void Initialize(IncrementalGeneratorInitializationContext context)
 		{
 			var accessibility = context.CompilationProvider.Select(static (compilation, _) =>
@@ -1004,6 +1001,9 @@ public class TypedBindingWriteBackCodeFixTests
 
 			context.RegisterSourceOutput(accessibility, static (output, value) => output.AddSource(FileName, CreateText(value)));
 		}
+
+		static string CreateSource(string accessibility)
+			=> $"namespace Sample;\n#nullable enable\npublic partial class ViewModel {{ string? name; public partial string? Name {{ get => name; {accessibility}set => name = value; }} }}\n";
 	}
 #pragma warning restore RS1036, RS1038, RS1041
 

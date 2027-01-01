@@ -7,6 +7,48 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class TypedBindingContextTypeNoDiagnosticTests
 {
+	const string basePage =
+		"""
+		abstract class BasePage<TViewModel> : ContentPage where TViewModel : class
+		{
+			protected BasePage(TViewModel viewModel)
+			{
+				BindingContext = viewModel;
+			}
+		}
+		""";
+
+	const string cardThatReplacesItsOwnContext =
+		"""
+		class CompanyCard : Label
+		{
+			protected override void OnBindingContextChanged()
+			{
+				base.OnBindingContextChanged();
+				if (BindingContext is PersonViewModel person)
+				{
+					BindingContext = new CompanyViewModel { Name = person.Name };
+				}
+			}
+		}
+
+		""";
+
+	const string bindingToCompany = ".Bind(ContentView.IsVisibleProperty, static (CompanyViewModel company) => company.Name.Length > 0)";
+
+	const string bindingWithExpectedError = ".Bind(ContentView.IsVisibleProperty, static ({|#0:CompanyViewModel|} company) => company.Name.Length > 0)";
+	// MAUI's generator writes this half of a XAML control's class when the project uses the XamlC or Runtime inflator.
+	const string cardWithXamlMissingFromItsCode =
+		"""
+		partial class CompanyCard
+		{
+			void InitializeComponent()
+			{
+				global::Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(this, typeof(CompanyCard));
+			}
+		}
+		""";
+
 	[Test]
 	public async Task Bind_ItemsViewKeptWithAssign_ReportsNothing()
 	{
@@ -27,6 +69,30 @@ public class TypedBindingContextTypeNoDiagnosticTests
 				}
 
 				public void Show(List<StoryModel> stories) => storiesView.ItemsSource = stories;
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_ItemDisplayBindingOfAPickerUsesTheItemType_ReportsNothing()
+	{
+		// Arrange
+		const string code =
+			"""
+			class Views : ContentPage
+			{
+				public Views()
+				{
+					BindingContext = new PersonViewModel();
+					Content = new VerticalStackLayout
+					{
+						new Picker().ItemDisplayBinding(static (StoryModel story) => story.Title),
+						new Picker().ItemDisplayBinding(Binding.Create(static (CommentModel comment) => comment.Text))
+					};
+				}
 			}
 			""";
 
@@ -462,17 +528,6 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	const string basePage =
-		"""
-		abstract class BasePage<TViewModel> : ContentPage where TViewModel : class
-		{
-			protected BasePage(TViewModel viewModel)
-			{
-				BindingContext = viewModel;
-			}
-		}
-		""";
-
 	[TestCase("MiddlePage<PersonViewModel>", "abstract class MiddlePage<TViewModel> : BasePage<TViewModel> where TViewModel : class { protected MiddlePage(TViewModel viewModel) : base(viewModel) { BindingContext = new Wrapper(); } }")]
 	[TestCase("BasePage<PersonViewModel>", "")]
 	[TestCase("InitializingBasePage<PersonViewModel>", "abstract class InitializingBasePage<TViewModel> : ContentPage where TViewModel : class { protected InitializingBasePage(TViewModel viewModel) { BindingContext = viewModel; Initialize(); } protected abstract void Initialize(); }")]
@@ -636,22 +691,6 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
-	const string cardThatReplacesItsOwnContext =
-		"""
-		class CompanyCard : Label
-		{
-			protected override void OnBindingContextChanged()
-			{
-				base.OnBindingContextChanged();
-				if (BindingContext is PersonViewModel person)
-				{
-					BindingContext = new CompanyViewModel { Name = person.Name };
-				}
-			}
-		}
-
-		""";
-
 	[Test]
 	public async Task Bind_ObjectInitializerOfViewThatReplacesItsOwnContext_ReportsNothing()
 	{
@@ -689,21 +728,6 @@ public class TypedBindingContextTypeNoDiagnosticTests
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code));
 	}
-
-	const string bindingToCompany = ".Bind(ContentView.IsVisibleProperty, static (CompanyViewModel company) => company.Name.Length > 0)";
-	const string bindingWithExpectedError = ".Bind(ContentView.IsVisibleProperty, static ({|#0:CompanyViewModel|} company) => company.Name.Length > 0)";
-
-	// MAUI's generator writes this half of a XAML control's class when the project uses the XamlC or Runtime inflator.
-	const string cardWithXamlMissingFromItsCode =
-		"""
-		partial class CompanyCard
-		{
-			void InitializeComponent()
-			{
-				global::Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(this, typeof(CompanyCard));
-			}
-		}
-		""";
 
 	[TestCase("new CompanyCard()" + bindingToCompany)]
 	[TestCase("new LargeCompanyCard()" + bindingToCompany)]

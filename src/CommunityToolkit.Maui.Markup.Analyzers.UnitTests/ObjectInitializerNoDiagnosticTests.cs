@@ -16,14 +16,15 @@ public class ObjectInitializerNoDiagnosticTests
 			{
 				object A() => new ColumnDefinition { Width = 50 };
 				object B() => new Label { Text = "a", Visual = VisualMarker.Default };
-				object C() => new DatePicker { BackgroundColor = Colors.Red, Format = "D", Opacity = 0.5 };
+				object C() => new FlexLayout { BackgroundColor = Colors.Red, Position = FlexPosition.Absolute, Opacity = 0.5 };
 				object F() => new Span { Parent = new Label(), FontSize = 12, FontAttributes = FontAttributes.Bold };
-				object G() => new DatePicker { Format = "D", Opacity = 0.5 };
-				object H(View[] views) => new Border { StrokeThickness = 1, Padding = 10, Behaviors = { new Digits() } };
+				object G() => new FlexLayout { Position = FlexPosition.Absolute, Opacity = 0.5 };
+				object H(View[] views) => new Card { Elevation = 1, Padding = 10, Behaviors = { new Digits() } };
 				class Digits : Behavior<Border>;
+				class Card : Border { public double Elevation { get; set; } }
 				object D() => new Label { };
 				object E() => new Grid { Children = { } };
-				object I(ControlTemplate template) => new RadioButton { ControlTemplate = template, Content = "Cat", Value = 1 };
+				object I() => new RadioButton { Visual = VisualMarker.Default, Content = "Cat", Value = 1 };
 			}
 			""";
 
@@ -85,7 +86,7 @@ public class ObjectInitializerNoDiagnosticTests
 		const string code = """
 			class V
 			{
-				object A() => new ToolbarItem { Order = ToolbarItemOrder.Primary };
+				object A() => new ToolbarItem { IsDestructive = true };
 			}
 			""";
 
@@ -469,8 +470,9 @@ public class ObjectInitializerNoDiagnosticTests
 			"""
 			class V
 			{
-				object A(View view) => new Border { Padding = 4, StrokeThickness = 1, Content = view };
+				object A(View view) => new Card { Padding = 4, Elevation = 1, Content = view };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert

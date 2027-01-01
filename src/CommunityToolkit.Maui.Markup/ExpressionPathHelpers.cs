@@ -156,6 +156,21 @@ static class ExpressionPathHelpers
 		};
 	}
 
+	// Only for a getter that reads a member, so not for an identity getter.
+	public static MemberExpression GetGetterMember(LambdaExpression getter)
+		=> (MemberExpression)UnwrapConvertExpression(getter.Body)!;
+
+	public static InvalidOperationException CreateInvalidGetterException()
+		=> new("Invalid getter. The `getter` parameter must point to a property path in the ViewModel and cannot add additional logic");
+
+	// Whether any setter could write it, also one that BindTwoWay can't use but that the developer's own setter can.
+	public static bool CanBeSet(MemberInfo member) => member switch
+	{
+		PropertyInfo { SetMethod: MethodInfo setMethod } => !IsInitOnly(setMethod),
+		FieldInfo field => !field.IsInitOnly && !field.IsLiteral,
+		_ => false
+	};
+
 	static bool NamesMemberOfParameter(LambdaExpression lambda)
 	{
 		if (lambda.Body is not MemberExpression)
@@ -171,13 +186,6 @@ static class ExpressionPathHelpers
 
 		return currentExpression is ParameterExpression;
 	}
-
-	// Only for a getter that reads a member, so not for an identity getter.
-	public static MemberExpression GetGetterMember(LambdaExpression getter)
-		=> (MemberExpression)UnwrapConvertExpression(getter.Body)!;
-
-	public static InvalidOperationException CreateInvalidGetterException()
-		=> new("Invalid getter. The `getter` parameter must point to a property path in the ViewModel and cannot add additional logic");
 
 	static (Func<TBindingContext, object?>, string)[] CreateHandlers<TBindingContext>(ParameterExpression parameterExpression, Stack<MemberExpression> membersFromRoot)
 	{
@@ -208,14 +216,6 @@ static class ExpressionPathHelpers
 		PropertyInfo { GetMethod: MethodInfo getMethod, SetMethod: MethodInfo setMethod } => (setMethod.IsPublic || setMethod.IsAssembly || setMethod.IsFamilyOrAssembly || IsNoLessAccessible(setMethod, getMethod))
 			&& !IsInitOnly(setMethod),
 		FieldInfo field => !field.IsInitOnly,
-		_ => false
-	};
-
-	// Whether any setter could write it, also one that BindTwoWay can't use but that the developer's own setter can.
-	public static bool CanBeSet(MemberInfo member) => member switch
-	{
-		PropertyInfo { SetMethod: MethodInfo setMethod } => !IsInitOnly(setMethod),
-		FieldInfo field => !field.IsInitOnly && !field.IsLiteral,
 		_ => false
 	};
 

@@ -282,6 +282,28 @@ public class TypedBindingContextTypeSourceCodeFixTests
 		await VerifyCodeFixAsync(CreateSource(code), expected, CreateSource(fixedCode), "PassSource_Relative.Self");
 	}
 
+	[TestCase("new CollectionView().{|#1:ItemTemplateSelector|}((StoryModel story) => new DataTemplate(static () => new Button().BindCommand(", "ItemTemplateSelector", ")))")]
+	[TestCase("new CollectionView().ItemTemplate(new TemplateSelector<object>().{|#1:Case<StoryModel>|}(static () => new Button().BindCommand(", "Case<StoryModel>", ")))")]
+	public async Task PassSource_PagesCommandInATemplateOfASelector_AddsTheRelativeSource(string start, string selectorMethod, string end)
+	{
+		// Arrange
+		var code = $$"""
+			class Views
+			{
+				static View Create() => {{start}}static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!, parameterGetter: static (StoryModel story) => story{{end}};
+			}
+			""";
+		var fixedCode = $$"""
+			class Views
+			{
+				static View Create() => {{start.Replace("{|#1:", "", StringComparison.Ordinal).Replace("|}", "", StringComparison.Ordinal)}}static (PersonViewModel vm) => vm.SaveCommand!, parameterGetter: static (StoryModel story) => story, source: Relative.AncestorBindingContext<PersonViewModel>(){{end}};
+			}
+			""";
+
+		// Act & Assert
+		await VerifyCodeFixAsync(CreateSource(code), CreateExpectedDiagnostic("PersonViewModel", "StoryModel", $"an item that {selectorMethod} matches", "BindCommand getter"), CreateSource(fixedCode), "PassSource_Relative.AncestorBindingContext<PersonViewModel>()");
+	}
+
 	[Test]
 	public async Task PassSource_BindTwoWayInAnItemTemplate_AddsTheRelativeSource()
 	{

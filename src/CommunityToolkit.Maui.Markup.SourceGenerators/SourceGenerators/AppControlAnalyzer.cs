@@ -163,6 +163,23 @@ sealed partial class AppControlAnalyzer
 				[.. namedType.TypeArguments.Select(static _ => NullableAnnotation.None)]);
 	}
 
+	static ImmutableArray<HidingTypeModel> CreateHidingTypes(ImmutableArray<INamedTypeSymbol> hidingTypes) =>
+		[.. hidingTypes.Select(static type => new HidingTypeModel(MarkupPropertyRules.GetTypeName(type), GetDepth(type)))];
+
+	static int GetDepth(INamedTypeSymbol type)
+	{
+		var depth = 0;
+		for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+		{
+			depth++;
+		}
+
+		return depth;
+	}
+
+	// The full name, so that two controls with the same simple name don't share a class
+	static string GetClassName(INamedTypeSymbol type) => GetIdentifier(type) + "_MarkupExtensions";
+
 	ImmutableArray<ControlContribution> GetContributions()
 	{
 		foreach (var name in declarations.Keys.Where(CanHaveMethod))
@@ -224,6 +241,12 @@ sealed partial class AppControlAnalyzer
 
 			members[declaringType].Add(new(setter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
 
+			if (MarkupPropertyRules.IsTemplate(property.Type))
+			{
+				var lambdaSetter = MarkupPropertyRules.CreateTemplateLambdaSetter(setter, property.Type);
+				members[declaringType].Add(new(lambdaSetter with { HidingTypes = CreateHidingTypes(hidingTypes) }, isBlocked || IsCovered(property)));
+			}
+
 			// Not blocked by IsCovered: Markup's TextColor(color) works for this control too, but its TextColor(light, dark) methods take only MAUI's types
 			if (MarkupPropertyRules.CanHaveLightDarkSetter(property))
 			{
@@ -279,23 +302,6 @@ sealed partial class AppControlAnalyzer
 			}
 		}
 	}
-
-	static ImmutableArray<HidingTypeModel> CreateHidingTypes(ImmutableArray<INamedTypeSymbol> hidingTypes) =>
-		[.. hidingTypes.Select(static type => new HidingTypeModel(MarkupPropertyRules.GetTypeName(type), GetDepth(type)))];
-
-	static int GetDepth(INamedTypeSymbol type)
-	{
-		var depth = 0;
-		for (var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
-		{
-			depth++;
-		}
-
-		return depth;
-	}
-
-	// The full name, so that two controls with the same simple name don't share a class
-	static string GetClassName(INamedTypeSymbol type) => GetIdentifier(type) + "_MarkupExtensions";
 
 	// A UI library that opts in the same type and grants InternalsVisibleTo already provides the class
 	bool IsProvidedByAnotherAssembly(string className) => compilation.GetTypesByMetadataName("CommunityToolkit.Maui.Markup." + className)

@@ -125,7 +125,7 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 
 		foreach (var (use, bindingContext) in mismatches)
 		{
-			context.ReportDiagnostic(CreateBindingDiagnostic(rule, symbols, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true, isInItemTemplate: bindingContext.Origin is BindingContextOrigin.ItemsSourceItem));
+			context.ReportDiagnostic(CreateBindingDiagnostic(rule, symbols, methodName, use, bindingContext.Type, DescribeOrigin(bindingContext), [bindingContext.Source], canChangeType: true, isInItemTemplate: bindingContext.Origin is BindingContextOrigin.ItemsSourceItem or BindingContextOrigin.SelectedItem));
 		}
 	}
 
@@ -252,6 +252,9 @@ public sealed class TypedBindingContextTypeAnalyzer : DiagnosticAnalyzer
 			BindingContextOrigin.Constructor => Resources.BindingContextOriginConstructor,
 			BindingContextOrigin.BaseConstructor => Resources.BindingContextOriginBaseConstructor,
 			BindingContextOrigin.Inherited => Resources.BindingContextOriginInherited,
+			BindingContextOrigin.ItemsSourceGroup => Resources.BindingContextOriginGroup,
+			BindingContextOrigin.ItemsViewProperty => Resources.BindingContextOriginItemsViewProperty,
+			BindingContextOrigin.SelectedItem => Resources.BindingContextOriginSelectedItem,
 			_ => Resources.BindingContextOriginItem
 		};
 

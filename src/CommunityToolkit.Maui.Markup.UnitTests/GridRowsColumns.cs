@@ -4,6 +4,21 @@ using static CommunityToolkit.Maui.Markup.GridRowsColumns;
 
 namespace CommunityToolkit.Maui.Markup.UnitTests;
 
+enum ByteRow : byte { First, Second, Third }
+
+enum SByteRow : sbyte { First, Second, Third }
+
+enum ShortRow : short { First, Second, Third }
+
+enum UShortRow : ushort { First, Second, Third }
+
+enum IntRow { First, Second, Third }
+
+enum UIntRow : uint { First, Second, Third }
+
+enum LongRow : long { First, Second, Third }
+
+enum ULongRow : ulong { First, Second, Third }
 [TestFixture]
 class GridRowsColumns : BaseMarkupTestFixture
 {
@@ -174,19 +189,3 @@ class AllAndLastTests<TRow> where TRow : struct, Enum
 		Assert.That((span, index), Is.EqualTo((3, 2)));
 	}
 }
-
-enum ByteRow : byte { First, Second, Third }
-
-enum SByteRow : sbyte { First, Second, Third }
-
-enum ShortRow : short { First, Second, Third }
-
-enum UShortRow : ushort { First, Second, Third }
-
-enum IntRow { First, Second, Third }
-
-enum UIntRow : uint { First, Second, Third }
-
-enum LongRow : long { First, Second, Third }
-
-enum ULongRow : ulong { First, Second, Third }

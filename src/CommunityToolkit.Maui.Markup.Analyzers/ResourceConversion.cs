@@ -35,6 +35,18 @@ sealed class ResourceConversion
 			.ToImmutableArray();
 	}
 
+	public static ITypeSymbol RemoveNullable(ITypeSymbol type)
+		=> type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol value] } ? value : type;
+
+	/// <summary>Whether the type isn't known until the app runs.</summary>
+	public static bool IsOpen(ITypeSymbol type) => type switch
+	{
+		{ TypeKind: TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter } => true,
+		IArrayTypeSymbol array => IsOpen(array.ElementType),
+		INamedTypeSymbol namedType => namedType.TypeArguments.Any(IsOpen),
+		_ => false
+	};
+
 	/// <summary>Whether .NET MAUI sets a property of this type to a value of that type. It ignores a value that it can't convert.</summary>
 	public bool CanSetProperty(ITypeSymbol valueType, ITypeSymbol propertyType)
 	{
@@ -103,17 +115,18 @@ sealed class ResourceConversion
 		return type;
 	}
 
-	public static ITypeSymbol RemoveNullable(ITypeSymbol type)
-		=> type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T, TypeArguments: [ITypeSymbol value] } ? value : type;
-
-	/// <summary>Whether the type isn't known until the app runs.</summary>
-	public static bool IsOpen(ITypeSymbol type) => type switch
+	static bool HasTypeConverter(ITypeSymbol type)
 	{
-		{ TypeKind: TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter } => true,
-		IArrayTypeSymbol array => IsOpen(array.ElementType),
-		INamedTypeSymbol namedType => namedType.TypeArguments.Any(IsOpen),
-		_ => false
-	};
+		for (var current = type; current is not null; current = current.BaseType)
+		{
+			if (current.GetAttributes().Any(static attribute => attribute.AttributeClass is { Name: "TypeConverterAttribute" }))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
 
 	// .NET MAUI finds an implicit operator by reflection, so it also uses one to reach an interface, such as FileImageSource's string as an IEnumerable
 	bool HasOperatorReturning(ITypeSymbol valueType, ITypeSymbol propertyType)
@@ -134,17 +147,4 @@ sealed class ResourceConversion
 
 	bool IsParsedFromText(ITypeSymbol type)
 		=> HasTypeConverter(type) || typesParsedFromText.Contains(type, SymbolEqualityComparer.Default);
-
-	static bool HasTypeConverter(ITypeSymbol type)
-	{
-		for (var current = type; current is not null; current = current.BaseType)
-		{
-			if (current.GetAttributes().Any(static attribute => attribute.AttributeClass is { Name: "TypeConverterAttribute" }))
-			{
-				return true;
-			}
-		}
-
-		return false;
-	}
 }

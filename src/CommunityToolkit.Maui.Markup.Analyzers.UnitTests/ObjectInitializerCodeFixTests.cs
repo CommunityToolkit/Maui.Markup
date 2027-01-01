@@ -102,15 +102,15 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A(ControlTemplate template) => [|new RadioButton|] { ControlTemplate = template, Content = [|new Label|] { Text = "Cat" }, Value = 1 };
-				View B(bool isWide) => [|new Border|] { StrokeThickness = 1, Content = isWide ? new Grid() : new Label() };
+				View A() => [|new RadioButton|] { Visual = VisualMarker.Default, Content = [|new Label|] { Text = "Cat" }, Value = 1 };
+				View B(bool isWide) => [|new Border|] { Visual = VisualMarker.Default, Content = isWide ? new Grid() : new Label() };
 			}
 			""";
 		const string after = """
 			class V
 			{
-				View A(ControlTemplate template) => new RadioButton { ControlTemplate = template }.Content(new Label().Text("Cat")).Value(1);
-				View B(bool isWide) => new Border { StrokeThickness = 1 }.Content(isWide ? new Grid() : new Label());
+				View A() => new RadioButton { Visual = VisualMarker.Default }.Content(new Label().Text("Cat")).Value(1);
+				View B(bool isWide) => new Border { Visual = VisualMarker.Default }.Content(isWide ? new Grid() : new Label());
 			}
 			""";
 
@@ -229,6 +229,64 @@ public class ObjectInitializerCodeFixTests
 				View D() => new Label().Start().Top().Italic();
 				View E() => new Label().End().CenterVertical();
 				View F() => new Label().FillHorizontal().FillVertical();
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_RoundedBorder_UsesTheMarkupMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View Create() => [|new Border|]
+				{
+					StrokeShape = [|new RoundRectangle|] { CornerRadius = new CornerRadius(12) },
+					Stroke = Colors.Gray,
+					StrokeThickness = 1,
+					Content = [|new Label|] { Text = "Hello" }
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View Create() => new Border()
+					.StrokeShape(new RoundRectangle().CornerRadius(new CornerRadius(12)))
+					.Stroke(Colors.Gray)
+					.StrokeThickness(1)
+					.Content(new Label().Text("Hello"));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_PropertiesWithAShorthand_UseTheirOwnMethod()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(IShape shape) => [|new Border|] { StrokeShape = shape };
+				View B(Geometry geometry) => [|new Microsoft.Maui.Controls.Shapes.Path|] { Data = geometry };
+				View C(IDrawable drawable) => [|new GraphicsView|] { Drawable = drawable };
+				View D(Geometry geometry) => [|new Image|] { Clip = geometry };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(IShape shape) => new Border().StrokeShape(shape);
+				View B(Geometry geometry) => new Microsoft.Maui.Controls.Shapes.Path().Data(geometry);
+				View C(IDrawable drawable) => new GraphicsView().Drawable(drawable);
+				View D(Geometry geometry) => new Image().Clip(geometry);
 			}
 			""";
 
@@ -420,6 +478,114 @@ public class ObjectInitializerCodeFixTests
 	}
 
 	[Test]
+	public async Task Fix_ListsAndTemplates_UsesTheMethodNamedAfterEachProperty()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				readonly IndicatorView dots = new();
+				View A() => [|new CollectionView|]
+				{
+					ItemsLayout = [|new LinearItemsLayout|](ItemsLayoutOrientation.Vertical) { ItemSpacing = 4 },
+					IsGrouped = true,
+					// One row
+					ItemTemplate = new DataTemplate(() =>
+					{
+						var row = new Grid();
+						return row;
+					}),
+					GroupHeaderTemplate = new DataTemplate(CreateHeader),
+					HeaderTemplate = new DataTemplate(typeof(Label)),
+					FooterTemplate = new(() => new Label()),
+					EmptyView = "Nobody"
+				};
+				View B() => [|new ContentView|] { ControlTemplate = new ControlTemplate(() => new ContentPresenter()) };
+				View C() => [|new CarouselView|] { IndicatorView = dots, ItemsLayout = new(ItemsLayoutOrientation.Horizontal), Loop = false };
+				View D() => [|new ContentView|] { ControlTemplate = new ControlTemplate(createTemplate: () => new ContentPresenter()) };
+				static object CreateHeader() => new Label();
+			}
+			""";
+		const string after = """
+			class V
+			{
+				readonly IndicatorView dots = new();
+				View A() => new CollectionView()
+					.ItemsLayout(new LinearItemsLayout(ItemsLayoutOrientation.Vertical).ItemSpacing(4))
+					.IsGrouped(true)
+					// One row
+					.ItemTemplate(() =>
+					{
+						var row = new Grid();
+						return row;
+					})
+					.GroupHeaderTemplate(new DataTemplate(CreateHeader))
+					.HeaderTemplate(new DataTemplate(typeof(Label)))
+					.FooterTemplate(() => new Label())
+					.EmptyView("Nobody");
+				View B() => new ContentView().ControlTemplate(() => new ContentPresenter());
+				View C() => new CarouselView().IndicatorView(dots).ItemsLayout(new(ItemsLayoutOrientation.Horizontal)).Loop(false);
+				View D() => new ContentView().ControlTemplate(new ControlTemplate(createTemplate: () => new ContentPresenter()));
+				static object CreateHeader() => new Label();
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	// ItemTemplateSelector takes a function, so a selector object still goes to ItemTemplate
+	[Test]
+	public async Task Fix_SelectorAsItemTemplate_CallsItemTemplate()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A(DataTemplateSelector selector) => [|new CollectionView|] { ItemTemplate = selector };
+				View B() => [|new CollectionView|] { ItemTemplate = new FuncDataTemplateSelector<string>(text => new DataTemplate()) };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A(DataTemplateSelector selector) => new CollectionView().ItemTemplate(selector);
+				View B() => new CollectionView().ItemTemplate(new FuncDataTemplateSelector<string>(text => new DataTemplate()));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TemplateWithSetAndBind_PassesTheWholeTemplate()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new CollectionView|]
+				{
+					ItemTemplate = new DataTemplate(() => new Label()).Set(VisualElement.HeightRequestProperty, 40d).Bind(Label.TextProperty, new Binding(".")),
+					HeaderTemplate = new DataTemplate(typeof(Label)).Set(Label.TextProperty, "Header")
+				};
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new CollectionView()
+					.ItemTemplate(new DataTemplate(() => new Label()).Set(VisualElement.HeightRequestProperty, 40d).Bind(Label.TextProperty, new Binding(".")))
+					.HeaderTemplate(new DataTemplate(typeof(Label)).Set(Label.TextProperty, "Header"));
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
 	public async Task Fix_ObjectInAnyPosition_ConvertsIt()
 	{
 		// Arrange
@@ -448,9 +614,9 @@ public class ObjectInitializerCodeFixTests
 				View A() => new Stepper(1, 100, 5, 1).Margin(3);
 				View B(bool isAdmin, View x) => isAdmin ? new ScrollView().Content(x) : new Label().Text("user");
 				View T() => new CollectionView()
-					.ItemTemplate(new DataTemplate(() => new Label()
+					.ItemTemplate(() => new Label()
 						.Text("x")
-						.FontSize(5)));
+						.FontSize(5));
 				View D() => new Entry().Behaviors(new Digits()).Assign(out Entry _);
 				void E(ContentPage page) { page.Content = new Label().Text("a"); Take(new Label().Text("b")); }
 				void Take(View view) { }
@@ -548,9 +714,9 @@ public class ObjectInitializerCodeFixTests
 									{
 										Text = "a",
 									},
-									[|new Border|]
+									[|new Card|]
 									{
-										StrokeThickness = 1,
+										Elevation = 1,
 										Content = [|new Grid|]
 										{
 											Visual = VisualMarker.Default,
@@ -567,6 +733,7 @@ public class ObjectInitializerCodeFixTests
 					};
 				}
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V : ContentPage
@@ -582,9 +749,9 @@ public class ObjectInitializerCodeFixTests
 								.Children(
 									new Label()
 										.Text("a"),
-									new Border
+									new Card
 									{
-										StrokeThickness = 1
+										Elevation = 1
 									}
 									.Content(new Grid
 									{
@@ -596,6 +763,7 @@ public class ObjectInitializerCodeFixTests
 									.Row(1)))));
 				}
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1138,10 +1306,11 @@ public class ObjectInitializerCodeFixTests
 					Visual = VisualMarker.Default,
 					Children = { new Label() } };
 
-				View C(View v) => [|new Border|] { StrokeThickness = 1,
+				View C(View v) => [|new Card|] { Elevation = 1,
 					Padding = 4,
 					Content = v };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
@@ -1156,11 +1325,12 @@ public class ObjectInitializerCodeFixTests
 				}
 				.Children(new Label());
 
-				View C(View v) => new Border { StrokeThickness = 1
+				View C(View v) => new Card { Elevation = 1
 				}
 				.Padding(4)
 				.Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1196,16 +1366,18 @@ public class ObjectInitializerCodeFixTests
 		const string before = """
 			class V
 			{
-				View A(View v) => [|new Border|] { StrokeThickness = 8, /*Margin = 1,*/ Padding = 4, Content = v };
-				View B(View v) => [|new Border|] { StrokeThickness = 8 /* thick */, Content = v /* body */ };
+				View A(View v) => [|new Card|] { Elevation = 8, /*Margin = 1,*/ Padding = 4, Content = v };
+				View B(View v) => [|new Card|] { Elevation = 8 /* thick */, Content = v /* body */ };
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
 			{
-				View A(View v) => new Border { StrokeThickness = 8 } /*Margin = 1,*/ .Padding(4).Content(v);
-				View B(View v) => new Border { StrokeThickness = 8 /* thick */ } /* body */ .Content(v);
+				View A(View v) => new Card { Elevation = 8 } /*Margin = 1,*/ .Padding(4).Content(v);
+				View B(View v) => new Card { Elevation = 8 /* thick */ } /* body */ .Content(v);
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 
 		// Act & Assert
@@ -1344,7 +1516,7 @@ public class ObjectInitializerCodeFixTests
 
 			class V
 			{
-				View A() => [|new Border|] { Shadow = new Shadow { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
+				View A() => [|new Border|] { Shadow = [|new Shadow|] { Radius = 8 }, MaximumWidthRequest = 480, HorizontalOptions = LayoutOptions.Center };
 				View B() => [|new Border|] { Shadow = {|CS8625:null|}, Behaviors = { new Digits() } };
 			}
 			""";
@@ -1353,7 +1525,7 @@ public class ObjectInitializerCodeFixTests
 
 			class V
 			{
-				View A() => new Border().Shadow(new Shadow { Radius = 8 }).MaxWidth(480).CenterHorizontal();
+				View A() => new Border().Shadow(new Shadow().Radius(8)).MaxWidth(480).CenterHorizontal();
 				View B() => new Border().Shadow(null).Behaviors(new Digits());
 			}
 			""";
@@ -1415,6 +1587,31 @@ public class ObjectInitializerCodeFixTests
 				}
 			}
 			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+	[Test]
+	public async Task Fix_TemplateOfAppControl_PassesItsLambda()
+	{
+		// Arrange
+		const string before = """
+			class V { object A() => [|new CardList|] { CardTemplate = new DataTemplate(() => new Label()) }; }
+			class CardList : ContentView { public DataTemplate? CardTemplate { get; set; } }
+			namespace CommunityToolkit.Maui.Markup
+			{
+				static class CardList_MarkupExtensions
+				{
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					public static TCardList CardTemplate<TCardList>(this TCardList cardList, DataTemplate? cardTemplate) where TCardList : CardList { cardList.CardTemplate = cardTemplate; return cardList; }
+					[System.CodeDom.Compiler.GeneratedCode("CommunityToolkit.Maui.Markup.SourceGenerators", "1.0")]
+					[System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+					public static TCardList CardTemplate<TCardList>(this TCardList cardList, System.Func<object> loadTemplate) where TCardList : CardList { cardList.CardTemplate = new DataTemplate(loadTemplate); return cardList; }
+				}
+			}
+			""";
+		var after = before.Replace("[|new CardList|] { CardTemplate = new DataTemplate(() => new Label()) }", "new CardList().CardTemplate(() => new Label())", StringComparison.Ordinal);
 
 		// Act & Assert
 		await VerifyFixAsync(before, after);
@@ -1834,12 +2031,13 @@ public class ObjectInitializerCodeFixTests
 					FontSize = 3
 				};
 				View C(View v) => [|new Grid|]() { v };
-				View D(View v) => [|new Border|]()
+				View D(View v) => [|new Card|]()
 				{
-					StrokeThickness = 1,
+					Elevation = 1,
 					Content = v
 				};
 			}
+			class Card : Border { public double Elevation { get; set; } }
 			""";
 		const string after = """
 			class V
@@ -1849,11 +2047,50 @@ public class ObjectInitializerCodeFixTests
 					.Text("a")
 					.FontSize(3);
 				View C(View v) => new Grid().Children(v);
-				View D(View v) => new Border()
+				View D(View v) => new Card()
 				{
-					StrokeThickness = 1
+					Elevation = 1
 				}
 				.Content(v);
+			}
+			class Card : Border { public double Elevation { get; set; } }
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
+
+
+	[Test]
+	public async Task Fix_PickerInitializers_CallsPickerMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				record City(string Name);
+
+				readonly List<City> cities = [];
+
+				View A() => [|new Picker|] { Title = "City", TitleColor = Colors.Gray, ItemsSource = cities, ItemDisplayBinding = Binding.Create(static (City city) => city.Name) };
+
+				View B() => [|new Picker|] { Title = "Size", SelectedIndex = 1, Items = { "Small", "Medium" } };
+
+				View C() => [|new Picker|] { SelectedItem = "Medium", Items = { "Small", "Medium" } };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				record City(string Name);
+
+				readonly List<City> cities = [];
+
+				View A() => new Picker().Title("City").TitleColor(Colors.Gray).ItemsSource(cities).ItemDisplayBinding(Binding.Create(static (City city) => city.Name));
+
+				View B() => new Picker().Title("Size").SelectedIndex(1).Items("Small", "Medium");
+
+				View C() => new Picker().SelectedItem("Medium").Items("Small", "Medium");
 			}
 			""";
 
@@ -1861,6 +2098,38 @@ public class ObjectInitializerCodeFixTests
 		await VerifyFixAsync(before, after);
 	}
 
+	[Test]
+	public async Task Fix_DateAndTimePickerInitializers_CallsMatchingMethods()
+	{
+		// Arrange
+		const string before = """
+			class V
+			{
+				View A() => [|new DatePicker|] { MinimumDate = DateTime.Today, MaximumDate = DateTime.Today.AddYears(1), Date = DateTime.Today.AddDays(7), Format = "dddd, d MMMM" };
+
+				View B() => [|new DatePicker|] { Date = new(2026, 1, 2) };
+
+				View C() => [|new DatePicker|] { Date = null };
+
+				View D() => [|new TimePicker|] { Time = new(7, 30, 0), Format = "HH:mm" };
+			}
+			""";
+		const string after = """
+			class V
+			{
+				View A() => new DatePicker().MinimumDate(DateTime.Today).MaximumDate(DateTime.Today.AddYears(1)).Date(DateTime.Today.AddDays(7)).Format("dddd, d MMMM");
+
+				View B() => new DatePicker().Date(new(2026, 1, 2));
+
+				View C() => new DatePicker().Date(null);
+
+				View D() => new TimePicker().Time(new(7, 30, 0)).Format("HH:mm");
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before, after);
+	}
 
 	[Test]
 	public async Task Fix_OneResult_ConvertsInnerObjectsToo()

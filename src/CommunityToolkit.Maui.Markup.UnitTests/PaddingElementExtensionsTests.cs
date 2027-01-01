@@ -5,6 +5,19 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class PaddingElementExtensionsTests : BaseMarkupTestFixture
 {
+	static readonly PaddingCase[] paddingCases =
+	[
+		new("Border", () => new Border(), Border.PaddingProperty, (bindable, padding) => ((Border)bindable).Padding(padding), (bindable, uniformSize) => ((Border)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Border)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Border)bindable).Paddings(left, top, right, bottom)),
+		new("Button", () => new Button(), Button.PaddingProperty, (bindable, padding) => ((Button)bindable).Padding(padding), (bindable, uniformSize) => ((Button)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Button)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Button)bindable).Paddings(left, top, right, bottom)),
+		new("ContentPresenter", () => new ContentPresenter(), ContentPresenter.PaddingProperty, (bindable, padding) => ((ContentPresenter)bindable).Padding(padding), (bindable, uniformSize) => ((ContentPresenter)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ContentPresenter)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ContentPresenter)bindable).Paddings(left, top, right, bottom)),
+		new("ImageButton", () => new ImageButton(), ImageButton.PaddingProperty, (bindable, padding) => ((ImageButton)bindable).Padding(padding), (bindable, uniformSize) => ((ImageButton)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ImageButton)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ImageButton)bindable).Paddings(left, top, right, bottom)),
+		new("Layout", () => new Grid(), Layout.PaddingProperty, (bindable, padding) => ((Grid)bindable).Padding(padding), (bindable, uniformSize) => ((Grid)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Grid)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Grid)bindable).Paddings(left, top, right, bottom)),
+		new("Label", () => new Label(), Label.PaddingProperty, (bindable, padding) => ((Label)bindable).Padding(padding), (bindable, uniformSize) => ((Label)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Label)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Label)bindable).Paddings(left, top, right, bottom)),
+		new("Page", () => new Page(), Page.PaddingProperty, (bindable, padding) => ((Page)bindable).Padding(padding), (bindable, uniformSize) => ((Page)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Page)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Page)bindable).Paddings(left, top, right, bottom)),
+		new("ScrollView", () => new ScrollView(), ScrollView.PaddingProperty, (bindable, padding) => ((ScrollView)bindable).Padding(padding), (bindable, uniformSize) => ((ScrollView)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ScrollView)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ScrollView)bindable).Paddings(left, top, right, bottom)),
+		new("TemplatedView", () => new ContentView(), TemplatedView.PaddingProperty, (bindable, padding) => ((ContentView)bindable).Padding(padding), (bindable, uniformSize) => ((ContentView)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ContentView)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ContentView)bindable).Paddings(left, top, right, bottom))
+	];
+
 	[Test]
 	public void Padding_FourEdgesOfAPaddingElement_SetsEachEdge()
 	{
@@ -38,21 +51,6 @@ class PaddingElementExtensionsTests : BaseMarkupTestFixture
 		// Act & Assert
 		Assert.That(new ContentPage().Padding(1, 2, 3, 4), Is.InstanceOf<Page>());
 	}
-
-	class DerivedFromBorder : Border;
-
-	static readonly PaddingCase[] paddingCases =
-	[
-		new("Border", () => new Border(), Border.PaddingProperty, (bindable, padding) => ((Border)bindable).Padding(padding), (bindable, uniformSize) => ((Border)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Border)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Border)bindable).Paddings(left, top, right, bottom)),
-		new("Button", () => new Button(), Button.PaddingProperty, (bindable, padding) => ((Button)bindable).Padding(padding), (bindable, uniformSize) => ((Button)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Button)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Button)bindable).Paddings(left, top, right, bottom)),
-		new("ContentPresenter", () => new ContentPresenter(), ContentPresenter.PaddingProperty, (bindable, padding) => ((ContentPresenter)bindable).Padding(padding), (bindable, uniformSize) => ((ContentPresenter)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ContentPresenter)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ContentPresenter)bindable).Paddings(left, top, right, bottom)),
-		new("ImageButton", () => new ImageButton(), ImageButton.PaddingProperty, (bindable, padding) => ((ImageButton)bindable).Padding(padding), (bindable, uniformSize) => ((ImageButton)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ImageButton)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ImageButton)bindable).Paddings(left, top, right, bottom)),
-		new("Layout", () => new Grid(), Layout.PaddingProperty, (bindable, padding) => ((Grid)bindable).Padding(padding), (bindable, uniformSize) => ((Grid)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Grid)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Grid)bindable).Paddings(left, top, right, bottom)),
-		new("Label", () => new Label(), Label.PaddingProperty, (bindable, padding) => ((Label)bindable).Padding(padding), (bindable, uniformSize) => ((Label)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Label)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Label)bindable).Paddings(left, top, right, bottom)),
-		new("Page", () => new Page(), Page.PaddingProperty, (bindable, padding) => ((Page)bindable).Padding(padding), (bindable, uniformSize) => ((Page)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((Page)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((Page)bindable).Paddings(left, top, right, bottom)),
-		new("ScrollView", () => new ScrollView(), ScrollView.PaddingProperty, (bindable, padding) => ((ScrollView)bindable).Padding(padding), (bindable, uniformSize) => ((ScrollView)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ScrollView)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ScrollView)bindable).Paddings(left, top, right, bottom)),
-		new("TemplatedView", () => new ContentView(), TemplatedView.PaddingProperty, (bindable, padding) => ((ContentView)bindable).Padding(padding), (bindable, uniformSize) => ((ContentView)bindable).Padding(uniformSize), (bindable, horizontal, vertical) => ((ContentView)bindable).Padding(horizontal, vertical), (bindable, left, top, right, bottom) => ((ContentView)bindable).Paddings(left, top, right, bottom))
-	];
 
 	[TestCaseSource(nameof(paddingCases))]
 	public void PaddingThickness(PaddingCase paddingCase)
@@ -113,6 +111,8 @@ class PaddingElementExtensionsTests : BaseMarkupTestFixture
 	{
 		public override string ToString() => Name;
 	}
+
+	class DerivedFromBorder : Border;
 
 	class DerivedFrom : ContentView { }
 
