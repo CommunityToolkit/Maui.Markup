@@ -11,6 +11,15 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class RelativeSourceTests : BaseMarkupTestFixture
 {
+	static readonly BindableProperty sourceNoteProperty = BindableProperty.CreateAttached("SourceNote", typeof(string), typeof(RelativeSourceTests), null);
+
+	static readonly BindableProperty copiedNoteProperty = BindableProperty.CreateAttached("CopiedNote", typeof(string), typeof(RelativeSourceTests), null);
+
+	interface INamed
+	{
+		string Name { get; }
+	}
+
 	[Test]
 	public void Self_ReadsAndTracksTheElement()
 	{
@@ -1152,30 +1161,6 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That(exception?.Message, Does.Contain(advice).And.Not.Contain("Relative.Ancestor"));
 	}
 
-	static readonly BindableProperty sourceNoteProperty = BindableProperty.CreateAttached("SourceNote", typeof(string), typeof(RelativeSourceTests), null);
-
-	static readonly BindableProperty copiedNoteProperty = BindableProperty.CreateAttached("CopiedNote", typeof(string), typeof(RelativeSourceTests), null);
-
-	static IEnumerable<TestCaseData> BindableObjectsThatAreNotElements()
-	{
-		yield return Case(nameof(SearchHandler), static () => new SearchHandler());
-		yield return Case(nameof(BackButtonBehavior), static () => new BackButtonBehavior());
-		yield return Case(nameof(LinearItemsLayout), static () => new LinearItemsLayout(ItemsLayoutOrientation.Vertical));
-		yield return Case(nameof(Behavior), static () => new NoteBehavior());
-		yield return Case(nameof(StateTrigger), static () => new StateTrigger());
-		yield return Case(nameof(KeyboardAccelerator), static () => new KeyboardAccelerator());
-		yield return Case(nameof(ColumnDefinition), static () => new ColumnDefinition());
-		yield return Case(nameof(RowDefinition), static () => new RowDefinition());
-		yield return Case(nameof(UrlWebViewSource), static () => new UrlWebViewSource());
-		yield return Case("Geometry", static () => new Microsoft.Maui.Controls.Shapes.LineGeometry());
-		yield return Case("Transform", static () => new Microsoft.Maui.Controls.Shapes.RotateTransform());
-		yield return Case(nameof(TableSection), static () => new TableSection());
-
-		static TestCaseData Case(string name, Func<BindableObject> createTarget) => new TestCaseData(createTarget).SetArgDisplayNames(name);
-	}
-
-	sealed class NoteBehavior : Behavior<View>;
-
 	[Test]
 	public void AncestorBindingContext_TargetThatIsNotAnElement_Throws()
 	{
@@ -1281,6 +1266,24 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		Assert.That((mauiBinding.Text, stringPath.Text), Is.EqualTo(("news", "news")));
 	}
 
+	static IEnumerable<TestCaseData> BindableObjectsThatAreNotElements()
+	{
+		yield return Case(nameof(SearchHandler), static () => new SearchHandler());
+		yield return Case(nameof(BackButtonBehavior), static () => new BackButtonBehavior());
+		yield return Case(nameof(LinearItemsLayout), static () => new LinearItemsLayout(ItemsLayoutOrientation.Vertical));
+		yield return Case(nameof(Behavior), static () => new NoteBehavior());
+		yield return Case(nameof(StateTrigger), static () => new StateTrigger());
+		yield return Case(nameof(KeyboardAccelerator), static () => new KeyboardAccelerator());
+		yield return Case(nameof(ColumnDefinition), static () => new ColumnDefinition());
+		yield return Case(nameof(RowDefinition), static () => new RowDefinition());
+		yield return Case(nameof(UrlWebViewSource), static () => new UrlWebViewSource());
+		yield return Case("Geometry", static () => new Microsoft.Maui.Controls.Shapes.LineGeometry());
+		yield return Case("Transform", static () => new Microsoft.Maui.Controls.Shapes.RotateTransform());
+		yield return Case(nameof(TableSection), static () => new TableSection());
+
+		static TestCaseData Case(string name, Func<BindableObject> createTarget) => new TestCaseData(createTarget).SetArgDisplayNames(name);
+	}
+
 	static (Label Label, Entry Entry) GetTemplateChildren(ContentView control)
 	{
 		var layout = (VerticalStackLayout)((IVisualTreeElement)control).GetVisualChildren()[0];
@@ -1318,10 +1321,31 @@ class RelativeSourceTests : BaseMarkupTestFixture
 		_ => (null, null)
 	};
 
-	interface INamed
+	internal sealed record Story(string Title);
+
+	internal class NewsViewModel : INotifyPropertyChanged, INamed
 	{
-		string Name { get; }
+		public NewsViewModel() => OpenCommand = new Command<Story>(story => Opened = story);
+
+		public event PropertyChangedEventHandler? PropertyChanged;
+
+		public IReadOnlyList<Story> Stories { get; init; } = [];
+		public ICommand OpenCommand { get; }
+		public string Name { get; } = "name";
+		public Story? Opened { get; private set; }
+		public List<string> Writes { get; } = [];
+		public List<string> Choices { get; init; } = [];
+		public double Maximum { get; init; } = 1;
+
+		public string Filter { get; set { field = value; Writes.Add(value); OnPropertyChanged(); } } = string.Empty;
+		public decimal Price { get; set { field = value; OnPropertyChanged(); } }
+		public int SelectedIndex { get; set { field = value; OnPropertyChanged(); } }
+		public double Volume { get; set { field = value; OnPropertyChanged(); } }
+
+		void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new(propertyName));
 	}
+
+	sealed class NoteBehavior : Behavior<View>;
 
 	sealed class DerivedViewModel : NewsViewModel;
 
@@ -1370,29 +1394,5 @@ class RelativeSourceTests : BaseMarkupTestFixture
 			get => (string)GetValue(TitleProperty);
 			set => SetValue(TitleProperty, value);
 		}
-	}
-
-	internal sealed record Story(string Title);
-
-	internal class NewsViewModel : INotifyPropertyChanged, INamed
-	{
-		public NewsViewModel() => OpenCommand = new Command<Story>(story => Opened = story);
-
-		public event PropertyChangedEventHandler? PropertyChanged;
-
-		public IReadOnlyList<Story> Stories { get; init; } = [];
-		public ICommand OpenCommand { get; }
-		public string Name { get; } = "name";
-		public Story? Opened { get; private set; }
-		public List<string> Writes { get; } = [];
-		public List<string> Choices { get; init; } = [];
-		public double Maximum { get; init; } = 1;
-
-		public string Filter { get; set { field = value; Writes.Add(value); OnPropertyChanged(); } } = string.Empty;
-		public decimal Price { get; set { field = value; OnPropertyChanged(); } }
-		public int SelectedIndex { get; set { field = value; OnPropertyChanged(); } }
-		public double Volume { get; set { field = value; OnPropertyChanged(); } }
-
-		void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new(propertyName));
 	}
 }

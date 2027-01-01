@@ -13,6 +13,51 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class OldTypedBindingsTests : BaseMarkupTestFixture
 {
+	static readonly Func<Label, ViewModel, Label>[] bindsWithEveryArgument =
+	[
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, setter: static (vm, name) => vm.Written = name, mode: BindingMode.TwoWay, stringFormat: "[{0}]", source: source),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], setter: static (vm, name) => vm.Written = name, mode: BindingMode.TwoWay, stringFormat: "[{0}]", source: source)
+	];
+
+	static readonly Func<Label, ViewModel, Label>[] convertingBindsWithEveryArgument =
+	[
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name) => name!, convertBack: static (string? text) => text + "<", stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name, int _) => name!, convertBack: static (string? text, int _) => text + "<", converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name) => name!, convertBack: static (string? text) => text + "<", stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name, int _) => name!, convertBack: static (string? text, int _) => text + "<", converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
+		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback")
+	];
+
+	static readonly Func<View, ViewModel, View>[] commandsWithEveryArgument =
+	[
+		static (view, source) => ((Button)view).BindCommand(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, BindingMode.TwoWay, source: source),
+		static (view, source) => ((Button)view).BindCommand(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, BindingMode.TwoWay, source: source),
+		static (view, source) => view.BindTapGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, numberOfTapsRequired: 2),
+		static (view, source) => view.BindTapGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, numberOfTapsRequired: 2),
+		static (view, source) => view.BindSwipeGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, direction: SwipeDirection.Up, threshold: 40),
+		static (view, source) => view.BindSwipeGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, direction: SwipeDirection.Up, threshold: 40)
+	];
+
+	// The last call of each group passes no source, so it runs one of the 6 signatures without that parameter
+	static readonly Func<View, ViewModel, Item, View>[] commandsWithAParameterAndEveryArgument =
+	[
+		static (view, source, item) => ((Button)view).BindCommand(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
+		static (view, _, item) => ((Button)view).BindCommand(static (ViewModel vm) => vm.Save, static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
+		static (view, source, item) => ((Button)view).BindCommand(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
+		static (view, _, item) => ((Button)view).BindCommand(static (ViewModel vm) => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
+		static (view, source, item) => view.BindTapGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
+		static (view, _, item) => view.BindTapGesture(static (ViewModel vm) => vm.Save, static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
+		static (view, source, item) => view.BindTapGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
+		static (view, _, item) => view.BindTapGesture(static (ViewModel vm) => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
+		static (view, source, item) => view.BindSwipeGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40),
+		static (view, _, item) => view.BindSwipeGesture(static (ViewModel vm) => vm.Save, static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40),
+		static (view, source, item) => view.BindSwipeGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40),
+		static (view, _, item) => view.BindSwipeGesture(static (ViewModel vm) => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40)
+	];
+
 	[Test]
 	public void Bind_UntypedGetterWithASource_ReadsIt()
 	{
@@ -176,24 +221,6 @@ class OldTypedBindingsTests : BaseMarkupTestFixture
 		Assert.That(convertBackParameter, Is.Null);
 	}
 
-	static readonly Func<Label, ViewModel, Label>[] bindsWithEveryArgument =
-	[
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, setter: static (vm, name) => vm.Written = name, mode: BindingMode.TwoWay, stringFormat: "[{0}]", source: source),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], setter: static (vm, name) => vm.Written = name, mode: BindingMode.TwoWay, stringFormat: "[{0}]", source: source)
-	];
-
-	static readonly Func<Label, ViewModel, Label>[] convertingBindsWithEveryArgument =
-	[
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name) => name!, convertBack: static (string? text) => text + "<", stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name, int _) => name!, convertBack: static (string? text, int _) => text + "<", converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name) => name!, convertBack: static (string? text) => text + "<", stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, convert: static (string? name, int _) => name!, convertBack: static (string? text, int _) => text + "<", converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback"),
-		static (label, source) => label.Bind(Label.TextProperty, static vm => vm.Child!.Nickname, [(static vm => vm, nameof(ViewModel.Child)), (static vm => vm.Child, nameof(ViewModel.Nickname))], static (vm, name) => vm.Written = name, BindingMode.TwoWay, converter: new MarkWrittenConverter(), converterParameter: 1, stringFormat: "[{0}]", source: source, targetNullValue: "none", fallbackValue: "fallback")
-	];
-
 	[TestCaseSource(nameof(bindsWithEveryArgument))]
 	public void Bind_UntypedGetter_PassesEveryArgument(Func<Label, ViewModel, Label> bind)
 	{
@@ -225,33 +252,6 @@ class OldTypedBindingsTests : BaseMarkupTestFixture
 		// Assert
 		Assert.That((firstText, viewModel.Written, textForNull, textWithoutAChild), Is.EqualTo(("[a]", "typed<", "[none]", "fallback")));
 	}
-
-	static readonly Func<View, ViewModel, View>[] commandsWithEveryArgument =
-	[
-		static (view, source) => ((Button)view).BindCommand(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, BindingMode.TwoWay, source: source),
-		static (view, source) => ((Button)view).BindCommand(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, BindingMode.TwoWay, source: source),
-		static (view, source) => view.BindTapGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, numberOfTapsRequired: 2),
-		static (view, source) => view.BindTapGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, numberOfTapsRequired: 2),
-		static (view, source) => view.BindSwipeGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, direction: SwipeDirection.Up, threshold: 40),
-		static (view, source) => view.BindSwipeGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, mode: BindingMode.TwoWay, direction: SwipeDirection.Up, threshold: 40)
-	];
-
-	// The last call of each group passes no source, so it runs one of the 6 signatures without that parameter
-	static readonly Func<View, ViewModel, Item, View>[] commandsWithAParameterAndEveryArgument =
-	[
-		static (view, source, item) => ((Button)view).BindCommand(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
-		static (view, _, item) => ((Button)view).BindCommand(static (ViewModel vm) => vm.Save, static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
-		static (view, source, item) => ((Button)view).BindCommand(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
-		static (view, _, item) => ((Button)view).BindCommand(static (ViewModel vm) => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item),
-		static (view, source, item) => view.BindTapGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
-		static (view, _, item) => view.BindTapGesture(static (ViewModel vm) => vm.Save, static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
-		static (view, source, item) => view.BindTapGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
-		static (view, _, item) => view.BindTapGesture(static (ViewModel vm) => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, numberOfTapsRequired: 2),
-		static (view, source, item) => view.BindSwipeGesture(static vm => vm.Save, static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40),
-		static (view, _, item) => view.BindSwipeGesture(static (ViewModel vm) => vm.Save, static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40),
-		static (view, source, item) => view.BindSwipeGesture(static vm => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, source: source, commandBindingMode: BindingMode.TwoWay, parameterGetter: static (Item x) => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40),
-		static (view, _, item) => view.BindSwipeGesture(static (ViewModel vm) => vm.Save, [(static vm => vm, nameof(ViewModel.Save))], static (vm, command) => vm.WrittenCommand = command, commandBindingMode: BindingMode.TwoWay, parameterGetter: static x => x.Id, parameterHandlers: [(static x => x, nameof(Item.Id))], parameterSetter: static (x, id) => x.WrittenId = id, parameterBindingMode: BindingMode.TwoWay, parameterSource: item, direction: SwipeDirection.Up, threshold: 40)
-	];
 
 	[TestCaseSource(nameof(commandsWithEveryArgument))]
 	public void BindCommandOrGesture_UntypedGetter_PassesEveryArgument(Func<View, ViewModel, View> bind)
@@ -293,6 +293,35 @@ class OldTypedBindingsTests : BaseMarkupTestFixture
 			Assert.That((firstCommand, viewModel.WrittenCommand), Is.EqualTo((viewModel.Save, newCommand)));
 			Assert.That((firstParameter, changedParameter, item.WrittenId), Is.EqualTo(((object)7, (object)8, 9)));
 			AssertGestureSettings(commandOwner);
+		}
+	}
+
+	// F# can't import a method with an optional parameter of a generic type that has no default value, and then no other method of that name either
+	[Test]
+	public void OldSignatures_OptionalParametersOfAGenericType_HaveADefaultValue()
+	{
+		// Act
+		var parametersWithoutADefault = GetOldMethods()
+			.SelectMany(static method => method.GetParameters())
+			.Where(static parameter => parameter.IsOptional && !parameter.HasDefaultValue)
+			.Select(static parameter => parameter.Name);
+
+		// Assert
+		Assert.That(parametersWithoutADefault, Is.Empty);
+	}
+
+	[Test]
+	public void OldSignatures_AreObsoleteHiddenAndLastInLine()
+	{
+		// Act
+		var oldMethods = GetOldMethods();
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(oldMethods, Has.Count.EqualTo(30));
+			Assert.That(oldMethods.Select(static method => method.GetCustomAttribute<EditorBrowsableAttribute>()?.State), Is.All.EqualTo(EditorBrowsableState.Never));
+			Assert.That(oldMethods.Select(static method => method.GetCustomAttribute<OverloadResolutionPriorityAttribute>()?.Priority), Is.All.EqualTo(-1));
 		}
 	}
 
@@ -338,35 +367,6 @@ class OldTypedBindingsTests : BaseMarkupTestFixture
 			case SwipeGestureRecognizer swipe:
 				Assert.That((swipe.Direction, swipe.Threshold), Is.EqualTo((SwipeDirection.Up, 40u)));
 				break;
-		}
-	}
-
-	// F# can't import a method with an optional parameter of a generic type that has no default value, and then no other method of that name either
-	[Test]
-	public void OldSignatures_OptionalParametersOfAGenericType_HaveADefaultValue()
-	{
-		// Act
-		var parametersWithoutADefault = GetOldMethods()
-			.SelectMany(static method => method.GetParameters())
-			.Where(static parameter => parameter.IsOptional && !parameter.HasDefaultValue)
-			.Select(static parameter => parameter.Name);
-
-		// Assert
-		Assert.That(parametersWithoutADefault, Is.Empty);
-	}
-
-	[Test]
-	public void OldSignatures_AreObsoleteHiddenAndLastInLine()
-	{
-		// Act
-		var oldMethods = GetOldMethods();
-
-		// Assert
-		using (Assert.EnterMultipleScope())
-		{
-			Assert.That(oldMethods, Has.Count.EqualTo(30));
-			Assert.That(oldMethods.Select(static method => method.GetCustomAttribute<EditorBrowsableAttribute>()?.State), Is.All.EqualTo(EditorBrowsableState.Never));
-			Assert.That(oldMethods.Select(static method => method.GetCustomAttribute<OverloadResolutionPriorityAttribute>()?.Priority), Is.All.EqualTo(-1));
 		}
 	}
 

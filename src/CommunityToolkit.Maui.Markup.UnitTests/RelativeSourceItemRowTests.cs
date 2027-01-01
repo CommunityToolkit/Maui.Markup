@@ -12,6 +12,20 @@ namespace CommunityToolkit.Maui.Markup.UnitTests;
 [TestFixture]
 class RelativeSourceItemRowTests : BaseMarkupTestFixture
 {
+	internal enum LaterHandler
+	{
+		Same,
+		None,
+		New
+	}
+
+	internal enum FirstPageValue
+	{
+		Minimum,
+		MinimumTrackColor,
+		IsEnabled
+	}
+
 	[Test]
 	public void PageListLoadsLater_KeepsTheItemsChoiceAndShowsIt([Values] bool isRelative, [Values] bool isBoundWithASetter)
 	{
@@ -951,20 +965,6 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((1850, 1850)));
 	}
 
-	internal enum LaterHandler
-	{
-		Same,
-		None,
-		New
-	}
-
-	internal enum FirstPageValue
-	{
-		Minimum,
-		MinimumTrackColor,
-		IsEnabled
-	}
-
 	static VerticalStackLayout CreateRows(SurveyViewModel page, Func<View> createRow)
 	{
 		var rows = new VerticalStackLayout().ItemTemplate(new DataTemplate(createRow));
@@ -1127,26 +1127,6 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	static IEnumerable<(string? Choice, int Index)> GetShownChoices(VerticalStackLayout rows)
 		=> rows.Children.Cast<Picker>().Select(static picker => ((string?)picker.SelectedItem, picker.SelectedIndex));
 
-	// An element holds its parent weakly, so without this a garbage collection could take the page away in the middle of a test
-	sealed class SurveyPage : ContentPage
-	{
-		static SurveyPage? shownPage;
-
-		public SurveyPage() => shownPage = this;
-	}
-
-	sealed class PickerHandlerStub() : ViewHandler<IPicker, object>(new PropertyMapper<IPicker, PickerHandlerStub>(ElementMapper))
-	{
-		protected override object CreatePlatformView() => new();
-	}
-
-	sealed class LetterConverter : IValueConverter
-	{
-		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is int index ? "abc"[index].ToString() : null;
-
-		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is string letter ? "abc".IndexOf(letter, StringComparison.Ordinal) : null;
-	}
-
 	internal sealed class SurveyViewModel : INotifyPropertyChanged
 	{
 		public event PropertyChangedEventHandler? PropertyChanged;
@@ -1190,5 +1170,25 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public DateTime? Day { get; set { field = value; OnPropertyChanged(); } }
 
 		void OnPropertyChanged([CallerMemberName] string? propertyName = null) => PropertyChanged?.Invoke(this, new(propertyName));
+	}
+
+	// An element holds its parent weakly, so without this a garbage collection could take the page away in the middle of a test
+	sealed class SurveyPage : ContentPage
+	{
+		static SurveyPage? shownPage;
+
+		public SurveyPage() => shownPage = this;
+	}
+
+	sealed class PickerHandlerStub() : ViewHandler<IPicker, object>(new PropertyMapper<IPicker, PickerHandlerStub>(ElementMapper))
+	{
+		protected override object CreatePlatformView() => new();
+	}
+
+	sealed class LetterConverter : IValueConverter
+	{
+		public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is int index ? "abc"[index].ToString() : null;
+
+		public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => value is string letter ? "abc".IndexOf(letter, StringComparison.Ordinal) : null;
 	}
 }

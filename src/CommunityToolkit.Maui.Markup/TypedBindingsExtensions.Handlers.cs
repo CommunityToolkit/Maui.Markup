@@ -869,10 +869,10 @@ public static partial class TypedBindingExtensions
 		object? valueToWarnAbout;
 		bool isWrittenValue;
 
-		public bool IsShownValue { get; private set; }
-
 		// When the decimal separators differ, the Entry keeps the typed text: the UI format can use a separator or minus sign that the region culture can't parse and Android's numeric key listener deletes.
 		string? lastTypedDecimalText;
+
+		public bool IsShownValue { get; private set; }
 
 		static bool IsShownInUICulture => typeof(TSource) == typeof(decimal) || typeof(TSource) == typeof(decimal?)
 			|| typeof(TSource) == typeof(DateTime) || typeof(TSource) == typeof(DateTime?);
