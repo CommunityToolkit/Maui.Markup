@@ -161,6 +161,21 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[Test]
+	public void PageThatReplacesItsLoadingIndicatorOnTheMainThread_ShowsItsUIAfterAnEdit()
+	{
+		// Arrange
+		var page = new WeatherPage();
+		OpenWindow(page);
+
+		// Act
+		page.Forecast = "Rain";
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.Content, Is.TypeOf<Label>().With.Property(nameof(Label.Text)).EqualTo("Rain"));
+	}
+
+	[Test]
 	public async Task PageWhoseAsyncEventHandlerReplacesItsUI_IsRebuilt_AndTheNewButtonReplacesIt()
 	{
 		// Arrange
@@ -365,6 +380,20 @@ partial class RebuildOnHotReloadTests
 			sizePicker.SetBinding(Picker.SelectedItemProperty, new Binding(nameof(PizzaViewModel.Size)));
 			Content = sizePicker;
 		});
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class WeatherPage : ContentPage
+	{
+		public WeatherPage()
+		{
+			Content = new ActivityIndicator();
+			ShowForecast();
+		}
+
+		public string Forecast { get; set; } = "Sun";
+
+		void ShowForecast() => Dispatcher.Dispatch(() => Content = new Label { Text = Forecast });
 	}
 
 	[RebuildOnHotReload]

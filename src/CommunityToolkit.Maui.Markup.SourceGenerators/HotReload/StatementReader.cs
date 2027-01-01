@@ -320,6 +320,11 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 	}
 
+	// Also await foreach and await using, but not the await of a lambda
+	static SyntaxNode? FindFirstAwait(SyntaxNode body) => body
+		.DescendantTokens(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+		.FirstOrDefault(static syntaxToken => syntaxToken.IsKind(SyntaxKind.AwaitKeyword)).Parent;
+
 	static void MarkChangesOfContentMethod(StatementFacts facts, int firstChange)
 	{
 		for (var index = firstChange; index < facts.Changes.Count; index++)
@@ -435,7 +440,13 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	void ReadLambda(AnonymousFunctionExpressionSyntax lambda)
 	{
-		// MainThread.BeginInvokeOnMainThread(() => Content = grid); in a method that builds the UI
+		if (symbols.GetSymbol(lambda) is ISymbol callback && IsRunToSetContent(lambda, reader => reader.ReadBody(lambda.Body, isResultUsed: false)))
+		{
+			ReadCalledCode(callback, lambda.Body, lambda, ReturnsResult(callback));
+			return;
+		}
+
+		// RunOnMainThread(() => Content = grid); with a method of the app, in a method that builds the UI
 		var buildsContent = facts.Node is MethodDeclarationSyntax && FindContentAssignments(lambda, references).Any();
 
 		if (lambdaReading is LambdaReading.Included || buildsContent || references.IsInvokedAtOnce(lambda, out _) || references.IsRunByCollection(lambda))
@@ -454,7 +465,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	void ReadMethodGroup(IMethodSymbol method, ExpressionSyntax site)
 	{
-		if (lambdaReading is LambdaReading.Included || references.IsRunByCollection(site))
+		if (lambdaReading is LambdaReading.Included || references.IsRunByCollection(site) || IsRunToSetContent(site, reader => reader.ReadHandedOverMethod(method, site)))
 		{
 			ReadHandedOverMethod(method, site);
 		}
@@ -462,6 +473,22 @@ sealed class StatementReader : CSharpSyntaxWalker
 		{
 			AddPlacesReadLater(reader => reader.ReadHandedOverMethod(method, site));
 		}
+	}
+
+	// MainThread.BeginInvokeOnMainThread(() => Content = grid);  Dispatcher.Dispatch(ShowFriends);
+	bool IsRunToSetContent(ExpressionSyntax function, Action<StatementReader> read)
+	{
+		if (lambdaReading is not LambdaReading.Separate || !references.IsRunByCodeAround(function))
+		{
+			return false;
+		}
+
+		var callbackFacts = new StatementFacts(facts.Node);
+		var reader = new StatementReader(callbackFacts, symbols, references, LambdaReading.Separate);
+		reader.readMembers.UnionWith(readMembers);
+		read(reader);
+
+		return callbackFacts.SetsContent;
 	}
 
 	void AddPlacesReadLater(Action<StatementReader> read)
@@ -621,12 +648,6 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 		facts.SetsContent |= hasSetContentBefore;
 	}
-
-	// Also await foreach and await using, but not the await of an event handler, which waits long after the rebuild
-	SyntaxNode? FindFirstAwait(SyntaxNode body) => body
-		.DescendantTokens(node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
-			|| node is AnonymousFunctionExpressionSyntax lambda && references.IsRunByCodeAround(lambda) && FindContentAssignments(lambda, references).Any())
-		.FirstOrDefault(static syntaxToken => syntaxToken.IsKind(SyntaxKind.AwaitKeyword)).Parent;
 
 	void ReadBody(SyntaxNode body, bool isResultUsed)
 	{
