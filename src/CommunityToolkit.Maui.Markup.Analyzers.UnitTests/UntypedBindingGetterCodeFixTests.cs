@@ -244,12 +244,13 @@ public class UntypedBindingGetterCodeFixTests
 		await VerifyCompilerWarningCodeFixAsync([source, previews], [Obsolete(0, treatsWarningsAsErrors)], [source, previews], [Obsolete(0, treatsWarningsAsErrors)], treatsWarningsAsErrors);
 	}
 
-	// By position the typed call would pass "{0}" as converterParameter, so only the obsolete signature still takes it
-	[Test]
-	public async Task UntypedGetter_InACallOnlyAnObsoleteSignatureTakes_HasNoFix()
+	// By position the typed call would pass "{0}" as converterParameter, so the getter can't get a type without changing the call
+	[TestCase("""{|#0:new Label().Bind(Label.TextProperty, static label => label.Text, null, BindingMode.OneWay, static (string? text, object? parameter) => text, null, "{0}", this)|};""", TestName = "UntypedGetter_InACallOnlyAnObsoleteSignatureTakes_HasNoFix")]
+	[TestCase("""{|#0:new Label().Bind(Label.TextProperty, static text => text.Length, null, BindingMode.OneWay, static (int length, object? parameter) => length, null, "{0}", "source")|};""", TestName = "UntypedGetter_WhoseTypeWouldMoveTheStringSource_HasNoFix")]
+	public async Task UntypedGetter_WhoseFixWouldChangeTheCall_HasNoFix(string expression)
 	{
 		// Arrange
-		var source = CreateSource("""{|#0:new Label().Bind(Label.TextProperty, static label => label.Text, null, BindingMode.OneWay, static (string? text, object? parameter) => text, null, "{0}", this)|};""");
+		var source = CreateSource(expression);
 
 		// Act & Assert
 		await VerifyCompilerWarningCodeFixAsync([source], [Obsolete(0)], [source], [Obsolete(0)]);

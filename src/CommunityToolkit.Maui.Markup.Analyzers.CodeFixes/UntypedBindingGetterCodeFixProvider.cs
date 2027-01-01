@@ -65,7 +65,7 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 				&& semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol method
 				&& FindUntypedGetters(invocation, method, generator).ToList() is { Count: > 0 } lambdas)
 			{
-				fixes.Add(new(invocation, lambdas, new SyntaxAnnotation(), CountErrors(semanticModel, invocation.Span, cancellationToken)));
+				fixes.Add(new(invocation, method, lambdas, new SyntaxAnnotation(), CountErrors(semanticModel, invocation.Span, cancellationToken)));
 			}
 		}
 
@@ -126,8 +126,16 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 		=> changedRoot.GetAnnotatedNodes(fix.Annotation).FirstOrDefault() is InvocationExpressionSyntax invocation
 			&& changedModel.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol method
 			&& !IsUntypedGetterSignature(method)
+			&& KeepsEachArgumentsParameter(fix, method)
 			// The chain up to this call can have errors of its own, such as a name that doesn't exist yet.
 			&& CountErrors(changedModel, invocation.Span, cancellationToken) <= fix.ErrorCount;
+
+	// The typed methods have a converterParameter before stringFormat, so a string source passed by position could become the format.
+	static bool KeepsEachArgumentsParameter(CallFix fix, IMethodSymbol changedMethod)
+		=> fix.Invocation.ArgumentList.Arguments
+			.Select(static (argument, position) => (argument, position))
+			.All(item => item.argument.NameColon is not null
+				|| string.Equals(fix.Method.Parameters[item.position].Name, changedMethod.Parameters[item.position].Name, StringComparison.Ordinal));
 
 	// With TreatWarningsAsErrors, MCTM104 is an error too, and the one that a fix removes would hide a new error.
 	static int CountErrors(SemanticModel semanticModel, TextSpan? span, CancellationToken cancellationToken)
@@ -203,5 +211,5 @@ public sealed class UntypedBindingGetterCodeFixProvider : CodeFixProvider
 		return SyntaxFactory.ParenthesizedLambdaExpression(simple.AttributeLists, simple.Modifiers, returnType: null, parameterList, simple.ArrowToken, simple.Block, simple.ExpressionBody);
 	}
 
-	readonly record struct CallFix(InvocationExpressionSyntax Invocation, IReadOnlyList<(LambdaExpressionSyntax Lambda, TypeSyntax ParameterType)> Lambdas, SyntaxAnnotation Annotation, int ErrorCount);
+	readonly record struct CallFix(InvocationExpressionSyntax Invocation, IMethodSymbol Method, IReadOnlyList<(LambdaExpressionSyntax Lambda, TypeSyntax ParameterType)> Lambdas, SyntaxAnnotation Annotation, int ErrorCount);
 }

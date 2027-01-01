@@ -12,6 +12,7 @@ namespace CommunityToolkit.Maui.Markup;
 // 6 without a source parameter give an untyped parameterGetter its type when the call passes only a parameterSource,
 // and 2 without a converterParameter take the calls that leave it out.
 // The lower priority hands every other call to the method whose source is a BindingSource.
+// The 2 without a converterParameter are lower still, so a call that 9.0.0 compiles keeps passing it a string such as "{0}".
 // F# doesn't apply the priority, so source has no default value: F# calls that leave it out would be ambiguous.
 // F# also can't import a method that has an optional parameter of a generic type without a default value (FS1110), and a TParam? before
 // a required source can't have one, so converterParameter is required where it exists.
@@ -242,7 +243,7 @@ public static partial class TypedBindingExtensions
 	/// <summary>Use <c>Bind</c> with a typed getter parameter, such as <c>static (MyViewModel vm) =&gt; vm.Name</c>. This method only keeps apps built for earlier releases working.</summary>
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	[Obsolete("Give the getter's parameter a type: static (MyViewModel vm) => vm.Name. This method will be removed in the .NET 12 release.", DiagnosticId = MarkupDiagnosticIds.UntypedBindingGetter, UrlFormat = obsoletionUrlFormat)]
-	[OverloadResolutionPriority(-1)]
+	[OverloadResolutionPriority(-2)]
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -481,7 +482,7 @@ public static partial class TypedBindingExtensions
 	/// <summary>Use <c>Bind</c> with a typed getter parameter, such as <c>static (MyViewModel vm) =&gt; vm.Name</c>. This method only keeps apps built for earlier releases working.</summary>
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	[Obsolete("Give the getter's parameter a type: static (MyViewModel vm) => vm.Name. This method will be removed in the .NET 12 release.", DiagnosticId = MarkupDiagnosticIds.UntypedBindingGetter, UrlFormat = obsoletionUrlFormat)]
-	[OverloadResolutionPriority(-1)]
+	[OverloadResolutionPriority(-2)]
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,

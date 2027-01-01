@@ -296,6 +296,33 @@ class OldTypedBindingsTests : BaseMarkupTestFixture
 		}
 	}
 
+	[Test]
+	public void Bind_UntypedGetterWithAStringBeforeTheSource_PassesItAsTheConverterParameterAsBefore()
+	{
+		// Arrange
+		var viewModel = new ViewModel();
+
+		// Act
+		var label = new Label().Bind(Label.TextProperty, static vm => vm.Name, null, BindingMode.OneWay, static (string? name, object? parameter) => FormattableString.Invariant($"{name}|{parameter}"), null, "{0}", source: viewModel);
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("a|{0}"));
+	}
+
+	// With a string? parameter, the signature without a converterParameter must not make this call ambiguous
+	[Test]
+	public void Bind_UntypedGetterWithAStringConverterParameter_Compiles()
+	{
+		// Arrange
+		var viewModel = new ViewModel();
+
+		// Act
+		var label = new Label().Bind(Label.TextProperty, static vm => vm.Name, null, BindingMode.OneWay, static (string? name, string? parameter) => FormattableString.Invariant($"{name}|{parameter}"), null, "{0}", source: viewModel);
+
+		// Assert
+		Assert.That(label.Text, Is.EqualTo("a|{0}"));
+	}
+
 	// F# can't import a method with an optional parameter of a generic type that has no default value, and then no other method of that name either
 	[Test]
 	public void OldSignatures_OptionalParametersOfAGenericType_HaveADefaultValue()
@@ -315,13 +342,18 @@ class OldTypedBindingsTests : BaseMarkupTestFixture
 	{
 		// Act
 		var oldMethods = GetOldMethods();
+		var withoutAConverterParameter = oldMethods
+			.Where(static method => method.GetGenericArguments().Any(static type => type.Name is "TParam") && method.GetParameters().All(static parameter => parameter.Name is not "converterParameter"))
+			.ToList();
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(oldMethods, Has.Count.EqualTo(30));
 			Assert.That(oldMethods.Select(static method => method.GetCustomAttribute<EditorBrowsableAttribute>()?.State), Is.All.EqualTo(EditorBrowsableState.Never));
-			Assert.That(oldMethods.Select(static method => method.GetCustomAttribute<OverloadResolutionPriorityAttribute>()?.Priority), Is.All.EqualTo(-1));
+			Assert.That(withoutAConverterParameter, Has.Count.EqualTo(2));
+			Assert.That(withoutAConverterParameter.Select(static method => method.GetCustomAttribute<OverloadResolutionPriorityAttribute>()?.Priority), Is.All.EqualTo(-2));
+			Assert.That(oldMethods.Except(withoutAConverterParameter).Select(static method => method.GetCustomAttribute<OverloadResolutionPriorityAttribute>()?.Priority), Is.All.EqualTo(-1));
 		}
 	}
 
