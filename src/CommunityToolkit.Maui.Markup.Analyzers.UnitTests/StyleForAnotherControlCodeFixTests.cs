@@ -8,37 +8,6 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class StyleForAnotherControlCodeFixTests
 {
-	static async Task VerifyAsync(string source, string fixedSource, string? title, params (string Source, string FixedSource)[] otherFiles)
-	{
-		var test = new Test
-		{
-			TestCode = Usings + source,
-			FixedCode = Usings + fixedSource,
-			MarkupOptions = MarkupOptions.UseFirstDescriptor,
-			CodeActionVerifier = (action, verifier) =>
-			{
-				if (title is not null)
-				{
-					verifier.Equal(title, action.Title);
-				}
-			}
-		};
-
-		foreach (var (otherSource, otherFixedSource) in otherFiles)
-		{
-			test.TestState.Sources.Add(Usings + otherSource);
-			test.FixedState.Sources.Add(Usings + otherFixedSource);
-		}
-
-		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
-	}
-
-	static async Task VerifyNoFixAsync(string members, string types = "", string baseType = "ContentPage")
-	{
-		var source = $"class HomePage : {baseType}\n{{\n\t{members}\n}}\n{types}";
-		await VerifyAsync(source, source, null);
-	}
-
 	[TestCase(
 		"new Span().Text(\"a\").Style([|new Style<Label>((Label.TextColorProperty, Colors.Red), (Label.FontSizeProperty, 16d))|]).Bold()",
 		"new Span().Text(\"a\").Style(new Style<Span>((Span.TextColorProperty, Colors.Red), (Span.FontSizeProperty, 16d))).Bold()",
@@ -415,6 +384,37 @@ public class StyleForAnotherControlCodeFixTests
 	[SetCulture("az-Latn-AZ")]
 	[SetUICulture("az-Latn-AZ")]
 	public async Task Fix_InAzerbaijani_KeepsTheLetterI() => await VerifyNameWithTheLetterIAsync();
+
+	static async Task VerifyAsync(string source, string fixedSource, string? title, params (string Source, string FixedSource)[] otherFiles)
+	{
+		var test = new Test
+		{
+			TestCode = Usings + source,
+			FixedCode = Usings + fixedSource,
+			MarkupOptions = MarkupOptions.UseFirstDescriptor,
+			CodeActionVerifier = (action, verifier) =>
+			{
+				if (title is not null)
+				{
+					verifier.Equal(title, action.Title);
+				}
+			}
+		};
+
+		foreach (var (otherSource, otherFixedSource) in otherFiles)
+		{
+			test.TestState.Sources.Add(Usings + otherSource);
+			test.FixedState.Sources.Add(Usings + otherFixedSource);
+		}
+
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
+	static async Task VerifyNoFixAsync(string members, string types = "", string baseType = "ContentPage")
+	{
+		var source = $"class HomePage : {baseType}\n{{\n\t{members}\n}}\n{types}";
+		await VerifyAsync(source, source, null);
+	}
 
 	static async Task VerifyNameWithTheLetterIAsync()
 	{

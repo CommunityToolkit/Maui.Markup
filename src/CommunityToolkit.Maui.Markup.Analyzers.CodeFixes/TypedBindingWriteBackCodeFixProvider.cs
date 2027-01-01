@@ -59,6 +59,44 @@ public sealed class TypedBindingWriteBackCodeFixProvider : CodeFixProvider
 		}
 	}
 
+	internal static async Task<IReadOnlyList<(InvocationExpressionSyntax Invocation, BindingProblem Problem)>> FindProblemsAsync(Document document, IReadOnlyList<Diagnostic> diagnostics, CancellationToken cancellationToken)
+	{
+		var found = new List<(InvocationExpressionSyntax, BindingProblem)>();
+		var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+		var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+		if (root is null || semanticModel is null || !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols))
+		{
+			return found;
+		}
+
+		var registrations = new AppDefaultPropertyRegistrations(semanticModel.Compilation);
+
+		foreach (var diagnostic in diagnostics)
+		{
+			if (diagnostic.Properties.TryGetValue(TypedBindingWriteBackAnalyzer.GetterParameterNameProperty, out var getterName)
+				&& root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).Ancestors().OfType<InvocationExpressionSyntax>().FirstOrDefault() is InvocationExpressionSyntax invocation
+				&& TypedBindingWriteBack.Find(invocation, semanticModel, symbols, registrations, cancellationToken).FirstOrDefault(problem => string.Equals(problem.GetterParameterName, getterName, StringComparison.Ordinal)) is BindingProblem bindingProblem)
+			{
+				found.Add((invocation, bindingProblem));
+			}
+		}
+
+		return found;
+	}
+
+	internal static bool HasNewWarnings(SemanticModel semanticModel, SyntaxNode node, SemanticModel changedSemanticModel, SyntaxNode changedNode, CancellationToken cancellationToken)
+	{
+		var problems = CountProblems(semanticModel, node);
+
+		return CountProblems(changedSemanticModel, changedNode).Any(problem => !problems.TryGetValue(problem.Key, out var count) || problem.Value > count);
+
+		Dictionary<string, int> CountProblems(SemanticModel model, SyntaxNode counted)
+			=> model.GetDiagnostics(counted.Span, cancellationToken)
+				.Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)
+				.GroupBy(static diagnostic => diagnostic.Id, StringComparer.Ordinal)
+				.ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
+	}
+
 	static async Task<string> GetControlTypeNameAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
 	{
 		var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
@@ -95,31 +133,6 @@ public sealed class TypedBindingWriteBackCodeFixProvider : CodeFixProvider
 		};
 
 		return string.Format(CultureInfo.InvariantCulture, format, first, second);
-	}
-
-	internal static async Task<IReadOnlyList<(InvocationExpressionSyntax Invocation, BindingProblem Problem)>> FindProblemsAsync(Document document, IReadOnlyList<Diagnostic> diagnostics, CancellationToken cancellationToken)
-	{
-		var found = new List<(InvocationExpressionSyntax, BindingProblem)>();
-		var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-		var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-		if (root is null || semanticModel is null || !MarkupSymbols.TryCreate(semanticModel.Compilation, out var symbols))
-		{
-			return found;
-		}
-
-		var registrations = new AppDefaultPropertyRegistrations(semanticModel.Compilation);
-
-		foreach (var diagnostic in diagnostics)
-		{
-			if (diagnostic.Properties.TryGetValue(TypedBindingWriteBackAnalyzer.GetterParameterNameProperty, out var getterName)
-				&& root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).Ancestors().OfType<InvocationExpressionSyntax>().FirstOrDefault() is InvocationExpressionSyntax invocation
-				&& TypedBindingWriteBack.Find(invocation, semanticModel, symbols, registrations, cancellationToken).FirstOrDefault(problem => string.Equals(problem.GetterParameterName, getterName, StringComparison.Ordinal)) is BindingProblem bindingProblem)
-			{
-				found.Add((invocation, bindingProblem));
-			}
-		}
-
-		return found;
 	}
 
 	/// <summary>Applies one kind of fix to every binding it can fix. Returns null when it changes nothing.</summary>
@@ -427,18 +440,5 @@ public sealed class TypedBindingWriteBackCodeFixProvider : CodeFixProvider
 		return !HasNewWarnings(semanticModel, invocation, changedSemanticModel, changedInvocation, cancellationToken)
 			&& !TypedBindingWriteBack.Find(changedInvocation, changedSemanticModel, symbols, new AppDefaultPropertyRegistrations(changedSemanticModel.Compilation), cancellationToken)
 				.Any(problem => getterNames.Contains(string.Empty) || getterNames.Contains(problem.GetterParameterName));
-	}
-
-	internal static bool HasNewWarnings(SemanticModel semanticModel, SyntaxNode node, SemanticModel changedSemanticModel, SyntaxNode changedNode, CancellationToken cancellationToken)
-	{
-		var problems = CountProblems(semanticModel, node);
-
-		return CountProblems(changedSemanticModel, changedNode).Any(problem => !problems.TryGetValue(problem.Key, out var count) || problem.Value > count);
-
-		Dictionary<string, int> CountProblems(SemanticModel model, SyntaxNode counted)
-			=> model.GetDiagnostics(counted.Span, cancellationToken)
-				.Where(static diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)
-				.GroupBy(static diagnostic => diagnostic.Id, StringComparer.Ordinal)
-				.ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
 	}
 }

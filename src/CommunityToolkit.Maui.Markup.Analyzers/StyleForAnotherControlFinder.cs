@@ -8,6 +8,25 @@ sealed class StyleForAnotherControlFinder(SemanticModel semanticModel, MarkupSym
 {
 	const string bindablePropertySuffix = "Property";
 
+	/// <summary>Finds the property of the style's own control that a field such as <c>Label.PaddingProperty</c> stands for, but none for an attached one such as <c>ToolTipProperties.TextProperty</c>.</summary>
+	public static IPropertySymbol? FindSetProperty(ExpressionSyntax bindableProperty, SemanticModel model, MarkupSymbols symbols, INamedTypeSymbol targetType, CancellationToken cancellationToken)
+		=> model.GetSymbolInfo(bindableProperty, cancellationToken).Symbol is IFieldSymbol { IsStatic: true } field
+			&& field.Name.EndsWith(bindablePropertySuffix, StringComparison.Ordinal)
+			&& field.Name.Substring(0, field.Name.Length - bindablePropertySuffix.Length) is var propertyName
+			&& symbols.DerivesFrom(targetType, field.ContainingType.OriginalDefinition)
+			// Shell has a FlyoutBehavior, and attaches one to pages too
+			&& !field.ContainingType.GetMembers("Set" + propertyName).Any(static member => member.IsStatic)
+				? MarkupMethodProperties.FindProperty(targetType, propertyName)
+				: null;
+
+	/// <summary>Gets the value that a property, a field or a local is declared with.</summary>
+	public static ExpressionSyntax? GetInitialValue(SyntaxNode declaration) => declaration switch
+	{
+		PropertyDeclarationSyntax property => property.Initializer?.Value ?? property.ExpressionBody?.Expression,
+		VariableDeclaratorSyntax variable => variable.Initializer?.Value,
+		_ => null
+	};
+
 	/// <summary>Finds the style that a call to one of Markup's Style methods passes, when it is for another control.</summary>
 	public StyleForAnotherControl? FindInCall(InvocationExpressionSyntax call)
 		=> MarkupSymbols.GetMethodName(call) is "Style"
@@ -35,25 +54,6 @@ sealed class StyleForAnotherControlFinder(SemanticModel semanticModel, MarkupSym
 			? null
 			: new(style, targetType, controlType, missingPropertyName);
 	}
-
-	/// <summary>Finds the property of the style's own control that a field such as <c>Label.PaddingProperty</c> stands for, but none for an attached one such as <c>ToolTipProperties.TextProperty</c>.</summary>
-	public static IPropertySymbol? FindSetProperty(ExpressionSyntax bindableProperty, SemanticModel model, MarkupSymbols symbols, INamedTypeSymbol targetType, CancellationToken cancellationToken)
-		=> model.GetSymbolInfo(bindableProperty, cancellationToken).Symbol is IFieldSymbol { IsStatic: true } field
-			&& field.Name.EndsWith(bindablePropertySuffix, StringComparison.Ordinal)
-			&& field.Name.Substring(0, field.Name.Length - bindablePropertySuffix.Length) is var propertyName
-			&& symbols.DerivesFrom(targetType, field.ContainingType.OriginalDefinition)
-			// Shell has a FlyoutBehavior, and attaches one to pages too
-			&& !field.ContainingType.GetMembers("Set" + propertyName).Any(static member => member.IsStatic)
-				? MarkupMethodProperties.FindProperty(targetType, propertyName)
-				: null;
-
-	/// <summary>Gets the value that a property, a field or a local is declared with.</summary>
-	public static ExpressionSyntax? GetInitialValue(SyntaxNode declaration) => declaration switch
-	{
-		PropertyDeclarationSyntax property => property.Initializer?.Value ?? property.ExpressionBody?.Expression,
-		VariableDeclaratorSyntax variable => variable.Initializer?.Value,
-		_ => null
-	};
 
 	// Both the control and the type that a Style<T> targets can be more derived at run time. A class has one base class, so two types on separate branches still never fit.
 	bool CanNeverFit(INamedTypeSymbol targetType, INamedTypeSymbol controlType)

@@ -21,8 +21,6 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 	static IEnumerable<TestCaseData> LightDarkMethods => markupMethods.Where(IsLightDarkMethod)
 		.Select(static method => new TestCaseData(method).SetArgDisplayNames($"{GetDeclaringType(method).Name}.{method.Name}"));
 
-	static bool IsLightDarkMethod(MethodInfo method) => method.IsDefined(typeof(GeneratedCodeAttribute)) && method.GetParameters() is [_, { Name: "light" }, { Name: "dark" }];
-
 	[Test]
 	public void EveryColorAndBrushSetter_HasOneLightDarkMethod()
 	{
@@ -209,6 +207,8 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 			Assert.That(entry.PlaceholderColor, Is.EqualTo(Colors.DarkGray));
 		}
 	}
+
+	static bool IsLightDarkMethod(MethodInfo method) => method.IsDefined(typeof(GeneratedCodeAttribute)) && method.GetParameters() is [_, { Name: "light" }, { Name: "dark" }];
 
 	static void SetTheme(AppTheme theme) => Application.Current!.UserAppTheme = theme;
 

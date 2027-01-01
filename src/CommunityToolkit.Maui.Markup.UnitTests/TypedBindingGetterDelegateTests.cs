@@ -11,6 +11,17 @@ class TypedBindingGetterDelegateTests : BaseMarkupTestFixture
 {
 	const string mauiDiagnosticsSwitch = "Microsoft.Maui.RuntimeFeature.EnableMauiDiagnostics";
 
+	interface INamed
+	{
+		string Name { get; }
+		string Kind => "default";
+	}
+
+	interface IValue<out T>
+	{
+		T? Value { get; }
+	}
+
 	[Test]
 	public void VirtualGetterDispatchesToTheOverride()
 	{
@@ -326,6 +337,11 @@ class TypedBindingGetterDelegateTests : BaseMarkupTestFixture
 	static void AssertIsCompiled(Delegate getValue)
 		=> Assert.That(getValue.Method.Name, Does.Not.Contain("get_"));
 
+	readonly struct NamedStruct : INamed
+	{
+		public string Name => "struct";
+	}
+
 	class VirtualViewModel
 	{
 		public virtual string Name => "virtual";
@@ -363,12 +379,6 @@ class TypedBindingGetterDelegateTests : BaseMarkupTestFixture
 		public override string Value => "further covariant";
 	}
 
-	interface INamed
-	{
-		string Name { get; }
-		string Kind => "default";
-	}
-
 	sealed class ImplicitlyNamed : INamed
 	{
 		public string Name => "implicit";
@@ -380,11 +390,6 @@ class TypedBindingGetterDelegateTests : BaseMarkupTestFixture
 		string INamed.Kind => "replaced";
 	}
 
-	readonly struct NamedStruct : INamed
-	{
-		public string Name => "struct";
-	}
-
 	abstract class AbstractViewModel
 	{
 		public abstract int Count { get; }
@@ -393,11 +398,6 @@ class TypedBindingGetterDelegateTests : BaseMarkupTestFixture
 	sealed class ConcreteViewModel : AbstractViewModel
 	{
 		public override int Count => 3;
-	}
-
-	interface IValue<out T>
-	{
-		T? Value { get; }
 	}
 
 	sealed class GenericViewModel<T> : IValue<T>, INotifyPropertyChanged

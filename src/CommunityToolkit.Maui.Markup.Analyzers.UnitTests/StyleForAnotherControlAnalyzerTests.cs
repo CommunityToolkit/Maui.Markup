@@ -9,10 +9,13 @@ namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 [TestFixture]
 public class StyleForAnotherControlAnalyzerTests
 {
-	static DiagnosticResult Expect(string targetName, string controlName, string? missingPropertyName = null)
-		=> new DiagnosticResult(new StyleForAnotherControlAnalyzer().SupportedDiagnostics[missingPropertyName is null ? 0 : 1])
-			.WithLocation(0)
-			.WithArguments(missingPropertyName is null ? [targetName, controlName] : [targetName, controlName, missingPropertyName]);
+	const string packageSource = Usings + """
+		public static class PackageStyles
+		{
+			public static Style<Label> Title { get; } = new(Label.MaxLinesProperty, 2);
+			public static Style TitleStyle { get; } = new Style<Label>(Label.MaxLinesProperty, 2);
+		}
+		""";
 
 	[TestCase("new Span().Style({|#0:AppStyles.TextStyle|});")]
 	[TestCase("new Span().Style({|#0:AppStyles.Title|});")]
@@ -170,14 +173,6 @@ public class StyleForAnotherControlAnalyzerTests
 		await VerifyAnalyzerAsync(source);
 	}
 
-	const string packageSource = Usings + """
-		public static class PackageStyles
-		{
-			public static Style<Label> Title { get; } = new(Label.MaxLinesProperty, 2);
-			public static Style TitleStyle { get; } = new Style<Label>(Label.MaxLinesProperty, 2);
-		}
-		""";
-
 	[Test]
 	public async Task Style_FromAPackage_IsReportedByItsTypeOnly()
 	{
@@ -234,6 +229,11 @@ public class StyleForAnotherControlAnalyzerTests
 	[SetCulture("az-Latn-AZ")]
 	[SetUICulture("az-Latn-AZ")]
 	public async Task Message_InAzerbaijani_KeepsTheLetterI() => await VerifyMessageWithTheLetterIAsync();
+
+	static DiagnosticResult Expect(string targetName, string controlName, string? missingPropertyName = null)
+		=> new DiagnosticResult(new StyleForAnotherControlAnalyzer().SupportedDiagnostics[missingPropertyName is null ? 0 : 1])
+			.WithLocation(0)
+			.WithArguments(missingPropertyName is null ? [targetName, controlName] : [targetName, controlName, missingPropertyName]);
 
 	static async Task VerifyMessageWithTheLetterIAsync()
 	{

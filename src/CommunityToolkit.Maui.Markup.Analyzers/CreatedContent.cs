@@ -59,6 +59,25 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 			: FindReturned(argument.Expression, template, semanticModel, cancellationToken);
 	}
 
+	internal static IEnumerable<ExpressionSyntax> GetBranchesOrSelf(ExpressionSyntax returned)
+	{
+		var branches = GetBranches(returned);
+
+		return branches.Any() ? branches.SelectMany(GetBranchesOrSelf) : [returned];
+	}
+
+	internal static IEnumerable<ExpressionSyntax> GetReturnedValues(ExpressionSyntax function) => function switch
+	{
+		LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax value } => [FluentChain.StripParentheses(value)],
+		AnonymousFunctionExpressionSyntax { Block: BlockSyntax body } => body
+			.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
+			.OfType<ReturnStatementSyntax>()
+			.Select(static statement => statement.Expression)
+			.OfType<ExpressionSyntax>()
+			.Select(FluentChain.StripParentheses),
+		_ => []
+	};
+
 	static IEnumerable<CreatedContent> FindReturned(ExpressionSyntax createContent, ExpressionSyntax template, SemanticModel semanticModel, CancellationToken cancellationToken)
 	{
 		var strippedCreateContent = FluentChain.StripParentheses(createContent);
@@ -87,29 +106,10 @@ readonly record struct CreatedContent(ITypeSymbol Type, ExpressionSyntax Creator
 			: [returned];
 	}
 
-	internal static IEnumerable<ExpressionSyntax> GetBranchesOrSelf(ExpressionSyntax returned)
-	{
-		var branches = GetBranches(returned);
-
-		return branches.Any() ? branches.SelectMany(GetBranchesOrSelf) : [returned];
-	}
-
 	static IEnumerable<ExpressionSyntax> GetBranches(ExpressionSyntax expression) => expression switch
 	{
 		ConditionalExpressionSyntax conditional => [FluentChain.StripParentheses(conditional.WhenTrue), FluentChain.StripParentheses(conditional.WhenFalse)],
 		SwitchExpressionSyntax switchExpression => switchExpression.Arms.Select(static arm => FluentChain.StripParentheses(arm.Expression)),
-		_ => []
-	};
-
-	internal static IEnumerable<ExpressionSyntax> GetReturnedValues(ExpressionSyntax function) => function switch
-	{
-		LambdaExpressionSyntax { ExpressionBody: ExpressionSyntax value } => [FluentChain.StripParentheses(value)],
-		AnonymousFunctionExpressionSyntax { Block: BlockSyntax body } => body
-			.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
-			.OfType<ReturnStatementSyntax>()
-			.Select(static statement => statement.Expression)
-			.OfType<ExpressionSyntax>()
-			.Select(FluentChain.StripParentheses),
 		_ => []
 	};
 

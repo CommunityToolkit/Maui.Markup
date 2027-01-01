@@ -66,6 +66,16 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 			? type.ReplaceNode(target, SyntaxFactory.ParseTypeName(controlName).WithTriviaFrom(target))
 			: type;
 
+	// A comment belongs to the setter that it stands behind, so it stays with that setter or leaves with it
+	static SyntaxTriviaList JoinTrivia(SyntaxTriviaList behindKeptSetter, SyntaxTriviaList behindLeftOutSetter, SyntaxTriviaList indentation)
+	{
+		var isLastOnItsLine = behindLeftOutSetter.Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
+
+		return behindKeptSetter.Any(static trivia => trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))
+			? isLastOnItsLine ? behindKeptSetter : behindKeptSetter.AddRange(indentation)
+			: SyntaxFactory.TriviaList(behindLeftOutSetter.Where(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia)));
+	}
+
 	/// <summary>Rewrites setters, written as <c>property, value</c> or as tuples. Returns <see langword="null"/> for anything else.</summary>
 	ArgumentListSyntax? RewriteSetters(ArgumentListSyntax argumentList)
 	{
@@ -107,16 +117,6 @@ sealed class StyleRewriter(SemanticModel semanticModel, MarkupSymbols symbols, I
 			: argumentList.WithArguments(newArguments);
 
 		ArgumentListSyntax CreateEmptyArgumentList() => SyntaxFactory.ArgumentList().WithTrailingTrivia(argumentList.GetTrailingTrivia());
-	}
-
-	// A comment belongs to the setter that it stands behind, so it stays with that setter or leaves with it
-	static SyntaxTriviaList JoinTrivia(SyntaxTriviaList behindKeptSetter, SyntaxTriviaList behindLeftOutSetter, SyntaxTriviaList indentation)
-	{
-		var isLastOnItsLine = behindLeftOutSetter.Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
-
-		return behindKeptSetter.Any(static trivia => trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))
-			? isLastOnItsLine ? behindKeptSetter : behindKeptSetter.AddRange(indentation)
-			: SyntaxFactory.TriviaList(behindLeftOutSetter.Where(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia)));
 	}
 
 	/// <param name="newProperty">The property for the control, or <see langword="null"/> when the control doesn't have it.</param>

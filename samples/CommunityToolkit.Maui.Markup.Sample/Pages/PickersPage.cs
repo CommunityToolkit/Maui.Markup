@@ -4,10 +4,6 @@ namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
 sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 {
-	enum Row { Header, Destination, RoomSize, Arrival, WakeUpCall, ChooseDate, Summary }
-
-	enum Column { Label, Input }
-
 	public PickersPage(PickersViewModel pickersViewModel) : base(pickersViewModel, "Pickers")
 	{
 		var today = DateTime.Today;
@@ -98,6 +94,10 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.Row(Row.Summary).Column(Column.Label, Column.Input)
 						.Bind(Label.TextProperty, static (PickersViewModel vm) => vm.BookingSummary)));
 	}
+
+	enum Row { Header, Destination, RoomSize, Arrival, WakeUpCall, ChooseDate, Summary }
+
+	enum Column { Label, Input }
 
 	static Label CreateLabel(string text = "") => new Label()
 		.Text(text)
