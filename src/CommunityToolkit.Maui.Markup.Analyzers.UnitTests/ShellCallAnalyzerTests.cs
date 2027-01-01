@@ -186,6 +186,26 @@ public class ShellCallAnalyzerTests
 	}
 
 	[Test]
+	public async Task Analyze_InACatch_ReportsIt()
+	{
+		// Arrange
+		var source = CreateShell("try { Console.WriteLine(); } catch { new Grid().{|#0:ShellNavBarIsVisible|}(false); }");
+
+		// Act & Assert
+		await VerifyAsync(source, null, Ignored("ShellNavBarIsVisible", "Grid", "every platform", pageOrAbove));
+	}
+
+	[Test]
+	public async Task Analyze_InAFinally_ReportsTheCrash()
+	{
+		// Arrange
+		var source = CreateShell("try { Console.WriteLine(); } finally { new SearchHandler().{|#0:ShellBackgroundColor|}(Colors.Red); }");
+
+		// Act & Assert
+		await VerifyAsync(source, null, Crash($"'ShellBackgroundColor' on 'SearchHandler' throws an InvalidCastException. Set it on {pageOrAbove}."));
+	}
+
+	[Test]
 	public async Task Analyze_LimitedToAPlatformThatIgnoresIt_NamesThatPlatformAndNoCheck()
 	{
 		// Arrange

@@ -130,6 +130,11 @@ public class UnsupportedCallAnalyzerTests
 	[TestCase("datePicker.IsOpen(!OperatingSystem.IsMacCatalyst() ? shouldOpen : false);")]
 	[TestCase("timePicker.IsOpen(OperatingSystem.IsAndroid() || OperatingSystem.IsWindows());")]
 	[TestCase("datePicker.IsOpen(OperatingSystem.IsAndroid());")]
+	[TestCase("if (!OperatingSystem.IsMacCatalyst()) { try { Console.WriteLine(); } finally { datePicker.IsOpen(true); } }")]
+	[TestCase("try { Console.WriteLine(); } catch { if (!OperatingSystem.IsMacCatalyst()) { datePicker.IsOpen(true); } }")]
+	[TestCase("try { Console.WriteLine(); } finally { if (!OperatingSystem.IsMacCatalyst()) { datePicker.IsOpen(true); } }")]
+	// On Mac Catalyst, nothing in the try can throw
+	[TestCase("try { if (OperatingSystem.IsMacCatalyst()) { return; } Console.WriteLine(); } catch { datePicker.IsOpen(false); }")]
 	public async Task Analyze_LimitedWithOperatingSystem_ReportsNothing(string code)
 	{
 		// Arrange
@@ -149,6 +154,21 @@ public class UnsupportedCallAnalyzerTests
 	[TestCase("if (!isAdmin) { datePicker.{|#0:IsOpen|}(true); }")]
 	[TestCase("if (isAdmin || !OperatingSystem.IsMacCatalyst()) { datePicker.{|#0:IsOpen|}(true); }")]
 	public async Task Analyze_LimitedInAnotherWay_ReportsIt(string code)
+	{
+		// Arrange
+		var source = CreatePage(code);
+
+		// Act & Assert
+		await verifyAsync(source, null, [DoesNothing("true", "DatePicker")]);
+		await verifyAsync(source, "MACCATALYST", [DoesNothing("true", "DatePicker")]);
+	}
+
+	[TestCase("try { Console.WriteLine(); } finally { datePicker.{|#0:IsOpen|}(true); }")]
+	[TestCase("try { Console.WriteLine(); } catch { datePicker.{|#0:IsOpen|}(true); }")]
+	[TestCase("try { Console.WriteLine(); } catch (Exception exception) when (exception.Message.Length > 0) { datePicker.{|#0:IsOpen|}(true); }")]
+	[TestCase("try { Console.WriteLine(); return; } catch (InvalidOperationException) { } datePicker.{|#0:IsOpen|}(true);")]
+	[TestCase("new Button().OnClicked(async (_, _) => { try { await GetIsOpen(); } finally { datePicker.{|#0:IsOpen|}(true); } });")]
+	public async Task Analyze_InOrAfterACatchOrFinally_ReportsIt(string code)
 	{
 		// Arrange
 		var source = CreatePage(code);

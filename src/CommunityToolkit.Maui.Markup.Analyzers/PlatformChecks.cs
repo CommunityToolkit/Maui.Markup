@@ -132,6 +132,19 @@ static class PlatformChecks
 			}
 
 			var isTrue = IsTrueOn(block.BranchValue, platform);
+			// No branch leads to a catch or a finally, and a catch runs only when something in its try can throw
+			var canThrow = block.Operations.Length > 0 || (block.BranchValue is not null && isTrue is null);
+			for (var region = block.EnclosingRegion; region is not null; region = region.EnclosingRegion)
+			{
+				if (region is { Kind: ControlFlowRegionKind.Try, EnclosingRegion: ControlFlowRegion tryStatement } && (canThrow || tryStatement.Kind is ControlFlowRegionKind.TryAndFinally))
+				{
+					foreach (var handler in tryStatement.NestedRegions.Where(handler => handler != region))
+					{
+						nextBlocks.Push(graph.Blocks[handler.FirstBlockOrdinal]);
+					}
+				}
+			}
+
 			var jumpsWhenTrue = block.ConditionKind is ControlFlowConditionKind.WhenTrue;
 			if (isTrue != !jumpsWhenTrue)
 			{
