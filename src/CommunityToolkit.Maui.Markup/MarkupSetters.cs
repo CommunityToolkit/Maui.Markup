@@ -96,6 +96,57 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: MarkupSetter(typeof(ScrollView), nameof(ScrollView.VerticalScrollBarVisibility),
 	// MAUI's summary only repeats the name
 	Description = "Gets or sets when the vertical scroll bar is visible (always, never, or as the platform decides, which is the default).")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.Keyboard),
+	// MAUI's summary doesn't say what null does, or that a custom keyboard overrides two other properties
+	Description = "Gets or sets which on-screen keyboard opens, such as <see cref=\"global::Microsoft.Maui.Keyboard.Email\"/>. A <see langword=\"null\"/> value, like the default value, means <see cref=\"global::Microsoft.Maui.Keyboard.Default\"/>. <see cref=\"global::Microsoft.Maui.Keyboard.Plain\"/> and a keyboard from <see cref=\"global::Microsoft.Maui.Keyboard.Create(global::Microsoft.Maui.KeyboardFlags)\"/> also decide spell check and text prediction: choose them with the keyboard's flags, not with <see cref=\"global::Microsoft.Maui.Controls.InputView.IsSpellCheckEnabled\"/> and <see cref=\"global::Microsoft.Maui.Controls.InputView.IsTextPredictionEnabled\"/>.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.CursorPosition),
+	// MAUI's summary states a range, but not what happens to a value outside it, or when the text changes later
+	Description = "Gets or sets the index in the text where the cursor is. .NET MAUI ignores a negative value, and on screen it lowers a value past the end of the text to the length of the text. When code or a binding changes the text later, the cursor can move to the end.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.SelectionLength),
+	// MAUI's summary doesn't say what happens to a value out of range or when the text changes later, or that the order matters on screen
+	Description = "Gets or sets how many characters are selected, starting at <see cref=\"global::Microsoft.Maui.Controls.InputView.CursorPosition\"/>. .NET MAUI ignores a negative value, and on screen it shortens a selection that goes past the end of the text. When code or a binding changes the text later, the selection can be cleared. On a control that is on screen, set <see cref=\"global::Microsoft.Maui.Controls.InputView.CursorPosition\"/> first.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.FontAttributes),
+	// MAUI's summary says "this entry", but the property also covers Editor and SearchBar
+	Description = "Gets or sets whether the text is bold, italic, both (<c>FontAttributes.Bold | FontAttributes.Italic</c>) or neither, which is the default.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.FontFamily),
+	// MAUI's summary says "this entry", but the property also covers Editor and SearchBar
+	Description = "Gets or sets the font family of the text. A <see langword=\"null\"/> value means the platform's font.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.FontAutoScalingEnabled),
+	// MAUI's summary says "this entry", but the property also covers Editor and SearchBar
+	Description = "Gets or sets whether the size of the text follows the text size setting of the operating system. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.IsReadOnly),
+	// MAUI's summary says "whether the user can edit", which is the opposite of what true means
+	Description = "Gets or sets whether the text is read-only, so that the user can't edit it. The default value is <see langword=\"false\"/>.")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.TextTransform),
+	// MAUI's summary doesn't warn that the text itself can change
+	Description = "Gets or sets whether the text is changed to uppercase or lowercase. In .NET MAUI 11 this can change the text itself: a view model with a two-way binding can get the changed text, also for a value that it only loaded. Casing ignores the app's language (a Turkish i becomes I, not İ).")]
+[assembly: MarkupSetter(typeof(InputView), nameof(InputView.MaxLength),
+	// MAUI's summary only speaks of text that the user types
+	Description = "Gets or sets the maximum number of characters in the text. Longer text that code or a binding sets can be cut as well, and a view model with a two-way binding can get the cut text.")]
+[assembly: MarkupSetter(typeof(Entry), nameof(Entry.ReturnType),
+	// MAUI's summary doesn't say what the default is, or that Next moves the focus
+	Description = "Gets or sets the label or icon of the return key on the on-screen keyboard. With <see cref=\"global::Microsoft.Maui.ReturnType.Next\"/>, the return key also moves the focus to the next field. The default value is <see cref=\"global::Microsoft.Maui.ReturnType.Default\"/>.")]
+[assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.ReturnType),
+	// MAUI's summary doesn't say that a search bar has another default than an entry
+	Description = "Gets or sets the label or icon of the return key on the on-screen keyboard. The default value is <see cref=\"global::Microsoft.Maui.ReturnType.Search\"/>.")]
+[assembly: MarkupSetter(typeof(Entry), nameof(Entry.ClearButtonVisibility),
+	// MAUI's summary doesn't say what the choices or the default are
+	Description = "Gets or sets when the button that clears the text is shown, either never (the default) or while the user edits.")]
+[assembly: MarkupSetter(typeof(Editor), nameof(Editor.ReturnCommand),
+	// MAUI's summary doesn't say that the return key never runs it
+	Description = "Gets or sets the command that runs when the user finishes editing, which is when the editor loses focus. The return key adds a new line instead.")]
+[assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchCommand),
+	// MAUI's summary doesn't say that the command disables the search bar, or that the text isn't passed
+	Description = "Gets or sets the command that runs when the user submits the search. The search bar is disabled while the command can't run, so with a <c>CanExecute</c> that needs text, the user can't type in an empty search bar. The search text isn't passed by itself: bind <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommandParameter\"/> to it.")]
+[assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchCommandParameter),
+	// MAUI's summary doesn't say that a value set here doesn't follow the typed text
+	Description = "Gets or sets the parameter that <see cref=\"global::Microsoft.Maui.Controls.SearchBar.SearchCommand\"/> gets. A value set here doesn't follow what the user types: to pass the search text, bind this property to <see cref=\"global::Microsoft.Maui.Controls.InputView.Text\"/>.")]
+[assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.CancelButtonColor),
+	// MAUI's summary doesn't say what null does, or where it can't remove a color
+	Description = "Gets or sets the color of the cancel button. The default value, <see langword=\"null\"/>, uses the platform's color. In .NET MAUI 11 on iOS and Mac Catalyst before version 26, null doesn't remove a color that is already shown.")]
+[assembly: MarkupSetter(typeof(SearchBar), nameof(SearchBar.SearchIconColor),
+	// MAUI's summary doesn't say what null does, or where it can't remove a color
+	Description = "Gets or sets the color of the search icon. The default value, <see langword=\"null\"/>, uses the platform's color. In .NET MAUI 11 on iOS and Mac Catalyst, null doesn't remove a color that is already shown.")]
 [assembly: MarkupSetter(typeof(StructuredItemsView), nameof(StructuredItemsView.HeaderTemplate),
 	// MAUI's summary doesn't say what the template's bindings read
 	Description = "Gets or sets the template that shows <see cref=\"global::Microsoft.Maui.Controls.StructuredItemsView.Header\"/>, which is also the binding context of what the template creates.")]
@@ -637,3 +688,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: GenerateMarkupExtensions(typeof(HtmlWebViewSource))]
 // Generates nothing yet: both setters are written by hand, in HybridWebViewExtensions.cs. A property that .NET MAUI adds later gets its method from this line
 [assembly: GenerateMarkupExtensions(typeof(HybridWebView))]
+[assembly: GenerateMarkupExtensions(typeof(InputView))]
+[assembly: GenerateMarkupExtensions(typeof(Entry))]
+[assembly: GenerateMarkupExtensions(typeof(Editor))]
+[assembly: GenerateMarkupExtensions(typeof(SearchBar))]

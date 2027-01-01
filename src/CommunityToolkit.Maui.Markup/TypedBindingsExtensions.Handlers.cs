@@ -21,7 +21,10 @@ public static partial class TypedBindingExtensions
 	static readonly ConcurrentDictionary<(BindableProperty, Type?, string), bool> tracedBindings = [];
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
-	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <remarks>
+	/// <para>The property depends on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</para>
+	/// <para>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</para>
+	/// </remarks>
 	/// <param name="bindable">The view to bind.</param>
 	/// <param name="getter">Reads the command from the source, such as <c>static (MyViewModel vm) =&gt; vm.SaveCommand</c>.</param>
 	/// <param name="handlers">The properties to watch for changes, each with a function that returns the object that owns it.</param>
@@ -50,7 +53,10 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
-	/// <remarks>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</remarks>
+	/// <remarks>
+	/// <para>The properties depend on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>, each with its parameter property. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</para>
+	/// <para>Each <c>handlers</c> entry names one property to watch and returns the object that owns it. List one entry per level of a nested path, for example <c>(vm => vm, nameof(ViewModel.Child))</c> and <c>(vm => vm.Child, nameof(Child.Title))</c>.</para>
+	/// </remarks>
 	/// <param name="bindable">The view to bind.</param>
 	/// <param name="getter">Reads the command from the source, such as <c>static (MyViewModel vm) =&gt; vm.SaveCommand</c>.</param>
 	/// <param name="handlers">The properties to watch for changes, each with a function that returns the object that owns it.</param>

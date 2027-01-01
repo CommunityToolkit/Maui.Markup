@@ -17,6 +17,7 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 			new ToolbarItem().Text("Settings").Command(new AsyncRelayCommand(NavigateToSettingsPage)).AutomationId("Settings"),
 			new ToolbarItem().Text("Any Control").Command(new AsyncRelayCommand(NavigateToAnyControlPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Layouts").Command(new AsyncRelayCommand(NavigateToLayoutsPage)).Order(ToolbarItemOrder.Secondary),
+			new ToolbarItem().Text("Inputs").Command(new AsyncRelayCommand(NavigateToInputsPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Buttons").Command(new AsyncRelayCommand(NavigateToButtonsPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Images").Command(new AsyncRelayCommand(NavigateToImagesPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Toggles and Ranges").Command(new AsyncRelayCommand(NavigateToTogglesAndRangesPage)).Order(ToolbarItemOrder.Secondary),
@@ -147,6 +148,12 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	Task NavigateToWebViewsPage() => dispatcher.DispatchAsync(() =>
 	{
 		var route = AppShell.GetRoute<WebViewsPage, WebViewsViewModel>();
+		return Shell.Current.GoToAsync(route);
+	});
+
+	Task NavigateToInputsPage() => dispatcher.DispatchAsync(() =>
+	{
+		var route = AppShell.GetRoute<InputsPage, InputsViewModel>();
 		return Shell.Current.GoToAsync(route);
 	});
 

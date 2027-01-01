@@ -9,6 +9,7 @@ namespace CommunityToolkit.Maui.Markup;
 public static partial class TypedBindingExtensions
 {
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
+	/// <remarks>The property depends on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</remarks>
 	/// <param name="bindable">The view to bind.</param>
 	/// <param name="getter">Reads the command from the source, such as <c>static (MyViewModel vm) =&gt; vm.SaveCommand</c>.</param>
 	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads.</param>
@@ -35,7 +36,10 @@ public static partial class TypedBindingExtensions
 	}
 
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command and CommandParameter properties </summary>
-	/// <remarks>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads, and a <c>parameterSetter</c> throws an <see cref="InvalidOperationException"/>.</remarks>
+	/// <remarks>
+	/// <para>The properties depend on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>, each with its parameter property. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</para>
+	/// <para>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads, and a <c>parameterSetter</c> throws an <see cref="InvalidOperationException"/>.</para>
+	/// </remarks>
 	/// <param name="bindable">The view to bind.</param>
 	/// <param name="getter">Reads the command from the source, such as <c>static (MyViewModel vm) =&gt; vm.SaveCommand</c>.</param>
 	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads.</param>

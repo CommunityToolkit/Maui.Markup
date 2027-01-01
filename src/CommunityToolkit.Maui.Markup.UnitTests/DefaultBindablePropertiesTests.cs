@@ -530,6 +530,8 @@ namespace CommunityToolkit.Maui.Markup.UnitTests
 			yield return CreateBuiltInCommandCase<BackButtonBehavior>(BackButtonBehavior.CommandProperty, BackButtonBehavior.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<Button>(Button.CommandProperty, Button.CommandParameterProperty);
 			yield return CreateBuiltInCommandCase<CheckBox>(CheckBox.CommandProperty, CheckBox.CommandParameterProperty);
+			yield return CreateBuiltInCommandCase<Editor>(Editor.ReturnCommandProperty, Editor.ReturnCommandParameterProperty);
+			yield return CreateBuiltInCommandCase<Entry>(Entry.ReturnCommandProperty, Entry.ReturnCommandParameterProperty);
 #pragma warning disable CS0618 // Type or member is obsolete
 			yield return CreateBuiltInCommandCase<TextCell>(TextCell.CommandProperty, TextCell.CommandParameterProperty);
 #pragma warning restore CS0618 // Type or member is obsolete

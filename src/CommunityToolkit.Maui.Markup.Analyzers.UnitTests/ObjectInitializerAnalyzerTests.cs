@@ -46,7 +46,7 @@ public class ObjectInitializerAnalyzerTests
 						Children =
 						{
 							[|new Label|] { Text = "Name", FontSize = 16, TextColor = Colors.Black },
-							new Entry { Keyboard = Keyboard.Text, Placeholder = "Enter a name" },
+							[|new Entry|] { Keyboard = Keyboard.Text, Placeholder = "Enter a name" },
 							[|new Grid|]
 							{
 								ColumnSpacing = 4,
