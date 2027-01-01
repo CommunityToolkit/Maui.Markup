@@ -140,7 +140,7 @@ class RebuildOnAppearingTests
 		this.__ListValuesOfOtherCode(values);
 		""")]
 	[TestCase("", "this.__RebuildContent_Demo_Page_#();")]
-	public void OnAppearing_RunsAfterTheRebuild_AndAfterAnExceptionOnlyForNewContent(string modifier, string rebuild)
+	public void OnAppearing_RunsAfterTheRebuild_AndAfterAnExceptionOnlyWhenSomethingHasToStart(string modifier, string rebuild)
 	{
 		// Arrange
 		var declarations = $"[RebuildOnHotReload] {modifier}partial class Page : ContentPage {{ public Page() => Content = new Label(); protected override void OnAppearing() => Content.Scale = 1; }}";
@@ -164,7 +164,7 @@ class RebuildOnAppearingTests
 			}
 			catch
 			{
-			if (shouldRunOnAppearing && !global::System.Object.ReferenceEquals(previousContent, this.GetValue(global::Microsoft.Maui.Controls.ContentPage.ContentProperty)))
+			if (shouldRunOnAppearing && ((shouldRunOnDisappearing && ((global::System.Action)this.OnDisappearing).Method.DeclaringType != typeof(global::Microsoft.Maui.Controls.Page)) || !global::System.Object.ReferenceEquals(previousContent, this.GetValue(global::Microsoft.Maui.Controls.ContentPage.ContentProperty))))
 			{
 			global::CommunityToolkit.Maui.Markup.__PreviousUI.StartAgain(this.OnAppearing);
 			}
@@ -185,23 +185,22 @@ class RebuildOnAppearingTests
 		Assert.That(HideHashes(generated), Does.Contain(expected.ReplaceLineEndings("\n")));
 	}
 
-	[TestCase($"{pageThatFillsItsLabel} protected override void OnDisappearing() {{ }} }}", true, TestName = "OnDisappearingOfThePage_IsFollowedByOnAppearing_WhenTheUICodeThrows")]
-	[TestCase($"abstract class BasePage : ContentPage {{ protected override void OnDisappearing() {{ }} }}\n{pageThatFillsItsLabel} }}", true, TestName = "OnDisappearingOfABasePageWithoutTheAttribute_IsFollowedByOnAppearing_WhenTheUICodeThrows")]
-	[TestCase($"abstract class BasePage : ContentPage {{ }}\n{pageThatFillsItsLabel} }}", false, TestName = "PageWithoutOnDisappearing_HasNothingToStartAgain_WhenTheUICodeThrows")]
-	// The code of the base page doesn't know the OnDisappearing of this page
-	[TestCase($"{basePageThatFillsItsHeader}[RebuildOnHotReload] partial class Page : BasePage {{ protected override void OnDisappearing() {{ }} }}", true, TestName = "OnDisappearingThatOnlyTheDerivedPageHas_IsFollowedByOnAppearing_WhenTheUICodeThrows")]
-	public void OnDisappearingOfTheApp_DecidesWhetherOnAppearingAlsoRunsAfterAnException(string declarations, bool startsAgain)
+	[TestCase($"{pageThatFillsItsLabel} protected override void OnDisappearing() {{ }} }}", TestName = "PageWithAnOnDisappearing_IsAskedForItAtRunTime")]
+	[TestCase($"abstract class BasePage : ContentPage {{ protected override void OnDisappearing() {{ }} }}\n{pageThatFillsItsLabel} }}", TestName = "PageWhoseBasePageHasTheOnDisappearing_IsAskedForItAtRunTime")]
+	[TestCase($"abstract class BasePage : ContentPage {{ }}\n{pageThatFillsItsLabel} }}", TestName = "PageWithoutAnOnDisappearing_IsAskedForOneAtRunTime")]
+	// The code of the base page runs for this page, and only the running page shows that it has an OnDisappearing
+	[TestCase($"{basePageThatFillsItsHeader}[RebuildOnHotReload] partial class Page : BasePage {{ protected override void OnDisappearing() {{ }} }}", TestName = "BasePageOfAPageWithAnOnDisappearing_AsksForItAtRunTime")]
+	public void OnAppearingAfterAnException_DependsOnTheOnDisappearingOfTheRunningPage(string declarations)
 	{
 		// Act
-		var (problems, generated) = Generate(declarations.Replace("ContentPageOrBasePage", declarations.Contains("class BasePage", StringComparison.Ordinal) ? "BasePage" : "ContentPage", StringComparison.Ordinal));
-		var page = generated[generated.IndexOf("partial class Page", StringComparison.Ordinal)..];
+		var (problems, generated) = Generate(Compile(declarations.Replace("ContentPageOrBasePage", declarations.Contains("class BasePage", StringComparison.Ordinal) ? "BasePage" : "ContentPage", StringComparison.Ordinal)), hintNamePrefix: "Demo.");
 
 		// Assert
 		Assert.Multiple(() =>
 		{
 			Assert.That(problems, Is.Empty);
-			Assert.That(page, Does.Contain("this.OnAppearing();"));
-			Assert.That(page.Contains("if (shouldRunOnAppearing && (shouldRunOnDisappearing || ", StringComparison.Ordinal), Is.EqualTo(startsAgain));
+			Assert.That(generated, Does.Contain("this.OnAppearing();"));
+			Assert.That(generated, Does.Contain("if (shouldRunOnAppearing && ((shouldRunOnDisappearing && ((global::System.Action)this.OnDisappearing).Method.DeclaringType != typeof(global::Microsoft.Maui.Controls.Page)) || "));
 		});
 	}
 
@@ -219,7 +218,7 @@ class RebuildOnAppearingTests
 			}
 			catch
 			{
-			if (shouldRunOnAppearing && !global::System.Object.ReferenceEquals(
+			if (shouldRunOnAppearing && ((shouldRunOnDisappearing && ((global::System.Action)this.OnDisappearing).Method.DeclaringType != typeof(global::Microsoft.Maui.Controls.Page)) || !global::System.Object.ReferenceEquals(
 			""";
 
 		// Act
@@ -332,6 +331,7 @@ class RebuildOnAppearingTests
 	[TestCase("[RebuildOnHotReload] class Page : BasePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingWithoutAView_NeedsNoCodeInTheDerivedPage")]
 	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnAppearing() => Title = \"a\"; }", TestName = "OnAppearingThatReplacesTheOneOfTheBasePage_NeedsNoCodeInTheDerivedPage")]
 	[TestCase("[RebuildOnHotReload] class Page : MiddlePage { protected override void OnDisappearing() => Title = \"a\"; }", TestName = "OnDisappearingOfAPageThatIsNotPartial_IsNoReasonForAWarning")]
+	[TestCase("[RebuildOnHotReload] partial class Page : MiddlePage { protected override void OnDisappearing() => Title = \"a\"; }", TestName = "OnDisappearingOfAPartialDerivedPage_NeedsNoCodeInTheDerivedPage")]
 	public void DerivedPageThatInheritsEverything_HasNothingToReport(string page)
 	{
 		// Arrange
@@ -715,10 +715,10 @@ class RebuildOnAppearingTests
 
 	static (ImmutableArray<Diagnostic> Problems, string GeneratedPage) Generate(string declarations) => Generate(Compile(declarations));
 
-	static (ImmutableArray<Diagnostic> Problems, string GeneratedPage) Generate(CSharpCompilation compilation)
+	static (ImmutableArray<Diagnostic> Problems, string GeneratedPage) Generate(CSharpCompilation compilation, string hintNamePrefix = "Demo.Page_")
 	{
 		var (output, run) = GeneratorTestHost.Run(compilation, debugOptions);
-		var sources = run.Results.SelectMany(static generator => generator.GeneratedSources).Where(static source => source.HintName.StartsWith("Demo.Page_", StringComparison.Ordinal));
+		var sources = run.Results.SelectMany(static generator => generator.GeneratedSources).Where(source => source.HintName.StartsWith(hintNamePrefix, StringComparison.Ordinal));
 
 		return ([.. output.GetDiagnostics().Where(static diagnostic => diagnostic.Severity is DiagnosticSeverity.Error)], string.Join("\n", sources.Select(static source => source.SourceText)).ReplaceLineEndings("\n"));
 	}

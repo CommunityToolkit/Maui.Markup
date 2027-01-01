@@ -89,6 +89,22 @@ partial class RebuildOnHotReloadTests
 	}
 
 	// Such as an edit that adds a label and fills it in OnAppearing, with a mistake before it creates the label
+	[TestCaseSource(nameof(DerivedPagesWithAnOnDisappearingOfTheirOwn))]
+	public void BasePageThatThrows_StartsAgainWhatOnlyTheDerivedPageStopped(PageThatFillsItsHeaderWhenItAppears page)
+	{
+		// Arrange
+		OpenWindow(page);
+		page.LifecycleCalls.Clear();
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.That(page.LifecycleCalls, Is.EqualTo(new[] { "OnDisappearing", "OnAppearing" }));
+	}
+
 	[Test]
 	public void OnAppearingThatThrowsAfterTheUICode_DoesNotHideTheExceptionOfTheUICode()
 	{
@@ -419,6 +435,55 @@ partial class RebuildOnHotReloadTests
 	{
 		yield return new TestCaseData(new PageThatAddsARowWhenItAppears()).SetArgDisplayNames("Page without an OnDisappearing");
 		yield return new TestCaseData(new PageThatOnlyRunsOnAppearing()).SetArgDisplayNames("Attribute that turns OnDisappearing off");
+	}
+
+	static IEnumerable<TestCaseData> DerivedPagesWithAnOnDisappearingOfTheirOwn()
+	{
+		yield return new TestCaseData(new DerivedPageThatStops()).SetArgDisplayNames("Derived page that isn't partial");
+		yield return new TestCaseData(new PartialDerivedPageThatStops()).SetArgDisplayNames("Partial derived page");
+	}
+
+	[RebuildOnHotReload]
+	public partial class PageThatFillsItsHeaderWhenItAppears : ContentPage
+	{
+		public PageThatFillsItsHeaderWhenItAppears()
+		{
+			Header = new Label();
+			Content = ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : Header;
+		}
+
+		public bool ShouldThrow { get; set; }
+
+		public Label Header { get; private set; }
+
+		public List<string> LifecycleCalls { get; } = [];
+
+		protected override void OnAppearing()
+		{
+			base.OnAppearing();
+			Header.Text = "Loaded";
+			LifecycleCalls.Add(nameof(OnAppearing));
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed class DerivedPageThatStops : PageThatFillsItsHeaderWhenItAppears
+	{
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+			LifecycleCalls.Add(nameof(OnDisappearing));
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PartialDerivedPageThatStops : PageThatFillsItsHeaderWhenItAppears
+	{
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+			LifecycleCalls.Add(nameof(OnDisappearing));
+		}
 	}
 
 	[RebuildOnHotReload]

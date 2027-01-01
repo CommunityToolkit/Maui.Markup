@@ -7,8 +7,6 @@ namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 /// <summary>Finds what the methods that .NET MAUI calls more than once do to the new views, and whether they can run once more</summary>
 sealed class LifecycleMethods(CodeSymbols symbols, ObjectReferenceFinder references)
 {
-	public bool HasOnDisappearing => FindOverride("OnDisappearing") is not null;
-
 	/// <summary>Whether OnAppearing uses a view that the copy creates again. Until it runs, the new view stays empty</summary>
 	/// <param name="isNeededByBaseClass">Whether the base class needs it. The OnAppearing of this class runs then, and may do more</param>
 	public bool NeedsOnAppearing(IReadOnlyCollection<string> replacedMembers, IEnumerable<IMethodSymbol> methodsOfCopy, bool isNeededByBaseClass = false) =>

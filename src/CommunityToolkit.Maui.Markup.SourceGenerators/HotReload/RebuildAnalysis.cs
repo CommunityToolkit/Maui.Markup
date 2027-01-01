@@ -334,12 +334,8 @@ sealed class RebuildAnalysis
 			var runsOnSizeAllocated = lifecycle.NeedsOnSizeAllocated(placesOfBaseClass, methodsOfCopy: []);
 			var needsMoreThanBaseClass = (needsOnAppearing, runsOnSizeAllocated) != (baseCopy is { NeedsOnAppearing: true }, baseCopy is { RunsOnSizeAllocated: true });
 
-			var unsupportedDeclaration = FindUnsupportedDeclaration();
-			// Only matters after an edit that throws, so it is no reason for a warning
-			var stopsMoreThanBaseClass = needsOnAppearing && lifecycle.HasOnDisappearing && baseCopy is not { HasOnDisappearing: true } && unsupportedDeclaration is null;
-
-			return hasBaseRebuild && (needsMoreThanBaseClass || stopsMoreThanBaseClass)
-				? unsupportedDeclaration ?? new(new([new(GetAttributedDeclaration(), [])], baseClass, needsOnAppearing, runsOnSizeAllocated) { HasOnDisappearing = lifecycle.HasOnDisappearing }, null)
+			return hasBaseRebuild && needsMoreThanBaseClass
+				? FindUnsupportedDeclaration() ?? new(new([new(GetAttributedDeclaration(), [])], baseClass, needsOnAppearing, runsOnSizeAllocated), null)
 				: inheritedRebuild;
 		}
 
@@ -387,7 +383,6 @@ sealed class RebuildAnalysis
 			var current = new RebuildCopy(parts, baseClass, needsOnAppearing, lifecycle.NeedsOnSizeAllocated(replacedMembers, methodsOfCopy))
 			{
 				RunsOnHandlerChanging = codeInsteadOfCopy is not null,
-				HasOnDisappearing = lifecycle.HasOnDisappearing,
 				PreviousUI = WritePreviousUI(ui, hasBaseClass: baseClass is not null),
 				FindValuesOfOtherCode = () => new ValuesOfOtherCode(ui, codeInsteadOfCopy, runsOnAppearing: needsOnAppearing, symbols, references).Find()
 			};
