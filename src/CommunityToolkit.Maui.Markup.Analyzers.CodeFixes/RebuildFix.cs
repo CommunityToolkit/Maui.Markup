@@ -35,7 +35,8 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 				|| await changes.ApplyAsync(solution, cancellationToken).ConfigureAwait(false) is not Solution changedSolution
 				|| changedSolution.GetProject(project.Id) is not Project changedProject
 				|| await changedProject.GetCompilationAsync(cancellationToken).ConfigureAwait(false) is not Compilation changedCompilation
-				|| DocumentationCommentId.GetFirstSymbolForDeclarationId(classId, changedCompilation) is not INamedTypeSymbol changedType)
+				|| DocumentationCommentId.GetFirstSymbolForDeclarationId(classId, changedCompilation) is not INamedTypeSymbol changedType
+				|| (equivalenceKey is RebuildOnHotReloadCodeFixProvider.RemoveFileEquivalenceKey && ChangesOtherFiles(failure.Symbols.FirstOrDefault() as INamedTypeSymbol ?? type, compilation, changedCompilation, cancellationToken)))
 			{
 				return null;
 			}
@@ -157,6 +158,38 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 			.Where(statement => !statements.Contains(statement))
 			.All(statement => !statementsSharingMembers.Contains(statement)
 				&& statement is LocalDeclarationStatementSyntax or ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } });
+
+	// Without file, every file of the project sees the type and its extension methods. Another file with the same name can then mean this type, or no longer compile
+	static bool ChangesOtherFiles(INamedTypeSymbol type, Compilation compilation, Compilation changedCompilation, CancellationToken cancellationToken)
+	{
+		// Only a type that isn't nested can be a file type
+		while (type.ContainingType is INamedTypeSymbol containingType)
+		{
+			type = containingType;
+		}
+
+		var names = new HashSet<string>(StringComparer.Ordinal) { type.Name };
+		if (type.IsStatic)
+		{
+			names.UnionWith(type.GetMembers().Concat(type.GetTypeMembers().SelectMany(static extensionBlock => extensionBlock.GetMembers())).Select(static member => member.Name));
+		}
+
+		return compilation.SyntaxTrees.Where(changedCompilation.ContainsSyntaxTree).Any(tree =>
+		{
+			var uses = tree.GetRoot(cancellationToken).DescendantNodes().OfType<SimpleNameSyntax>().Where(name => names.Contains(name.Identifier.ValueText)).ToList();
+			return uses.Count > 0 && !GetMeanings(compilation).SequenceEqual(GetMeanings(changedCompilation), StringComparer.Ordinal);
+
+			IEnumerable<string?> GetMeanings(Compilation current)
+			{
+#pragma warning disable RS1030 // A code fix, not an analyzer
+				var model = current.GetSemanticModel(tree);
+#pragma warning restore RS1030
+				return uses.Select(name => GetId(model.GetSymbolInfo(name, cancellationToken).Symbol));
+			}
+		});
+
+		static string? GetId(ISymbol? symbol) => ((symbol as IMethodSymbol)?.ReducedFrom ?? symbol)?.OriginalDefinition.GetDocumentationCommentId();
+	}
 
 	static async Task<bool> HasNewErrorsAsync(Solution solution, Solution changedSolution, CancellationToken cancellationToken)
 	{

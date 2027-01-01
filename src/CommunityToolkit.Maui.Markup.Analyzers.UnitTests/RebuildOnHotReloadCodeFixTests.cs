@@ -194,6 +194,30 @@ public class RebuildOnHotReloadCodeFixTests
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	// Without file, the other file would use the type of this one instead of its own, or wouldn't compile
+	[TestCase("file static class Sizes { public static double Title => 20; }", "new Label().FontSize({|#0:Sizes|}.Title)", "Sizes", "using Other; namespace Demo; class Card { public double Size => Sizes.Title; }")]
+	[TestCase("file static class TitleExtensions { public static Label Big(this Label label) => label.FontSize(20); }", "new Label().{|#0:Big|}()", "TitleExtensions", "using CommunityToolkit.Maui.Markup; using Microsoft.Maui.Controls; namespace Demo; class Card { public Label Title => new Label().Big(); } file static class CardExtensions { public static Label Big(this Label label) => label.FontSize(30); }")]
+	public async Task FileLocalTypeUsedFix_ThatChangesWhatAnotherFileUses_IsNotOffered(string type, string content, string typeName, string otherFile)
+	{
+		// Arrange
+		var page = Source($"{type} [RebuildOnHotReload] partial class Page : ContentPage {{ public Page() => Content = {content}; }}");
+		var test = new Test
+		{
+			TestCode = page,
+			FixedCode = page
+		};
+		foreach (var source in new[] { otherFile, "namespace Other; static class Sizes { public static double Title => 30; }" })
+		{
+			test.TestState.Sources.Add(source);
+			test.FixedState.Sources.Add(source);
+		}
+
+		test.ExpectedDiagnostics.Add(Expected("FileLocalTypeUsed", 0, "Page", typeName));
+
+		// Act & Assert
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	[Test]
 	public async Task ParameterFix_KeepsEveryParameterInAField()
 	{
