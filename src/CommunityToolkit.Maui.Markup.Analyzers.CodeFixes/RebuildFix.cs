@@ -171,7 +171,7 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 		var names = new HashSet<string>(StringComparer.Ordinal) { type.Name };
 		if (type.IsStatic)
 		{
-			names.UnionWith(type.GetMembers().Concat(type.GetTypeMembers().SelectMany(static extensionBlock => extensionBlock.GetMembers())).Select(static member => member.Name));
+			names.UnionWith(type.GetMembers().Where(static member => member is IMethodSymbol { IsExtensionMethod: true }).Concat(type.GetTypeMembers().SelectMany(static extensionBlock => extensionBlock.GetMembers())).Select(static member => member.Name));
 		}
 
 		return compilation.SyntaxTrees.Where(changedCompilation.ContainsSyntaxTree).Any(tree =>
