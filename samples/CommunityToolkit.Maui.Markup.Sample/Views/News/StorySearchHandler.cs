@@ -4,7 +4,7 @@ sealed partial class StorySearchHandler : SearchHandler
 {
 	readonly Func<StoryModel, Task> openStory;
 
-	public StorySearchHandler(IReadOnlyCollection<StoryModel> stories, Func<StoryModel, Task> openStory)
+	public StorySearchHandler(ObservableCollection<StoryModel> stories, Func<StoryModel, Task> openStory)
 	{
 		this.openStory = openStory;
 
@@ -13,7 +13,13 @@ sealed partial class StorySearchHandler : SearchHandler
 			.PlaceholderColor(OperatingSystem.IsIOS() ? AppStyles.BlackColor : null)
 			.ShowsResults(true)
 			.ItemTemplate(CreateResultLabel)
-			.OnQueryChanged(query => ItemsSource = FindStories(stories, query));
+			.OnQueryChanged(ShowResults);
+
+		// Stories load one at a time, also while the box has a query
+		// No unsubscribe: the collection belongs to the view model that only this page owns, so both are collected together
+		stories.CollectionChanged += (_, _) => ShowResults(Query);
+
+		void ShowResults(string? query) => this.ItemsSource(FindStories(stories, query));
 	}
 
 	// .NET MAUI's SelectedItem doesn't change when the same result is picked again, but it still calls this method
