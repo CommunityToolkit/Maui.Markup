@@ -27,9 +27,38 @@ static class PlatformChecks
 		return platform is MauiPlatforms.None ? MauiPlatforms.All : platform;
 	}
 
-	/// <summary>Whether a position stands in an <c>#if</c> or <c>#elif</c> for the one platform that is compiled, such as <c>#if ANDROID</c>.</summary>
-	public static bool IsInsideDirectiveForOnePlatform(SyntaxTree tree, int position)
-		=> FindBranches(tree, position).Any(static branch => branch is ConditionalDirectiveTriviaSyntax { BranchTaken: true, Condition: IdentifierNameSyntax { Identifier.ValueText: "ANDROID" or "IOS" or "MACCATALYST" or "WINDOWS" } });
+	/// <summary>Finds the platforms whose builds compile a position, as the <c>#if</c>, <c>#elif</c> and <c>#else</c> around it say.</summary>
+	public static MauiPlatforms FindPlatformsThatCompile(SyntaxTree tree, int position)
+	{
+		// A project without a platform compiles the code once, for all of them
+		if (GetCompiledPlatforms(tree) is MauiPlatforms.All)
+		{
+			return MauiPlatforms.All;
+		}
+
+		var branches = FindBranches(tree, position);
+		var otherSymbols = tree.Options.PreprocessorSymbolNames.Except(platforms.Select(GetSymbol), StringComparer.Ordinal).ToList();
+
+		return platforms.Where(platform => branches.All(branch => IsCompiled(branch, [.. otherSymbols, GetSymbol(platform)]))).Aggregate(MauiPlatforms.None, static (all, platform) => all | platform);
+
+		static string GetSymbol(MauiPlatforms platform) => platform.ToString().ToUpperInvariant();
+
+		static bool IsCompiled(DirectiveTriviaSyntax branch, IReadOnlyCollection<string> symbols)
+			=> !branch.GetRelatedDirectives().TakeWhile(other => other != branch).OfType<ConditionalDirectiveTriviaSyntax>().Any(other => IsTrue(other.Condition, symbols))
+				&& (branch is not ConditionalDirectiveTriviaSyntax conditional || IsTrue(conditional.Condition, symbols));
+
+		static bool IsTrue(ExpressionSyntax condition, IReadOnlyCollection<string> symbols) => condition switch
+		{
+			ParenthesizedExpressionSyntax parenthesized => IsTrue(parenthesized.Expression, symbols),
+			PrefixUnaryExpressionSyntax negation => !IsTrue(negation.Operand, symbols),
+			BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression) => IsTrue(binary.Left, symbols) && IsTrue(binary.Right, symbols),
+			BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalOrExpression) => IsTrue(binary.Left, symbols) || IsTrue(binary.Right, symbols),
+			// Only == and != are left
+			BinaryExpressionSyntax binary => IsTrue(binary.Left, symbols) == IsTrue(binary.Right, symbols) == binary.IsKind(SyntaxKind.EqualsExpression),
+			IdentifierNameSyntax symbol => symbols.Contains(symbol.Identifier.ValueText, StringComparer.Ordinal),
+			_ => condition.IsKind(SyntaxKind.TrueLiteralExpression)
+		};
+	}
 
 	/// <summary>Finds each <c>#if</c>, <c>#elif</c> or <c>#else</c> that a position stands in.</summary>
 	public static Stack<DirectiveTriviaSyntax> FindBranches(SyntaxTree tree, int position)
@@ -78,7 +107,7 @@ static class PlatformChecks
 	public static string? CreateLimitCondition(MauiPlatforms platformsThatRun, MauiPlatforms platformsThatWork, SyntaxTree tree, int callPosition)
 		// Code that runs only where the call does nothing would never run with a check for the other platforms
 		// In a chain, the call starts where the chain starts, often before the #if
-		=> (platformsThatRun & platformsThatWork) is MauiPlatforms.None || IsInsideDirectiveForOnePlatform(tree, callPosition)
+		=> (platformsThatRun & platformsThatWork & FindPlatformsThatCompile(tree, callPosition)) is MauiPlatforms.None
 			? null
 			: CreateCondition(platformsThatWork);
 

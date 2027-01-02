@@ -238,6 +238,28 @@ public class ShellCallAnalyzerTests
 		await VerifyAsync(source, "ANDROID", Ignored("ShellFlyoutWidth", "FlyoutItem", "Android", "the Shell"));
 	}
 
+	[TestCase("#if IOS || MACCATALYST\n#else\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if ANDROID || WINDOWS\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if IOS\n#elif !MACCATALYST\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	public async Task Analyze_InsideADirectiveForPlatformsThatIgnoreIt_NamesNoCheck(string code)
+	{
+		// Arrange
+		var source = CreateShell(code);
+
+		// Act & Assert
+		await VerifyAsync(source, "ANDROID", Ignored("ShellFlyoutWidth", "FlyoutItem", "Android", "the Shell"));
+	}
+
+	[Test]
+	public async Task Analyze_InALibraryInsideADirectiveThatItCompiles_KeepsTheCheck()
+	{
+		// Arrange
+		var source = CreateShell("#if IOS || MACCATALYST\n#else\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif");
+
+		// Act & Assert
+		await VerifyAsync(source, null, Ignored("ShellFlyoutWidth", "FlyoutItem", "Android and Windows", $"the Shell{onIOS}"));
+	}
+
 	[TestCase("#if !WINDOWS\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
 	[TestCase("(\n#if ANDROID\n\tnew FlyoutItem()\n#else\n\tnew TabBar()\n#endif\n\t.{|#0:ShellFlyoutWidth|}(300)).ToString();")]
 	public async Task Analyze_InsideACombinedDirective_KeepsTheCheck(string code)
