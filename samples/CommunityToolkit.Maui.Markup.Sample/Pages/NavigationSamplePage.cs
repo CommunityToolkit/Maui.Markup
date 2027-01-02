@@ -1,5 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class NavigationSamplePage : PagesSampleContentPage
 {
 	public NavigationSamplePage() : base("Navigation")

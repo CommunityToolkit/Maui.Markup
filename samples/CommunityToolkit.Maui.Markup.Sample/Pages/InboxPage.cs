@@ -2,10 +2,15 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class InboxPage : PagesSampleContentPage
 {
+	readonly Action showSearch;
+
 	public InboxPage(InboxViewModel inboxViewModel, Action showSearch) : base("Inbox")
 	{
+		this.showSearch = showSearch;
+
 		this.BindingContext(inboxViewModel)
 			.Content(new Grid()
 				.RowDefinitions(
@@ -25,7 +30,7 @@ sealed partial class InboxPage : PagesSampleContentPage
 						.ItemTemplate(static () => new Label()
 							.Padding(0, 8)
 							.Bind(Label.TextProperty, static (string message) => message))
-						.ItemsSource(inboxViewModel.Messages),
+						.Bind(ItemsView.ItemsSourceProperty, static (InboxViewModel vm) => vm.Messages, mode: BindingMode.OneTime),
 
 					new Button()
 						.Row(Row.MarkAllAsRead).Column(0)

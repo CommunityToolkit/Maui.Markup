@@ -1,9 +1,18 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class PagesSampleMenuPage : ContentPage
 {
+	readonly Action showTabs;
+	readonly Action showTopicTabs;
+	readonly Action showSamples;
+
 	public PagesSampleMenuPage(Action showTabs, Action showTopicTabs, Action showSamples)
 	{
+		this.showTabs = showTabs;
+		this.showTopicTabs = showTopicTabs;
+		this.showSamples = showSamples;
+
 		// .NET MAUI throws when a flyout page has no title. iOS and Mac Catalyst show its icon on the button that opens it
 		this.Title("Menu")
 			.IconImageSource(new FontImageSource()

@@ -2,6 +2,7 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class SearchPage : PagesSampleContentPage
 {
 	public SearchPage(SearchViewModel searchViewModel) : base("Search")
