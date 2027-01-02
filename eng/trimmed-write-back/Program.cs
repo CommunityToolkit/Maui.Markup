@@ -23,6 +23,16 @@ Check("number", viewModel.Age, 42);
 new Switch { BindingContext = viewModel }.BindTwoWay(Switch.IsToggledProperty, static (ProfileViewModel vm) => vm.Choice.Value).IsToggled = true;
 Check("property of a generic type", viewModel.Choice.Value, true);
 
+var nickname = new Entry().BindTwoWay(Entry.TextProperty, static (ProfileViewModel vm) => vm.Nickname, source: Relative.AncestorBindingContext<ProfileViewModel>());
+_ = new ContentPage { BindingContext = viewModel, Content = new VerticalStackLayout { nickname } };
+nickname.Text = "Countess";
+Check("relative source", viewModel.Nickname, "Countess");
+
+var onlyRead = new Entry().Bind(Entry.TextProperty, static (ProfileViewModel vm) => vm.OnlyRead, source: Relative.AncestorBindingContext<ProfileViewModel>());
+_ = new ContentPage { BindingContext = viewModel, Content = new VerticalStackLayout { onlyRead } };
+onlyRead.Text = "edited";
+Check("Bind without a setter only reads through a relative source", viewModel.OnlyRead, "unchanged");
+
 new Entry { BindingContext = viewModel }.BindTwoWay(Entry.TextProperty, static (ProfileViewModel vm) => vm.Id).Text = "edited";
 Check("init-only property", viewModel.Id, "id");
 

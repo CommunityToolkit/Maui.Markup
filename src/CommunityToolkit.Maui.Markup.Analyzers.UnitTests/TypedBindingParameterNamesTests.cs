@@ -16,7 +16,9 @@ public class TypedBindingParameterNamesTests
 		var typedBindingMethods = GetTypedBindingMethods();
 
 		// Act
+		var oldMethodsWithoutASource = typedBindingMethods.Where(static method => IsOldMethodThatTakesOnlyAParameterSource(method)).ToList();
 		var methodsWithoutMatchingSource = typedBindingMethods
+			.Except(oldMethodsWithoutASource)
 			.SelectMany(static method => GetBindingContextParameterPairs(method))
 			.Where(static pair => !pair.HasSource)
 			.Select(static pair => pair.Description)
@@ -26,6 +28,7 @@ public class TypedBindingParameterNamesTests
 		Assert.Multiple(() =>
 		{
 			Assert.That(typedBindingMethods, Is.Not.Empty);
+			Assert.That(oldMethodsWithoutASource, Has.Count.EqualTo(6));
 			Assert.That(methodsWithoutMatchingSource, Is.Empty, "MCTM001 and MCTM002 skip a binding by its 'source' or 'parameterSource' parameter; keep the names, or update TypedBindingCall");
 		});
 	}
@@ -57,6 +60,12 @@ public class TypedBindingParameterNamesTests
 			.Concat(typeof(TypedGesturesExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static))
 			.Where(static method => method.Name is "Bind" or "BindTwoWay" or "BindCommand" or "BindTapGesture" or "BindSwipeGesture")
 			.ToList();
+
+	// These bind the command to the BindingContext, which is what the analyzer assumes of a method without a 'source'
+	static bool IsOldMethodThatTakesOnlyAParameterSource(MethodInfo method)
+		=> method.GetCustomAttribute<ObsoleteAttribute>()?.DiagnosticId is "MCTM104"
+			&& method.GetParameters().All(static parameter => parameter.Name is not "source")
+			&& method.GetParameters().Any(static parameter => parameter.Name is "parameterSource" && !parameter.IsOptional);
 
 	static IEnumerable<(bool HasSource, string Description)> GetBindingContextParameterPairs(MethodInfo method)
 	{

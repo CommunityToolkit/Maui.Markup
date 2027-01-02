@@ -27,6 +27,22 @@ sealed partial class NewsViewModel(
 		insertIntoSortedCollectionSemaphore.Dispose();
 	}
 
+	[RelayCommand(AllowConcurrentExecutions = true)]
+	async Task HideStory(StoryModel story)
+	{
+		// A refresh reads the collection on a background thread while it inserts
+		await insertIntoSortedCollectionSemaphore.WaitAsync().ConfigureAwait(false);
+
+		try
+		{
+			await dispatcher.DispatchAsync(() => TopStoryCollection.Remove(story)).ConfigureAwait(false);
+		}
+		finally
+		{
+			insertIntoSortedCollectionSemaphore.Release();
+		}
+	}
+
 	[RelayCommand]
 	async Task PullToRefresh()
 	{

@@ -321,6 +321,33 @@ class TypedBindingWriteBackTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void PickerWithItsOwnList_NullForAChoiceThatCanNotBeNull_IsStillReported()
+	{
+		// Arrange
+		var viewModel = new WriteBackViewModel { Index = 2 };
+		var failures = new List<BindableProperty?>();
+		EventHandler<BindingBaseErrorEventArgs> recordFailure = (_, args) => failures.Add((args as BindingErrorEventArgs)?.TargetProperty);
+		// .NET MAUI reports binding failures only when diagnostics are on.
+		AppContext.SetSwitch(mauiDiagnosticsSwitch, true);
+		BindingDiagnostics.BindingFailed += recordFailure;
+		var picker = new Picker { BindingContext = viewModel, ItemsSource = new[] { 1, 2, 3 } }.BindTwoWay(Picker.SelectedItemProperty, static (WriteBackViewModel vm) => vm.Index);
+
+		try
+		{
+			// Act
+			picker.SelectedItem = null;
+
+			// Assert
+			Assert.That((viewModel.Index, failures), Is.EqualTo((2, new List<BindableProperty?> { Picker.SelectedItemProperty })));
+		}
+		finally
+		{
+			BindingDiagnostics.BindingFailed -= recordFailure;
+			AppContext.SetSwitch(mauiDiagnosticsSwitch, false);
+		}
+	}
+
+	[Test]
 	public void ConvertBackThatIsNotImplementedStillThrowsWithASetter()
 	{
 		// Arrange

@@ -250,6 +250,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Give the getter&apos;s parameter a type.
+        /// </summary>
+        internal static string TypeTheGetterParameterTitle {
+            get {
+                return ResourceManager.GetString("TypeTheGetterParameterTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Use AppThemeBinding.
         /// </summary>
         internal static string UseAppThemeBindingTitle {

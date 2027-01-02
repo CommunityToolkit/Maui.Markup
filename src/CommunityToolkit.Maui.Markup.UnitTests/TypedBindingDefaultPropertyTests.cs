@@ -339,6 +339,9 @@ class TypedBindingDefaultPropertyTests : BaseMarkupTestFixture
 		yield return Case("RefreshView", "Command", static () => new RefreshView().Bind(static (DefaultViewModel vm) => vm.IsBusy));
 		yield return Case("SearchBar", "SearchCommand", static () => new SearchBar().Bind(static (DefaultViewModel vm) => vm.Text));
 		yield return Case("ConvertToText", "Command", static () => new Button().Bind(static (DefaultViewModel vm) => vm.Progress, convert: static (double progress) => $"{progress}"));
+		yield return Case("ViewModelAsSource", "Command", static () => new RefreshView().Bind(static (DefaultViewModel vm) => vm.IsBusy, source: new DefaultViewModel()));
+		yield return Case("RelativeSource", "SearchCommand", static () => new SearchBar().Bind(static (DefaultViewModel vm) => vm.Text, source: Relative.AncestorBindingContext<DefaultViewModel>()));
+		yield return Case("ConvertThroughARelativeSource", "Command", static () => new Button().Bind(static (DefaultViewModel vm) => vm.Progress, convert: static (double progress) => $"{progress}", source: Relative.AncestorBindingContext<DefaultViewModel>()));
 
 		static TestCaseData Case(string name, string propertyName, Action bind) => new TestCaseData(propertyName, bind).SetArgDisplayNames(name);
 	}

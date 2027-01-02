@@ -75,6 +75,9 @@
   <data name="SetStyleTitle" xml:space="preserve">
     <value>Set the style</value>
   </data>
+  <data name="TypeTheGetterParameterTitle" xml:space="preserve">
+    <value>Give the getter's parameter a type</value>
+  </data>
   <data name="UseAppThemeBindingTitle" xml:space="preserve">
     <value>Use AppThemeBinding</value>
   </data>

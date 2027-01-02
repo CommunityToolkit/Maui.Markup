@@ -189,6 +189,36 @@ public static partial class CSharpCodeFixVerifier<TAnalyzer, TCodeFix>
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
 	}
 
+	/// <summary>Verifies fixes for a warning the compiler itself reports, in one file or in several.</summary>
+	public static async Task VerifyCompilerWarningCodeFixAsync(string[] sources, IReadOnlyList<DiagnosticResult> expected, string[] fixedSources, IReadOnlyList<DiagnosticResult>? remaining = null, bool treatsWarningsAsErrors = false)
+	{
+		var test = new Test
+		{
+			CompilerDiagnostics = CompilerDiagnostics.Warnings
+		};
+
+		foreach (var source in sources)
+		{
+			test.TestState.Sources.Add(source);
+		}
+
+		foreach (var fixedSource in fixedSources)
+		{
+			test.FixedState.Sources.Add(fixedSource);
+		}
+
+		if (treatsWarningsAsErrors)
+		{
+			test.SolutionTransforms.Add(static (solution, projectId) => solution.GetProject(projectId)?.CompilationOptions is CompilationOptions compilationOptions
+				? solution.WithProjectCompilationOptions(projectId, compilationOptions.WithGeneralDiagnosticOption(ReportDiagnostic.Error))
+				: throw new ArgumentException("Invalid ProjectId"));
+		}
+
+		test.ExpectedDiagnostics.AddRange(expected);
+		test.FixedState.ExpectedDiagnostics.AddRange(remaining ?? []);
+		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+	}
+
 	/// <summary>Verifies fixes for diagnostics that are reported when the compilation ends. An unchanged source verifies that no fix is offered.</summary>
 	public static async Task VerifyCompilationEndCodeFixAsync(string source, string otherSource, IReadOnlyList<DiagnosticResult> expected, string fixedSource)
 	{

@@ -16,7 +16,8 @@ enum BindingContextOrigin
 	Inherited,
 	ItemsSourceItem,
 	ItemsSourceGroup,
-	ItemsViewProperty,
+	ListHeaderOrFooter,
+	EmptyView,
 	SelectedItem
 }
 
@@ -955,7 +956,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 					return false;
 				}
 
-				context = new(contextValue.Type, contextValue.Location, BindingContextOrigin.ItemsViewProperty, $"{typeName}'s {contextPropertyName}");
+				context = new(contextValue.Type, contextValue.Location, template.Name is "EmptyViewTemplate" ? BindingContextOrigin.EmptyView : BindingContextOrigin.ListHeaderOrFooter, $"{typeName}'s {contextPropertyName}");
 				return true;
 		}
 

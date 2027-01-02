@@ -1215,6 +1215,19 @@ public class TypedBindingWriteBackCodeFixTests
 	}
 
 	[Test]
+	public async Task CodeFix_HandlersGetterThatSkipsANullOwnerWithARelativeSource_PassesASetterAndKeepsTheSource()
+	{
+		// Arrange
+		const string handlers = "[(static (WritableViewModel vm) => vm, nameof(WritableViewModel.Child))]";
+		const string source = "source: Relative.AncestorBindingContext<WritableViewModel>()";
+		var code = Create($$"""new Entry().Bind(Entry.TextProperty, {|#0:static (WritableViewModel vm) => vm.Child?.Name|}, {{handlers}}, {{source}});""");
+		var fixedCode = Create($$"""new Entry().Bind(Entry.TextProperty, static (WritableViewModel vm) => vm.Child?.Name, {{handlers}}, setter: static (vm, value) => { if (value is not null) vm.Child?.Name = value; }, {{source}});""");
+
+		// Act & Assert
+		await VerifyCodeFixAsync(code, WriteBack(), fixedCode);
+	}
+
+	[Test]
 	public async Task CodeFix_PrivateSetterOfAGetOnlyObject_PassesASetter()
 	{
 		// Arrange

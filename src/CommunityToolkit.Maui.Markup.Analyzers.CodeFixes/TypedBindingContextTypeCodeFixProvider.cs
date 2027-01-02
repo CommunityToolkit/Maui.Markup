@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.Simplification;
 namespace CommunityToolkit.Maui.Markup.Analyzers;
 
 /// <summary>
-/// Offers two fixes for MCTM001 and MCTM002: change the binding's type to the BindingContext's type, or pass an object in scope as the source to bind to.
+/// Offers two fixes for MCTM001 and MCTM002: change the binding's type to the BindingContext's type, or pass a relative source or an object in scope as the source to bind to.
 /// A fix is offered only when the changed call compiles and the analyzer no longer reports it.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TypedBindingContextTypeCodeFixProvider)), Shared]
@@ -45,19 +45,18 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 		{
 			if (!diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.TypeParameterNameProperty, out var typeParameterName)
 				|| typeParameterName is null
-				|| !diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.BindingContextTypeIdProperty, out var bindingContextTypeId)
-				|| bindingContextTypeId is null
 				|| !diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.SourceParameterNameProperty, out var sourceParameterName)
 				|| sourceParameterName is null
-				|| DocumentationCommentId.GetFirstSymbolForReferenceId(bindingContextTypeId, semanticModel.Compilation) is not ITypeSymbol bindingContextType
 				|| root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<InvocationExpressionSyntax>() is not InvocationExpressionSyntax invocation
 				|| semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
 			{
 				continue;
 			}
 
-			var changedTypeDocument = await CreateDocumentWithChangedTypeAsync(context.Document, root, semanticModel, invocation, method, typeParameterName, bindingContextType, cancellationToken).ConfigureAwait(false);
-			if (changedTypeDocument is not null)
+			if (diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.BindingContextTypeIdProperty, out var bindingContextTypeId)
+				&& bindingContextTypeId is not null
+				&& DocumentationCommentId.GetFirstSymbolForReferenceId(bindingContextTypeId, semanticModel.Compilation) is ITypeSymbol bindingContextType
+				&& await CreateDocumentWithChangedTypeAsync(context.Document, root, semanticModel, invocation, method, typeParameterName, bindingContextType, cancellationToken).ConfigureAwait(false) is Document changedTypeDocument)
 			{
 				var title = string.Format(CultureInfo.InvariantCulture, CodeFixResources.ChangeBindingContextTypeTitle, MarkupSymbols.GetDisplayName(bindingContextType));
 				context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(changedTypeDocument), ChangeBindingContextTypeEquivalenceKey), diagnostic);
@@ -68,8 +67,14 @@ public sealed class TypedBindingContextTypeCodeFixProvider : CodeFixProvider
 				continue;
 			}
 
+			var candidates = FindSourceCandidates(semanticModel, invocation, expectedType, cancellationToken);
+			if (diagnostic.Properties.TryGetValue(TypedBindingContextTypeAnalyzer.RelativeSourceProperty, out var relativeSource) && relativeSource is not null)
+			{
+				candidates = candidates.Prepend(relativeSource);
+			}
+
 			var sourceFixCount = 0;
-			foreach (var candidate in FindSourceCandidates(semanticModel, invocation, expectedType, cancellationToken))
+			foreach (var candidate in candidates)
 			{
 				if (sourceFixCount is maximumSourceFixes)
 				{

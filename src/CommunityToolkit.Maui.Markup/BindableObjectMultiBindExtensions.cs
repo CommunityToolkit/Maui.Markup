@@ -188,7 +188,7 @@ public static class BindableObjectMultiBindExtensions
 		object? targetNullValue = null,
 		object? fallbackValue = null) where TBindable : BindableObject
 	{
-		bindable.SetBinding(targetProperty, new MultiBinding
+		var multiBinding = new MultiBinding
 		{
 			Bindings = bindings,
 			Converter = converter,
@@ -197,7 +197,11 @@ public static class BindableObjectMultiBindExtensions
 			StringFormat = stringFormat,
 			TargetNullValue = targetNullValue,
 			FallbackValue = fallbackValue
-		});
+		};
+
+		BindingSourceHelpers.ReplaceSelfSource(multiBinding, bindable);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
+		bindable.SetBinding(targetProperty, multiBinding);
 
 		return bindable;
 	}

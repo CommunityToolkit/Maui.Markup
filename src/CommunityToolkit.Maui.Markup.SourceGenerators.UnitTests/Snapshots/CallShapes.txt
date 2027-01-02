@@ -1293,6 +1293,11 @@ label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, [(static vm => 
 label.Bind(Label.TextProperty, (Func<ViewModel, int>)(static vm => vm.Count), [(static vm => vm, nameof(ViewModel.Count))], convert: static (int count) => count.ToString());
 label.Bind(Label.TextProperty, (Func<ViewModel, int>)(static vm => vm.Count), [(static vm => vm, nameof(ViewModel.Count))], convert: static (int count, int parameter) => count.ToString(), converterParameter: 1);
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: converter, targetNullValue: "");
+label.Bind<Label, ViewModel, string, object?, object?>(Label.TextProperty, static (ViewModel vm) => vm.Name, null, BindingMode.OneWay, null, null, null, "{0}", viewModel);
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, targetNullValue: "");
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converterParameter: 1, targetNullValue: "");
+label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], targetNullValue: "");
+label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converterParameter: 1, targetNullValue: "");
 label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, converter: converter, converterParameter: 1, targetNullValue: "");
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, targetNullValue: "");
 label.Bind(Label.TextProperty, (Func<ViewModel, string>)(static vm => vm.Name), [(static vm => vm, nameof(ViewModel.Name))], converter: converter, converterParameter: 1, targetNullValue: "");
@@ -1346,6 +1351,45 @@ label.BindSwipeGesture(static (ViewModel vm) => vm.Command);
 label.BindSwipeGesture(static (ViewModel vm) => vm.Command, parameterGetter: static (ViewModel vm) => vm.Name);
 label.BindSwipeGesture((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))]);
 label.BindSwipeGesture((Func<ViewModel, ICommand>)(static vm => vm.Command), [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))]);
+
+// Sources: an instance, a relative source, and getters without a parameter type from earlier releases
+_ = Relative.Ancestor<Grid>();
+_ = Relative.AncestorBindingContext<ViewModel>();
+label.Bind(Label.TextProperty, static (ViewModel vm) => vm.Name, source: Relative.AncestorBindingContext<ViewModel>());
+label.BindTwoWay(static (ViewModel vm) => vm.Name, source: Relative.AncestorBindingContext<ViewModel>());
+label.BindTwoWay(Label.TextProperty, static (ViewModel vm) => vm.Name, source: Relative.AncestorBindingContext<ViewModel>());
+label.BindTwoWay(Label.TextProperty, static (ViewModel vm) => vm.Count, convert: static (int count) => count.ToString(), convertBack: static (string? text) => int.Parse(text!), source: viewModel);
+button.BindCommand(static (ViewModel vm) => vm.Command, source: Relative.AncestorBindingContext<ViewModel>(), parameterGetter: static (ViewModel vm) => vm.Name, parameterSource: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Count, convert: static (int count) => count.ToString(), source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Count, convert: static (int count, int parameter) => count.ToString(), converterParameter: 1, source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, converter: converter, targetNullValue: "", source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, converter: converter, converterParameter: 1, targetNullValue: "", source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ViewModel.Name))], source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ViewModel.Name))], convert: static (string? name) => name, source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ViewModel.Name))], convert: static (string? name, int parameter) => name, converterParameter: 1, source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ViewModel.Name))], converter: converter, targetNullValue: "", source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ViewModel.Name))], converter: converter, converterParameter: 1, targetNullValue: "", source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, convert: static (string? name, int parameter) => name, source: viewModel);
+label.Bind(Label.TextProperty, static vm => vm.Name, [(static vm => vm, nameof(ViewModel.Name))], convert: static (string? name, int parameter) => name, source: viewModel);
+button.BindCommand(static vm => vm.Command, source: viewModel);
+button.BindCommand(static vm => vm.Command, source: viewModel, parameterGetter: static (ViewModel vm) => vm.Name, parameterSource: viewModel);
+button.BindCommand(static vm => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], source: viewModel);
+button.BindCommand(static vm => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], source: viewModel, parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))], parameterSource: viewModel);
+label.BindTapGesture(static vm => vm.Command, source: viewModel);
+label.BindTapGesture(static vm => vm.Command, source: viewModel, parameterGetter: static (ViewModel vm) => vm.Name, parameterSource: viewModel);
+label.BindTapGesture(static vm => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], source: viewModel);
+label.BindTapGesture(static vm => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], source: viewModel, parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))], parameterSource: viewModel);
+label.BindSwipeGesture(static vm => vm.Command, source: viewModel);
+label.BindSwipeGesture(static vm => vm.Command, source: viewModel, parameterGetter: static (ViewModel vm) => vm.Name, parameterSource: viewModel);
+label.BindSwipeGesture(static vm => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], source: viewModel);
+label.BindSwipeGesture(static vm => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], source: viewModel, parameterGetter: static (ViewModel vm) => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))], parameterSource: viewModel);
+button.BindCommand(static (ViewModel vm) => vm.Command, parameterGetter: static vm => vm.Name, parameterSource: viewModel);
+button.BindCommand(static (ViewModel vm) => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static vm => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))], parameterSource: viewModel);
+label.BindTapGesture(static (ViewModel vm) => vm.Command, parameterGetter: static vm => vm.Name, parameterSource: viewModel);
+label.BindTapGesture(static (ViewModel vm) => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static vm => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))], parameterSource: viewModel);
+label.BindSwipeGesture(static (ViewModel vm) => vm.Command, parameterGetter: static vm => vm.Name, parameterSource: viewModel);
+label.BindSwipeGesture(static (ViewModel vm) => vm.Command, [(static vm => vm, nameof(ViewModel.Command))], parameterGetter: static vm => vm.Name, parameterHandlers: [(static vm => vm, nameof(ViewModel.Name))], parameterSource: viewModel);
 
 // Text alignment of MAUI's controls
 editor.TextStart();

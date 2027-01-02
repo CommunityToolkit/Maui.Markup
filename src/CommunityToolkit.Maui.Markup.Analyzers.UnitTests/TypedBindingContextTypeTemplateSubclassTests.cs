@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
@@ -96,7 +95,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		[
 			CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set on this Label").WithSeverity(mctm001Severity),
 			new DiagnosticResult(TemplateBindingRule).WithLocation(2).WithLocation(3).WithLocation(4)
-				.WithArguments("Bind getter", "CommentModel", "StoryModel", "an item of the ItemsSource of the CollectionView that uses CommentTemplate in Pages", "source")
+				.WithArguments("Bind getter", "CommentModel", "StoryModel", "an item of the ItemsSource of the CollectionView that uses CommentTemplate in Pages", "source", AdviseAncestorBindingContext("CommentModel"))
 				.WithSeverity(mctm002Severity),
 			new DiagnosticResult(TemplateUseRule).WithLocation(5).WithLocation(6).WithLocation(7)
 				.WithArguments("StoryTemplate", "Bind getter", "StoryModel", "CollectionView", "CommentModel")
@@ -564,7 +563,8 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		const string page = "class NewsPage : ContentPage { public NewsPage(List<Api.StoryModel> stories) { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} }; } } static class Api { public class StoryModel; }";
 
 		// Act & Assert
-		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page), CreateExpectedTemplateBindingDiagnostic("Sample.StoryModel", "Sample.Api.StoryModel", newsPageOrigin));
+		await VerifyAnalyzerAsync(CreateSource(template), CreateOtherSource(page), new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2)
+			.WithArguments("Bind getter", "Sample.StoryModel", "Sample.Api.StoryModel", newsPageOrigin, "source", AdviseAncestorBindingContext("StoryModel")));
 	}
 
 	[Test]
@@ -678,6 +678,25 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	}
 
 	[Test]
+	public async Task CodeFix_TemplateSubclassWithThePagesCommand_PassesTheRelativeSource()
+	{
+		// Arrange
+		const string template =
+			"""
+			class StoryDataTemplate() : DataTemplate(CreateButton)
+			{
+				static Button CreateButton() => new Button().BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!, parameterGetter: static (StoryModel story) => story);
+			}
+			""";
+
+		var fixedTemplate = RemoveMarkers(template).Replace("=> story)", "=> story, source: Relative.AncestorBindingContext<PersonViewModel>())", StringComparison.Ordinal);
+		var expected = CreateExpectedTemplateBindingDiagnostic("PersonViewModel", "StoryModel", newsPageOrigin, "BindCommand getter");
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(newsPage), [expected], CreateSource(fixedTemplate));
+	}
+
+	[Test]
 	public async Task CodeFix_TwoWrongBindingsInATemplateSubclass_FixAllChangesBoth()
 	{
 		// Arrange
@@ -701,7 +720,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 		DiagnosticResult[] expected =
 		[
 			CreateExpectedTemplateBindingDiagnostic("CommentModel", "StoryModel", newsPageOrigin),
-			new DiagnosticResult(TemplateBindingRule).WithLocation(3).WithLocation(1).WithLocation(2).WithArguments("Bind getter", "CommentModel", "StoryModel", newsPageOrigin, "source")
+			new DiagnosticResult(TemplateBindingRule).WithLocation(3).WithLocation(1).WithLocation(2).WithArguments("Bind getter", "CommentModel", "StoryModel", newsPageOrigin, "source", AdviseAncestorBindingContext("CommentModel"))
 		];
 
 		// Act & Assert
@@ -709,7 +728,7 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	}
 
 	[Test]
-	public async Task CodeFix_TemplateSubclassWithItemsOfTwoTypesThatNeverFit_OffersNoFix()
+	public async Task CodeFix_TemplateSubclassWithItemsOfTwoTypesThatNeverFit_PassesTheRelativeSource()
 	{
 		// Arrange
 		const string template = "class StoryDataTemplate() : DataTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:HeaderInfo|} item) => item.ToString()));";
@@ -722,9 +741,32 @@ public class TypedBindingContextTypeTemplateSubclassTests
 			}
 			""";
 
+		var fixedTemplate = RemoveMarkers(template).Replace("item.ToString()", "item.ToString(), source: Relative.AncestorBindingContext<HeaderInfo>()", StringComparison.Ordinal);
+
 		// Act & Assert
 		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(pages),
-			[CreateExpectedTemplateBindingDiagnostic("HeaderInfo", "StoryModel", newsPageOrigin).WithLocation(3).WithLocation(4)], CreateSource(template));
+			[CreateExpectedTemplateBindingDiagnostic("HeaderInfo", "StoryModel", newsPageOrigin).WithLocation(3).WithLocation(4)], CreateSource(fixedTemplate));
+	}
+
+	[Test]
+	public async Task CodeFix_SharedTemplateSubclassWithThePagesCommand_PassesTheRelativeSource()
+	{
+		// Arrange
+		const string template = "class StoryDataTemplate() : DataTemplate(() => new Button().BindCommand(static ({|#0:PersonViewModel|} vm) => vm.SaveCommand!));";
+		const string pages =
+			"""
+			class NewsPage(List<StoryModel> stories, List<CommentModel> comments)
+			{
+				View Stories { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#2:new StoryDataTemplate()|}, ItemsSource = {|#1:stories|} } };
+				View Comments { get; } = new ContentView { Content = new CollectionView { ItemTemplate = {|#4:new StoryDataTemplate()|}, ItemsSource = {|#3:comments|} } };
+			}
+			""";
+
+		var fixedTemplate = RemoveMarkers(template).Replace("vm.SaveCommand!", "vm.SaveCommand!, source: Relative.AncestorBindingContext<PersonViewModel>()", StringComparison.Ordinal);
+		var expected = CreateExpectedTemplateBindingDiagnostic("PersonViewModel", "StoryModel", newsPageOrigin, "BindCommand getter").WithLocation(3).WithLocation(4);
+
+		// Act & Assert
+		await VerifyCompilationEndCodeFixAsync(CreateSource(template), CreateOtherSource(pages), [expected], CreateSource(fixedTemplate));
 	}
 
 	[Test]
@@ -746,11 +788,8 @@ public class TypedBindingContextTypeTemplateSubclassTests
 	}
 
 	static DiagnosticResult CreateExpectedTemplateBindingDiagnostic(string getterType, string itemType, string origin, string methodAndGetter = "Bind getter", string sourceParameterName = "source")
-		=> new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(methodAndGetter, getterType, itemType, origin, sourceParameterName);
+		=> new DiagnosticResult(TemplateBindingRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(methodAndGetter, getterType, itemType, origin, sourceParameterName, AdviseAncestorBindingContext(getterType));
 
 	static DiagnosticResult CreateExpectedTemplateUseDiagnostic(string templateType, string getterType, string itemType)
 		=> new DiagnosticResult(TemplateUseRule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments(templateType, "Bind getter", getterType, "CollectionView", itemType);
-
-	static string RemoveMarkers(string source)
-		=> Regex.Replace(source, @"\{\|#\d+:|\|\}", string.Empty);
 }

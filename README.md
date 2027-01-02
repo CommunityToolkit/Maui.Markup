@@ -61,6 +61,17 @@ new Entry()
     .Bind(Entry.TextProperty, static (ViewModel vm) => vm.RegistrationCode, static (ViewModel vm, string? text) => vm.RegistrationCode = text?.Trim() ?? string.Empty);
 ```
 
+A binding reads the `BindingContext`. Pass `source` to read from an object, or from a relative source: `Relative.Self`, `Relative.TemplatedParent`, `Relative.Ancestor<T>()` or `Relative.AncestorBindingContext<T>()`.
+
+```csharp
+// In an item template, binds to a command of the page's view model and passes the item
+new Button()
+    .BindCommand(
+        static (ViewModel vm) => vm.DeleteCommand,
+        source: Relative.AncestorBindingContext<ViewModel>(),
+        parameterGetter: static (Item item) => item);
+```
+
 For further details on the possible options for the `Bind` method refer to the [bindings documentation](https://learn.microsoft.com/dotnet/communitytoolkit/maui/markup/bindings).
 
 ### Sizing

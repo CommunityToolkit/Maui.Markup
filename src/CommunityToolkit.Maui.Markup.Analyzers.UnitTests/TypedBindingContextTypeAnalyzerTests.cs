@@ -139,8 +139,8 @@ public class TypedBindingContextTypeAnalyzerTests
 
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(code),
-			Diagnostic().WithLocation(0).WithLocation(2).WithArguments("BindSwipeGesture getter", "CompanyViewModel", "PersonViewModel", "set on this Label", "source"),
-			Diagnostic().WithLocation(1).WithLocation(2).WithArguments("BindSwipeGesture parameterGetter", "CompanyViewModel", "PersonViewModel", "set on this Label", "parameterSource"));
+			Diagnostic().WithLocation(0).WithLocation(2).WithArguments("BindSwipeGesture getter", "CompanyViewModel", "PersonViewModel", "set on this Label", "source", AdviseAncestorBindingContext("CompanyViewModel")),
+			Diagnostic().WithLocation(1).WithLocation(2).WithArguments("BindSwipeGesture parameterGetter", "CompanyViewModel", "PersonViewModel", "set on this Label", "parameterSource", AdviseAncestorBindingContext("CompanyViewModel")));
 	}
 
 	[Test]

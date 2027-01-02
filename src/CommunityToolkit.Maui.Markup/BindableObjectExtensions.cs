@@ -52,6 +52,8 @@ public static partial class BindableObjectExtensions
 	/// <returns>The <paramref name="bindable"/> instance to allow for fluently building the user interface.</returns>
 	public static TBindable Bind<TBindable>(this TBindable bindable, BindableProperty targetProperty, BindingBase binding) where TBindable : BindableObject
 	{
+		BindingSourceHelpers.ReplaceSelfSource(binding, bindable);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(targetProperty, binding);
 		return bindable;
 	}

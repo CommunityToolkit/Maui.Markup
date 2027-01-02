@@ -8,5 +8,6 @@ static class MarkupDiagnosticIds
 	public const string AppThemeColorBinding = "MCTM101";
 	public const string TextAlignmentForwarder = "MCTM102";
 	public const string EntryCellTextAlignment = "MCTM103";
+	public const string UntypedBindingGetter = "MCTM104";
 	public const string InvalidLibrarySetup = "MCTM901";
 }

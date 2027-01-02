@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
 namespace CommunityToolkit.Maui.Markup;
 
@@ -9,13 +10,20 @@ public static partial class TypedBindingExtensions
 {
 	/// <summary>Bind to the <typeparamref name="TBindable"/>'s default Command properties </summary>
 	/// <remarks>The property depends on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</remarks>
+	/// <param name="bindable">The view to bind.</param>
+	/// <param name="getter">Reads the command from the source, such as <c>static (MyViewModel vm) =&gt; vm.SaveCommand</c>.</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads.</param>
+	/// <param name="mode">Which way the value flows. <see cref="BindingMode.Default"/> uses the default of the bound property.</param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TCommandBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext>(
 		this TBindable bindable,
 		Expression<Func<TCommandBindingContext, ICommand>> getter,
 		Action<TCommandBindingContext, ICommand?>? setter = null,
 		BindingMode mode = BindingMode.Default,
-		TCommandBindingContext? source = default)
+		BindingSource<TCommandBindingContext>? source = null)
 		where TBindable : BindableObject
 		where TCommandBindingContext : class?
 	{
@@ -32,22 +40,34 @@ public static partial class TypedBindingExtensions
 	/// <para>The properties depend on the type of <typeparamref name="TBindable"/> and its base types: <see cref="Entry.ReturnCommand"/>, <see cref="Editor.ReturnCommand"/>, <see cref="SearchBar.SearchCommand"/>, <see cref="SelectableItemsView.SelectionChangedCommand"/> (such as <see cref="CollectionView"/>), or <c>Command</c> on the other types, such as <see cref="Button"/>, each with its parameter property. An <see cref="Editor"/> runs its command when it loses focus, not when the user presses the return key. <see cref="DefaultBindableProperties.RegisterForCommand{TBindable}(BindableProperty, BindableProperty)"/> registers or replaces the command and command parameter properties of a type.</para>
 	/// <para>To pass the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself as the command parameter, such as the item a <see cref="DataTemplate"/> shows, return it from the <c>parameterGetter</c>, for example <c>static (Story story) => story</c>. That binding only reads, and a <c>parameterSetter</c> throws an <see cref="InvalidOperationException"/>.</para>
 	/// </remarks>
+	/// <param name="bindable">The view to bind.</param>
+	/// <param name="getter">Reads the command from the source, such as <c>static (MyViewModel vm) =&gt; vm.SaveCommand</c>.</param>
+	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads.</param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TCommandBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
+	/// <param name="commandBindingMode">Which way the command flows. <see cref="BindingMode.Default"/> uses the default of the command property.</param>
+	/// <param name="parameterGetter">Reads the command parameter, such as <c>static (Story story) =&gt; story</c>. <see langword="null"/> binds no command parameter.</param>
+	/// <param name="parameterSetter">Writes a changed command parameter back to its source.</param>
+	/// <param name="parameterBindingMode">Which way the command parameter flows.</param>
+	/// <param name="parameterSource">What <c>parameterGetter</c> reads from: a <typeparamref name="TParameterBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TCommandBindingContext"/> (or a <typeparamref name="TParameterBindingContext"/> for the parameter binding), when this method is called or when it changes later, and no <c>source</c> (or <c>parameterSource</c>) is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>parameterSetter</c> is given for a <c>parameterGetter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>parameterSource</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> or <c>parameterSource</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable BindCommand<TBindable, TCommandBindingContext, TParameterBindingContext, TParameterSource>(
 		this TBindable bindable,
 		Expression<Func<TCommandBindingContext, ICommand>> getter,
 		Action<TCommandBindingContext, ICommand?>? setter = null,
-		TCommandBindingContext? source = default,
+		BindingSource<TCommandBindingContext>? source = null,
 		BindingMode commandBindingMode = BindingMode.Default,
 		Expression<Func<TParameterBindingContext, TParameterSource>>? parameterGetter = null,
 		Action<TParameterBindingContext, TParameterSource?>? parameterSetter = null,
 		BindingMode parameterBindingMode = BindingMode.Default,
-		TParameterBindingContext? parameterSource = default)
+		BindingSource<TParameterBindingContext>? parameterSource = null)
 		where TBindable : BindableObject
 		where TCommandBindingContext : class?
 		where TParameterBindingContext : class?
 	{
 		var (commandProperty, parameterProperty) = DefaultBindableProperties.GetCommandAndCommandParameterProperty<TBindable>();
+		_ = BindingSourceHelpers.GetValidSource<TParameterBindingContext>(parameterSource?.Value, bindable, nameof(parameterSource));
 
 		Bind(bindable,
 			commandProperty,
@@ -77,25 +97,25 @@ public static partial class TypedBindingExtensions
 	/// <para>A <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, such as <c>static (Story story) => story</c>, is different: like <c>{Binding .}</c> in XAML, it never writes back. Passing a <c>setter</c> with it throws.</para>
 	/// </remarks>
 	/// <typeparam name="TBindable">The type of the object to bind, which decides the property that is bound</typeparam>
-	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TBindingContext">The type of the object that <c>getter</c> reads</typeparam>
 	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
 	/// <param name="bindable">The object to bind</param>
 	/// <param name="getter">Reads the value to show</param>
 	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
 	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
-	/// <exception cref="ArgumentException">No default bindable property is registered for <typeparamref name="TBindable"/>, or it takes a command, such as <see cref="RefreshView"/>'s, and the bound value isn't one. Pass the property to bind, such as <see cref="RefreshView.IsRefreshingProperty"/>.</exception>
+	/// <exception cref="ArgumentException">No default bindable property is registered for <typeparamref name="TBindable"/>, or it takes a command, such as <see cref="RefreshView"/>'s, and the bound value isn't one. Pass the property to bind, such as <see cref="RefreshView.IsRefreshingProperty"/>. Also thrown when the <c>source</c> can't supply what <c>getter</c> takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		Expression<Func<TBindingContext, TSource>> getter,
 		Action<TBindingContext, TSource?>? setter = null,
 		BindingMode mode = BindingMode.Default,
 		string? stringFormat = null,
-		TBindingContext? source = default)
+		BindingSource<TBindingContext>? source = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 	{
@@ -116,7 +136,7 @@ public static partial class TypedBindingExtensions
 	/// <para>A <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself, such as <c>static (Story story) => story</c>, is different: like <c>{Binding .}</c> in XAML, it never writes back. Passing a <c>setter</c> with it throws.</para>
 	/// </remarks>
 	/// <typeparam name="TBindable">The type of the object to bind, which decides the property that is bound</typeparam>
-	/// <typeparam name="TBindingContext">The type of the <see cref="BindableObject.BindingContext"/> or of <c>source</c></typeparam>
+	/// <typeparam name="TBindingContext">The type of the object that <c>getter</c> reads</typeparam>
 	/// <typeparam name="TSource">The type that <c>getter</c> returns</typeparam>
 	/// <typeparam name="TDest">The type that <c>convert</c> returns</typeparam>
 	/// <param name="bindable">The object to bind</param>
@@ -126,13 +146,13 @@ public static partial class TypedBindingExtensions
 	/// <param name="convert">Converts the value from <c>getter</c> to the value to show</param>
 	/// <param name="convertBack">Converts the shown value back to the value to write</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
 	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
 	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
-	/// <exception cref="ArgumentException">No default bindable property is registered for <typeparamref name="TBindable"/>, or it takes a command, such as <see cref="RefreshView"/>'s, and the bound value isn't one. Pass the property to bind, such as <see cref="RefreshView.IsRefreshingProperty"/>.</exception>
+	/// <exception cref="ArgumentException">No default bindable property is registered for <typeparamref name="TBindable"/>, or it takes a command, such as <see cref="RefreshView"/>'s, and the bound value isn't one. Pass the property to bind, such as <see cref="RefreshView.IsRefreshingProperty"/>. Also thrown when the <c>source</c> can't supply what <c>getter</c> takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		Expression<Func<TBindingContext, TSource>> getter,
@@ -141,7 +161,7 @@ public static partial class TypedBindingExtensions
 		Func<TSource?, TDest>? convert = null,
 		Func<TDest?, TSource>? convertBack = null,
 		string? stringFormat = null,
-		TBindingContext? source = default,
+		BindingSource<TBindingContext>? source = null,
 		TDest? targetNullValue = default,
 		TDest? fallbackValue = default)
 		where TBindable : BindableObject
@@ -172,9 +192,11 @@ public static partial class TypedBindingExtensions
 	/// <param name="setter">Writes a changed value back to the source. Without one, the binding only reads. To write back to the property that the getter reads, use BindTwoWay.</param>
 	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -182,7 +204,7 @@ public static partial class TypedBindingExtensions
 		Action<TBindingContext, TSource?>? setter = null,
 		BindingMode mode = BindingMode.Default,
 		string? stringFormat = null,
-		TBindingContext? source = default)
+		BindingSource<TBindingContext>? source = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 	{
@@ -192,11 +214,10 @@ public static partial class TypedBindingExtensions
 			getter,
 			setter,
 			mode,
-			null,
-			null,
-			null,
-			stringFormat,
-			source);
+			convert: null,
+			convertBack: null,
+			stringFormat: stringFormat,
+			source: source);
 	}
 
 	/// <summary>Bind to a specified property with inline conversion</summary>
@@ -213,11 +234,15 @@ public static partial class TypedBindingExtensions
 	/// <param name="convert">Converts the value from <c>getter</c> to the value to show</param>
 	/// <param name="convertBack">Converts the shown value back to the value to write</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
 	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
+	// A call that gives only a targetNullValue, a fallbackValue or nulls also fits the overload with an IValueConverter, and would be ambiguous (CS0121).
+	[OverloadResolutionPriority(1)]
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -227,7 +252,7 @@ public static partial class TypedBindingExtensions
 		Func<TSource?, TDest>? convert = null,
 		Func<TDest?, TSource>? convertBack = null,
 		string? stringFormat = null,
-		TBindingContext? source = default,
+		BindingSource<TBindingContext>? source = null,
 		TDest? targetNullValue = default,
 		TDest? fallbackValue = default)
 		where TBindable : BindableObject
@@ -261,11 +286,13 @@ public static partial class TypedBindingExtensions
 	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
 	/// <param name="converter">Converts the value in both directions</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
 	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -274,7 +301,7 @@ public static partial class TypedBindingExtensions
 		BindingMode mode = BindingMode.Default,
 		IValueConverter? converter = null,
 		string? stringFormat = null,
-		TBindingContext? source = default,
+		BindingSource<TBindingContext>? source = null,
 		TDest? targetNullValue = default,
 		TDest? fallbackValue = default)
 		where TBindable : BindableObject
@@ -308,11 +335,12 @@ public static partial class TypedBindingExtensions
 	/// <param name="mode">The binding mode; <see cref="BindingMode.Default"/> uses the default mode of the property</param>
 	/// <param name="converter">Converts the value in both directions</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
 	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -322,7 +350,7 @@ public static partial class TypedBindingExtensions
 		BindingMode mode = BindingMode.Default,
 		IValueConverter? converter = null,
 		string? stringFormat = null,
-		TBindingContext? source = default,
+		BindingSource<TBindingContext>? source = null,
 		TDest? targetNullValue = default,
 		TDest? fallbackValue = default)
 		where TBindable : BindableObject
@@ -360,11 +388,14 @@ public static partial class TypedBindingExtensions
 	/// <param name="convertBack">Converts the shown value back to the value to write</param>
 	/// <param name="converterParameter">Passed to the converter</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
 	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
+	[OverloadResolutionPriority(1)]
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -375,7 +406,7 @@ public static partial class TypedBindingExtensions
 		Func<TDest?, TParam?, TSource>? convertBack = null,
 		TParam? converterParameter = default,
 		string? stringFormat = null,
-		TBindingContext? source = default,
+		BindingSource<TBindingContext>? source = null,
 		TDest? targetNullValue = default,
 		TDest? fallbackValue = default)
 		where TBindable : BindableObject
@@ -421,11 +452,13 @@ public static partial class TypedBindingExtensions
 	/// <param name="converter">Converts the value in both directions</param>
 	/// <param name="converterParameter">Passed to the converter</param>
 	/// <param name="stringFormat">The format string applied to the shown value</param>
-	/// <param name="source">The object that <c>getter</c> reads, instead of the <see cref="BindableObject.BindingContext"/></param>
+	/// <param name="source">What <c>getter</c> reads from: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <param name="targetNullValue">Shown when the converted value is <see langword="null"/></param>
 	/// <param name="fallbackValue">Shown when <c>getter</c> can't be read, such as when an object on its path is <see langword="null"/></param>
 	/// <returns><paramref name="bindable"/>, to chain more calls</returns>
 	/// <exception cref="InvalidOperationException">The <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <c>source</c> is given. The exception reports a mistake in the binding or the BindingContext; catching it does not restore the view. If the view model comes later, set <see cref="BindableObject.BindingContext"/> to <see langword="null"/> on the view that will receive it, before you add that view to its parent. Analyzers MCTM001 and MCTM002 report this at build time when the code proves the BindingContext's type.</exception>
+	/// <exception cref="InvalidOperationException">A <c>setter</c> is given for a <c>getter</c> that returns the <see cref="BindableObject.BindingContext"/> (or the <c>source</c>) itself.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what its getter takes: <see cref="Relative.Self"/> on a view of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable Bind<TBindable, TBindingContext, TSource, TParam, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
@@ -435,7 +468,7 @@ public static partial class TypedBindingExtensions
 		IValueConverter? converter = null,
 		TParam? converterParameter = default,
 		string? stringFormat = null,
-		TBindingContext? source = default,
+		BindingSource<TBindingContext>? source = null,
 		TDest? targetNullValue = default,
 		TDest? fallbackValue = default)
 		where TBindable : BindableObject

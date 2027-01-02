@@ -273,8 +273,8 @@ public class TypedBindingContextTypeCodeFixTests
 
 		DiagnosticResult[] expected =
 		[
-			Diagnostic().WithLocation(0).WithLocation(2).WithArguments("Bind getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source"),
-			Diagnostic().WithLocation(1).WithLocation(2).WithArguments("BindCommand getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source")
+			Diagnostic().WithLocation(0).WithLocation(2).WithArguments("Bind getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source", AdviseAncestorBindingContext("CompanyViewModel")),
+			Diagnostic().WithLocation(1).WithLocation(2).WithArguments("BindCommand getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source", AdviseAncestorBindingContext("CompanyViewModel"))
 		];
 
 		// Act & Assert
@@ -295,7 +295,7 @@ public class TypedBindingContextTypeCodeFixTests
 		var fixedCode = CreateSource(CreatePageSource("viewModel", fixedBindings));
 
 		var expected = Enumerable.Range(0, bindingCount)
-			.Select(static index => Diagnostic().WithLocation(index).WithLocation(bindingContextMarker).WithArguments("Bind getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source"))
+			.Select(static index => Diagnostic().WithLocation(index).WithLocation(bindingContextMarker).WithArguments("Bind getter", "CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor", "source", AdviseAncestorBindingContext("CompanyViewModel")))
 			.ToArray();
 
 		// Act & Assert

@@ -16,15 +16,16 @@ public static partial class TypedBindingExtensions
 	/// <param name="bindable">The control to bind.</param>
 	/// <param name="targetProperty">The property of the control, such as <c>Entry.TextProperty</c>.</param>
 	/// <param name="sourceProperty">Names the property or field to read and write, such as <c>static (MyViewModel vm) =&gt; vm.Name</c> or <c>static (MyViewModel vm) =&gt; vm.Address.Street</c>.</param>
-	/// <param name="source">The object to bind to. Without one, the control's <see cref="BindableObject.BindingContext"/>.</param>
+	/// <param name="source">What <c>sourceProperty</c> reads from and writes to: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns>The same control.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="sourceProperty"/> is <see langword="null"/>.</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="sourceProperty"/> doesn't name a property or field, or the <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <paramref name="source"/> is given.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what <c>sourceProperty</c> takes: <see cref="Relative.Self"/> on a control of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable BindTwoWay<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
 		Expression<Func<TBindingContext, TSource>> sourceProperty,
-		TBindingContext? source = default)
+		BindingSource<TBindingContext>? source = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 		=> SetTwoWayBinding(bindable, targetProperty, sourceProperty, null, source);
@@ -44,17 +45,18 @@ public static partial class TypedBindingExtensions
 	/// <param name="sourceProperty">Names the property or field to read and write, such as <c>static (MyViewModel vm) =&gt; vm.Name</c> or <c>static (MyViewModel vm) =&gt; vm.Address.Street</c>.</param>
 	/// <param name="convert">Converts the source's value to the control's value.</param>
 	/// <param name="convertBack">Converts the control's value to the source's value.</param>
-	/// <param name="source">The object to bind to. Without one, the control's <see cref="BindableObject.BindingContext"/>.</param>
+	/// <param name="source">What <c>sourceProperty</c> reads from and writes to: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns>The same control.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="sourceProperty"/>, <paramref name="convert"/> or <paramref name="convertBack"/> is <see langword="null"/>.</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="sourceProperty"/> doesn't name a property or field, or the <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <paramref name="source"/> is given.</exception>
+	/// <exception cref="ArgumentException">The <c>source</c> can't supply what <c>sourceProperty</c> takes: <see cref="Relative.Self"/> on a control of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	public static TBindable BindTwoWay<TBindable, TBindingContext, TSource, TDest>(
 		this TBindable bindable,
 		BindableProperty targetProperty,
 		Expression<Func<TBindingContext, TSource>> sourceProperty,
 		Func<TSource?, TDest> convert,
 		Func<TDest?, TSource> convertBack,
-		TBindingContext? source = default)
+		BindingSource<TBindingContext>? source = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 	{
@@ -76,15 +78,15 @@ public static partial class TypedBindingExtensions
 	/// <typeparam name="TSource">The type of the source's property.</typeparam>
 	/// <param name="bindable">The control to bind.</param>
 	/// <param name="sourceProperty">Names the property or field to read and write, such as <c>static (MyViewModel vm) =&gt; vm.Name</c> or <c>static (MyViewModel vm) =&gt; vm.Address.Street</c>.</param>
-	/// <param name="source">The object to bind to. Without one, the control's <see cref="BindableObject.BindingContext"/>.</param>
+	/// <param name="source">What <c>sourceProperty</c> reads from and writes to: a <typeparamref name="TBindingContext"/>, or a source from <see cref="Relative"/>, such as <c>Relative.AncestorBindingContext&lt;MyViewModel&gt;()</c>. <see langword="null"/> reads the <see cref="BindableObject.BindingContext"/>.</param>
 	/// <returns>The same control.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="sourceProperty"/> is <see langword="null"/>.</exception>
-	/// <exception cref="ArgumentException">The control has no default property, or it takes a command and the source's property isn't one, as for <see cref="SearchBar"/> and <see cref="RefreshView"/>.</exception>
+	/// <exception cref="ArgumentException">The control has no default property, or it takes a command and the source's property isn't one, as for <see cref="SearchBar"/> and <see cref="RefreshView"/>. Also thrown when the <c>source</c> can't supply what <c>sourceProperty</c> takes: <see cref="Relative.Self"/> on a control of another type, a <see cref="Relative"/> source that looks for another type, or a <see cref="Relative"/> source other than <see cref="Relative.Self"/> on an object that isn't an <see cref="Element"/>.</exception>
 	/// <exception cref="InvalidOperationException"><paramref name="sourceProperty"/> doesn't name a property or field, or the <see cref="BindableObject.BindingContext"/> is not <see langword="null"/> and not a <typeparamref name="TBindingContext"/>, when this method is called or when it changes later, and no <paramref name="source"/> is given.</exception>
 	public static TBindable BindTwoWay<TBindable, TBindingContext, TSource>(
 		this TBindable bindable,
 		Expression<Func<TBindingContext, TSource>> sourceProperty,
-		TBindingContext? source = default)
+		BindingSource<TBindingContext>? source = null)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 		=> SetTwoWayBinding(bindable, DefaultBindableProperties.GetDefaultPropertyFor<TBindable, TSource>(), sourceProperty, null, source);
@@ -94,7 +96,7 @@ public static partial class TypedBindingExtensions
 		BindableProperty targetProperty,
 		Expression<Func<TBindingContext, TSource>> sourceProperty,
 		IValueConverter? converter,
-		TBindingContext? source)
+		BindingSource<TBindingContext>? source)
 		where TBindable : BindableObject
 		where TBindingContext : class?
 	{

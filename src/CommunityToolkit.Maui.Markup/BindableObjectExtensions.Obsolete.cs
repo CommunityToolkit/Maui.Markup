@@ -18,9 +18,10 @@ public static partial class BindableObjectExtensions
 		object? targetNullValue = null,
 		object? fallbackValue = null) where TBindable : BindableObject
 	{
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(
 			targetProperty,
-			new Binding(path, mode, converter, converterParameter, stringFormat, source)
+			new Binding(path, mode, converter, converterParameter, stringFormat, BindingSourceHelpers.ReplaceSelfSource(source, bindable))
 			{
 				TargetNullValue = targetNullValue,
 				FallbackValue = fallbackValue
@@ -45,9 +46,10 @@ public static partial class BindableObjectExtensions
 		where TBindable : BindableObject
 	{
 		var converter = new FuncConverter<TSource, TDest, object>(convert, convertBack);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(
 			targetProperty,
-			new Binding(path, mode, converter, null, stringFormat, source)
+			new Binding(path, mode, converter, null, stringFormat, BindingSourceHelpers.ReplaceSelfSource(source, bindable))
 			{
 				TargetNullValue = targetNullValue,
 				FallbackValue = fallbackValue
@@ -72,9 +74,10 @@ public static partial class BindableObjectExtensions
 		TDest? fallbackValue = default) where TBindable : BindableObject
 	{
 		var converter = new FuncConverter<TSource, TDest, TParam>(convert, convertBack);
+		TypedBindingExtensions.ForgetAncestorSource(bindable, targetProperty);
 		bindable.SetBinding(
 			targetProperty,
-			new Binding(path, mode, converter, converterParameter, stringFormat, source)
+			new Binding(path, mode, converter, converterParameter, stringFormat, BindingSourceHelpers.ReplaceSelfSource(source, bindable))
 			{
 				TargetNullValue = targetNullValue,
 				FallbackValue = fallbackValue
@@ -164,11 +167,13 @@ public static partial class BindableObjectExtensions
 	{
 		var (commandProperty, parameterProperty) = DefaultBindableProperties.GetCommandAndCommandParameterProperty<TBindable>();
 
-		bindable.SetBinding(commandProperty, new Binding(path: path, source: source));
+		TypedBindingExtensions.ForgetAncestorSource(bindable, commandProperty);
+		bindable.SetBinding(commandProperty, new Binding(path: path, source: BindingSourceHelpers.ReplaceSelfSource(source, bindable)));
 
 		if (parameterPath is not null)
 		{
-			bindable.SetBinding(parameterProperty, new Binding(path: parameterPath, source: parameterSource));
+			TypedBindingExtensions.ForgetAncestorSource(bindable, parameterProperty);
+			bindable.SetBinding(parameterProperty, new Binding(path: parameterPath, source: BindingSourceHelpers.ReplaceSelfSource(parameterSource, bindable)));
 		}
 
 		return bindable;
