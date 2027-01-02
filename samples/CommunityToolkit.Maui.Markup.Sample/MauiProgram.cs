@@ -60,9 +60,6 @@ public class MauiProgram
 		builder.Services.AddTransient<WebViewsPage, WebViewsViewModel>();
 		builder.Services.AddTransient<PagesSampleFlyoutPage>();
 
-		// C# Hot Reload Handler
-		builder.Services.AddSingleton<ICommunityToolkitHotReloadHandler, HotReloadHandler>();
-
 		return builder.Build();
 	}
 

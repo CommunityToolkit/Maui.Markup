@@ -119,6 +119,9 @@ static partial class Calls
 	static readonly CommunityToolkit.Maui.Markup.Style<Label> markupStyle = new((Label.TextProperty, "a"));
 	static readonly MauiAppBuilder builder = MauiApp.CreateBuilder();
 	static readonly ICommunityToolkitHotReloadHandler hotReloadHandler = null!;
+	static readonly __IRebuildOnHotReload rebuildOnHotReload = null!;
+	static readonly __ValuesOfOtherCode valuesOfOtherCode = null!;
+	static readonly __PreviousUI previousUI = null!;
 
 	static Label CreateRow() => new();
 	static Task LoadAsync() => Task.CompletedTask;

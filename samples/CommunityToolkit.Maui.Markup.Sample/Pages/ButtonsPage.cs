@@ -2,6 +2,7 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 {
 	public ButtonsPage(ButtonsViewModel buttonsViewModel) : base(buttonsViewModel, "Buttons")
@@ -18,7 +19,7 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 					new Button()
 						.Text("Press me")
 						.Style(AppStyles.ButtonStyle)
-						.Command(buttonsViewModel.PressCommand, "Press me"),
+						.Command(BindingContext.PressCommand, "Press me"),
 
 					new Label()
 						.TextCenterHorizontal()
@@ -85,7 +86,7 @@ sealed partial class ButtonsPage : BaseContentPage<ButtonsViewModel>
 						.BorderColor(AppStyles.OutlineColor)
 						.BorderWidth(2)
 						.CenterHorizontal()
-						.Command(buttonsViewModel.PressCommand, "Favorite")));
+						.Command(BindingContext.PressCommand, "Favorite")));
 	}
 
 	static Label CreateHeading(string text) => new Label().Text(text).Bold();

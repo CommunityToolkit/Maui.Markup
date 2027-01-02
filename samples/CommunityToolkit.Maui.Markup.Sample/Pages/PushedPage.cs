@@ -1,5 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class PushedPage : PagesSampleContentPage
 {
 	public PushedPage() : base("Pushed")

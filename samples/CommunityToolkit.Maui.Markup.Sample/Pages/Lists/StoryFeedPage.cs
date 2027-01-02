@@ -1,5 +1,6 @@
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class StoryFeedPage : BaseContentPage<StoryFeedViewModel>
 {
 	public StoryFeedPage(StoryFeedViewModel storyFeedViewModel) : base(storyFeedViewModel, "Story Feed")

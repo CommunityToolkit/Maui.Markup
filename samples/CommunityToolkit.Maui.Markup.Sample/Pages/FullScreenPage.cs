@@ -1,5 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class FullScreenPage : PagesSampleContentPage
 {
 	public FullScreenPage() : base("Full screen")

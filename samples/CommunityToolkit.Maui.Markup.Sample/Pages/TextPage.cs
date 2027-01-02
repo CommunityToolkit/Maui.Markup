@@ -1,5 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class TextPage : BaseContentPage<TextViewModel>
 {
 	const string longSentence = "C# Markup is a set of fluent helper methods that build a .NET MAUI user interface in code, without any XAML.";

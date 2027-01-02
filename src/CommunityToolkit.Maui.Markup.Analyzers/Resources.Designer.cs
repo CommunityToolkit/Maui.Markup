@@ -1006,6 +1006,123 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because the method that sets its Content also runs '{1}'. Set Content in a method that doesn't await, and do the rest in another method, such as OnAppearing of a page..
+        /// </summary>
+        internal static string RebuildAsyncMethodMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildAsyncMethodMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its base class '{1}' sets the Content and doesn't have [RebuildOnHotReload]. Add the attribute to '{1}'..
+        /// </summary>
+        internal static string RebuildBaseClassWithoutAttributeMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildBaseClassWithoutAttributeMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to After a .NET Hot Reload, Markup builds the UI again on a page or view that has [RebuildOnHotReload]. For that, the class has a Content property and is partial, and its constructor, or one void method without parameters that doesn't await, sets Content. Everything in the constructor that builds the UI runs again, and the rest doesn't. A method that sets Content runs again as a whole. Release builds ignore the attribute..
+        /// </summary>
+        internal static string RebuildDescription {
+            get {
+                return ResourceManager.GetString("RebuildDescription", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its constructors build different UI, and Markup can't know which constructor ran. Call one constructor from the other..
+        /// </summary>
+        internal static string RebuildDifferentContentMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildDifferentContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because it is a file-local class or is inside one. Remove 'file'..
+        /// </summary>
+        internal static string RebuildFileLocalClassMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildFileLocalClassMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI uses the file-local type '{1}', and the generated code is in another file. Remove 'file' from '{1}'..
+        /// </summary>
+        internal static string RebuildFileLocalTypeUsedMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildFileLocalTypeUsedMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI uses '{1}', which exists only in the constructor. Keep '{1}' in a field..
+        /// </summary>
+        internal static string RebuildKeepInFieldMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildKeepInFieldMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because neither a constructor nor exactly one void method without parameters sets its Content. Set Content in one of them. An override such as OnAppearing doesn't count. A class without Content, such as a Grid or a Shell, can't be rebuilt itself: put [RebuildOnHotReload] on the pages or views with Content instead..
+        /// </summary>
+        internal static string RebuildNoContentMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildNoContentMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because '{1}' isn't partial. Make '{1}' partial..
+        /// </summary>
+        internal static string RebuildNotPartialMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildNotPartialMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because '{1}' would happen twice. It is part of the code that builds the UI. Move it out of that code..
+        /// </summary>
+        internal static string RebuildOtherWorkMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildOtherWorkMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because its UI calls .NET MAUI's SetBinding or Binding.Create with a lambda, which would throw when it runs again. Use Markup's Bind, or move the UI into a method..
+        /// </summary>
+        internal static string RebuildSetBindingWithLambdaMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildSetBindingWithLambdaMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Page or view with [RebuildOnHotReload] isn't rebuilt.
+        /// </summary>
+        internal static string RebuildTitle {
+            get {
+                return ResourceManager.GetString("RebuildTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to '{0}' isn't rebuilt after a Hot Reload, because a lambda that isn't part of the UI uses the local '{1}', so it would keep the old view. Keep '{1}' in a readonly field..
+        /// </summary>
+        internal static string RebuildViewInHandlerMessageFormat {
+            get {
+                return ResourceManager.GetString("RebuildViewInHandlerMessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Template methods such as .ItemTemplate(...) and the DataTemplate and ControlTemplate constructors take a Func&lt;object&gt;, so the compiler accepts a template that creates anything. Most .NET MAUI properties need one that creates a View. ShellContent.ContentTemplate and TabbedPage.ItemTemplate need a Page. ListView.ItemTemplate needs a Cell. With any other type, .NET MAUI throws an exception when it creates the content, or doesn't show it. A layout's ItemTemplate throws NotSupportedException for a DataTemplateSelector, which belongs in ItemTemplateSelector. Header, Footer and EmptyView take what they show, so .NET MAUI shows the type name of a function or a template, or nothing. HeaderTemplate, FooterTemplate and EmptyViewTemplate take a template. This rule reports only what is certain, so it says nothing about what a template from a field or a method creates.
         /// </summary>
         internal static string TemplateContentDescription {

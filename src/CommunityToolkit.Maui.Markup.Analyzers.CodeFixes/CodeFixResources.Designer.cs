@@ -61,6 +61,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Add [RebuildOnHotReload] to the base class.
+        /// </summary>
+        internal static string AddAttributeToBaseClassTitle {
+            get {
+                return ResourceManager.GetString("AddAttributeToBaseClassTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Add the async handler with Invoke and +=.
         /// </summary>
         internal static string AddHandlerInInvokeTitle {
@@ -75,6 +84,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string AddPageTitle {
             get {
                 return ResourceManager.GetString("AddPageTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Make the class partial.
+        /// </summary>
+        internal static string AddPartialTitle {
+            get {
+                return ResourceManager.GetString("AddPartialTitle", resourceCulture);
             }
         }
         
@@ -140,6 +158,24 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
                 return ResourceManager.GetString("FixAllStylesTitle", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Keep what the UI needs in readonly fields.
+        /// </summary>
+        internal static string KeepInFieldTitle {
+            get {
+                return ResourceManager.GetString("KeepInFieldTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Keep the view in a readonly field.
+        /// </summary>
+        internal static string KeepViewInFieldTitle {
+            get {
+                return ResourceManager.GetString("KeepViewInFieldTitle", resourceCulture);
+            }
+        }
 
         /// <summary>
         ///   Looks up a localized string similar to Leave out the {0}.
@@ -156,6 +192,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string MakeSetterAccessibleTitle {
             get {
                 return ResourceManager.GetString("MakeSetterAccessibleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Move the UI into a method.
+        /// </summary>
+        internal static string MoveContentIntoMethodTitle {
+            get {
+                return ResourceManager.GetString("MoveContentIntoMethodTitle", resourceCulture);
             }
         }
         
@@ -219,6 +264,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string RemoveCastTitle {
             get {
                 return ResourceManager.GetString("RemoveCastTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Remove 'file'.
+        /// </summary>
+        internal static string RemoveFileTitle {
+            get {
+                return ResourceManager.GetString("RemoveFileTitle", resourceCulture);
             }
         }
         

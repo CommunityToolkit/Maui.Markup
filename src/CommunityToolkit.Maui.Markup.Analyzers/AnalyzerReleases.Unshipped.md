@@ -17,3 +17,4 @@ MCTM017 | Usage    | Error    | Style for another control
 MCTM018 | Usage    | Error    | Null for a Markup method that doesn't allow it
 MCTM021 | Usage    | Error    | StaticResource with a resource of the wrong type
 MCTM023 | Usage    | Error    | Item that .NET MAUI can't show in a menu
+MCTM024 | Usage    | Warning  | Page or view with [RebuildOnHotReload] isn't rebuilt

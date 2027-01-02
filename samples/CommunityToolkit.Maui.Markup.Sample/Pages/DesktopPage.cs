@@ -2,6 +2,7 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 {
 	// Menus, context menus and title bars exist only on Windows and Mac Catalyst
@@ -15,7 +16,7 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 			new ToolbarItem()
 				.Text("New note")
 				.IconImageSource(CreateToolbarIcon("\uf067"))
-				.Command(desktopViewModel.CreateNoteCommand),
+				.Command(BindingContext.CreateNoteCommand),
 			new ToolbarItem()
 				.Text("Notes")
 				// A picture file: on Windows, .NET MAUI cuts off the badge of a font icon and shows a text-only item's name twice
@@ -71,8 +72,8 @@ sealed partial class DesktopPage : BaseContentPage<DesktopViewModel>
 
 				new CollectionView()
 					.Row(Row.Notes).Column(Column.Label).ColumnSpan(2)
-					.ItemsSource(desktopViewModel.ShownNotes)
-					.ItemTemplate(new DataTemplate(() => CreateNoteView(desktopViewModel)))
+					.ItemsSource(BindingContext.ShownNotes)
+					.ItemTemplate(new DataTemplate(() => CreateNoteView(BindingContext)))
 					.EmptyView("No notes"));
 	}
 

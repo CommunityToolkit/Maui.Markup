@@ -2,6 +2,7 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class WebViewsPage : BaseContentPage<WebViewsViewModel>
 {
 	public WebViewsPage(WebViewsViewModel webViewsViewModel) : base(webViewsViewModel, "Web Views")
@@ -28,7 +29,7 @@ sealed partial class WebViewsPage : BaseContentPage<WebViewsViewModel>
 				new WebView()
 					.Row(Row.Html).Column(0)
 					.UserAgent("MarkupSample/1.0")
-					.SourceFromHtml(webViewsViewModel.PageDetailsHtml, baseUrl: "https://example.com/"),
+					.SourceFromHtml(BindingContext.PageDetailsHtml, baseUrl: "https://example.com/"),
 
 				CreateHeading("JavaScript calls C#")
 					.Row(Row.HybridHeading).Column(0),

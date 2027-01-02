@@ -1,5 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class ImagesPage : BaseContentPage<ImagesViewModel>
 {
 	public ImagesPage(ImagesViewModel imagesViewModel) : base(imagesViewModel, "Images")

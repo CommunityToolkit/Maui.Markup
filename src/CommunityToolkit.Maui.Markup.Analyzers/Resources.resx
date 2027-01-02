@@ -342,6 +342,45 @@
   <data name="NewTemplatePerItemTitle" xml:space="preserve">
     <value>Selector lambda creates a new template each time</value>
   </data>
+  <data name="RebuildTitle" xml:space="preserve">
+    <value>Page or view with [RebuildOnHotReload] isn't rebuilt</value>
+  </data>
+  <data name="RebuildDescription" xml:space="preserve">
+    <value>After a .NET Hot Reload, Markup builds the UI again on a page or view that has [RebuildOnHotReload]. For that, the class has a Content property and is partial, and its constructor, or one void method without parameters that doesn't await, sets Content. Everything in the constructor that builds the UI runs again, and the rest doesn't. A method that sets Content runs again as a whole. Release builds ignore the attribute.</value>
+  </data>
+  <data name="RebuildNotPartialMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because '{1}' isn't partial. Make '{1}' partial.</value>
+  </data>
+  <data name="RebuildFileLocalClassMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because it is a file-local class or is inside one. Remove 'file'.</value>
+  </data>
+  <data name="RebuildKeepInFieldMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because its UI uses '{1}', which exists only in the constructor. Keep '{1}' in a field.</value>
+  </data>
+  <data name="RebuildSetBindingWithLambdaMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because its UI calls .NET MAUI's SetBinding or Binding.Create with a lambda, which would throw when it runs again. Use Markup's Bind, or move the UI into a method.</value>
+  </data>
+  <data name="RebuildFileLocalTypeUsedMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because its UI uses the file-local type '{1}', and the generated code is in another file. Remove 'file' from '{1}'.</value>
+  </data>
+  <data name="RebuildBaseClassWithoutAttributeMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because its base class '{1}' sets the Content and doesn't have [RebuildOnHotReload]. Add the attribute to '{1}'.</value>
+  </data>
+  <data name="RebuildViewInHandlerMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because a lambda that isn't part of the UI uses the local '{1}', so it would keep the old view. Keep '{1}' in a readonly field.</value>
+  </data>
+  <data name="RebuildOtherWorkMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because '{1}' would happen twice. It is part of the code that builds the UI. Move it out of that code.</value>
+  </data>
+  <data name="RebuildAsyncMethodMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because the method that sets its Content also runs '{1}'. Set Content in a method that doesn't await, and do the rest in another method, such as OnAppearing of a page.</value>
+  </data>
+  <data name="RebuildDifferentContentMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because its constructors build different UI, and Markup can't know which constructor ran. Call one constructor from the other.</value>
+  </data>
+  <data name="RebuildNoContentMessageFormat" xml:space="preserve">
+    <value>'{0}' isn't rebuilt after a Hot Reload, because neither a constructor nor exactly one void method without parameters sets its Content. Set Content in one of them. An override such as OnAppearing doesn't count. A class without Content, such as a Grid or a Shell, can't be rebuilt itself: put [RebuildOnHotReload] on the pages or views with Content instead.</value>
+  </data>
   <data name="TwoWayByDefaultMessageFormat" xml:space="preserve">
     <value>{0} is two-way by default, but this {1} has no setter, so a change in the control never reaches {2}. {3}</value>
   </data>

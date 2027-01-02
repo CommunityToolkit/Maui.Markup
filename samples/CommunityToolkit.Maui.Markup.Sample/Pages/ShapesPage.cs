@@ -4,6 +4,7 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class ShapesPage : BaseContentPage<ShapesViewModel>
 {
 	// Stands out on a light and on a dark page, and white text is readable on it

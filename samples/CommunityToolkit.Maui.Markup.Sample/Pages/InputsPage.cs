@@ -1,5 +1,6 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class InputsPage : BaseContentPage<InputsViewModel>
 {
 	public InputsPage(InputsViewModel inputsViewModel) : base(inputsViewModel, "Inputs")

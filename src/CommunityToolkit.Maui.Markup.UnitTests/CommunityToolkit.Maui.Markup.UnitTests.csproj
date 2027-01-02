@@ -8,6 +8,8 @@
     <!-- These tests prove what null does -->
     <NoWarn>$(NoWarn);MCTM018</NoWarn>
     <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)\GF</CompilerGeneratedFilesOutputPath>
+    <!-- CI runs the tests with -c Release. [RebuildOnHotReload] and its generated code exist only with DEBUG, so the Hot Reload tests need it there too -->
+    <DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

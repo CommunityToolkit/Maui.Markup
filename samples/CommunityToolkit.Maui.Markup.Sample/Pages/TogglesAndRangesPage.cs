@@ -2,6 +2,7 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesViewModel>
 {
 	const double volumeStep = 5;
@@ -65,7 +66,7 @@ sealed partial class TogglesAndRangesPage : BaseContentPage<TogglesAndRangesView
 						.AppThemeBinding(CheckBox.ColorProperty, accentColorLight, accentColorDark)
 						.SemanticDescription("I accept the terms of use")
 						.Bind(CheckBox.IsCheckedProperty, static (TogglesAndRangesViewModel vm) => vm.AreTermsAccepted, static (vm, areAccepted) => vm.AreTermsAccepted = areAccepted)
-						.Command(togglesAndRangesViewModel.ReportTermsChangeCommand, "Terms of use"),
+						.Command(BindingContext.ReportTermsChangeCommand, "Terms of use"),
 
 					CreateLabel()
 						.Row(Row.TermsMessage).Column(Column.Label, Column.Input)

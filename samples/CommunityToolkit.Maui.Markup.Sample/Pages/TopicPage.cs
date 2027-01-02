@@ -1,9 +1,14 @@
 ﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class TopicPage : PagesSampleContentPage
 {
+	readonly Action showLastTopic;
+
 	public TopicPage(Action showLastTopic) : base(string.Empty)
 	{
+		this.showLastTopic = showLastTopic;
+
 		this.Bind(Page.TitleProperty, static (TopicModel topic) => topic.Name)
 			.Content(new VerticalStackLayout()
 				.Spacing(12)

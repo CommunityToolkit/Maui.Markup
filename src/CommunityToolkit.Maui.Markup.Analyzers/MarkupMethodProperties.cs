@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CommunityToolkit.Maui.Markup.SourceGenerators;
 using Microsoft.CodeAnalysis;
 
 namespace CommunityToolkit.Maui.Markup.Analyzers;
@@ -47,59 +48,16 @@ static class MarkupMethodProperties
 		return null;
 	}
 
-	// Only the methods that aren't named after the one property they set. A test runs every Markup method and fails when one is missing here.
-	static ImmutableArray<string> GetPropertyNames(IMethodSymbol method, MarkupSymbols symbols) => (method.Name, GetValueCount(method)) switch
+	static ImmutableArray<string> GetPropertyNames(IMethodSymbol method, MarkupSymbols symbols)
 	{
-		(string name, 2) when name.EndsWith("Command", StringComparison.Ordinal) => [name, name + "Parameter"],
-		_ when symbols.IsGeneratedForApp(method) => [method.Name],
-		("Height", 1) => ["HeightRequest"],
-		("Width", 1) => ["WidthRequest"],
-		("Size", 1 or 2) => ["WidthRequest", "HeightRequest"],
-		("MinHeight", 1) => ["MinimumHeightRequest"],
-		("MinWidth", 1) => ["MinimumWidthRequest"],
-		("MinSize", 1 or 2) => ["MinimumWidthRequest", "MinimumHeightRequest"],
-		("MaxHeight", 1) => ["MaximumHeightRequest"],
-		("MaxWidth", 1) => ["MaximumWidthRequest"],
-		("MaxSize", 1 or 2) => ["MaximumWidthRequest", "MaximumHeightRequest"],
-		("Translation", 2) => ["TranslationX", "TranslationY"],
-		("Anchor", 2) => ["AnchorX", "AnchorY"],
-		// A Slider and a Stepper have Minimum and Maximum; a DatePicker has MinimumDate and MaximumDate
-		("Range", 2) => ["Minimum", "Maximum", "MinimumDate", "MaximumDate"],
-		("Scale", 1 or 2) => ["ScaleX", "ScaleY"],
-		// A stack layout has a Spacing property; a Grid has one for rows and one for columns
-		("Spacing", 1) => ["Spacing", "RowSpacing", "ColumnSpacing"],
-		// Image and ImageButton have a Source property; on a Button or a menu item, Source sets another one
-		("Source", 1) => ["Source", "ImageSource", "IconImageSource"],
-		("Margins", 4) => ["Margin"],
-		("Paddings", 4) => ["Padding"],
-		("SourceFromStream", 1) => ["Source"],
-		("Text", 2) => ["Text", "TextColor"],
-		("Placeholder", 2) => ["Placeholder", "PlaceholderColor"],
-		("SourceFromHtml", 2) => ["Source"],
-		("Font", 4) => ["FontFamily", "FontSize", "FontAttributes"],
-		("Bold" or "Italic", 0) => ["FontAttributes"],
-		("RoundRectangle", 1 or 4) => ["StrokeShape"],
-		("ClipToEllipse", 0) or ("ClipToRoundRectangle", 1 or 4) => ["Clip"],
-		("ScrollBarVisibility", 1) => ["HorizontalScrollBarVisibility", "VerticalScrollBarVisibility"],
-		("Center" or "Fill", 0) => ["HorizontalOptions", "VerticalOptions"],
-		("Start" or "CenterHorizontal" or "FillHorizontal" or "End" or "Left" or "Right", 0) => ["HorizontalOptions"],
-		("Top" or "CenterVertical" or "FillVertical" or "Bottom", 0) => ["VerticalOptions"],
-		("TextCenter", 0) => ["HorizontalTextAlignment", "VerticalTextAlignment"],
-		("TextStart" or "TextCenterHorizontal" or "TextEnd" or "TextJustify" or "TextLeft" or "TextRight", 0) => ["HorizontalTextAlignment"],
-		("TextTop" or "TextCenterVertical" or "TextBottom", 0) => ["VerticalTextAlignment"],
-		("VerticalList" or "HorizontalList" or "VerticalGrid" or "HorizontalGrid", _) => ["ItemsLayout"],
-		("ItemTemplateSelector", 1) => ["ItemTemplate"],
-		("Underline" or "Strikethrough", 0) => ["TextDecorations"],
-		("Uppercase" or "Lowercase", 0) => ["TextTransform"],
-		("AddSpans", 1) => ["FormattedText"],
-		("Hyperlink", 1) => ["TextDecorations", "GestureRecognizers"],
-		_ => [method.Name]
-	};
+		var valueCount = MarkupMethodPropertyNames.GetValueCount(method);
+
+		// A generated method with the name of a Markup method still sets the property of that name
+		return symbols.IsGeneratedForApp(method) && !MarkupMethodPropertyNames.SetsCommand(method.Name, valueCount) ? [method.Name] : MarkupMethodPropertyNames.Get(method.Name, valueCount);
+	}
 
 	static string GetNameOnWindow(string visualElementPropertyName)
 		=> visualElementPropertyName.EndsWith(requestSuffix, StringComparison.Ordinal) ? visualElementPropertyName.Substring(0, visualElementPropertyName.Length - requestSuffix.Length) : visualElementPropertyName;
-
-	static int GetValueCount(IMethodSymbol method) => method.ReducedFrom is null ? method.Parameters.Length - 1 : method.Parameters.Length;
 
 	static INamedTypeSymbol? FindMauiType(INamedTypeSymbol type, MarkupSymbols symbols)
 	{

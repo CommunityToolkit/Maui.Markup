@@ -3,6 +3,7 @@ using static CommunityToolkit.Maui.Markup.MarkupValues;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 {
 	static readonly string[] topics = [".NET MAUI", "C# Markup", "Hot Reload", "NativeAOT", "Source Generators", "Analyzers"];
@@ -17,6 +18,8 @@ sealed partial class LayoutsPage : BaseContentPage<LayoutsViewModel>
 				.Spacing(16)
 				.Padding(OnIdiom(16, tablet: 32, desktop: 32))
 				.Children(
+					new Label().Text("This page shows the same topics in a ScrollView and in a FlexLayout. Swipe the first row sideways to see all of them."),
+
 					new Label().Text("One row that scrolls sideways").StaticResource(VisualElement.StyleProperty, "Headline"),
 
 					new ScrollView()

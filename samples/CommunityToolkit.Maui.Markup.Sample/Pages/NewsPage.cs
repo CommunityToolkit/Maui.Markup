@@ -1,5 +1,8 @@
-﻿namespace CommunityToolkit.Maui.Markup.Sample.Pages;
+﻿using static CommunityToolkit.Maui.Markup.GridRowsColumns;
 
+namespace CommunityToolkit.Maui.Markup.Sample.Pages;
+
+[RebuildOnHotReload]
 sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 {
 	readonly IDispatcher dispatcher;
@@ -35,19 +38,34 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 			new ToolbarItem().Text("Text").Command(new AsyncRelayCommand(NavigateToPage<TextPage, TextViewModel>)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Pages").Command(new RelayCommand(ShowPagesSample)).Order(ToolbarItemOrder.Secondary));
 
-		Content = new RefreshView()
-			.Content(new CollectionView()
-				.SelectionMode(SelectionMode.Single)
-				.BackgroundColor(Colors.Transparent)
-				.ItemTemplate(new StoryDataTemplate())
-				.OnSelectionChanged(HandleSelectionChanged)
-				.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
-				.AutomationId("NewsCollectionView"))
-			.BindTwoWay(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing)
-			.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
-			.AppThemeBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
-			.Assign(out refreshView);
+		Content = new Grid()
+			.SafeAreaEdges(left: SafeAreaRegions.Container, top: SafeAreaRegions.Container, right: SafeAreaRegions.Container, bottom: SafeAreaRegions.None)
+			.RowDefinitions(
+				(Row.Header, Auto),
+				(Row.Stories, Star))
+			.Children(
+				new Label()
+					.Text("This page binds a CollectionView to the top stories of Hacker News. Tap a story to read it, or pull down to refresh.")
+					.Row(Row.Header).Column(0)
+					.Padding(10)
+					.TextColor(light: AppStyles.BlackColor, dark: AppStyles.PrimaryTextColorDark),
+
+				new RefreshView()
+					.Row(Row.Stories).Column(0)
+					.Content(new CollectionView()
+						.SelectionMode(SelectionMode.Single)
+						.BackgroundColor(Colors.Transparent)
+						.ItemTemplate(new StoryDataTemplate())
+						.OnSelectionChanged(HandleSelectionChanged)
+						.Bind(CollectionView.ItemsSourceProperty, static (NewsViewModel vm) => vm.TopStoryCollection)
+						.AutomationId("NewsCollectionView"))
+					.BindTwoWay(RefreshView.IsRefreshingProperty, static (NewsViewModel vm) => vm.IsListRefreshing)
+					.BindCommand(static (NewsViewModel vm) => vm.PullToRefreshCommand, mode: BindingMode.OneTime)
+					.AppThemeBinding(RefreshView.RefreshColorProperty, Colors.Black, Colors.LightGray)
+					.Assign(out refreshView));
 	}
+
+	enum Row { Header, Stories }
 
 	protected override void OnAppearing()
 	{

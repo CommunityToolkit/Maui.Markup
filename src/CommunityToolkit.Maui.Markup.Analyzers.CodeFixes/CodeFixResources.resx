@@ -12,11 +12,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AddAttributeToBaseClassTitle" xml:space="preserve">
+    <value>Add [RebuildOnHotReload] to the base class</value>
+  </data>
   <data name="AddHandlerInInvokeTitle" xml:space="preserve">
     <value>Add the async handler with Invoke and +=</value>
   </data>
   <data name="AddPageTitle" xml:space="preserve">
     <value>Put the view in a ContentPage</value>
+  </data>
+  <data name="AddPartialTitle" xml:space="preserve">
+    <value>Make the class partial</value>
   </data>
   <data name="CallOnlyWithValueTitle" xml:space="preserve">
     <value>Call '{0}' only when there is a value</value>
@@ -39,11 +45,20 @@
   <data name="FixAllStylesTitle" xml:space="preserve">
     <value>Fix all of these styles</value>
   </data>
+  <data name="KeepInFieldTitle" xml:space="preserve">
+    <value>Keep what the UI needs in readonly fields</value>
+  </data>
+  <data name="KeepViewInFieldTitle" xml:space="preserve">
+    <value>Keep the view in a readonly field</value>
+  </data>
   <data name="LeaveOutParentTitle" xml:space="preserve">
     <value>Leave out the {0}</value>
   </data>
   <data name="MakeSetterAccessibleTitle" xml:space="preserve">
     <value>Make the setter of '{0}' accessible</value>
+  </data>
+  <data name="MoveContentIntoMethodTitle" xml:space="preserve">
+    <value>Move the UI into a method</value>
   </data>
   <data name="PassCreatedContentTitle" xml:space="preserve">
     <value>Pass what the function creates</value>
@@ -65,6 +80,9 @@
   </data>
   <data name="RemoveCastTitle" xml:space="preserve">
     <value>Remove the cast</value>
+  </data>
+  <data name="RemoveFileTitle" xml:space="preserve">
+    <value>Remove 'file'</value>
   </data>
   <data name="RemoveSetterAndUseOneWayTitle" xml:space="preserve">
     <value>Remove the {0} and use {1}: BindingMode.OneWay</value>

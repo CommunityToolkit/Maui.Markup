@@ -2,6 +2,7 @@
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 {
 	public PickersPage(PickersViewModel pickersViewModel) : base(pickersViewModel, "Pickers")
@@ -37,7 +38,7 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.ScreenReaderName("Destination")
 						.Title("Choose a destination")
 						.AppThemeBinding(Picker.TitleColorProperty, Colors.DimGray, Colors.LightGray)
-						.ItemsSource(pickersViewModel.Destinations)
+						.ItemsSource(BindingContext.Destinations)
 						.ItemDisplayBinding(static (Destination destination) => $"{destination.City} ({destination.Country})")
 						.AppThemeBinding(Picker.TextColorProperty, AppStyles.BlackColor, AppStyles.PrimaryTextColorDark)
 						.Bind(Picker.SelectedItemProperty, static (PickersViewModel vm) => vm.SelectedDestination, static (vm, destination) => vm.SelectedDestination = destination),

@@ -53,7 +53,7 @@ abstract class BaseTestFixture
 		return mockViewHandler;
 	}
 
-	static void InitializeMockApplication(out IServiceProvider serviceProvider)
+	protected static void InitializeMockApplication(out IServiceProvider serviceProvider)
 	{
 		var appBuilder = MauiApp.CreateBuilder()
 			.UseMauiCommunityToolkit()

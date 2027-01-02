@@ -4,6 +4,7 @@ using SoftInputMode = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpeci
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class ChatPage : BaseContentPage<ChatViewModel>
 {
 	public ChatPage(ChatViewModel chatViewModel) : base(chatViewModel, "Chat")

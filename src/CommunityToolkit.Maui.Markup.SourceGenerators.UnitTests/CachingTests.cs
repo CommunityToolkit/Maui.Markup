@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Reflection;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators.UnitTests;
@@ -85,6 +87,36 @@ class CachingTests
 		[assembly: GenerateMarkupExtensions(typeof(Gauge))]
 		[assembly: GenerateMarkupExtensions(typeof(Dial))]
 		""");
+
+	// The UI of the first page has code in two files, so it gets two generated files
+	static readonly string rebuiltPagesSource =
+		"""
+		using CommunityToolkit.Maui.Markup;
+		using Microsoft.Maui.Controls;
+		namespace Demo;
+		[RebuildOnHotReload]
+		partial class NewsPage : ContentPage
+		{
+			public NewsPage() => Content = new Grid { list };
+
+			protected override void OnAppearing() => list.ItemsSource = new[] { "a" };
+		}
+
+		[RebuildOnHotReload]
+		partial class SettingsPage : ContentPage
+		{
+			public SettingsPage() => Content = new Label { Text = "Settings" };
+		}
+
+		[RebuildOnHotReload]
+		partial class PageWithAProblem : ContentPage
+		{
+			public PageWithAProblem(string title) => Content = new Label { Text = title };
+		}
+
+		[RebuildOnHotReload]
+		class PageWithoutContent : ContentPage;
+		""";
 
 	[Test]
 	public void UnrelatedEdit_ReusesEveryCachedOutput()
@@ -241,6 +273,97 @@ class CachingTests
 		Assert.That(offenders, Is.Empty);
 	}
 
+	[TestCase(unrelatedFileName, "class Unrelated { void Run() { } }")]
+	[TestCase(controlFileName, null)]
+	public void EditThatKeepsTheUI_ReusesEveryRebuild(string editedFileName, string? editedSource)
+	{
+		// Arrange
+		editedSource ??= rebuiltPagesSource.Replace("[RebuildOnHotReload]", "// A comment that moves the class down\n[RebuildOnHotReload]", StringComparison.Ordinal);
+
+		// Act
+		var result = RunRebuildAfterEdit(editedFileName, editedSource);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetReasons(result.TrackedSteps["Rebuilds"]), Has.Exactly(4).Items.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+			Assert.That(GetReasons(result.TrackedSteps["RebuildFiles"]), Has.Exactly(4).Items.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+			Assert.That(GetReasons(result.TrackedOutputSteps.SelectMany(static steps => steps.Value)), Is.Not.Empty.And.All.AnyOf(IncrementalStepRunReason.Cached, IncrementalStepRunReason.Unchanged));
+		}
+	}
+
+	[Test]
+	public void EditingOnePage_WritesOnlyItsRebuildAgain()
+	{
+		// Act
+		var result = RunRebuildAfterEdit(controlFileName, rebuiltPagesSource.Replace("Text = \"Settings\"", "Text = \"Options\"", StringComparison.Ordinal));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]).Where(static reason => reason is IncrementalStepRunReason.Modified), Has.Exactly(1).Items);
+			Assert.That(GetReasons(result.TrackedOutputSteps["SourceOutput"]).Where(static reason => reason is IncrementalStepRunReason.Cached or IncrementalStepRunReason.Unchanged), Has.Exactly(3).Items);
+			Assert.That(result.GeneratedSources.Single(static source => source.HintName.Contains("SettingsPage", StringComparison.Ordinal)).SourceText.ToString(), Does.Contain("Options"));
+		}
+	}
+
+	// The IDE runs the generator again after every edit, so a search through the whole project must not run again for each page
+	[Test]
+	public void PagesThatFillTheirToolbar_ReadAnotherFileOnce()
+	{
+		// Arrange
+		var parseOptions = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG"]);
+		var pages = string.Concat(Enumerable.Range(0, 5).Select(static number => $$"""
+			[CommunityToolkit.Maui.Markup.RebuildOnHotReload]
+			partial class Page{{number}} : Microsoft.Maui.Controls.ContentPage
+			{
+				public Page{{number}}() => Build();
+
+				void Build()
+				{
+					ToolbarItems.Add(new Microsoft.Maui.Controls.ToolbarItem());
+					Content = new Microsoft.Maui.Controls.Label();
+				}
+			}
+
+			"""));
+		var text = new CountingText(SourceText.From("class Unrelated { }"));
+		var compilation = GeneratorTestHost.CreateCompilation("App", [GeneratorTestHost.Parse(pages, "Pages.cs", parseOptions), CSharpSyntaxTree.ParseText(text, parseOptions, unrelatedFileName)]);
+		var readsBefore = text.ReadCount;
+
+		// Act
+		var result = GeneratorTestHost.Run(compilation, parseOptions).Result;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(result.GeneratedTrees.Select(static tree => tree.ToString()).Where(static code => code.Contains("this.ToolbarItems", StringComparison.Ordinal)), Has.Exactly(5).Items);
+			Assert.That(text.ReadCount - readsBefore, Is.EqualTo(1));
+		}
+	}
+
+	[Test]
+	public void RebuildPipelineValues_HoldNoRoslynObjects()
+	{
+		// Act
+		var result = RunRebuildAfterEdit(unrelatedFileName, "class Unrelated { void Run() { } }");
+
+		// Assert
+		var offenders = new List<string>();
+		foreach (var stepName in new[] { "Rebuilds", "RebuildFiles" })
+		{
+			var values = result.TrackedSteps[stepName].SelectMany(static step => step.Outputs).Select(static output => output.Value).ToList();
+			Assert.That(values, Is.Not.Empty);
+
+			foreach (var value in values)
+			{
+				FindRoslynObjects(value, stepName, new HashSet<object>(ReferenceEqualityComparer.Instance), offenders);
+			}
+		}
+
+		Assert.That(offenders, Is.Empty);
+	}
+
 	[TestCase("Unrelated.cs", "class Unrelated { void Run() { } }")]
 	[TestCase("Library.cs", null)]
 	public void LibraryMode_AnEditThatKeepsTheRows_ReusesEveryCachedOutput(string editedFileName, string? editedSource)
@@ -318,6 +441,26 @@ class CachingTests
 		return result;
 	}
 
+	static GeneratorRunResult RunRebuildAfterEdit(string editedFileName, string editedSource)
+	{
+		var parseOptions = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG"]);
+		var compilation = GeneratorTestHost.CreateCompilation("App",
+		[
+			GeneratorTestHost.Parse(rebuiltPagesSource, controlFileName, parseOptions),
+			GeneratorTestHost.Parse("namespace Demo; partial class NewsPage { readonly Microsoft.Maui.Controls.CollectionView list = new(); }", "NewsPage.Views.cs", parseOptions),
+			GeneratorTestHost.Parse("class Unrelated { }", unrelatedFileName, parseOptions)
+		]);
+		var editedTree = compilation.SyntaxTrees.Single(tree => tree.FilePath == editedFileName);
+
+		var driver = GeneratorTestHost.CreateDriver(parseOptions).RunGenerators(compilation);
+		driver = driver.RunGenerators(compilation.ReplaceSyntaxTree(editedTree, GeneratorTestHost.Parse(editedSource, editedFileName, parseOptions)));
+
+		var result = driver.GetRunResult().Results.Single(static generatorResult => generatorResult.Generator.GetGeneratorType() == typeof(RebuildOnHotReloadGenerator));
+		Assert.That(result.Exception, Is.Null);
+
+		return result;
+	}
+
 	static GeneratorRunResult RunLibraryAfterEdit(string source, string editedFileName, string editedSource)
 	{
 		var compilation = LibraryModeHost.Compile(source).AddSyntaxTrees(LibraryModeHost.Parse("class Unrelated { }", "Unrelated.cs"));
@@ -388,6 +531,26 @@ class CachingTests
 			{
 				FindRoslynObjects(field.GetValue(value), $"{path}.{field.Name}", visited, offenders);
 			}
+		}
+	}
+
+	sealed class CountingText(SourceText text) : SourceText
+	{
+		public int ReadCount { get; private set; }
+
+		public override Encoding? Encoding => text.Encoding;
+
+		public override int Length => text.Length;
+
+		public override char this[int position] => text[position];
+
+		public override void CopyTo(int sourceIndex, char[] destination, int destinationIndex, int count) => text.CopyTo(sourceIndex, destination, destinationIndex, count);
+
+		public override string ToString(TextSpan span)
+		{
+			ReadCount++;
+
+			return text.ToString(span);
 		}
 	}
 }

@@ -2,6 +2,7 @@ using static CommunityToolkit.Maui.Markup.GridRowsColumns;
 
 namespace CommunityToolkit.Maui.Markup.Sample.Pages;
 
+[RebuildOnHotReload]
 sealed partial class OnboardingPage : BaseContentPage<OnboardingViewModel>
 {
 	public OnboardingPage(OnboardingViewModel onboardingViewModel) : base(onboardingViewModel, "Onboarding")
