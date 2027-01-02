@@ -1338,6 +1338,27 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((180d, defaultMaximum)));
 	}
 
+	// .NET MAUI uses only the fallback value for a limit whose getter or converter throws
+	[TestCase(100d, null, 100d)]
+	[TestCase(null, 100d, 180d)]
+	public void ConverterOfTheMaximumThrows_FallbackOrTargetNullValueEqualsTheDefault_OnlyTheFallbackValueIsTheLimit(double? fallbackValue, double? targetNullValue, double expectedStars)
+	{
+		// Arrange
+		const double defaultMaximum = 100;
+		var answer = new Answer { Stars = 180 };
+		var stepper = new Stepper()
+			.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.MaximumText, convert: static double? (string? text) => double.Parse(text ?? string.Empty, CultureInfo.InvariantCulture), source: Relative.AncestorBindingContext<SurveyViewModel>(), fallbackValue: fallbackValue, targetNullValue: targetNullValue)
+			.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		stepper.BindingContext = new Answer { Stars = 40 };
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel(), Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		stepper.BindingContext = answer;
+
+		// Assert
+		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((expectedStars, defaultMaximum)));
+	}
+
 	[Test]
 	public void FirstDayOfThePageCannotBeReadYet_RowGetsAnotherItem_KeepsTheItemsDateAndShowsIt([Values] bool isBoundWithASetter)
 	{
