@@ -31,7 +31,8 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		AsItIs,
 		Converted,
 		Null,
-		Text
+		Text,
+		WholeNumber
 	}
 
 	internal enum UnreadableMaximum
@@ -1154,21 +1155,24 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 			PageMaximum.Converted => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, convert: static (double half) => half * 2, source: source),
 			PageMaximum.Null => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Cap, source: source, targetNullValue: defaultMaximum),
 			PageMaximum.Text => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.MaximumText, source: source),
+			PageMaximum.WholeNumber => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.WholeMaximum, source: source),
 			_ => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: source)
 		};
 		_ = isBoundWithASetter
 			? stepper.Bind(Stepper.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
 			: stepper.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
 		stepper.BindingContext = answer;
-		var page = new SurveyViewModel { Maximum = pageMaximum is PageMaximum.Converted ? defaultMaximum / 2 : defaultMaximum, MaximumText = "100" };
+		var page = new SurveyViewModel { Maximum = pageMaximum is PageMaximum.Converted ? defaultMaximum / 2 : defaultMaximum, MaximumText = "100", WholeMaximum = 100 };
 		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
 
 		// Act
+		var starsBeforeItIsSet = (answer.Stars, stepper.Value);
 		answer.Stars = 130;
 
 		// Assert
 		using (Assert.EnterMultipleScope())
 		{
+			Assert.That(starsBeforeItIsSet, Is.EqualTo((80d, 80d)));
 			Assert.That((answer.Stars, stepper.Value), Is.EqualTo((defaultMaximum, defaultMaximum)));
 			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
 		}
@@ -1369,6 +1373,58 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 
 		// Assert
 		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((stars, stars)));
+	}
+
+	[Test]
+	public void ValueReadThroughThePage_MaximumFromTheViewModelArrivesAfterIt_KeepsTheItemsValueAndShowsIt()
+	{
+		// Arrange
+		var answer = new Answer { Stars = 80 };
+		var slider = new Slider()
+			.Bind(Slider.MaximumProperty, static (SurveyViewModel survey) => survey.Maximum, source: Relative.AncestorBindingContext<SurveyViewModel>())
+			.Bind(Slider.ValueProperty,
+				static (ContentPage page) => page.BindingContext is SurveyViewModel { SelectedAnswer: Answer selected } ? selected.Stars : 0,
+				[
+					(static page => page, nameof(BindableObject.BindingContext)),
+					(static page => page.BindingContext, nameof(SurveyViewModel.SelectedAnswer)),
+					(static page => (page.BindingContext as SurveyViewModel)?.SelectedAnswer, nameof(Answer.Stars))
+				],
+				static (ContentPage page, double stars) =>
+				{
+					if (page.BindingContext is SurveyViewModel { SelectedAnswer: Answer selected })
+					{
+						selected.Stars = stars;
+					}
+				},
+				source: Relative.Ancestor<ContentPage>());
+		var page = new SurveyPage { Content = new VerticalStackLayout { slider } };
+		_ = new Window(page);
+
+		// Act
+		page.BindingContext = new SurveyViewModel { Maximum = 100, SelectedAnswer = answer };
+
+		// Assert
+		Assert.That((answer.Stars, slider.Value), Is.EqualTo((80d, 80d)));
+	}
+
+	[Test]
+	public void MaximumOfThePageIsNull_UserEdits_WritesTheEdit([Values(80, 180)] double stars, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var answer = new Answer { Stars = stars };
+		var stepper = new Stepper().Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Cap, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		_ = isBoundWithASetter
+			? stepper.Bind(Stepper.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+			: stepper.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel(), Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		var starsBeforeTheEdit = answer.Stars;
+		stepper.Value = 90;
+
+		// Assert
+		Assert.That((starsBeforeTheEdit, answer.Stars, stepper.Value), Is.EqualTo((stars, 90d, 90d)));
 	}
 
 	[Test]
@@ -1592,6 +1648,7 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public string? Question { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Question))); } }
 		public double Minimum { get; init; }
 		public double Maximum { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Maximum))); } } = 1;
+		public int WholeMaximum { get; init; }
 		public double? Cap { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Cap))); } }
 		public string? MinimumText { get; init; }
 		public string? MaximumText { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(MaximumText))); } }
