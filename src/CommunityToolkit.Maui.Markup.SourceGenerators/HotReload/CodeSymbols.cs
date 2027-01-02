@@ -52,6 +52,26 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 		return symbol is null || IsGenerated(symbol) ? null : symbol;
 	}
 
+	/// <summary>The method of a fluent call. C# finds none after <c>this.Bind(TitleProperty, static (ViewModel vm) => vm.Title)</c> when another generator adds Title, because that call has no type then</summary>
+	public IMethodSymbol? FindFluentMethod(InvocationExpressionSyntax call)
+	{
+		if (GetSymbol(call) is ISymbol symbol)
+		{
+			return symbol as IMethodSymbol;
+		}
+
+		if (call.Expression is not MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax earlierCall } access || FindType(earlierCall) is not ITypeSymbol receiver)
+		{
+			return null;
+		}
+
+		var argumentCount = call.ArgumentList.Arguments.Count;
+		var methods = GetModel(call).LookupSymbols(call.SpanStart, receiver, access.Name.Identifier.ValueText, includeReducedExtensionMethods: true).OfType<IMethodSymbol>().ToImmutableArray();
+
+		// Margins(left: 4) leaves out parameters, so no method has to have as many as the call has arguments
+		return methods.FirstOrDefault(method => method.Parameters.Length == argumentCount) ?? methods.FirstOrDefault();
+	}
+
 	public ISymbol? GetDeclaredSymbol(SyntaxNode node) => GetModel(node).GetDeclaredSymbol(node, token);
 
 	public object? GetConstantValue(ExpressionSyntax expression) => GetModel(expression).GetConstantValue(expression, token).Value;

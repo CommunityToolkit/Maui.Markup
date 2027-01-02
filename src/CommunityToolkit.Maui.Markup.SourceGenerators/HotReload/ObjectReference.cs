@@ -121,7 +121,7 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 
 	/// <summary>Whether it is one of Markup's methods that return the object which they are called on: <c>label.Row(1)</c></summary>
 	public bool IsFluentCallOfMarkup(InvocationExpressionSyntax call) =>
-		symbols.GetSymbol(call) is IMethodSymbol { ReducedFrom: IMethodSymbol { ContainingAssembly.Name: "CommunityToolkit.Maui.Markup" } method }
+		symbols.FindFluentMethod(call) is IMethodSymbol { ReducedFrom: IMethodSymbol { ContainingAssembly.Name: "CommunityToolkit.Maui.Markup" } method }
 		&& SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, method.ReturnType);
 
 	public ObjectReference Find(ExpressionSyntax expression) => GetInnerExpression(expression) switch

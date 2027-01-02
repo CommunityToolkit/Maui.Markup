@@ -1675,6 +1675,35 @@ class RebuildAnalysisTests
 				}
 			}
 			""");
+		yield return WithGenerated("PropertyInAChainWithTheContentMethod", "partial class ViewModel { public string Heading { get; set; } = \"\"; public ICommand SaveCommand => new Command(() => { }); }", null, """
+			partial class ViewModel;
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page(ViewModel vm) => this
+					.BindingContext(vm)
+					.Bind(Page.TitleProperty, static (ViewModel vm) => vm.Heading)
+					.NavigationPageHasNavigationBar(false)
+					.Content(new Button().BindCommand(static (ViewModel vm) => vm.SaveCommand));
+			}
+			""");
+		yield return WithGenerated("PropertyInAChainWithTheContentMethodOfAMethod", "partial class ViewModel { public string Heading { get; set; } = \"\"; }", null, """
+			partial class ViewModel;
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page() => Build();
+				void Build() => this.Bind(Page.TitleProperty, static (ViewModel vm) => vm.Heading).Padding(4).Content(new Label());
+			}
+			""");
+		yield return WithGenerated("CommandInAChainWithTheContentMethodOfAContentView", "partial class ViewModel { public ICommand OpenCommand => new Command(() => { }); }", null, """
+			partial class ViewModel;
+			[RebuildOnHotReload]
+			partial class Page : ContentView
+			{
+				public Page() => this.BindTapGesture(static (ViewModel vm) => vm.OpenCommand).Margins(left: 4).Content(new Label());
+			}
+			""");
 		yield return WithGenerated("PropertyOfThePage", "partial class Page { public Label Header { get; } = new(); public string Name { get; set; } = \"\"; }", null, """
 			[RebuildOnHotReload]
 			partial class Page : ContentPage
