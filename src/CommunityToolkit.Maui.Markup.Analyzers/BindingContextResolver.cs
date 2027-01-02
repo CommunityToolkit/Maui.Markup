@@ -227,12 +227,16 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 			case ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax placingCall } when IsPlacingCall(placingCall):
 				var parentChain = FluentChain.FromCall(placingCall);
+				var titleViewCall = placingCall.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "ShellTitleView" } ? placingCall : null;
 				return parentChain.Root switch
 				{
 					BaseObjectCreationExpressionSyntax parentOfChain => TryGetContextOfCreatedObject(parentOfChain, parentChain, null, depth, out context, parentChain.IndexOf(placingCall)),
 					ThisExpressionSyntax => FluentChain.GetContainingNode(parentChain.Outermost, out _) is SyntaxNode placingStatement and (ExpressionStatementSyntax or ArrowExpressionClauseSyntax)
-						&& parentChain.Calls.All(call => call == placingCall || (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && IsHarmlessMarkupCall(call, method, new ContextChangeSearch(IncludesContentChanges: true))))
-						&& TryGetConstructorContext(placingStatement, out context),
+						&& (titleViewCall is null
+							? parentChain.Calls.All(call => call == placingCall || (semanticModel.GetSymbolInfo(call, cancellationToken).Symbol is IMethodSymbol method && IsHarmlessMarkupCall(call, method, new ContextChangeSearch(IncludesContentChanges: true))))
+							// The page's Content can't take a title view away
+							: AreCallsSafe(parentChain.Calls.Where(call => call != placingCall)))
+						&& TryGetConstructorContext(placingStatement, out context, titleViewCall),
 					_ => false
 				};
 
@@ -359,7 +363,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	/// The context of a page or view whose constructor sets <c>BindingContext</c> once, in a top-level statement,
 	/// and binds or builds its Content in another top-level statement. Both statements run, so the binding sees that context.
 	/// </summary>
-	bool TryGetConstructorContext(SyntaxNode useStatement, out ProvenBindingContext context)
+	bool TryGetConstructorContext(SyntaxNode useStatement, out ProvenBindingContext context, InvocationExpressionSyntax? titleViewCall = null)
 	{
 		context = default;
 
@@ -377,7 +381,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 
 		if (facts.BindingContextStatement is not SyntaxNode bindingContextStatement)
 		{
-			return TryGetBaseConstructorContext(constructor, useStatement, out context);
+			return TryGetBaseConstructorContext(constructor, useStatement, titleViewCall is not null, out context);
 		}
 
 		var pageType = semanticModel.GetDeclaredSymbol(constructor, cancellationToken)?.ContainingType;
@@ -392,8 +396,10 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		var useIndex = statements.IndexOf(useStatement);
 		var bindingContextIndex = statements.IndexOf(bindingContextStatement);
 		var couldChangeContext = useIndex > bindingContextIndex
-			? statements.Skip(bindingContextIndex + 1).Take(useIndex - bindingContextIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
-			: statements.Skip(useIndex + 1).Take(bindingContextIndex - useIndex - 1).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrBuiltContent));
+			? statements.Skip(bindingContextIndex + 1).Take(useIndex - bindingContextIndex - 1).Any(statement => CouldChangeContext(statement, titleViewCall is null ? ContextChangeQuestion.ContextOrContent : ContextChangeQuestion.ContextBeforeTitleView))
+			: statements.Skip(useIndex + 1).Take(bindingContextIndex - useIndex - 1).Any(statement => CouldChangeContext(statement, titleViewCall is null ? ContextChangeQuestion.ContextOrBuiltContent : ContextChangeQuestion.ContextOrTitleView))
+				// Replaced before the page has a context, the title view never gets it
+				|| (titleViewCall is not null && IsTitleViewReplacedInChain(titleViewCall));
 
 		if (couldChangeContext || CouldChangeContext(useStatement, ContextChangeQuestion.ContextInContent))
 		{
@@ -428,7 +434,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 	/// The context that a base page's constructor sets from a parameter, as in <c>BaseContentPage&lt;TViewModel&gt;(TViewModel viewModel) { base.BindingContext = viewModel; }</c>, also when base pages in between pass it on.
 	/// Base constructors finish before the derived one starts, so the derived constructor's Content sees the argument it passed, typed as that argument.
 	/// </summary>
-	bool TryGetBaseConstructorContext(ConstructorDeclarationSyntax constructor, SyntaxNode useStatement, out ProvenBindingContext context)
+	bool TryGetBaseConstructorContext(ConstructorDeclarationSyntax constructor, SyntaxNode useStatement, bool isTitleView, out ProvenBindingContext context)
 	{
 		context = default;
 
@@ -446,7 +452,7 @@ sealed partial class BindingContextResolver(SemanticModel semanticModel, MarkupS
 		var useIndex = statements.IndexOf(useStatement);
 
 		return useIndex >= 0
-			&& !statements.Take(useIndex).Any(statement => CouldChangeContext(statement, ContextChangeQuestion.ContextOrContent))
+			&& !statements.Take(useIndex).Any(statement => CouldChangeContext(statement, isTitleView ? ContextChangeQuestion.ContextBeforeTitleView : ContextChangeQuestion.ContextOrContent))
 			&& !CouldChangeContext(useStatement, ContextChangeQuestion.ContextInContent)
 			&& TryGetAssignedType(argument, BindingContextOrigin.BaseConstructor, MarkupSymbols.GetDisplayName(FindBaseType(type, contextParameter.TypeThatSetsContext)), out context);
 	}

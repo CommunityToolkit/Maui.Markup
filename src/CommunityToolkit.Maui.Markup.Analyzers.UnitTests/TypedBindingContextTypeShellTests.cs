@@ -31,6 +31,96 @@ public class TypedBindingContextTypeShellTests
 		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
 	}
 
+	// Only another title view takes a title view away, so the page's Content doesn't matter
+	[TestCase("BindingContext = {|#1:person|}; Content = new Grid(); this.ShellTitleView(LABEL);")]
+	[TestCase("BindingContext = {|#1:person|}; this.Content(new Grid()); this.ShellTitleView(LABEL);")]
+	[TestCase("BindingContext = {|#1:person|}; this.Content(new Grid()).ShellTitleView(LABEL);")]
+	[TestCase("BindingContext = {|#1:person|}; this.ShellTitleView(LABEL).Content(new Grid());")]
+	[TestCase("this.ShellTitleView(LABEL); Content = new Grid(); BindingContext = {|#1:person|};")]
+	[TestCase("this.ShellTitleView(LABEL); this.Content(new Grid()); BindingContext = {|#1:person|};")]
+	[TestCase("this.ShellTitleView(LABEL).Content(new Grid()); BindingContext = {|#1:person|};")]
+	[TestCase("this.Content(new Grid()).ShellTitleView(LABEL); BindingContext = {|#1:person|};")]
+	// The binding throws before another title view replaces it, and an earlier one is replaced
+	[TestCase("BindingContext = {|#1:person|}; this.ShellTitleView(LABEL); this.ShellTitleView(null);")]
+	[TestCase("BindingContext = {|#1:person|}; this.ShellTitleView(LABEL).ShellTitleView(null);")]
+	[TestCase("BindingContext = {|#1:person|}; this.ShellTitleView(new Label()); this.ShellTitleView(LABEL);")]
+	[TestCase("BindingContext = {|#1:person|}; this.ShellTitleView(new Label()).ShellTitleView(LABEL);")]
+	[TestCase("this.ShellTitleView(new Label()); this.ShellTitleView(LABEL); BindingContext = {|#1:person|};")]
+	[TestCase("this.ShellTitleView(new Label()).ShellTitleView(LABEL); BindingContext = {|#1:person|};")]
+	public async Task Bind_InsideTitleViewThatStaysUntilItGetsTheContext_ReportsPageContext(string statements)
+	{
+		// Arrange
+		var code = $$"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel person)
+				{
+					{{statements.Replace("LABEL", wrongLabel, StringComparison.Ordinal)}}
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set in the PersonPage constructor"));
+	}
+
+	[TestCase("this.ShellTitleView(LABEL); this.ShellTitleView(null);")]
+	[TestCase("this.ShellTitleView(LABEL).ShellTitleView(null);")]
+	[TestCase("this.ShellTitleView(LABEL).Padding(12).ShellTitleView(new Label());")]
+	[TestCase("this.ShellTitleView(LABEL).Content(CreateContentWithTitle());")]
+	[TestCase("this.ShellTitleView(LABEL); Shell.SetTitleView(this, null);")]
+	[TestCase("this.ShellTitleView(LABEL); SetValue(Shell.TitleViewProperty, null);")]
+	[TestCase("this.ShellTitleView(LABEL); ShowTitle();")]
+	public async Task Bind_InsideTitleViewReplacedBeforeThePageGetsTheContext_ReportsNothing(string statements)
+	{
+		// Arrange
+		var code = $$"""
+			class PersonPage : ContentPage
+			{
+				public PersonPage(PersonViewModel person)
+				{
+					{{statements.Replace("LABEL", wrongLabel.Replace("{|#0:CompanyViewModel|}", "CompanyViewModel", StringComparison.Ordinal), StringComparison.Ordinal)}}
+					BindingContext = person;
+				}
+
+				void ShowTitle() => this.ShellTitleView(new Label());
+
+					View CreateContentWithTitle()
+					{
+						ShowTitle();
+						return new Grid();
+					}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
+	}
+
+	[Test]
+	public async Task Bind_InsideTitleViewOfPageWithContextFromBasePage_ReportsItAfterContent()
+	{
+		// Arrange
+		const string code = """
+			class BasePage : ContentPage
+			{
+				public BasePage(PersonViewModel person) => BindingContext = person;
+			}
+
+			class PersonPage : BasePage
+			{
+				public PersonPage(PersonViewModel person) : base({|#1:person|})
+				{
+					Content = new Grid();
+					this.ShellTitleView(new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name));
+				}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
+	}
+
 	[Test]
 	public async Task Bind_InsideTitleViewOfNewPage_ReportsPageContext()
 	{
