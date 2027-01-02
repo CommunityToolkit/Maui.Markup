@@ -230,6 +230,46 @@ public class ShellCallCodeFixTests
 		await VerifyFixAsync(before, after, limit, null);
 	}
 
+	[Test]
+	public async Task Fix_CodeIndentedWithSpaces_IndentsTheCheckWithSpaces()
+	{
+		// Arrange
+		const string before = """
+			using System;
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			class Tabs
+			{
+			    void Configure(FlyoutItem item)
+			    {
+			        item.{|MCTM020:ShellFlyoutWidth|}(
+			            300);
+			    }
+			}
+			""";
+		const string after = """
+			using System;
+			using CommunityToolkit.Maui.Markup;
+			using Microsoft.Maui.Controls;
+
+			class Tabs
+			{
+			    void Configure(FlyoutItem item)
+			    {
+			        if (OperatingSystem.IsIOS())
+			        {
+			            item.ShellFlyoutWidth(
+			                300);
+			        }
+			    }
+			}
+			""";
+
+		// Act & Assert
+		await VerifyFixAsync(before.ReplaceLineEndings("\n"), after.ReplaceLineEndings("\n"), limit, null);
+	}
+
 	[TestCase("tr-TR")]
 	[TestCase("az-Latn-AZ")]
 	public async Task Fix_TurkishCulture_WritesTheSameNamesAndMessage(string culture)
