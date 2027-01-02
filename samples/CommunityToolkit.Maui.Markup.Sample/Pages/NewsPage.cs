@@ -16,8 +16,9 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 		BindingContext.PullToRefreshFailed += HandlePullToRefreshFailed;
 		SettingsService.NumberOfTopStoriesToFetchChanged += HandleNumberOfTopStoriesToFetchChanged;
 
+		this.ShellSearchHandler(new StorySearchHandler(BindingContext.TopStoryCollection, OpenStory));
+
 		this.ToolbarItems(
-			new ToolbarItem().Text("Settings").Command(new AsyncRelayCommand(NavigateToSettingsPage)).AutomationId("Settings"),
 			new ToolbarItem().Text("Any Control").Command(new AsyncRelayCommand(NavigateToAnyControlPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Layouts").Command(new AsyncRelayCommand(NavigateToLayoutsPage)).Order(ToolbarItemOrder.Secondary),
 			new ToolbarItem().Text("Inputs").Command(new AsyncRelayCommand(NavigateToInputsPage)).Order(ToolbarItemOrder.Secondary),
@@ -37,6 +38,9 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 
 		Content = new RefreshView()
 			.Content(new CollectionView()
+				.Header(new Label()
+					.Text("The tabs are a Shell TabBar, and the search box is a Shell SearchHandler. Type in the box to find a story, or tap a story to read it.")
+					.Padding(10, 8))
 				.SelectionMode(SelectionMode.Single)
 				.BackgroundColor(Colors.Transparent)
 				.ItemTemplate(new StoryDataTemplate())
@@ -68,14 +72,19 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 
 		if (e.CurrentSelection.FirstOrDefault() is StoryModel storyModel)
 		{
-			if (!string.IsNullOrEmpty(storyModel.Url))
-			{
-				await NavigateToNewsDetailPage(storyModel);
-			}
-			else
-			{
-				await DisplayAlertAsync("Invalid Article", "ASK HN articles have no url", "OK");
-			}
+			await OpenStory(storyModel);
+		}
+	}
+
+	async Task OpenStory(StoryModel storyModel)
+	{
+		if (!string.IsNullOrEmpty(storyModel.Url))
+		{
+			await NavigateToNewsDetailPage(storyModel);
+		}
+		else
+		{
+			await DisplayAlertAsync("Invalid Article", "ASK HN articles have no url", "OK");
 		}
 	}
 
@@ -96,12 +105,6 @@ sealed partial class NewsPage : BaseContentPage<NewsViewModel>
 	void HandleNumberOfTopStoriesToFetchChanged(object? sender, int e) => TryRefreshCollectionView();
 
 	void ShowPagesSample() => Window?.Page = services.GetRequiredService<PagesSampleFlyoutPage>();
-
-	Task NavigateToSettingsPage() => dispatcher.DispatchAsync(() =>
-	{
-		var route = AppShell.GetRoute<SettingsPage, SettingsViewModel>();
-		return Shell.Current.GoToAsync(route);
-	});
 
 	Task NavigateToAnyControlPage() => dispatcher.DispatchAsync(() =>
 	{

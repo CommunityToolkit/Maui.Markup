@@ -15,5 +15,8 @@ MCTM014 | Usage    | Error    | Template creates a type that its control can't s
 MCTM016 | Usage    | Warning  | Selector lambda creates a new template each time
 MCTM017 | Usage    | Error    | Style for another control
 MCTM018 | Usage    | Error    | Null for a Markup method that doesn't allow it
+MCTM019 | Usage    | Error    | Shell call that makes .NET MAUI crash
+MCTM020 | Usage    | Warning  | Shell setting that .NET MAUI ignores
 MCTM021 | Usage    | Error    | StaticResource with a resource of the wrong type
+MCTM022 | Usage    | Warning  | Call that does nothing on a platform
 MCTM023 | Usage    | Error    | Item that .NET MAUI can't show in a menu

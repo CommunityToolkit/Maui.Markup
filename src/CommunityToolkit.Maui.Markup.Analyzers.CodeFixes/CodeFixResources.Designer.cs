@@ -133,6 +133,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Fix all Shell calls.
+        /// </summary>
+        internal static string FixAllShellCallsTitle {
+            get {
+                return ResourceManager.GetString("FixAllShellCallsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Fix all of these styles.
         /// </summary>
         internal static string FixAllStylesTitle {
@@ -141,6 +150,14 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
             }
         }
 
+        /// <summary>
+        ///   Looks up a localized string similar to Fix all calls that do nothing on a platform.
+        /// </summary>
+        internal static string FixAllUnsupportedCallsTitle {
+            get {
+                return ResourceManager.GetString("FixAllUnsupportedCallsTitle", resourceCulture);
+            }
+        }
         /// <summary>
         ///   Looks up a localized string similar to Leave out the {0}.
         /// </summary>
@@ -151,11 +168,38 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Call '{0}' only when {1}.
+        /// </summary>
+        internal static string LimitCallTitle {
+            get {
+                return ResourceManager.GetString("LimitCallTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Make the setter of '{0}' accessible.
         /// </summary>
         internal static string MakeSetterAccessibleTitle {
             get {
                 return ResourceManager.GetString("MakeSetterAccessibleTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set '{0}' on the page's ShellContent.
+        /// </summary>
+        internal static string MoveToShellContentTitle {
+            get {
+                return ResourceManager.GetString("MoveToShellContentTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Set '{0}' on the Shell, for every item.
+        /// </summary>
+        internal static string MoveToShellTitle {
+            get {
+                return ResourceManager.GetString("MoveToShellTitle", resourceCulture);
             }
         }
         
@@ -219,6 +263,15 @@ namespace CommunityToolkit.Maui.Markup.Analyzers {
         internal static string RemoveCastTitle {
             get {
                 return ResourceManager.GetString("RemoveCastTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show the page without the NavigationPage.
+        /// </summary>
+        internal static string RemoveNavigationPageTitle {
+            get {
+                return ResourceManager.GetString("RemoveNavigationPageTitle", resourceCulture);
             }
         }
         

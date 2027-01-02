@@ -30,6 +30,15 @@ class TemplateMethodTests : BaseMarkupTestFixture
 			"ItemsViewExtensions.EmptyViewTemplate",
 			"ItemsViewExtensions.ItemTemplate",
 			"MultiPageExtensions.ItemTemplate",
+			"SearchHandlerExtensions.ItemTemplate",
+			"ShellContentExtensions.ContentTemplate",
+			"ShellExtensions.FlyoutContentTemplate",
+			"ShellExtensions.FlyoutFooterTemplate",
+			"ShellExtensions.FlyoutHeaderTemplate",
+			"ShellExtensions.ItemTemplate",
+			"ShellExtensions.MenuItemTemplate",
+			"ShellExtensions.ShellItemTemplate",
+			"ShellExtensions.ShellMenuItemTemplate",
 			"StructuredItemsViewExtensions.FooterTemplate",
 			"StructuredItemsViewExtensions.HeaderTemplate",
 			"TemplatedPageExtensions.ControlTemplate",
@@ -46,7 +55,7 @@ class TemplateMethodTests : BaseMarkupTestFixture
 
 		// Act
 		var returned = lambdaMethod.MakeGenericMethod(control.GetType()).Invoke(null, [control, loadLabel]);
-		var template = (ElementTemplate)control.GetValue(GetTemplateProperty(control, templateMethod.Name));
+		var template = (ElementTemplate)control.GetValue(GetTemplateProperty(control, templateMethod));
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -224,15 +233,20 @@ class TemplateMethodTests : BaseMarkupTestFixture
 			nameof(TemplatedView) => new ContentView(),
 			nameof(TemplatedPage) => new ContentPage(),
 			"MultiPage`1" => new TabbedPage(),
-			// The methods for the items of a layout
+			nameof(Shell) => new Shell(),
+			nameof(ShellContent) => new ShellContent(),
+			nameof(SearchHandler) => new SearchHandler(),
+			// The attached methods of a Shell, and the methods for the items of a layout
 			nameof(BindableObject) => new VerticalStackLayout(),
 			_ => throw new NotSupportedException($"Add a {constraint.Name} to CreateControl")
 		};
 	}
 
-	static BindableProperty GetTemplateProperty(BindableObject control, string name)
+	static BindableProperty GetTemplateProperty(BindableObject control, MethodInfo templateMethod)
 	{
-		var owner = control is Layout ? typeof(BindableLayout) : control.GetType();
+		var isAttachedOfShell = control is not Shell && templateMethod.DeclaringType == typeof(ShellExtensions);
+		var owner = isAttachedOfShell ? typeof(Shell) : control is Layout ? typeof(BindableLayout) : control.GetType();
+		var name = isAttachedOfShell ? templateMethod.Name[nameof(Shell).Length..] : templateMethod.Name;
 		return (BindableProperty)owner.GetField($"{name}Property", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)!.GetValue(null)!;
 	}
 

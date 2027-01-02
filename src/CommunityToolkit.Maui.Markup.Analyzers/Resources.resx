@@ -108,6 +108,9 @@
   <data name="DefaultPropertyConvertersAdvice" xml:space="preserve">
     <value>Pass the control's property, convert and convertBack.</value>
   </data>
+  <data name="EveryPlatform" xml:space="preserve">
+    <value>every platform</value>
+  </data>
   <data name="HiddenPropertyAdviceAppThemeBinding" xml:space="preserve">
     <value>Use .AppThemeBinding({0}.{1}, light, dark)</value>
   </data>
@@ -237,6 +240,30 @@
   <data name="ReasonRestrictedSetter" xml:space="preserve">
     <value>its setter is {0}</value>
   </data>
+  <data name="ShellCallCrashDescription" xml:space="preserve">
+    <value>The compiler accepts these calls, but .NET MAUI throws an exception on every platform. A setting such as ShellBackgroundColor needs a page, a Shell item or the Shell. A ShellContent can't show a NavigationPage, a TabbedPage or a FlyoutPage.</value>
+  </data>
+  <data name="ShellCallCrashTitle" xml:space="preserve">
+    <value>Shell call that makes .NET MAUI crash</value>
+  </data>
+  <data name="ShellCallIgnoredDescription" xml:space="preserve">
+    <value>.NET MAUI reads each Shell setting only from some objects, and from some of them only on some platforms. Set it on an object where it works, or limit the call to the platforms where it works with a method such as OperatingSystem.IsIOS(). Other checks, such as DeviceInfo.Platform, don't count.</value>
+  </data>
+  <data name="ShellCallIgnoredLimitAdvice" xml:space="preserve">
+    <value>, or limit the call with {0}</value>
+  </data>
+  <data name="ShellCallIgnoredMessageFormat" xml:space="preserve">
+    <value>'{0}' on '{1}' is ignored on {2}. Set it on {3}{4}.</value>
+  </data>
+  <data name="ShellCallIgnoredTitle" xml:space="preserve">
+    <value>Shell setting that .NET MAUI ignores</value>
+  </data>
+  <data name="ShellCallNoElementMessageFormat" xml:space="preserve">
+    <value>'{0}' on '{1}' throws an InvalidCastException. Set it on {2}.</value>
+  </data>
+  <data name="ShellCallPageMessageFormat" xml:space="preserve">
+    <value>Shell can't show a '{0}': it throws a NotSupportedException when the page opens. Use a ContentPage, because Shell has its own navigation, tabs and flyout.</value>
+  </data>
   <data name="SourceTypeMessageFormat" xml:space="preserve">
     <value>BindTwoWay can't write to '{0}': {1} {2}. {3}</value>
   </data>
@@ -359,6 +386,18 @@
   </data>
   <data name="UnseenSetterMessageFormat" xml:space="preserve">
     <value>BindTwoWay may not write to '{0}': the build sees no setter that this code can use. {1}</value>
+  </data>
+  <data name="UnsupportedCallDescription" xml:space="preserve">
+    <value>On this platform, .NET MAUI does nothing with this call. A DatePicker's calendar and a Picker's list still open for the user's own click, and a TimePicker has no clock to open. Hide a button that would only open the control there.</value>
+  </data>
+  <data name="UnsupportedCallLimitAdvice" xml:space="preserve">
+    <value> Limit the call with {0}.</value>
+  </data>
+  <data name="UnsupportedCallMessageFormat" xml:space="preserve">
+    <value>'{0}({1})' on '{2}' does nothing on {3}.{4}</value>
+  </data>
+  <data name="UnsupportedCallTitle" xml:space="preserve">
+    <value>Call that does nothing on a platform</value>
   </data>
   <data name="UnsupportedMenuItemDescription" xml:space="preserve">
     <value>A menu shows a MenuFlyoutItem, a MenuFlyoutSubItem or a MenuFlyoutSeparator. .NET MAUI's other items, such as MenuItem, ToolbarItem and SwipeItem, compile there, but the app throws an exception when it builds the menu. Your own IMenuElement works when it derives from Element and has its own handler.</value>

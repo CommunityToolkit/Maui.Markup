@@ -16,6 +16,12 @@ enum ContextChangeQuestion
 	/// <summary>The same for code that runs after the Content is built. It can give a view in there its own context before the page gets one, also in an event handler.</summary>
 	ContextOrBuiltContent,
 
+	/// <summary>Could running this code change the BindingContext before a title view is placed? The page's Content doesn't matter for a title view.</summary>
+	ContextBeforeTitleView,
+
+	/// <summary>The same for code that runs after the title view is placed. It can also take the view away with another title view, before the page gets its context.</summary>
+	ContextOrTitleView,
+
 	/// <summary>
 	/// Could code that this Content runs give a view that exists already its own context? <c>CreateCompanyPicker()</c> does when its handler shows the company that it selects first.
 	/// An event handler or a command that is added here counts too, because later code can run it, for example by setting <c>companies.SelectedItem</c>.
@@ -80,6 +86,9 @@ sealed partial class BindingContextResolver
 			_ => member
 		};
 
+	// `this.ShellTitleView(null)`, `Shell.SetTitleView(this, view)` and `SetValue(Shell.TitleViewProperty, view)`
+	static bool NamesTitleViewChange(SimpleNameSyntax name) => name.Identifier.ValueText is "ShellTitleView" or "SetTitleView" or "TitleViewProperty";
+
 	/// <summary>
 	/// Whether this code could change a BindingContext, for example through a view model locator.
 	/// It follows the app's own methods, property setters and callbacks. Code that it can't follow counts as a change, so that the analyzer stays silent.
@@ -96,7 +105,8 @@ sealed partial class BindingContextResolver
 				_ => resolverForCode.CouldChangeContext(code, new ContextChangeSearch(IncludesContentChanges: question is ContextChangeQuestion.ContextOrContent or ContextChangeQuestion.ContextOrBuiltContent)
 				{
 					IncludesHandlers = question is not ContextChangeQuestion.Context,
-					IsContentBuilt = question is ContextChangeQuestion.ContextOrBuiltContent
+					IsContentBuilt = question is ContextChangeQuestion.ContextOrBuiltContent or ContextChangeQuestion.ContextOrTitleView,
+					IncludesTitleViewChanges = question is ContextChangeQuestion.ContextOrTitleView
 				})
 			};
 		});
@@ -234,10 +244,18 @@ sealed partial class BindingContextResolver
 			InvocationExpressionSyntax call => !IsNameOf(call) && CouldCallChangeContext(call, search),
 			AssignmentExpressionSyntax assignment => CouldAssignmentChangeContext(assignment, search),
 			BaseObjectCreationExpressionSyntax creation => CouldNewObjectChangeContext(creation, search),
-			SimpleNameSyntax name => (!NamesOwnPropertyOfNewView(name) && NamesPropertyThatCouldChangeContext(name, search)) || NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, ownTypes, search),
+			SimpleNameSyntax name => (search.IncludesTitleViewChanges && NamesTitleViewChange(name)) || (!NamesOwnPropertyOfNewView(name) && NamesPropertyThatCouldChangeContext(name, search)) || NamesCallbackThatCouldChangeContext(name, search) || NamesOwnPropertyThatCouldChangeContext(name, ownTypes, search),
 			ThisExpressionSyntax => CouldThisReachOtherCode(node, search),
 			_ => false
 		});
+	}
+
+	/// <summary>Whether a later call in the chain of the title view, as in <c>.ShellTitleView(logo).ShellTitleView(null)</c>, replaces it.</summary>
+	bool IsTitleViewReplacedInChain(InvocationExpressionSyntax titleViewCall)
+	{
+		var chain = FluentChain.FromCall(titleViewCall);
+		return chain.Calls.Skip(chain.IndexOf(titleViewCall) + 1).Any(call => (call.Expression is MemberAccessExpressionSyntax access && NamesTitleViewChange(access.Name))
+			|| CouldChangeContext(call.ArgumentList, ContextChangeQuestion.ContextOrTitleView));
 	}
 
 	bool CouldCallChangeContext(InvocationExpressionSyntax call, ContextChangeSearch search)
@@ -576,6 +594,9 @@ sealed record ContextChangeSearch(bool IncludesContentChanges)
 
 	/// <summary>Whether the views whose context is checked exist already, so that a control or an object that gets one could change its context.</summary>
 	public bool IsContentBuilt { get; init; }
+
+	/// <summary>Whether another title view counts, because it takes away the one that was checked.</summary>
+	public bool IncludesTitleViewChanges { get; init; }
 
 	/// <summary>False when this search follows the member already. A view that builds another view of its own type, such as a folder with subfolders, is followed once.</summary>
 	public bool TryFollow(ISymbol member) => (IncludesContentChanges ? membersFollowedForContent : followedMembers).Add(member);

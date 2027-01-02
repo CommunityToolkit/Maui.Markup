@@ -162,7 +162,7 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		var value = CreateNewValue(setter.GetParameters()[1].ParameterType, getValue!.Invoke(null, [element]));
 
 		// Act
-		var result = setter.MakeGenericMethod(element.GetType()).Invoke(null, [element, value]);
+		var result = MakeCallableFor(setter, element).Invoke(null, [element, value]);
 
 		// Assert
 		using (Assert.EnterMultipleScope())
@@ -404,6 +404,12 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 			nameof(NavigationPage) => new DerivedNavigationPage(),
 			"MultiPage`1" or nameof(TabbedPage) => new DerivedTabbedPage(),
 			nameof(FlyoutPage) => new DerivedFlyoutPage(),
+			nameof(Shell) => new DerivedShell(),
+			nameof(BaseShellItem) or nameof(ShellContent) => new DerivedShellContent(),
+			nameof(ShellItem) => new DerivedShellItem(),
+			nameof(ShellSection) => new DerivedShellSection(),
+			nameof(ShellGroupItem) => new DerivedShellGroupItem(),
+			nameof(BackButtonBehavior) => new DerivedBackButtonBehavior(),
 			nameof(Editor) => new DerivedEditor(),
 			nameof(Entry) or nameof(InputView) => new DerivedEntry(),
 			"EntryCell" => new DerivedEntryCell(),
@@ -502,6 +508,12 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 		_ when type == typeof(Page) => new ContentPage(),
 		_ when type == typeof(ITitleBar) => new TitleBar(),
 		_ when type == typeof(ImageSource) => ImageSource.FromFile("icon.png"),
+		_ when type == typeof(SearchHandler) => new SearchHandler(),
+		_ when type == typeof(BackButtonBehavior) => new BackButtonBehavior(),
+		// A Shell can't show a tab bar without a page
+		_ when type == typeof(ShellItem) => (ShellItem)new ContentPage(),
+		_ when type == typeof(ShellSection) => new Tab(),
+		_ when type == typeof(ShellContent) => new ShellContent(),
 		_ when type == typeof(System.Collections.IEnumerable) => new[] { 1 },
 		_ when type == typeof(ICommand) => new Command(() => { }),
 		_ when type == typeof(WebViewSource) => new UrlWebViewSource { Url = "https://example.com" },
@@ -552,6 +564,18 @@ class GeneratedMethodTests : BaseMarkupTestFixture
 
 	sealed class DerivedImageButton : ImageButton;
 	sealed class DerivedPage : Page;
+
+	sealed class DerivedShell : Shell;
+
+	sealed class DerivedShellContent : ShellContent;
+
+	sealed class DerivedShellItem : ShellItem;
+
+	sealed class DerivedShellSection : ShellSection;
+
+	sealed class DerivedShellGroupItem : ShellGroupItem;
+
+	sealed class DerivedBackButtonBehavior : BackButtonBehavior;
 
 	sealed class DerivedNavigationPage : NavigationPage;
 

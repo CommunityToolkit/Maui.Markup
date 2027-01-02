@@ -38,6 +38,42 @@ public class TypedBindingContextTypeTemplateTests
 		await VerifyAnalyzerAsync(CreatePage(view), CreateExpectedDiagnostic(getterType, contextType, origin));
 	}
 
+	[Test]
+	public async Task Bind_InItemTemplateOfAnExpressionBodiedConstructor_ReportsError()
+	{
+		// Arrange
+		var source = CreateSource(
+			"""
+			class PeoplePage : ContentPage
+			{
+				public PeoplePage() => Content = new CollectionView()
+					.ItemTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name))
+					.Bind(ItemsView.ItemsSourceProperty, {|#1:static (PersonViewModel vm) => vm.Stories|});
+			}
+			""");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(source, CreateExpectedDiagnostic("PersonViewModel", "StoryModel", "an item of the " + items));
+	}
+
+	[Test]
+	public async Task Bind_InHeaderOfAnExpressionBodiedPage_ReportsError()
+	{
+		// Arrange
+		var source = CreateSource(
+			"""
+			class PeoplePage : ContentPage
+			{
+				public PeoplePage(PersonViewModel person) => Content = new CollectionView()
+					.Header({|#1:person.Header|})
+					.HeaderTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:PersonViewModel|} vm) => vm.Name));
+			}
+			""");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(source, CreateExpectedDiagnostic("PersonViewModel", "HeaderInfo", "the CollectionView's Header"));
+	}
+
 	[TestCase("new ContentView().ControlTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:StoryModel|} story) => story.Title))")]
 	[TestCase("new ContentView { ControlTemplate = new ControlTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:StoryModel|} story) => story.Title)) }")]
 	[TestCase("new VerticalStackLayout().ItemsSource(person.Stories).EmptyViewTemplate(() => new Label().Bind(Label.TextProperty, static ({|#0:StoryModel|} story) => story.Title))")]

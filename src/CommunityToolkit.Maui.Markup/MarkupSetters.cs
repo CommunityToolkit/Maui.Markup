@@ -765,3 +765,280 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 [assembly: GenerateMarkupExtensions(typeof(MultiPage<Page>))]
 [assembly: GenerateMarkupExtensions(typeof(TabbedPage))]
 [assembly: GenerateMarkupExtensions(typeof(FlyoutPage))]
+
+// Shell, its items, BackButtonBehavior and SearchHandler are generated whole too. These rows only replace a MAUI summary that is missing, wrong or unclear.
+[assembly: GenerateMarkupExtensions(typeof(Shell))]
+[assembly: GenerateMarkupExtensions(typeof(BaseShellItem))]
+[assembly: GenerateMarkupExtensions(typeof(ShellGroupItem))]
+[assembly: GenerateMarkupExtensions(typeof(ShellItem))]
+[assembly: GenerateMarkupExtensions(typeof(ShellSection))]
+[assembly: GenerateMarkupExtensions(typeof(ShellContent))]
+[assembly: GenerateMarkupExtensions(typeof(ShellContentQueryParameter))]
+[assembly: GenerateMarkupExtensions(typeof(BackButtonBehavior))]
+[assembly: GenerateMarkupExtensions(typeof(SearchHandler))]
+
+// Obsolete in .NET MAUI
+[assembly: MarkupSkip(typeof(SearchHandler), "DisplayMemberName")]
+
+// Hand-written in BaseShellItemExtensions, so that null throws at the call
+[assembly: MarkupSkip(typeof(BaseShellItem), nameof(BaseShellItem.Route))]
+
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBehavior),
+	// MAUI's summary doesn't say what the values choose between
+	Description = "Gets or sets whether the flyout opens over the page, always shows beside it or is disabled. Without a value, it works in a <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> and is disabled in a <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/>.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutIsPresented),
+	// MAUI's summary says "visible status"
+	Description = "Gets or sets whether the flyout is open. .NET MAUI updates it when the user opens or closes the flyout.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutWidth),
+	// MAUI's summary doesn't explain the default value
+	Description = "Gets or sets the width of the flyout. The default value, -1, keeps the platform's width.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutHeight),
+	// MAUI's summary doesn't explain the default value
+	Description = "Gets or sets the height of the flyout. The default value, -1, is the full height.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBackdrop),
+	// MAUI's summary doesn't say what the backdrop is
+	Description = "Gets or sets the brush that covers the page while the flyout is open. <see langword=\"null\"/> keeps the default.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBackground),
+	// MAUI's summary says that it is a color, and not which of the two backgrounds wins
+	Description = "Gets or sets the brush that paints the flyout's background. When it is set, it wins over <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutBackgroundColor\"/>.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBackgroundColor),
+	// MAUI's summary doesn't say what null does
+	Description = "Gets or sets the background color of the flyout. <see langword=\"null\"/> keeps the platform's color.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBackgroundImage),
+	// MAUI's summary doesn't say what null does
+	Description = "Gets or sets the image behind the content of the flyout, or <see langword=\"null\"/> to remove it.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutBackgroundImageAspect),
+	// MAUI's summary calls it an aspect ratio
+	Description = "Gets or sets how the flyout's background image fills the flyout. The default value is <see cref=\"global::Microsoft.Maui.Aspect.AspectFit\"/>.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutHeaderBehavior),
+	// MAUI's summary doesn't say what the values choose between
+	Description = "Gets or sets whether the flyout's header stays in place, scrolls away or shrinks when the user scrolls the flyout.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutVerticalScrollMode),
+	// MAUI's summary doesn't start with "Gets or sets" and doesn't name the default
+	Description = "Gets or sets whether the list of items in the flyout scrolls. The default value is <see cref=\"global::Microsoft.Maui.Controls.ScrollMode.Auto\"/>, which scrolls when the items don't fit.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutIcon),
+	// MAUI's summary doesn't say what null does
+	Description = "Gets or sets the icon of the button that opens the flyout. <see langword=\"null\"/> keeps the default icon.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutHeader),
+	// MAUI's type is object, but it shows only a View
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.View\"/> at the top of the flyout, or <see langword=\"null\"/> to remove it. A value that isn't a <see cref=\"global::Microsoft.Maui.Controls.View\"/> shows nothing. <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutHeaderTemplate\"/> wins when it is set.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutFooter),
+	// MAUI's type is object, but it shows only a View
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.View\"/> at the bottom of the flyout, or <see langword=\"null\"/> to remove it. A value that isn't a <see cref=\"global::Microsoft.Maui.Controls.View\"/> shows nothing. <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutFooterTemplate\"/> wins when it is set.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutContent),
+	// MAUI has no summary for it
+	Description = "Gets or sets the <see cref=\"global::Microsoft.Maui.Controls.View\"/> that replaces the list of items in the flyout. <see langword=\"null\"/> brings the list back. A value that isn't a <see cref=\"global::Microsoft.Maui.Controls.View\"/> is ignored. <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutContentTemplate\"/> wins when it is set.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutHeaderTemplate), ParameterName = "template",
+	// MAUI's summary doesn't say which of the two wins
+	Description = "Gets or sets the template that creates the flyout's header. When it is set, it wins over <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutHeader\"/>.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutFooterTemplate), ParameterName = "template",
+	// MAUI's summary doesn't say which of the two wins
+	Description = "Gets or sets the template that creates the flyout's footer. When it is set, it wins over <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutFooter\"/>.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.FlyoutContentTemplate), ParameterName = "template",
+	// MAUI has no summary for it
+	Description = "Gets or sets the template that creates the view that replaces the list of items in the flyout. When it is set, it wins over <see cref=\"global::Microsoft.Maui.Controls.Shell.FlyoutContent\"/>.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.ItemTemplate), ParameterName = "template",
+	// MAUI's summary says "the Items", but the template makes the rows of the flyout
+	Description = "Gets or sets the template of the rows that the flyout shows for flyout items, tabs and contents. Each row's binding context is a <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem\"/>. An item's own template wins. <see langword=\"null\"/> keeps the default look.")]
+[assembly: MarkupSetter(typeof(Shell), nameof(Shell.MenuItemTemplate), ParameterName = "template",
+	// MAUI's summary doesn't say where the menu items show, or that MAUI wraps a menu item of the Shell in an internal ShellItem
+	Description = "Gets or sets the template of the rows that the flyout shows for menu items. For a menu item in <see cref=\"global::Microsoft.Maui.Controls.Shell.Items\"/>, the row's binding context is a <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem\"/>: bind to its <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem.Title\"/>, not to <see cref=\"global::Microsoft.Maui.Controls.MenuItem.Text\"/>. A menu item's own template wins. <see langword=\"null\"/> keeps the default look.")]
+
+// .NET MAUI's own methods take every BindableObject. ShellSetting in the Analyzers project lists the objects that it reads each value from: MCTM019 and MCTM020 report the others.
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.BackButtonBehaviorProperty), typeof(BindableObject),
+	// A page without a value uses the Shell's, and .NET MAUI reads no other type (Shell.GetEffectiveBackButtonBehavior)
+	Description = "Gets or sets how the back button looks and what it does while a page is current. Set it on the page, or on the Shell for every page that has none. .NET MAUI ignores it on other objects.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.PresentationModeProperty), typeof(BindableObject),
+	// MAUI's parameter text talks about the visibility of the tabs
+	Description = "Gets or sets whether Shell pushes a page or shows it as a modal page, and whether that is animated. Set it on the page before Shell navigates to it: .NET MAUI ignores it on the Shell and its items. The default value is <see cref=\"global::Microsoft.Maui.Controls.PresentationMode.Animated\"/>.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.FlyoutBehaviorProperty), typeof(BindableObject),
+	// MAUI's summary doesn't say what the values choose between, or whose value wins
+	Description = "Gets or sets whether the flyout opens over the page, always shows beside it or is disabled. The page's value wins, then its tab's, its flyout item's and the Shell's. Without any, the flyout works in a <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> and is disabled in a <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/>.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.NavBarIsVisibleProperty), typeof(BindableObject),
+	// iOS reads only the page's value, which .NET MAUI copies from the Shell until the Shell is shown
+	Description = "Gets or sets whether the navigation bar shows while this page is current. Set it on the page, or on the Shell before it is shown. Without a value, Android and Windows hide a bar that has nothing to show.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.NavBarVisibilityAnimationEnabledProperty), typeof(BindableObject),
+	// Only .NET MAUI's iOS code reads it
+	Description = "Gets or sets whether the navigation bar slides in and out when it shows or hides, on iOS and Mac Catalyst. Android and Windows ignore it. Set it on the page, or on the Shell before it is shown. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.NavBarHasShadowProperty), typeof(BindableObject),
+	// Windows has no code that reads it, and Android's code gives a Material 3 bar no shadow
+	Description = "Gets or sets whether the navigation bar has a shadow while this page is current. Set it on the page, or on the Shell before it is shown. Android has the shadow by default, and none with Material 3. Windows ignores it.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.SearchHandlerProperty), typeof(BindableObject),
+	// iOS and Android read only the current page's value. Windows also asks the items around it, but not the Shell
+	Description = "Gets or sets the search box in the navigation bar while a page is current. Set it on the page. .NET MAUI ignores it on the Shell, and on a Shell item it works only on Windows. <see langword=\"null\"/> removes the search box. On Windows, a change while the page shows takes effect only at the next navigation.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.FlyoutItemIsVisibleProperty), typeof(BindableObject),
+	Description = "Gets or sets whether the flyout lists this item, such as a <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> or a <see cref=\"global::Microsoft.Maui.Controls.MenuItem\"/>. .NET MAUI ignores it on a page and on the Shell. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TabBarIsVisibleProperty), typeof(BindableObject),
+	// .NET MAUI copies the value of a Shell or an item to its contents, and a content's value wins over its page's
+	Description = "Gets or sets whether the tab bar shows while this page or item is current. Without a value, it shows when there is more than one tab. A value set on a Shell, <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/> or <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> before the Shell is shown wins over the pages' values.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TitleViewProperty), typeof(BindableObject),
+	Description = "Gets or sets the view that replaces the title in the navigation bar while this page or item is current. <see langword=\"null\"/> on a page brings the title back, also when the Shell has a title view.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.MenuItemTemplateProperty), typeof(BindableObject), ParameterName = "template",
+	// A ShellContent's template is read before the menu item's own (Shell.GetBindableObjectWithFlyoutItemTemplate)
+	Description = "Gets or sets the template of a menu item's row in the flyout. Set it on the <see cref=\"global::Microsoft.Maui.Controls.MenuItem\"/>, or on a <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> for all of its menu items, where it wins over their own. It wins over <see cref=\"global::Microsoft.Maui.Controls.Shell.MenuItemTemplate\"/>. For a menu item in <see cref=\"global::Microsoft.Maui.Controls.Shell.Items\"/>, the row's binding context is a <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem\"/>: bind to its <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem.Title\"/>, not to <see cref=\"global::Microsoft.Maui.Controls.MenuItem.Text\"/>. With <see langword=\"null\"/>, the row has the default look.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.ItemTemplateProperty), typeof(BindableObject), ParameterName = "template",
+	// MAUI's summary doesn't say that the template makes a row of the flyout
+	Description = "Gets or sets the template of an item's row in the flyout. .NET MAUI ignores it on a page and on a <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/>, which has no row. It wins over <see cref=\"global::Microsoft.Maui.Controls.Shell.ItemTemplate\"/>. With <see langword=\"null\"/>, the row has the default look.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.BackgroundColorProperty), typeof(BindableObject),
+	// Shell hides VisualElement.BackgroundColorProperty with its own, so the two methods set different things on a Shell
+	Description = "Gets or sets the background color of the navigation bar. On a tab, a flyout item or the Shell, it also colors a tab bar that has no color of its own, except on iOS 26 and Mac Catalyst. On a Shell, <c>BackgroundColor(...)</c> sets the page background instead, not the bar. <see langword=\"null\"/> uses the value of the tab, the flyout item or the Shell that it is in, or else the platform's color.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.BackgroundProperty), typeof(BindableObject),
+	// Shell hides VisualElement.BackgroundProperty with its own, so the two methods set different things on a Shell
+	Description = "Gets or sets the brush that paints the background of the navigation bar. It wins over <c>ShellBackgroundColor(...)</c>. On a tab, a flyout item or the Shell, it also paints a tab bar that has no color of its own, except on Windows. On a Shell, <c>Background(...)</c> sets the page background instead, not the bar. <see langword=\"null\"/> uses the brush of the tab, the flyout item or the Shell that it is in.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.ForegroundColorProperty), typeof(BindableObject),
+	// MAUI's text doesn't name the selected tab
+	Description = "Gets or sets the color of the back button and the icons in the navigation bar. On a tab, a flyout item or the Shell, it also colors the selected tab's icon when <c>ShellTabBarForegroundColor(...)</c> isn't set, and its title when no title color is set either. <see langword=\"null\"/> uses the value of the tab, the flyout item or the Shell that it is in, or else the platform's color. On iOS 26 and Mac Catalyst 26, the toolbar items and the flyout button take it only from the page or the Shell. On every iOS and Mac Catalyst version, a back button with an <c>IconOverride</c> does too. On Windows, the back button is in the window's title bar, which doesn't get the navigation bar's color, so a light color can be unreadable there.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TitleColorProperty), typeof(BindableObject),
+	// MAUI's summary says that it is the tab bar's title
+	Description = "Gets or sets the color of the title in the navigation bar. On a tab, a flyout item or the Shell, it also colors the selected tab's title when <c>ShellTabBarTitleColor(...)</c> isn't set, and its icon when no foreground color is set either. <see langword=\"null\"/> uses the value of the tab, the flyout item or the Shell that it is in, or else the platform's color.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.DisabledColorProperty), typeof(BindableObject),
+	// MAUI uses it only as the fallback for TabBarDisabledColor (ShellAppearance.EffectiveTabBarDisabledColor)
+	Description = "Gets or sets the color of the disabled tabs in the tab bar when <c>ShellTabBarDisabledColor(...)</c> isn't set. Nothing else uses it. Set it on a tab, a flyout item or the Shell: a value on a page has no effect. On iOS and Mac Catalyst, it doesn't color the icons.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.UnselectedColorProperty), typeof(BindableObject),
+	// MAUI's summary says that it is only the tab bar's
+	Description = "Gets or sets the color of the unselected tabs at the top of the page. On a tab, a flyout item or the Shell, it also colors the unselected tabs in the tab bar when <c>ShellTabBarUnselectedColor(...)</c> isn't set, except on iOS 26 and Mac Catalyst. On Windows, a value on a page has no effect. <see langword=\"null\"/> uses the value of the tab, the flyout item or the Shell that it is in, or else the platform's color.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TabBarBackgroundColorProperty), typeof(BindableObject),
+	// The tab bar never reads a page (Shell.WalkToPage goes from the flyout item to the tab only)
+	Description = "Gets or sets the background color of the tab bar. Without it, the tab bar has the background of the navigation bar. Set it on a tab, a flyout item or the Shell: a value on a page has no effect. iOS 26 and Mac Catalyst ignore it.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TabBarForegroundColorProperty), typeof(BindableObject),
+	// MAUI's summary doesn't say that only the selected tab uses it
+	Description = "Gets or sets the color of the selected tab's icon in the tab bar, and of its title when neither <c>ShellTabBarTitleColor(...)</c> nor <c>ShellTitleColor(...)</c> is set. Set it on a tab, a flyout item or the Shell: a value on a page has no effect.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TabBarTitleColorProperty), typeof(BindableObject),
+	// MAUI's summary doesn't say that only the selected tab uses it
+	Description = "Gets or sets the color of the selected tab's title in the tab bar, and of its icon when neither <c>ShellTabBarForegroundColor(...)</c> nor <c>ShellForegroundColor(...)</c> is set. Set it on a tab, a flyout item or the Shell: a value on a page has no effect.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TabBarUnselectedColorProperty), typeof(BindableObject),
+	Description = "Gets or sets the color of the unselected tabs in the tab bar. Set it on a tab, a flyout item or the Shell: a value on a page has no effect. On iOS 26, it colors only a disabled tab's icon. Mac Catalyst ignores it.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.TabBarDisabledColorProperty), typeof(BindableObject),
+	Description = "Gets or sets the color of the disabled tabs in the tab bar. Set it on a tab, a flyout item or the Shell: a value on a page has no effect. On Mac Catalyst and on iOS before 26, the icon takes it only from the Shell. On iOS 26, it colors only the title.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.FlyoutBackdropProperty), typeof(BindableObject),
+	// The flyout reads only the current flyout item and the Shell (Shell.WalkToPage), and Windows only the Shell
+	Description = "Gets or sets the brush that covers the page while the flyout is open. Set it on the Shell. A <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> or <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/> can have its own while it is current, but Windows ignores that one.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.FlyoutWidthProperty), typeof(BindableObject),
+	// The flyout reads only the current flyout item and the Shell (Shell.WalkToPage), and Android and Windows only the Shell
+	Description = "Gets or sets the width of the flyout. Set it on the Shell. A <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> or <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/> can have its own while it is current, but Android and Windows ignore that one. The default value, -1, keeps the platform's width.")]
+[assembly: MarkupAttached(typeof(Shell), nameof(Shell.FlyoutHeightProperty), typeof(BindableObject),
+	// The flyout reads only the current flyout item and the Shell (Shell.WalkToPage), and Android only the Shell
+	Description = "Gets or sets the height of the flyout. Set it on the Shell. A <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> or <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/> can have its own while it is current, but Android ignores that one. The default value, -1, keeps the platform's height.")]
+
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.Icon),
+	// .NET MAUI copies the first icon to FlyoutIcon only
+	Description = "Gets or sets the icon of this item's tab. The flyout shows it too, unless <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem.FlyoutIcon\"/> is set. When you change it later, set <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem.FlyoutIcon\"/> too: the flyout keeps the first icon.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.FlyoutIcon),
+	// MAUI's summary doesn't say what the flyout shows without it
+	Description = "Gets or sets the icon of this item in the flyout. Without it, the flyout shows <see cref=\"global::Microsoft.Maui.Controls.BaseShellItem.Icon\"/>.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.IsEnabled),
+	// The tab bar reads the tab, and Windows a ShellContent without one. The flyout asks the top item (Shell.OnFlyoutItemSelectedAsync)
+	Description = "Gets or sets whether the user can select this item. Set it on a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/> to disable a tab, or on a <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/> to disable it in the flyout. A <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> doesn't disable its tab, except on Windows when it isn't inside a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/>. <c>GoToAsync</c> still opens a disabled item.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.IsVisible),
+	// MAUI's summary doesn't say what hiding does to navigation
+	Description = "Gets or sets whether this item shows in the tab bar and the flyout. <c>GoToAsync</c> can't open a hidden item.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.FlyoutItemIsVisible),
+	// MAUI's summary doesn't say what hiding does to navigation
+	Description = "Gets or sets whether this item shows in the flyout. <c>GoToAsync</c> can still open it.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.BadgeText),
+	// MAUI's summary doesn't say what an empty text shows, or which items show a badge
+	Description = "Gets or sets the text of the badge on this item's tab. <c>\"\"</c> shows a dot and <see langword=\"null\"/> removes the badge. Windows shows a dot for text that isn't a number. It works on a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/>, and on a <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> that isn't inside a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/>. On Windows, a later change on a <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> shows only after the user switches tabs. For a badge that changes, put the <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> in a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/> and set the badge on the <see cref=\"global::Microsoft.Maui.Controls.Tab\"/>. The flyout shows no badges.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.BadgeColor),
+	// MAUI's summary doesn't say what null does
+	Description = "Gets or sets the background color of the badge on this item's tab. <see langword=\"null\"/> keeps the platform's color. iOS 26 and Mac Catalyst ignore it. On Windows, a later change on a <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> shows only after the user switches tabs. A change on a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/> shows at once.")]
+[assembly: MarkupSetter(typeof(BaseShellItem), nameof(BaseShellItem.BadgeTextColor),
+	// MAUI's summary doesn't say what null does
+	Description = "Gets or sets the text color of the badge on this item's tab. Without it, the badge has the platform's color. iOS 26 and Mac Catalyst ignore it. On Windows, a later change on a <see cref=\"global::Microsoft.Maui.Controls.ShellContent\"/> shows only after the user switches tabs. A change on a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/> shows at once.")]
+
+[assembly: MarkupSetter(typeof(ShellGroupItem), nameof(ShellGroupItem.FlyoutDisplayOptions),
+	// MAUI's summary doesn't say what the values choose between
+	Description = "Gets or sets whether the flyout shows one entry for this item, or one entry for each item inside it. A <see cref=\"global::Microsoft.Maui.Controls.TabBar\"/>, and a <see cref=\"global::Microsoft.Maui.Controls.Tab\"/> that isn't inside a <see cref=\"global::Microsoft.Maui.Controls.FlyoutItem\"/>, have no entry of their own.")]
+
+[assembly: MarkupSetter(typeof(ShellContent), nameof(ShellContent.ContentTemplate), ParameterName = "template",
+	// MAUI's summary doesn't say when the page is created, or that Content is the other way
+	Description = "Gets or sets the template that creates the page when it is shown first. Set either <c>ContentTemplate</c> or <c>Content</c>, not both.")]
+[assembly: MarkupSetter(typeof(ShellContent), nameof(ShellContent.QueryString),
+	// MAUI's summary doesn't say who gets the query or that values need encoding
+	Description = "Gets or sets the query, for example <c>\"id=5&amp;name=Ann%20Lee\"</c>, that the page or its view model gets each time the content is selected. Encode the values with <see cref=\"global::System.Uri.EscapeDataString(string)\"/>.")]
+
+[assembly: MarkupSetter(typeof(BackButtonBehavior), nameof(BackButtonBehavior.IsVisible),
+	// MAUI's summary says "a value indicating whether"
+	Description = "Gets or sets whether the back button in the navigation bar shows. The default value is <see langword=\"true\"/>.")]
+[assembly: MarkupSetter(typeof(BackButtonBehavior), nameof(BackButtonBehavior.Command),
+	// MAUI's summary doesn't say that the page stays open, and Android's system back button isn't the button in the bar
+	Description = "Gets or sets the command that runs when the user taps the back button in the navigation bar. .NET MAUI then doesn't go back itself. Android's system back button and back gesture don't run it.")]
+[assembly: MarkupSetter(typeof(BackButtonBehavior), nameof(BackButtonBehavior.IconOverride),
+	// MAUI's summary doesn't say what null does, or that Windows ignores it
+	Description = "Gets or sets the icon to show instead of the back arrow. <see langword=\"null\"/> brings the arrow back. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(BackButtonBehavior), nameof(BackButtonBehavior.IsEnabled),
+	// MAUI's summary doesn't mention the command
+	Description = "Gets or sets whether the back button in the navigation bar works. With a <see cref=\"global::Microsoft.Maui.Controls.BackButtonBehavior.Command\"/>, its <c>CanExecute</c> must allow it too. Android's system back button still goes back.")]
+[assembly: MarkupSetter(typeof(BackButtonBehavior), nameof(BackButtonBehavior.TextOverride),
+	// MAUI's summary doesn't say that the text replaces the arrow on Android, or that Windows ignores it
+	Description = "Gets or sets the text of the back button. On iOS, it stands next to the arrow when the title leaves room. On Android, it replaces the arrow, and only about four characters fit. <see langword=\"null\"/> brings the default back. No effect on Windows.")]
+
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.AutomationId),
+	// MAUI has no summary
+	Description = "Gets or sets the id with which UI tests find the search box. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.CancelButtonColor),
+	// Only iOS has a cancel button
+	Description = "Gets or sets the color of the button that clears the search box, and of the Cancel button on iOS, except on iOS 26. <see langword=\"null\"/> keeps the platform's color.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearIcon),
+	// MAUI's summary doesn't say that Windows ignores it
+	Description = "Gets or sets the icon of the button that clears the search box. <see langword=\"null\"/> keeps the platform's icon. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearIconHelpText),
+	// Only Android passes it to the screen reader, through the icon, and .NET MAUI copies it to the icon only when it's set after the icon
+	Description = "Gets or sets the hint that Android's screen reader reads out for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearIcon\"/>. Set it after the icon. No effect on other platforms.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearIconName),
+	// The same as ClearIconHelpText
+	Description = "Gets or sets the name that Android's screen reader reads out for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearIcon\"/>. Set it after the icon. No effect on other platforms.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearPlaceholderCommand),
+	// MAUI's summary doesn't say what the button is, or that the command shows and hides it
+	Description = "Gets or sets the command that runs when the user taps the extra button in the empty search box. Its <c>CanExecute</c> shows and hides the button, through <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearPlaceholderEnabled\"/>. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearPlaceholderCommandParameter),
+	// When it's set after the command, .NET MAUI asks CanExecute with CommandParameter instead
+	Description = "Gets or sets the parameter for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearPlaceholderCommand\"/>. Set it before the command, or both in one call.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearPlaceholderEnabled),
+	// MAUI's summary doesn't say what the button is, or that the command overwrites the value
+	Description = "Gets or sets whether the empty search box shows an extra button, for example to scan a code. The default value is <see langword=\"false\"/>. <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearPlaceholderCommand\"/> overwrites it. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearPlaceholderHelpText),
+	// Only Android passes it to the screen reader, through the icon
+	Description = "Gets or sets the hint that Android's screen reader reads out for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearPlaceholderIcon\"/>. No effect on other platforms.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearPlaceholderIcon),
+	// MAUI's summary doesn't say what the button is, or what null does
+	Description = "Gets or sets the icon of the extra button in the empty search box. Without an icon, iOS shows a bookmark and Android shows no button. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ClearPlaceholderName),
+	// The same as ClearPlaceholderHelpText
+	Description = "Gets or sets the name that Android's screen reader reads out for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ClearPlaceholderIcon\"/>. No effect on other platforms.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.Command),
+	// MAUI's summary doesn't say that a picked result runs it too, what it gets, or that CanExecute turns the search box off
+	Description = "Gets or sets the command that runs when the user confirms the search or picks a result. It gets <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.CommandParameter\"/>, not the query. Its <c>CanExecute</c> turns the search box on and off: if it refuses an empty query that it gets as the parameter, the user can't type.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.CommandParameter),
+	// Developers expect the query here
+	Description = "Gets or sets the parameter for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Command\"/>. It isn't the query: bind it to <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Query\"/> for that. On Android, the query is already empty when the command runs for a picked result.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.FontAutoScalingEnabled),
+	// MAUI has no summary
+	Description = "Gets or sets whether the text follows the text size of the system's settings. The default value is <see langword=\"true\"/>. No effect on Android, where the text always does.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.IsSearchEnabled),
+	// MAUI's summary doesn't say that the command overwrites the value
+	Description = "Gets or sets whether the user can type in the search box. The default value is <see langword=\"true\"/>. The <c>CanExecute</c> of <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.Command\"/> overwrites it.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ItemsSource),
+	// MAUI's summary doesn't say what else the results need
+	Description = "Gets or sets the search results. They show while <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ShowsResults\"/> is <see langword=\"true\"/>. A binding needs <see cref=\"global::Microsoft.Maui.Controls.BindingMode.OneWay\"/> to show new results: the default is <see cref=\"global::Microsoft.Maui.Controls.BindingMode.OneTime\"/>. To open the result that the user picks, override <c>OnItemSelected</c> in a subclass.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ItemTemplate), ParameterName = "template")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.Keyboard),
+	// MAUI's summary doesn't say what null does, or that Windows ignores it
+	Description = "Gets or sets the on-screen keyboard for the search box. <see langword=\"null\"/> brings back the default one. No effect on Windows.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.Query),
+	// MAUI's summary doesn't say who changes it
+	Description = "Gets or sets the text in the search box. .NET MAUI updates it while the user types.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.QueryIcon),
+	// MAUI's summary says "the icon displayed for the search query"
+	Description = "Gets or sets the icon of the search box, which is a magnifier by default. Windows shows only an image file.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.QueryIconHelpText),
+	// Only Android passes it to the screen reader, through the icon
+	Description = "Gets or sets the hint that Android's screen reader reads out for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.QueryIcon\"/>. No effect on other platforms.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.QueryIconName),
+	// The same as QueryIconHelpText
+	Description = "Gets or sets the name that Android's screen reader reads out for <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.QueryIcon\"/>. No effect on other platforms.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.SearchBoxVisibility),
+	// MAUI's summary doesn't say what the values do
+	Description = "Gets or sets whether the search box always shows (the default), collapses or is hidden. On iOS and Mac Catalyst, a collapsed one shows at first and hides when the user scrolls down the page. On Android, it is a search button. Windows never collapses it, and a change while the page shows takes effect there only when the user comes back to the page.")]
+[assembly: MarkupSetter(typeof(SearchHandler), nameof(SearchHandler.ShowsResults),
+	// MAUI's summary doesn't say where the results come from, or that they're off by default
+	Description = "Gets or sets whether <see cref=\"global::Microsoft.Maui.Controls.SearchHandler.ItemsSource\"/> shows as a list of results under the search box. The default value is <see langword=\"false\"/>.")]

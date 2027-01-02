@@ -10,6 +10,9 @@
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage" />
+    <!-- MauiPlatformCode reads the assemblies for Android, iOS, Mac Catalyst and Windows from it -->
+    <AssemblyMetadata Include="MauiControlsPackage" Value="$(NuGetPackageRoot)microsoft.maui.controls.core/$(MauiPackageVersion)" />
+    <AssemblyMetadata Include="MauiCorePackage" Value="$(NuGetPackageRoot)microsoft.maui.core/$(MauiPackageVersion)" />
   </ItemGroup>
 
   <ItemGroup>

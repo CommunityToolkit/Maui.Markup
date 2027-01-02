@@ -69,6 +69,11 @@ public class TemplateContentAnalyzerTests
 	[TestCase("BindableLayout.SetItemTemplate(stack, new DataTemplate(() => new {|#0:PersonCell|}()));", "ItemTemplate", "PersonCell")]
 	[TestCase("Shell.SetItemTemplate(this, new DataTemplate(() => new {|#0:PersonCell|}()));", "ItemTemplate", "PersonCell")]
 	[TestCase("Shell.SetMenuItemTemplate(this, new DataTemplate(() => new {|#0:PersonCell|}()));", "MenuItemTemplate", "PersonCell")]
+	[TestCase("this.ShellItemTemplate(() => new {|#0:PersonCell|}());", "ItemTemplate", "PersonCell")]
+	[TestCase("this.ShellMenuItemTemplate(new DataTemplate(typeof({|#0:PersonCell|})));", "MenuItemTemplate", "PersonCell")]
+	[TestCase("new Shell().ItemTemplate(() => new {|#0:PersonCell|}());", "ItemTemplate", "PersonCell")]
+	[TestCase("new Shell().FlyoutHeaderTemplate(() => new {|#0:PersonPage|}());", "FlyoutHeaderTemplate", "PersonPage")]
+	[TestCase("new SearchHandler().ItemTemplate(() => new {|#0:PersonCell|}());", "ItemTemplate", "PersonCell")]
 	[TestCase("_ = new Shell { FlyoutHeaderTemplate = new DataTemplate(typeof({|#0:PersonPage|})) };", "FlyoutHeaderTemplate", "PersonPage")]
 	[TestCase("_ = new Shell { FlyoutFooterTemplate = new DataTemplate(typeof({|#0:PersonPage|})) };", "FlyoutFooterTemplate", "PersonPage")]
 	[TestCase("_ = new Shell { FlyoutContentTemplate = new DataTemplate(typeof({|#0:PersonPage|})) };", "FlyoutContentTemplate", "PersonPage")]
@@ -83,6 +88,7 @@ public class TemplateContentAnalyzerTests
 	[TestCase("_ = new ShellContent { ContentTemplate = new DataTemplate<{|#0:PersonRow|}>() };", "ContentTemplate", "PersonRow")]
 	[TestCase("_ = new TabbedPage { ItemTemplate = new DataTemplate(() => new {|#0:PersonRow|}()) };", "ItemTemplate", "PersonRow")]
 	[TestCase("new TabbedPage().ItemTemplate(() => new {|#0:PersonRow|}());", "ItemTemplate", "PersonRow")]
+	[TestCase("new ShellContent().ContentTemplate(() => new {|#0:PersonRow|}());", "ContentTemplate", "PersonRow")]
 	public async Task Template_CreatesNoPage_ReportsError(string statement, string propertyName, string createdType)
 	{
 		// Act & Assert

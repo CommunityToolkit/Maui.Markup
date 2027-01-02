@@ -445,6 +445,8 @@ class EventMethodTests : BaseMarkupTestFixture
 		.. typeof(VisualElementExtensions).Assembly.GetExportedTypes()
 			.SelectMany(static type => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
 			.Where(static method => method.Name.StartsWith("On", StringComparison.Ordinal)
+				// .NET MAUI has no event for it, so SearchHandlerExtensionsTests covers it
+				&& method.Name is not nameof(SearchHandlerExtensions.OnQueryChanged)
 				&& method.GetGenericArguments().Length < 2
 				&& method.GetParameters() is [_, ParameterInfo handler] && handler.ParameterType.IsSubclassOf(typeof(Delegate)))
 	];

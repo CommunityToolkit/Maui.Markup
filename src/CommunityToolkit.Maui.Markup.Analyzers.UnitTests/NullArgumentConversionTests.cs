@@ -5,11 +5,13 @@ using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerif
 
 namespace CommunityToolkit.Maui.Markup.Analyzers.UnitTests;
 
-// What a parameter's type doesn't show: .NET MAUI's conversions from a null item of a Shell
+// Nulls for the methods of a Shell and its items, also where .NET MAUI would convert the null, and nulls for a brush
 [TestFixture]
 public class NullArgumentConversionTests
 {
 	const string itemMessage = "'Items' doesn't allow a null item in 'items'. To add an item only sometimes, choose between two whole lists: isNew ? [first, second] : [first]. With no other item: isNew ? [item] : [].";
+
+	const string valueMessage = "'{method}' doesn't allow null for '{parameter}'. Pass a value, or remove the call.";
 
 	[Test]
 	public async Task Argument_NullColorForABrush_ReportsNothing()
@@ -35,13 +37,53 @@ public class NullArgumentConversionTests
 	[TestCase("tabBar.Items(flag ? new ShellContent() : {|#0:null|});")]
 	[TestCase("tabBar.Items(flag ? page : {|#0:null|});")]
 	[TestCase("tab.Items(flag ? page : {|#0:null|});")]
-	public async Task Argument_NullShellItemThatMauiWouldConvert_ReportsError(string statement)
+	[TestCase("shellContent.MenuItems(flag ? new MenuItem() : {|#0:null|});", "MenuItems", "menuItems")]
+	public async Task Argument_NullShellItem_ReportsError(string statement, string methodName = "Items", string parameterName = "items")
 	{
 		foreach (var nullable in new[] { "enable", "disable" })
 		{
 			// Arrange
-			var test = await CreateShellTest(CreateSource(statement, nullable), nullable);
-			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(itemMessage));
+			var test = CreateTest(CreateSource(statement, nullable), nullable);
+			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(itemMessage.Replace("'Items'", $"'{methodName}'", StringComparison.Ordinal).Replace("'items'", $"'{parameterName}'", StringComparison.Ordinal)));
+
+			// Act & Assert
+			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+		}
+	}
+
+	[TestCase("shell.CurrentItem({|#0:null|});", "CurrentItem", "currentItem")]
+	[TestCase("shell.CurrentItem({|#0:(ShellContent)null|});", "CurrentItem", "currentItem")]
+	[TestCase("tabBar.CurrentItem(flag ? tab : {|#0:null|});", "CurrentItem", "currentItem")]
+	[TestCase("tab.CurrentItem({|#0:null|});", "CurrentItem", "currentItem")]
+	[TestCase("tab.Route({|#0:null|});", "Route", "route")]
+	[TestCase("shell.RegisterRoute<ContentPage>({|#0:null|});", "RegisterRoute", "route")]
+	[TestCase("shellContent.QueryParameter({|#0:null|}, 5);", "QueryParameter", "name")]
+	public async Task Argument_NullForAShellMethod_ReportsError(string statement, string methodName, string parameterName)
+	{
+		foreach (var nullable in new[] { "enable", "disable" })
+		{
+			// Arrange
+			var test = CreateTest(CreateSource(statement, nullable), nullable);
+			test.ExpectedDiagnostics.Add(Diagnostic().WithLocation(0).WithMessage(valueMessage.Replace("{method}", methodName, StringComparison.Ordinal).Replace("{parameter}", parameterName, StringComparison.Ordinal)));
+
+			// Act & Assert
+			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
+		}
+	}
+
+	[TestCase("tab.Icon(null);")]
+	[TestCase("tab.Title(null);")]
+	[TestCase("shellContent.Content(null);")]
+	[TestCase("shellContent.ContentTemplate(null);")]
+	[TestCase("shellContent.QueryParameters(null, flag ? new ShellContentQueryParameter() : null);")]
+	[TestCase("shellContent.QueryParameter(\"id\", null);")]
+	[TestCase("page.ShellBackgroundColor(null).ShellTitleView(null);")]
+	public async Task Argument_NullThatAShellMethodAllows_ReportsNothing(string statement)
+	{
+		foreach (var nullable in new[] { "enable", "disable" })
+		{
+			// Arrange
+			var test = CreateTest(CreateSource(statement, nullable), nullable);
 
 			// Act & Assert
 			await test.RunAsync(TestContext.CurrentContext.CancellationToken);
@@ -56,7 +98,7 @@ public class NullArgumentConversionTests
 		foreach (var lineEnding in new[] { "\n", "\r\n" })
 		{
 			// Arrange
-			var test = await CreateShellTest(CreateSource(before, "disable").ReplaceLineEndings(lineEnding), "disable");
+			var test = CreateTest(CreateSource(before, "disable").ReplaceLineEndings(lineEnding), "disable");
 			test.FixedCode = CreateSource(after, "disable").ReplaceLineEndings(lineEnding);
 			// `[|code|]` alone means the first message, and an item of a list has another one
 			if (before.Contains("{|#0:", StringComparison.Ordinal))
@@ -76,7 +118,6 @@ public class NullArgumentConversionTests
 		// Arrange
 		var source = CreateInitializerSource(creation);
 		var test = new CSharpCodeFixVerifier<ObjectInitializerAnalyzer, ObjectInitializerCodeFixProvider>.Test { TestCode = source, FixedCode = source };
-		await NullArgumentStandInAssembly.TakeMarkupsPlace(test, TestContext.CurrentContext.CancellationToken);
 
 		// Act & Assert
 		await test.RunAsync(TestContext.CurrentContext.CancellationToken);
@@ -121,7 +162,7 @@ public class NullArgumentConversionTests
 
 			class App
 			{
-				void Build(Border border, Shell shell, TabBar tabBar, Tab tab, ContentPage page, bool flag)
+				void Build(Border border, Shell shell, TabBar tabBar, Tab tab, ShellContent shellContent, ContentPage page, bool flag)
 				{
 					{{statement}}
 				}
@@ -134,13 +175,4 @@ public class NullArgumentConversionTests
 		// The compiler's own nullable warnings would be in the way, and the same code runs with "disable", which shows any other compiler error
 		CompilerDiagnostics = nullable is "enable" ? CompilerDiagnostics.None : CompilerDiagnostics.Errors
 	};
-
-	// Markup has no Items method for a Shell yet
-	static async Task<Test> CreateShellTest(string source, string nullable)
-	{
-		var test = CreateTest(source, nullable);
-		await NullArgumentStandInAssembly.TakeMarkupsPlace(test, TestContext.CurrentContext.CancellationToken);
-
-		return test;
-	}
 }

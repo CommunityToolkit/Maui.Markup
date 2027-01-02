@@ -53,7 +53,7 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 			return false;
 		}
 
-		// Half an initializer is worth it only when the views inside move out of it. The Content of a RadioButton is often only text.
+		// Half an initializer is worth it only when the views, or the items of a Shell, inside move out of it. The Content of a RadioButton is often only text.
 		if (keptMemberCount > 0 && !members.Skip(keptMemberCount).Any(HoldsViews))
 		{
 			return false;
@@ -104,9 +104,15 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 
 	bool HoldsViews(ExpressionSyntax member)
 	{
-		if (member is not AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: string name }, Right: ExpressionSyntax value })
+		if (member is not AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: string name } property, Right: ExpressionSyntax value })
 		{
 			return false;
+		}
+
+		// Not the Items of a Picker, which are text
+		if (name is "Items")
+		{
+			return semanticModel.GetSymbolInfo(property, cancellationToken).Symbol is IPropertySymbol { ContainingType.Name: "Shell" or "ShellItem" or "ShellSection" } items && symbols.IsControlsType(items.ContainingType);
 		}
 
 		var valueType = semanticModel.GetTypeInfo(value, cancellationToken);
@@ -322,8 +328,13 @@ sealed class InitializerConversionFinder(SemanticModel semanticModel, MarkupSymb
 	}
 
 	bool AcceptsValue(IParameterSymbol parameter, IPropertySymbol property, ExpressionSyntax value)
-		=> (IsSameType(parameter.Type, property.Type) || IsWiderNumber(parameter.Type, property.Type) || symbols.IsMarkupStyle(parameter.Type))
+		=> (IsSameType(parameter.Type, property.Type) || IsWiderNumber(parameter.Type, property.Type) || symbols.IsMarkupStyle(parameter.Type) || IsAlready(parameter.Type, value))
 			&& AcceptsNullability(parameter.Type, value);
+
+	// ShellContent's Content is an object, and its method takes a Page. A conversion that makes a new object isn't enough: the property would get another value.
+	bool IsAlready(ITypeSymbol parameterType, ExpressionSyntax value)
+		=> semanticModel.GetTypeInfo(value, cancellationToken).Type is ITypeSymbol valueType
+			&& semanticModel.Compilation.ClassifyConversion(valueType, parameterType) is { IsImplicit: true, IsReference: true } or { IsIdentity: true };
 
 	bool AcceptsNullability(ITypeSymbol parameterType, ExpressionSyntax value)
 	{

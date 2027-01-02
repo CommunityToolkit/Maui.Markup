@@ -160,6 +160,24 @@ public class HiddenPropertyAnalyzerTests
 		await VerifyAnalyzerAsync(CreateSource($"class Views {{ {member} }}"), Diagnostic().WithLocation(0).WithMessage(message));
 	}
 
+	// An app's own search handler, shell and tab
+	[TestCase("class NewsSearch : SearchHandler { public static new readonly BindableProperty QueryProperty = BindableProperty.Create(nameof(Query), typeof(string), typeof(NewsSearch)); public new string Query { get => (string)GetValue(QueryProperty); set => SetValue(QueryProperty, value); } } object Create() => new NewsSearch().Placeholder(\"Search\").{|#0:Query|}(\"a\");", "Markup's Query() sets 'SearchHandler.Query', not 'NewsSearch.Query'. Use .Set(NewsSearch.QueryProperty, value).")]
+	[TestCase("class AppShell : Shell { public static new readonly BindableProperty FlyoutHeaderProperty = BindableProperty.Create(nameof(FlyoutHeader), typeof(object), typeof(AppShell)); public new object FlyoutHeader { get => GetValue(FlyoutHeaderProperty); set => SetValue(FlyoutHeaderProperty, value); } } object Create() => new AppShell().FlyoutWidth(200).{|#0:FlyoutHeader|}(\"App\");", "Markup's FlyoutHeader() sets 'Shell.FlyoutHeader', not 'AppShell.FlyoutHeader'. Use .Set(AppShell.FlyoutHeaderProperty, value).")]
+	[TestCase("class AccountTab : Tab { public new string Route { get; set; } = \"\"; } object Create() => new AccountTab().Title(\"Account\").{|#0:Route|}(\"account\");", "Markup's Route() sets 'BaseShellItem.Route', not 'AccountTab.Route'. Set the property directly.")]
+	public async Task Call_AppsPartOfShellHidesTheProperty_ReportsWarning(string member, string message)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource($"class Views {{ {member} }}"), Diagnostic().WithLocation(0).WithMessage(message));
+	}
+
+	[TestCase("class NewsSearch : SearchHandler; object Create() => new NewsSearch().Placeholder(\"Search\").Query(\"a\").BackgroundColor(Colors.Red).OnQueryChanged(query => { });")]
+	[TestCase("class AppShell : Shell { public string Tag { get; set; } = \"\"; } object Create() => new AppShell().Items(new Tab().Route(\"a\")).BackgroundColor(Colors.Red).FlyoutBehavior(FlyoutBehavior.Disabled).FlyoutBackgroundColor(Colors.Red).ShellTitleColor(Colors.Red);")]
+	public async Task Call_AppsPartOfShellHidesNothing_ReportsNothing(string member)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource($"class Views {{ {member} }}"));
+	}
+
 	[TestCase("new Avatar().{|#0:Size|}(40)", "Size", "VisualElement", "WidthRequest", "HeightRequest", "Avatar")]
 	[TestCase("new Avatar().{|#0:Size|}(40, 20)", "Size", "VisualElement", "WidthRequest", "HeightRequest", "Avatar")]
 	[TestCase("new Popup().{|#0:Center|}()", "Center", "View", "HorizontalOptions", "VerticalOptions", "Popup")]

@@ -16,7 +16,8 @@ class HandWrittenMethodNullTests : BaseMarkupTestFixture
 	// These methods take no null, although a call with it doesn't throw, so each needs a reason
 	static readonly Dictionary<string, string> methodsThatIgnoreNull = new(StringComparer.Ordinal)
 	{
-		["MenuFlyoutItemExtensions.KeyboardAccelerator"] = ".NET MAUI leaves out a shortcut without a key"
+		["MenuFlyoutItemExtensions.KeyboardAccelerator"] = ".NET MAUI leaves out a shortcut without a key",
+		["ShellContentExtensions.QueryParameter"] = ".NET MAUI ignores a parameter without a name"
 	};
 
 	static IEnumerable<TestCaseData> NonNullParameters => GetNonNullParameters().Select(static parameter => new TestCaseData(parameter).SetArgDisplayNames(
@@ -87,7 +88,7 @@ class HandWrittenMethodNullTests : BaseMarkupTestFixture
 			// StaticResource throws for a key that doesn't exist
 			new Label { Resources = new ResourceDictionary { { "text", "value" } } }, new Grid(), new Button(), new Image(), new ImageButton(), new Picker(), new IndicatorView(), new CarouselView(), new CollectionView(),
 			new GraphicsView(), new HybridWebView(), new Border(), new Path(), new Polygon(), new Polyline(), new LinearGradientBrush(), new GradientStop(), new SolidColorBrush(),
-			new Window(), new TabbedPage(), new FlyoutPage(), new MenuBarItem(), new MenuFlyoutItem(), new DataTemplate(), new ResourceDictionary()
+			new Window(), new TabbedPage(), new FlyoutPage(), new MenuBarItem(), new MenuFlyoutItem(), new Shell(), new TabBar(), new Tab(), new ShellContent(), new DataTemplate(), new ResourceDictionary()
 		];
 
 		return receivers.FirstOrDefault(receiver => constraints.All(constraint => constraint.IsInstanceOfType(receiver)))
@@ -95,7 +96,7 @@ class HandWrittenMethodNullTests : BaseMarkupTestFixture
 	}
 
 	static MethodInfo MakeCallableFor(MethodInfo method, object receiver) => method.IsGenericMethodDefinition
-		? method.MakeGenericMethod([.. method.GetGenericArguments().Select(argument => argument == method.GetParameters()[0].ParameterType ? receiver.GetType() : typeof(string))])
+		? method.MakeGenericMethod([.. method.GetGenericArguments().Select(argument => argument == method.GetParameters()[0].ParameterType ? receiver.GetType() : argument.GetGenericParameterConstraints().Contains(typeof(Page)) ? typeof(ContentPage) : typeof(string))])
 		: method;
 
 	static object? CreateArgument(ParameterInfo parameter) => parameter switch
@@ -119,6 +120,9 @@ class HandWrittenMethodNullTests : BaseMarkupTestFixture
 		{ ParameterType: var type } when type == typeof(Button.ButtonContentLayout) => new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Top, 4),
 		{ ParameterType: var type } when type == typeof(double[]) => new[] { 1.0 },
 		{ ParameterType: var type } when type == typeof(Point[]) => new[] { new Point(1, 1) },
+		{ ParameterType: var type } when type == typeof(ShellItem) => (ShellItem)new ContentPage(),
+		{ ParameterType: var type } when type == typeof(ShellSection) => new Tab(),
+		{ ParameterType: var type } when type == typeof(ShellContent) => new ShellContent(),
 		// A FlyoutPage's flyout needs a title
 		{ ParameterType: var type } when type == typeof(Page) => new ContentPage { Title = "Title" },
 		{ ParameterType: var type } when type.IsSubclassOf(typeof(Delegate)) => CreateEmptyDelegate(type),

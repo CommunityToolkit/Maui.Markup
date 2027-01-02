@@ -39,7 +39,26 @@ class LightDarkMethodTests : BaseMarkupTestFixture
 		using (Assert.EnterMultipleScope())
 		{
 			Assert.That(actual, Is.EquivalentTo(expected));
-			Assert.That(actual, Is.SupersetOf(new[] { "Label.TextColor", "InputView.PlaceholderColor", "VisualElement.Background", "Page.NavigationPageIconColor" }));
+			Assert.That(actual, Is.SupersetOf(new[] { "Label.TextColor", "InputView.PlaceholderColor", "VisualElement.Background", "Page.NavigationPageIconColor", "Shell.FlyoutBackgroundColor", "BaseShellItem.BadgeColor" }));
+		}
+	}
+
+	// They take any BindableObject, and only an Element hears of a new theme
+	[Test]
+	public void AttachedColorAndBrushMethodsOfShell_HaveNoLightDarkMethod()
+	{
+		// Arrange
+		var colorAndBrushMethods = markupMethods.Where(static method => method.DeclaringType == typeof(ShellExtensions) && GetDeclaringType(method) == typeof(BindableObject)
+			&& method.GetParameters() is [_, ParameterInfo value] && IsColorOrBrush(value.ParameterType)).Select(static method => method.Name).ToList();
+
+		// Act
+		var lightDarkMethods = markupMethods.Where(method => IsLightDarkMethod(method) && colorAndBrushMethods.Contains(method.Name));
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That(colorAndBrushMethods, Is.SupersetOf(new[] { "ShellBackgroundColor", "ShellBackground", "ShellTitleColor" }));
+			Assert.That(lightDarkMethods, Is.Empty);
 		}
 	}
 

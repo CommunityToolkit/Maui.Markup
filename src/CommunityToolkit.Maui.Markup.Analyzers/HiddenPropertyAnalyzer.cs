@@ -34,6 +34,28 @@ public sealed class HiddenPropertyAnalyzer : DiagnosticAnalyzer
 		});
 	}
 
+	// A cast in the code stays: it says that the base type's property is meant
+	internal static INamedTypeSymbol? GetReceiverType(IInvocationOperation invocation)
+	{
+		var receiver = invocation.Arguments.FirstOrDefault(static argument => argument.Parameter?.Ordinal is 0)?.Value;
+		var type = receiver is IConversionOperation { IsImplicit: true } conversion ? conversion.Operand.Type : receiver?.Type;
+
+		while (type is ITypeParameterSymbol typeParameter)
+		{
+			type = typeParameter.ConstraintTypes.FirstOrDefault(static constraint => constraint.TypeKind is TypeKind.Class or TypeKind.TypeParameter);
+		}
+
+		return type as INamedTypeSymbol;
+	}
+
+	internal static Location GetMethodNameLocation(SyntaxNode invocation) => (invocation as InvocationExpressionSyntax)?.Expression switch
+	{
+		MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.GetLocation(),
+		MemberBindingExpressionSyntax memberBinding => memberBinding.Name.Identifier.GetLocation(),
+		SimpleNameSyntax name => name.Identifier.GetLocation(),
+		_ => invocation.GetLocation()
+	};
+
 	static void AnalyzeInvocation(OperationAnalysisContext context, MarkupSymbols symbols)
 	{
 		var invocation = (IInvocationOperation)context.Operation;
@@ -64,20 +86,6 @@ public sealed class HiddenPropertyAnalyzer : DiagnosticAnalyzer
 		var arguments = invocation.Arguments.Where(argument => (propertyName, argument.Parameter?.Name) is ("FontFamily", "family") or ("FontSize", "size") or ("FontAttributes", "bold" or "italic")).ToList();
 
 		return invocation.TargetMethod.Name is "Font" && arguments.Count > 0 && arguments.All(static argument => argument.ArgumentKind is ArgumentKind.DefaultValue);
-	}
-
-	// A cast in the code stays: it says that the base type's property is meant
-	static INamedTypeSymbol? GetReceiverType(IInvocationOperation invocation)
-	{
-		var receiver = invocation.Arguments.FirstOrDefault(static argument => argument.Parameter?.Ordinal is 0)?.Value;
-		var type = receiver is IConversionOperation { IsImplicit: true } conversion ? conversion.Operand.Type : receiver?.Type;
-
-		while (type is ITypeParameterSymbol typeParameter)
-		{
-			type = typeParameter.ConstraintTypes.FirstOrDefault(static constraint => constraint.TypeKind is TypeKind.Class or TypeKind.TypeParameter);
-		}
-
-		return type as INamedTypeSymbol;
 	}
 
 	static IPropertySymbol? FindHidingProperty(INamedTypeSymbol receiverType, IPropertySymbol setProperty, MarkupSymbols symbols)
@@ -130,12 +138,4 @@ public sealed class HiddenPropertyAnalyzer : DiagnosticAnalyzer
 	}
 
 	static bool HasLightAndDarkValues(IMethodSymbol method) => method.Parameters is [.., { Name: "light" }, { Name: "dark" }];
-
-	static Location GetMethodNameLocation(SyntaxNode invocation) => (invocation as InvocationExpressionSyntax)?.Expression switch
-	{
-		MemberAccessExpressionSyntax memberAccess => memberAccess.Name.Identifier.GetLocation(),
-		MemberBindingExpressionSyntax memberBinding => memberBinding.Name.Identifier.GetLocation(),
-		SimpleNameSyntax name => name.Identifier.GetLocation(),
-		_ => invocation.GetLocation()
-	};
 }

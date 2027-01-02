@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.CSharpCodeFixVerifier<CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeAnalyzer, CommunityToolkit.Maui.Markup.Analyzers.TypedBindingContextTypeCodeFixProvider>;
 using static CommunityToolkit.Maui.Markup.Analyzers.UnitTests.TestSources;
@@ -78,6 +79,97 @@ public class TypedBindingContextTypeBasePageTests
 	{
 		// Act & Assert
 		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages + managerViewModel));
+	}
+
+	[TestCaseSource(nameof(ReportedExpressionBodiedPages))]
+	public async Task Bind_ContextSetByABasePageAndBuiltInAnExpressionBody_ReportsError(string basePages, string page)
+	{
+		// Arrange
+		var expected = CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor");
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages), expected);
+	}
+
+	[TestCaseSource(nameof(SilentExpressionBodiedPages))]
+	public async Task Bind_ExpressionBodiedPageThatIsCorrect_ReportsNothing(string basePages, string page)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(page), CreateBasePageFile(basePages + managerViewModel));
+	}
+
+	[TestCase("{ this.Content(new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name)); }", "Bind", TestName = "Bind_ContentCallInABlock_ReportsError")]
+	[TestCase("=> this.Content(new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name));", "Bind", TestName = "Bind_ContentCallAsAnExpressionBody_ReportsError")]
+	[TestCase("{ this.Bind(Page.TitleProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name); }", "Bind", TestName = "Bind_PageBindingInABlock_ReportsError")]
+	[TestCase("=> this.Bind(Page.TitleProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);", "Bind", TestName = "Bind_PageBindingAsAnExpressionBody_ReportsError")]
+	public async Task Bind_InPageThatSetsUpItself_ReportsError(string body, string method)
+	{
+		// Arrange
+		var code =
+			$$"""
+			abstract class BasePage : ContentPage
+			{
+				protected BasePage(object viewModel) => BindingContext = viewModel;
+			}
+
+			class HomePage : BasePage
+			{
+				public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|}) {{body}}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor", $"{method} getter"));
+	}
+
+	[TestCase("{ this.BindingContext(viewModel).Padding(12); }", TestName = "Bind_BaseBlockSetsTheContextWithAChain_ReportsError")]
+	[TestCase("=> this.BindingContext(viewModel).Padding(12);", TestName = "Bind_BaseExpressionBodySetsTheContextWithAChain_ReportsError")]
+	[TestCase("=> this.BindingContext(viewModel);", TestName = "Bind_BaseExpressionBodyCallsBindingContext_ReportsError")]
+	public async Task Bind_ContextSetByABaseConstructorThatAnotherOneCalls_ReportsError(string body)
+	{
+		// Arrange
+		var code =
+			$$"""
+			abstract class BasePage : ContentPage
+			{
+				protected BasePage(object viewModel) {{body}}
+
+				protected BasePage(object viewModel, string title) : this(viewModel) => Title = title;
+			}
+
+			class HomePage : BasePage
+			{
+				public HomePage(PersonViewModel viewModel) : base({|#1:viewModel|}, "Home")
+					=> Content = new Label().Bind(Label.TextProperty, static ({|#0:CompanyViewModel|} vm) => vm.Name);
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code), CreateExpectedDiagnostic("CompanyViewModel", "PersonViewModel", "set by the BasePage constructor"));
+	}
+
+	[TestCase("public HomePage(PersonViewModel viewModel) : base(viewModel) => Content = new Label().Bind(Label.TextProperty, static (PersonViewModel vm) => vm.Name);", TestName = "Bind_ExpressionBodiedPageWithTheRightType_ReportsNothing")]
+	[TestCase("public HomePage(PersonViewModel viewModel) : base(viewModel) => Build(); void Build() => Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);", TestName = "Bind_ContentAssignedByAnExpressionBodiedMethod_ReportsNothing")]
+	[TestCase("public HomePage(PersonViewModel viewModel) : base(viewModel) { } View Card => Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);", TestName = "Bind_ContentAssignedByAnExpressionBodiedProperty_ReportsNothing")]
+	[TestCase("public HomePage(PersonViewModel viewModel) : base(viewModel) => Loaded += (sender, args) => Content = new Label().Bind(Label.TextProperty, static (CompanyViewModel vm) => vm.Name);", TestName = "Bind_ContentAssignedByAHandlerInAnExpressionBody_ReportsNothing")]
+	public async Task Bind_OutsideWhatAnExpressionBodiedConstructorRuns_ReportsNothing(string members)
+	{
+		// Arrange
+		var code =
+			$$"""
+			abstract class BasePage : ContentPage
+			{
+				protected BasePage(object viewModel) => BindingContext = viewModel;
+			}
+
+			class HomePage : BasePage
+			{
+				{{members}}
+			}
+			""";
+
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreateSource(code));
 	}
 
 	[Test]
@@ -232,6 +324,24 @@ public class TypedBindingContextTypeBasePageTests
 		// Act & Assert
 		await VerifyAnalyzerWithSecondFileAndReferencedAssemblyAsync(CreateSource(page), CreateBasePageFile(basePages), packageCode);
 	}
+
+	// Only a constructor with one statement can be written as an expression body
+	static IEnumerable<TestCaseData> WithExpressionBodiedPages(IEnumerable<TestCaseData> testCases)
+	{
+		foreach (var testCase in testCases)
+		{
+			var page = (string)testCase.Arguments[1]!;
+			var expressionBodiedPage = Regex.Replace(page, @"(?<initializer>: base\(.*\))\s*\{\s*(?<statement>[^\r\n]+;)\s*\}", "${initializer} => ${statement}");
+			if (expressionBodiedPage != page)
+			{
+				yield return new TestCaseData(testCase.Arguments[0], expressionBodiedPage).SetName($"{testCase.TestName}_ExpressionBodiedPage");
+			}
+		}
+	}
+
+	static IEnumerable<TestCaseData> ReportedExpressionBodiedPages() => WithExpressionBodiedPages(ReportedBasePages());
+
+	static IEnumerable<TestCaseData> SilentExpressionBodiedPages() => WithExpressionBodiedPages(SilentBasePages());
 
 	static IEnumerable<TestCaseData> ReportedBasePages()
 	{

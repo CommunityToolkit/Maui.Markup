@@ -88,7 +88,13 @@ sealed partial class PickersPage : BaseContentPage<PickersViewModel>
 						.IsVisible(!OperatingSystem.IsMacCatalyst())
 						.Text("Choose Date")
 						.Style(AppStyles.ButtonStyle)
-						.OnClicked((_, _) => arrivalDatePicker.IsOpen(true)),
+						.OnClicked((_, _) =>
+						{
+							if (!OperatingSystem.IsMacCatalyst())
+							{
+								arrivalDatePicker.IsOpen(true);
+							}
+						}),
 
 					CreateLabel()
 						.Row(Row.Summary).Column(Column.Label, Column.Input)

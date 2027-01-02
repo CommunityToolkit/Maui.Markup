@@ -50,6 +50,10 @@ static partial class Calls
 	static readonly RowDefinition rowDefinition = new();
 	static readonly TabbedPage tabbedPage = new();
 	static readonly Shell shell = new();
+	static readonly TabBar tabBar = new();
+	static readonly Tab tab = new();
+	static readonly ShellContent shellContent = new();
+	static readonly BackButtonBehavior backButtonBehavior = new();
 	static readonly Picker picker = new();
 	static readonly BindingBase itemBinding = Binding.Create(static (string item) => item.Length);
 	static readonly SearchBar searchBar = new();

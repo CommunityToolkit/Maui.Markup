@@ -36,14 +36,29 @@
   <data name="EmptyListTitle" xml:space="preserve">
     <value>Use an empty list when there is no value</value>
   </data>
+  <data name="FixAllShellCallsTitle" xml:space="preserve">
+    <value>Fix all Shell calls</value>
+  </data>
   <data name="FixAllStylesTitle" xml:space="preserve">
     <value>Fix all of these styles</value>
+  </data>
+  <data name="FixAllUnsupportedCallsTitle" xml:space="preserve">
+    <value>Fix all calls that do nothing on a platform</value>
   </data>
   <data name="LeaveOutParentTitle" xml:space="preserve">
     <value>Leave out the {0}</value>
   </data>
+  <data name="LimitCallTitle" xml:space="preserve">
+    <value>Call '{0}' only when {1}</value>
+  </data>
   <data name="MakeSetterAccessibleTitle" xml:space="preserve">
     <value>Make the setter of '{0}' accessible</value>
+  </data>
+  <data name="MoveToShellContentTitle" xml:space="preserve">
+    <value>Set '{0}' on the page's ShellContent</value>
+  </data>
+  <data name="MoveToShellTitle" xml:space="preserve">
+    <value>Set '{0}' on the Shell, for every item</value>
   </data>
   <data name="PassCreatedContentTitle" xml:space="preserve">
     <value>Pass what the function creates</value>
@@ -65,6 +80,9 @@
   </data>
   <data name="RemoveCastTitle" xml:space="preserve">
     <value>Remove the cast</value>
+  </data>
+  <data name="RemoveNavigationPageTitle" xml:space="preserve">
+    <value>Show the page without the NavigationPage</value>
   </data>
   <data name="RemoveSetterAndUseOneWayTitle" xml:space="preserve">
     <value>Remove the {0} and use {1}: BindingMode.OneWay</value>

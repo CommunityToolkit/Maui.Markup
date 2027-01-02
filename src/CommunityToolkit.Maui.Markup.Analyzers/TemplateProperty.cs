@@ -14,6 +14,7 @@ sealed record TemplateProperty(string OwnerName, string Name, string? ContentTyp
 	const string view = "View";
 	const string page = "Page";
 	const string bindableLayout = "BindableLayout";
+	const string shell = "Shell";
 	const string attachedPropertySetterPrefix = "Set";
 
 	// Read in .NET MAUI 11.0.20. A Markup method named after its property needs only the property's row.
@@ -36,11 +37,11 @@ sealed record TemplateProperty(string OwnerName, string Name, string? ContentTyp
 		new("StructuredItemsView", "Header", null),
 		new("StructuredItemsView", "Footer", null),
 		new(bindableLayout, "EmptyView", null),
-		new("Shell", "ItemTemplate", view),
-		new("Shell", "MenuItemTemplate", view),
-		new("Shell", "FlyoutHeaderTemplate", view),
-		new("Shell", "FlyoutFooterTemplate", view),
-		new("Shell", "FlyoutContentTemplate", view),
+		new(shell, "ItemTemplate", view),
+		new(shell, "MenuItemTemplate", view),
+		new(shell, "FlyoutHeaderTemplate", view),
+		new(shell, "FlyoutFooterTemplate", view),
+		new(shell, "FlyoutContentTemplate", view),
 		new("SearchHandler", "ItemTemplate", view),
 		new("ShellContent", "ContentTemplate", page),
 		new("MultiPage`1", "ItemTemplate", page),
@@ -48,7 +49,7 @@ sealed record TemplateProperty(string OwnerName, string Name, string? ContentTyp
 		new("ItemsView`1", "ItemTemplate", "Cell", "ItemsSource")
 	];
 
-	static readonly ImmutableHashSet<string> candidateNames = All.SelectMany(static property => new[] { property.Name, attachedPropertySetterPrefix + property.Name }).ToImmutableHashSet(StringComparer.Ordinal);
+	static readonly ImmutableHashSet<string> candidateNames = All.SelectMany(static property => new[] { property.Name, attachedPropertySetterPrefix + property.Name, shell + property.Name }).ToImmutableHashSet(StringComparer.Ordinal);
 
 	/// <summary>Whether a property or a method with this name can take a template. It skips most code before any semantic work.</summary>
 	public static bool IsCandidateName(string memberName) => candidateNames.Contains(memberName);
@@ -67,6 +68,12 @@ sealed record TemplateProperty(string OwnerName, string Name, string? ContentTyp
 		if (symbols.IsMarkupMethod(method, symbols.BindableLayoutExtensions, method.Name))
 		{
 			return TryFind(symbols.BindableLayout, method.Name, symbols, out templateProperty);
+		}
+
+		// ShellItemTemplate and ShellMenuItemTemplate set an attached property, so no property of their object
+		if (method is { Name: string name, ContainingType.Name: "ShellExtensions" } && name.StartsWith(shell, StringComparison.Ordinal) && symbols.IsMarkupFluentMethod(method))
+		{
+			return TryFind(symbols.FindControlsType(shell), name.Substring(shell.Length), symbols, out templateProperty);
 		}
 
 		if (symbols.IsMarkupFluentMethod(method)

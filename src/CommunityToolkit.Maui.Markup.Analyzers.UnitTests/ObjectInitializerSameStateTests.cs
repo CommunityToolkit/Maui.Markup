@@ -53,6 +53,14 @@ public class ObjectInitializerSameStateTests
 		"CommunityToolkit.Maui.Markup.GridExtensions.ColumnDefinitions<TGrid>(TGrid, string)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid, TRow>(TGrid, params System.ReadOnlySpan<(TRow Name, Microsoft.Maui.GridLength Height)>)",
 		"CommunityToolkit.Maui.Markup.GridExtensions.RowDefinitions<TGrid>(TGrid, string)",
+		"CommunityToolkit.Maui.Markup.SearchHandlerExtensions.ItemTemplate<TSearchHandler>(TSearchHandler, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ShellContentExtensions.ContentTemplate<TPage>(Microsoft.Maui.Controls.ShellContent)",
+		"CommunityToolkit.Maui.Markup.ShellContentExtensions.ContentTemplate<TShellContent>(TShellContent, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ShellExtensions.FlyoutContentTemplate<TShell>(TShell, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ShellExtensions.FlyoutFooterTemplate<TShell>(TShell, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ShellExtensions.FlyoutHeaderTemplate<TShell>(TShell, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ShellExtensions.ItemTemplate<TShell>(TShell, System.Func<object>)",
+		"CommunityToolkit.Maui.Markup.ShellExtensions.MenuItemTemplate<TShell>(TShell, System.Func<object>)",
 		"CommunityToolkit.Maui.Markup.PickerExtensions.ItemDisplayBinding<TPicker, TItem, TProperty>(TPicker, System.Func<TItem, TProperty>)",
 		"CommunityToolkit.Maui.Markup.PathExtensions.Data(Microsoft.Maui.Controls.Shapes.Path, string)",
 		"CommunityToolkit.Maui.Markup.PolygonExtensions.Points(Microsoft.Maui.Controls.Shapes.Polygon, params Microsoft.Maui.Graphics.Point[])",
@@ -177,7 +185,12 @@ public class ObjectInitializerSameStateTests
 			("PassthroughElements", "IView", "new Label()"),
 			("ToolbarItems", "ToolbarItem", "new ToolbarItem()"),
 			("Spans", "Span", "new Span()"),
-			("Items", "String", "\"a\"")
+			("Items", "String", "\"a\""),
+			("Items", "ShellItem", "new TabBar()"),
+			("Items", "ShellSection", "new Tab()"),
+			("Items", "ShellContent", "new ShellContent()"),
+			("QueryParameters", "ShellContentQueryParameter", "new ShellContentQueryParameter()"),
+			("MenuItems", "MenuItem", "new MenuItem()")
 		];
 
 		var rows = new List<Row>();
@@ -217,6 +230,12 @@ public class ObjectInitializerSameStateTests
 				AddRow($"{property}{{}}", $"{property} = {{ {element}, {element} }}");
 			}
 
+			// ShellContent's Content is an object, and Markup's method takes a page
+			if (control.Name is "ShellContent")
+			{
+				AddRow("Content=ContentPage", "Content = new ContentPage()");
+			}
+
 			if (control.Name is "LinearGradientBrush" or "RadialGradientBrush")
 			{
 				AddRow("GradientStops{}", "GradientStops = new Microsoft.Maui.Controls.GradientStopCollection { new GradientStop(Microsoft.Maui.Graphics.Colors.Red, 0), new GradientStop(Microsoft.Maui.Graphics.Colors.Blue, 1) }");
@@ -237,8 +256,9 @@ public class ObjectInitializerSameStateTests
 
 	static bool IsList(IPropertySymbol property, string name, string elementTypeName)
 		=> string.Equals(property.Name, name, StringComparison.Ordinal)
-			&& property is { SetMethod: null, Type: INamedTypeSymbol { Name: "IList", TypeArguments: [ITypeSymbol elementType] } }
-			&& string.Equals(elementType.Name, elementTypeName, StringComparison.Ordinal);
+			&& property is { SetMethod: null, Type: INamedTypeSymbol listType }
+			// ShellContent's MenuItems is a MenuItemCollection
+			&& listType.AllInterfaces.Add(listType).Any(type => type is { Name: "IList", TypeArguments: [ITypeSymbol elementType] } && string.Equals(elementType.Name, elementTypeName, StringComparison.Ordinal));
 
 	static IEnumerable<INamedTypeSymbol> GetTypes(INamespaceSymbol namespaceSymbol)
 		=> namespaceSymbol.GetTypeMembers().Concat(namespaceSymbol.GetNamespaceMembers().SelectMany(GetTypes));

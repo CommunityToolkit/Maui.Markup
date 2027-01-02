@@ -66,6 +66,23 @@ public class AsyncEventHandlerAnalyzerTests
 		await VerifyAnalyzerAsync(CreatePage(call), Diagnostic().WithLocation(0).WithArguments("OnNavigating", "WebView.Navigating", "webView", "Navigating"));
 	}
 
+	// These methods await their handler
+	[TestCase("shell.OnNavigating(async e => { var deferral = e.GetDeferral(); await SaveAsync(); deferral?.Complete(); });")]
+	[TestCase("shell.OnNavigating(async () => await SaveAsync());")]
+	[TestCase("shell.OnNavigated(async e => await SaveAsync());")]
+	[TestCase("new SearchHandler().OnQueryChanged(async () => await SaveAsync());")]
+	[TestCase("new SearchHandler().OnQueryChanged(async query => await ConfirmAsync(query ?? string.Empty));")]
+	[TestCase("new SearchHandler().OnQueryChanged(query => ConfirmAsync(query ?? string.Empty));")]
+	[TestCase("new SearchHandler().OnQueryChanged(async (searchHandler, query) => { await SaveAsync(); searchHandler.ItemsSource = new[] { query }; });")]
+	[TestCase("new SearchHandler().OnQueryChanged(SaveAsync);")]
+	[TestCase("new SearchHandler().OnQueryChanged(query => { }).OnFocused(async () => await SaveAsync());")]
+	[TestCase("new Tab().OnAppearing(async () => await SaveAsync());")]
+	public async Task Analyze_AsyncHandlerForShell_ReportsNothing(string call)
+	{
+		// Act & Assert
+		await VerifyAnalyzerAsync(CreatePage(call));
+	}
+
 	[TestCase("hybridWebView.OnWebResourceRequested({|#0:async|} e => await SaveAsync());", "OnWebResourceRequested", "HybridWebView.WebResourceRequested", "hybridWebView", "WebResourceRequested")]
 	[TestCase("hybridWebView.OnWebViewInitializing({|#0:async|} e => await SaveAsync());", "OnWebViewInitializing", "HybridWebView.WebViewInitializing", "hybridWebView", "WebViewInitializing")]
 	[TestCase("window.OnModalPopping({|#0:async|} e => await SaveAsync());", "OnModalPopping", "Window.ModalPopping", "window", "ModalPopping")]
