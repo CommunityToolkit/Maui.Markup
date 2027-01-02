@@ -34,6 +34,13 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		Text
 	}
 
+	internal enum UnreadableMaximum
+	{
+		ValueOfNull,
+		HighestOfAnEmptyList,
+		ConverterThrows
+	}
+
 	[Test]
 	public void PageListLoadsLater_KeepsTheItemsChoiceAndShowsIt([Values] bool isRelative, [Values] bool isBoundWithASetter)
 	{
@@ -1216,6 +1223,155 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 	}
 
 	[Test]
+	public void MaximumOfThePageCannotBeReadYet_RowGetsAnotherItem_KeepsTheItemsValueAndShowsIt([Values] UnreadableMaximum unreadableMaximum, [Values(60, 180)] double stars, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var page = new SurveyViewModel();
+		var nextAnswer = new Answer { Stars = stars };
+		var stepper = CreateStepperWithAnUnreadableMaximum(unreadableMaximum, isBoundWithASetter);
+		stepper.BindingContext = new Answer { Stars = 40 };
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		stepper.BindingContext = nextAnswer;
+		var starsBeforeTheMaximum = nextAnswer.Stars;
+		LoadUnreadableMaximum(page);
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((starsBeforeTheMaximum, nextAnswer.Stars, stepper.Value), Is.EqualTo((stars, stars, stars)));
+			Assert.That(warnings.Messages, Is.Empty);
+		}
+	}
+
+	[Test]
+	public void MaximumOfThePageCannotBeReadYet_AnotherPageValueChanges_DoesNotThrowAndKeepsTheItemsValue([Values] UnreadableMaximum unreadableMaximum, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var page = new SurveyViewModel();
+		var answer = new Answer { Stars = 180 };
+		var stepper = CreateStepperWithAnUnreadableMaximum(unreadableMaximum, isBoundWithASetter)
+			.Bind(VisualElement.IsEnabledProperty, static (SurveyViewModel survey) => survey.CanAnswer, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		page.CanAnswer = false;
+		var starsBeforeTheMaximum = answer.Stars;
+		LoadUnreadableMaximum(page);
+
+		// Assert
+		Assert.That((stepper.IsEnabled, starsBeforeTheMaximum, answer.Stars, stepper.Value), Is.EqualTo((false, 180d, 180d, 180d)));
+	}
+
+	[Test]
+	public void MaximumOfThePageCanNeverBeRead_UserEdits_WritesEveryEditAndWarnsOnce([Values] UnreadableMaximum unreadableMaximum, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		using var warnings = new TraceWarningRecorder();
+		var answer = new Answer { Stars = 180 };
+		var stepper = CreateStepperWithAnUnreadableMaximum(unreadableMaximum, isBoundWithASetter);
+		stepper.BindingContext = answer;
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel(), Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		var (shownStars, keptStars) = (stepper.Value, answer.Stars);
+		stepper.Value = 90;
+		var starsAfterTheFirstEdit = (answer.Stars, stepper.Value);
+		stepper.Value = 100;
+
+		// Assert
+		using (Assert.EnterMultipleScope())
+		{
+			Assert.That((shownStars, keptStars), Is.EqualTo((100d, 180d)));
+			Assert.That(starsAfterTheFirstEdit, Is.EqualTo((90d, 90d)));
+			Assert.That((answer.Stars, stepper.Value), Is.EqualTo((100d, 100d)));
+			Assert.That(warnings.Messages, Has.Exactly(1).Contains("outside the control's minimum and maximum"));
+		}
+	}
+
+	// .NET MAUI shows the fallback value of a limit that it can't read, so that is the limit and no other one is to come
+	[Test]
+	public void MaximumOfThePageCannotBeRead_FallbackValueEqualsTheDefault_ChangesTheItemAsDotNetMauiDoes([Values] bool isLimitFromAnAncestor)
+	{
+		// Arrange
+		const double defaultMaximum = 100;
+		var page = new SurveyViewModel();
+		var answer = new Answer { Stars = 180 };
+		BindingSource<SurveyViewModel> source = isLimitFromAnAncestor ? Relative.AncestorBindingContext<SurveyViewModel>() : page;
+		var stepper = new Stepper()
+			.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Cap!.Value, convert: static double? (double cap) => cap, source: source, fallbackValue: defaultMaximum)
+			.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		stepper.BindingContext = new Answer { Stars = 40 };
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		stepper.BindingContext = answer;
+
+		// Assert
+		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((defaultMaximum, defaultMaximum)));
+	}
+
+	// .NET MAUI uses targetNullValue only for a null that it could read
+	[Test]
+	public void OwnerOfTheMaximumIsNotLoadedYet_TargetNullValueEqualsTheDefault_KeepsTheItemsValue()
+	{
+		// Arrange
+		const double defaultMaximum = 100;
+		var answer = new Answer { Stars = 180 };
+		var stepper = new Stepper()
+			.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.SelectedAnswer!.Stars, convert: static double? (double stars) => stars, source: Relative.AncestorBindingContext<SurveyViewModel>(), targetNullValue: defaultMaximum)
+			.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+		stepper.BindingContext = new Answer { Stars = 40 };
+		_ = new Window(new SurveyPage { BindingContext = new SurveyViewModel(), Content = new VerticalStackLayout { stepper } });
+
+		// Act
+		stepper.BindingContext = answer;
+
+		// Assert
+		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((180d, defaultMaximum)));
+	}
+
+	[Test]
+	public void FirstDayOfThePageCannotBeReadYet_RowGetsAnotherItem_KeepsTheItemsDateAndShowsIt([Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var page = new SurveyViewModel();
+		var nextAnswer = new Answer { Day = new DateTime(1850, 1, 1) };
+		var datePicker = new DatePicker().Bind(DatePicker.MinimumDateProperty, static (SurveyViewModel survey) => survey.FirstDay!.Value, source: Relative.AncestorBindingContext<SurveyViewModel>());
+		_ = isBoundWithASetter
+			? datePicker.Bind(DatePicker.DateProperty, static (Answer answer) => answer.Day, static (answer, day) => answer.Day = day)
+			: datePicker.BindTwoWay(DatePicker.DateProperty, static (Answer answer) => answer.Day);
+		datePicker.BindingContext = new Answer { Day = new DateTime(2026, 1, 1) };
+		_ = new Window(new SurveyPage { BindingContext = page, Content = new VerticalStackLayout { datePicker } });
+
+		// Act
+		datePicker.BindingContext = nextAnswer;
+		page.FirstDay = new DateTime(1800, 1, 1);
+
+		// Assert
+		Assert.That((nextAnswer.Day?.Year, datePicker.Date?.Year), Is.EqualTo((1850, 1850)));
+	}
+
+	[Test]
+	public void SectionBoundToAnAnswerOfThePage_MaximumCannotBeReadYet_KeepsTheAnswersValueAndShowsIt([Values] UnreadableMaximum unreadableMaximum, [Values(60, 180)] double stars, [Values] bool isBoundWithASetter)
+	{
+		// Arrange
+		var answer = new Answer { Stars = stars };
+		var page = new SurveyViewModel { SelectedAnswer = answer };
+		var stepper = CreateStepperWithAnUnreadableMaximum(unreadableMaximum, isBoundWithASetter);
+		_ = new Window(new SurveyPage { BindingContext = page, Content = CreateSectionOfTheSelectedAnswer(stepper) });
+
+		// Act
+		LoadUnreadableMaximum(page);
+
+		// Assert
+		Assert.That((answer.Stars, stepper.Value), Is.EqualTo((stars, stars)));
+	}
+
+	[Test]
 	public void MaximumOfThePageDropsToTheDefault_ChangesTheItemAsDotNetMauiDoes([Values] bool isLimitFromAnAncestor, [Values] bool isBoundWithASetter)
 	{
 		// Arrange
@@ -1270,6 +1426,29 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		return isBoundWithASetter
 			? stepper.Bind(Stepper.ValueProperty, static (PlainAnswer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
 			: stepper.BindTwoWay(Stepper.ValueProperty, static (PlainAnswer answer) => answer.Stars);
+	}
+
+	static Stepper CreateStepperWithAnUnreadableMaximum(UnreadableMaximum unreadableMaximum, bool isBoundWithASetter)
+	{
+		var source = Relative.AncestorBindingContext<SurveyViewModel>();
+		var stepper = new Stepper();
+		_ = unreadableMaximum switch
+		{
+			UnreadableMaximum.HighestOfAnEmptyList => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Answers.Max(static answer => answer.Stars), [(static survey => survey, nameof(SurveyViewModel.Answers))], source: source),
+			UnreadableMaximum.ConverterThrows => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.MaximumText, convert: static double? (string? text) => double.Parse(text ?? string.Empty, CultureInfo.InvariantCulture), source: source),
+			_ => stepper.Bind(Stepper.MaximumProperty, static (SurveyViewModel survey) => survey.Cap!.Value, source: source)
+		};
+
+		return isBoundWithASetter
+			? stepper.Bind(Stepper.ValueProperty, static (Answer answer) => answer.Stars, static (answer, stars) => answer.Stars = stars)
+			: stepper.BindTwoWay(Stepper.ValueProperty, static (Answer answer) => answer.Stars);
+	}
+
+	static void LoadUnreadableMaximum(SurveyViewModel page)
+	{
+		page.Cap = 200;
+		page.Answers = [new Answer { Stars = 200 }];
+		page.MaximumText = "200";
 	}
 
 	static Slider CreateLimitedSlider(FirstPageValue firstPageValue, bool isBoundWithASetter)
@@ -1413,14 +1592,14 @@ class RelativeSourceItemRowTests : BaseMarkupTestFixture
 		public string? Question { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Question))); } }
 		public double Minimum { get; init; }
 		public double Maximum { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Maximum))); } } = 1;
-		public double? Cap { get; init; }
+		public double? Cap { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Cap))); } }
 		public string? MinimumText { get; init; }
-		public string? MaximumText { get; init; }
+		public string? MaximumText { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(MaximumText))); } }
 		public Color? Accent { get; init; }
-		public bool CanAnswer { get; init; } = true;
+		public bool CanAnswer { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(CanAnswer))); } } = true;
 		public DateTime? FirstDay { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(FirstDay))); } }
 		public DateTime? LastDay { get; init; }
-		public IReadOnlyList<Answer> Answers { get; init; } = [];
+		public IReadOnlyList<Answer> Answers { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Answers))); } } = [];
 		public Answer? SelectedAnswer { get; set; }
 
 		public ObservableCollection<string> Choices { get; set { field = value; PropertyChanged?.Invoke(this, new(nameof(Choices))); } } = [];

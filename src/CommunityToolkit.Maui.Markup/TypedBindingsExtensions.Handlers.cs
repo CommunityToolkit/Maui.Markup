@@ -445,13 +445,25 @@ public static partial class TypedBindingExtensions
 			return hasEveryNestedOwner is null || hasEveryNestedOwner(bindingContext);
 		}
 
+		// MAUI swallows what this binding's getter or converter throws and shows the fallback value. Here it would reach the binding of another property, or the app.
 		object? ReadTargetValue(object source)
 		{
-			var value = source is TBindingContext bindingContext && TryGetCurrentSourceValue(bindingContext, getter, out var sourceValue)
-				? converter is null ? sourceValue : converter.Convert(sourceValue, targetProperty.ReturnType, converterParameter, CultureInfo.CurrentUICulture)
-				: BindableProperty.UnsetValue;
+			try
+			{
+				var (sourceValue, canRead) = ReadSource((TBindingContext)source);
+				if (!canRead)
+				{
+					return fallbackValue;
+				}
 
-			return (ReferenceEquals(value, BindableProperty.UnsetValue) ? fallbackValue : value) ?? targetNullValue;
+				var value = converter is null ? sourceValue : converter.Convert(sourceValue, targetProperty.ReturnType, converterParameter, CultureInfo.CurrentUICulture);
+
+				return (ReferenceEquals(value, BindableProperty.UnsetValue) ? fallbackValue : value) ?? targetNullValue;
+			}
+			catch (Exception)
+			{
+				return fallbackValue;
+			}
 		}
 	}
 
