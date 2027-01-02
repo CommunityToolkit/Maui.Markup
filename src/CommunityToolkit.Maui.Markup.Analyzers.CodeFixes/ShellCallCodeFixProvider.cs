@@ -25,6 +25,7 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 
 	const string settingPrefix = "Shell";
 	const string setterPrefix = "Set";
+	const string propertySuffix = "Property";
 
 	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [ShellCallAnalyzer.CrashDiagnosticId, ShellCallAnalyzer.IgnoredDiagnosticId];
 
@@ -89,7 +90,8 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 	// A variable that the call declares can be used only with it, or the changed code doesn't compile
 	static bool FillsVariable(InvocationExpressionSyntax call)
 		=> call.ArgumentList.DescendantNodes().OfType<ArgumentSyntax>()
-			.Any(static argument => argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) && argument.Expression is not DeclarationExpressionSyntax);
+			.Any(static argument => argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) && argument.Expression is not DeclarationExpressionSyntax)
+			|| call.ArgumentList.DescendantNodes(static node => node is not AnonymousFunctionExpressionSyntax).Any(static node => node is AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax });
 
 	static async Task<CallFix?> FindMoveAsync(Document document, InvocationExpressionSyntax call, SimpleNameSyntax name, ITypeSymbol receiverType, ShellSetting setting, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{
@@ -211,7 +213,10 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 				{
 					// .NET MAUI's own form, such as Shell.SetTabBarTitleColor(content, color)
 					InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } when access.Name.Identifier.ValueText.StartsWith(setterPrefix, StringComparison.Ordinal) => access.Name.Identifier.ValueText.Substring(setterPrefix.Length),
+					InvocationExpressionSyntax { Expression: IdentifierNameSyntax setter } when setter.Identifier.ValueText.StartsWith(setterPrefix, StringComparison.Ordinal) => setter.Identifier.ValueText.Substring(setterPrefix.Length),
 					InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } when other != call => access.Name.Identifier.ValueText,
+					// SetValue(Shell.TabBarTitleColorProperty, color) and Bind(Shell.TabBarTitleColorProperty, ...)
+					MemberAccessExpressionSyntax access when access.Name.Identifier.ValueText.EndsWith(propertySuffix, StringComparison.Ordinal) => access.Name.Identifier.ValueText.Substring(0, access.Name.Identifier.ValueText.Length - propertySuffix.Length),
 					AssignmentExpressionSyntax { Left: IdentifierNameSyntax property } => property.Identifier.ValueText,
 					AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax access } => access.Name.Identifier.ValueText,
 					_ => null

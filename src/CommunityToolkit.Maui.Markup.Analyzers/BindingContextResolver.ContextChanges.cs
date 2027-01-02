@@ -86,6 +86,9 @@ sealed partial class BindingContextResolver
 			_ => member
 		};
 
+	// `this.ShellTitleView(null)`, `Shell.SetTitleView(this, view)` and `SetValue(Shell.TitleViewProperty, view)`
+	static bool NamesTitleViewChange(SimpleNameSyntax name) => name.Identifier.ValueText is "ShellTitleView" or "SetTitleView" or "TitleViewProperty";
+
 	/// <summary>
 	/// Whether this code could change a BindingContext, for example through a view model locator.
 	/// It follows the app's own methods, property setters and callbacks. Code that it can't follow counts as a change, so that the analyzer stays silent.
@@ -246,9 +249,6 @@ sealed partial class BindingContextResolver
 			_ => false
 		});
 	}
-
-	// `this.ShellTitleView(null)`, `Shell.SetTitleView(this, view)` and `SetValue(Shell.TitleViewProperty, view)`
-	static bool NamesTitleViewChange(SimpleNameSyntax name) => name.Identifier.ValueText is "ShellTitleView" or "SetTitleView" or "TitleViewProperty";
 
 	/// <summary>Whether a later call in the chain of the title view, as in <c>.ShellTitleView(logo).ShellTitleView(null)</c>, replaces it.</summary>
 	bool IsTitleViewReplacedInChain(InvocationExpressionSyntax titleViewCall)

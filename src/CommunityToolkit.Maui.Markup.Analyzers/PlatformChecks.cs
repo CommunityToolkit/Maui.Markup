@@ -37,26 +37,27 @@ static class PlatformChecks
 		}
 
 		var branches = FindBranches(tree, position);
-		var otherSymbols = tree.Options.PreprocessorSymbolNames.Except(platforms.Select(GetSymbol), StringComparer.Ordinal).ToList();
 
-		return platforms.Where(platform => branches.All(branch => IsCompiled(branch, [.. otherSymbols, GetSymbol(platform)]))).Aggregate(MauiPlatforms.None, static (all, platform) => all | platform);
+		return platforms.Where(platform => branches.All(branch => CanBeCompiled(branch, GetSymbol(platform)))).Aggregate(MauiPlatforms.None, static (all, platform) => all | platform);
 
 		static string GetSymbol(MauiPlatforms platform) => platform.ToString().ToUpperInvariant();
 
-		static bool IsCompiled(DirectiveTriviaSyntax branch, IReadOnlyCollection<string> symbols)
-			=> !branch.GetRelatedDirectives().TakeWhile(other => other != branch).OfType<ConditionalDirectiveTriviaSyntax>().Any(other => IsTrue(other.Condition, symbols))
-				&& (branch is not ConditionalDirectiveTriviaSyntax conditional || IsTrue(conditional.Condition, symbols));
+		static bool CanBeCompiled(DirectiveTriviaSyntax branch, string platformSymbol)
+			=> !branch.GetRelatedDirectives().TakeWhile(other => other != branch).OfType<ConditionalDirectiveTriviaSyntax>().Any(other => IsTrue(other.Condition, platformSymbol) is true)
+				&& (branch is not ConditionalDirectiveTriviaSyntax conditional || IsTrue(conditional.Condition, platformSymbol) is not false);
 
-		static bool IsTrue(ExpressionSyntax condition, IReadOnlyCollection<string> symbols) => condition switch
+		// Another symbol, such as an app's own DESKTOP, can be defined in another platform's build, so it is null: unknown
+		static bool? IsTrue(ExpressionSyntax condition, string platformSymbol) => condition switch
 		{
-			ParenthesizedExpressionSyntax parenthesized => IsTrue(parenthesized.Expression, symbols),
-			PrefixUnaryExpressionSyntax negation => !IsTrue(negation.Operand, symbols),
-			BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression) => IsTrue(binary.Left, symbols) && IsTrue(binary.Right, symbols),
-			BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalOrExpression) => IsTrue(binary.Left, symbols) || IsTrue(binary.Right, symbols),
+			ParenthesizedExpressionSyntax parenthesized => IsTrue(parenthesized.Expression, platformSymbol),
+			PrefixUnaryExpressionSyntax negation => !IsTrue(negation.Operand, platformSymbol),
+			BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalAndExpression) => IsTrue(binary.Left, platformSymbol) & IsTrue(binary.Right, platformSymbol),
+			BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.LogicalOrExpression) => IsTrue(binary.Left, platformSymbol) | IsTrue(binary.Right, platformSymbol),
 			// Only == and != are left
-			BinaryExpressionSyntax binary => IsTrue(binary.Left, symbols) == IsTrue(binary.Right, symbols) == binary.IsKind(SyntaxKind.EqualsExpression),
-			IdentifierNameSyntax symbol => symbols.Contains(symbol.Identifier.ValueText, StringComparer.Ordinal),
-			_ => condition.IsKind(SyntaxKind.TrueLiteralExpression)
+			BinaryExpressionSyntax binary => IsTrue(binary.Left, platformSymbol) is bool left && IsTrue(binary.Right, platformSymbol) is bool right ? left == right == binary.IsKind(SyntaxKind.EqualsExpression) : null,
+			IdentifierNameSyntax symbol when platforms.Any(platform => string.Equals(GetSymbol(platform), symbol.Identifier.ValueText, StringComparison.Ordinal)) => string.Equals(symbol.Identifier.ValueText, platformSymbol, StringComparison.Ordinal),
+			LiteralExpressionSyntax literal => literal.IsKind(SyntaxKind.TrueLiteralExpression),
+			_ => null
 		};
 	}
 

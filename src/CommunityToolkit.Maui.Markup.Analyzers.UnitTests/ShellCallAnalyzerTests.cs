@@ -241,6 +241,9 @@ public class ShellCallAnalyzerTests
 	[TestCase("#if IOS || MACCATALYST\n#else\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
 	[TestCase("#if ANDROID || WINDOWS\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
 	[TestCase("#if IOS\n#elif !MACCATALYST\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if !(IOS || MACCATALYST)\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if !IOS && !MACCATALYST\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if IOS == MACCATALYST\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
 	public async Task Analyze_InsideADirectiveForPlatformsThatIgnoreIt_NamesNoCheck(string code)
 	{
 		// Arrange
@@ -248,6 +251,19 @@ public class ShellCallAnalyzerTests
 
 		// Act & Assert
 		await VerifyAsync(source, "ANDROID", Ignored("ShellFlyoutWidth", "FlyoutItem", "Android", "the Shell"));
+	}
+
+	// The iOS build can define the other symbol
+	[TestCase("#if ANDROID || TABLET\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if !DESKTOP\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	[TestCase("#if TABLET\n#else\nnew FlyoutItem().{|#0:ShellFlyoutWidth|}(300);\n#endif")]
+	public async Task Analyze_InsideADirectiveWithAnotherSymbol_KeepsTheCheck(string code)
+	{
+		// Arrange
+		var source = CreateShell(code);
+
+		// Act & Assert
+		await VerifyAsync(source, "ANDROID", Ignored("ShellFlyoutWidth", "FlyoutItem", "Android", $"the Shell{onIOS}"));
 	}
 
 	[Test]

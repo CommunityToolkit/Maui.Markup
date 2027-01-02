@@ -149,6 +149,8 @@ public class ShellCallCodeFixTests
 	[TestCase("new ShellContent().ShellTabBarTitleColor(Colors.Blue).Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", move)]
 	[TestCase("this.Items(((ShellContent)new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red)).ShellTabBarTitleColor(Colors.Blue));", move)]
 	[TestCase("var content = new ShellContent(); Shell.SetTabBarTitleColor(content, Colors.Blue); content.Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", move)]
+	[TestCase("var content = new ShellContent(); SetTabBarTitleColor(content, Colors.Blue); content.Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", move)]
+	[TestCase("var content = new ShellContent(); content.SetValue(Shell.TabBarTitleColorProperty, Colors.Blue); content.Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", move)]
 	// The Shell isn't in sight
 	[TestCase("new FlyoutItem().{|MCTM020:ShellFlyoutWidth|}(300);", move)]
 	// Moved to the Shell, it would count for every page
@@ -182,6 +184,8 @@ public class ShellCallCodeFixTests
 	// The field would stay empty where the call no longer runs
 	[TestCase("new ShellContent().{|MCTM020:ShellSearchHandler|}(new SearchHandler().Assign(out found));", limit, "SearchHandler found = null!;")]
 	[TestCase("new Grid().{|MCTM020:ShellTitleView|}(new Label().Assign(out title));", remove, "Label title = null!;")]
+	[TestCase("new ShellContent().{|MCTM020:ShellSearchHandler|}(found = new SearchHandler());", limit, "SearchHandler found = null!;")]
+	[TestCase("new Grid().{|MCTM020:ShellTitleView|}(title = new Label());", remove, "Label title = null!;")]
 	public async Task Fix_WhereItCouldChangeSomethingElse_IsNotOffered(string code, string equivalenceKey, string members = "")
 	{
 		// Act & Assert
