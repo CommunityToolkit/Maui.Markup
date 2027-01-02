@@ -63,6 +63,12 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 			fixes.Add(move);
 		}
 
+		// Where the call no longer runs, a variable that it fills would stay empty
+		if (FillsVariable(call))
+		{
+			return fixes.ToImmutable();
+		}
+
 		if (diagnostic.Properties.TryGetValue(PlatformChecks.ConditionKey, out var condition) && condition is not null)
 		{
 			fixes.Add(CallLimiter.CreateFix(document.Id, call, name, receiverType, condition, semanticModel));
@@ -78,6 +84,11 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 	}
 
 	static string Format(string title, params object[] names) => string.Format(CultureInfo.InvariantCulture, title, names);
+
+	// A variable that the call declares can be used only with it, or the changed code doesn't compile
+	static bool FillsVariable(InvocationExpressionSyntax call)
+		=> call.ArgumentList.DescendantNodes().OfType<ArgumentSyntax>()
+			.Any(static argument => argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) && argument.Expression is not DeclarationExpressionSyntax);
 
 	static async Task<CallFix?> FindMoveAsync(Document document, InvocationExpressionSyntax call, SimpleNameSyntax name, ITypeSymbol receiverType, ShellSetting setting, SemanticModel semanticModel, MarkupSymbols symbols, CancellationToken cancellationToken)
 	{

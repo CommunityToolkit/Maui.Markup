@@ -67,6 +67,11 @@ public class ShellCallCodeFixTests
 		new("new Button().OnClicked((_, _) => startItem.{|MCTM020:ShellFlyoutWidth|}(300));", "new Button().OnClicked((_, _) => { if (OperatingSystem.IsIOS()) { startItem.ShellFlyoutWidth(300); } });", limit),
 		new("new Button().OnClicked(async (_, _) => startItem.{|MCTM020:ShellFlyoutWidth|}(await GetWidth()));", "new Button().OnClicked(async (_, _) => { if (OperatingSystem.IsIOS()) { startItem.ShellFlyoutWidth(await GetWidth()); } });", limit),
 		new("Func<FlyoutItem> create = () => startItem.{|MCTM020:ShellFlyoutWidth|}(300);", "Func<FlyoutItem> create = () => startItem.Invoke(flyoutItem => { if (OperatingSystem.IsIOS()) { flyoutItem.ShellFlyoutWidth(300); } });", limit),
+		// A variable that the call declares can't be used outside it
+		new("new ShellContent().{|MCTM020:ShellSearchHandler|}(new SearchHandler().Assign(out var found));", "new ShellContent().Invoke(shellContent => { if (OperatingSystem.IsWindows()) { shellContent.ShellSearchHandler(new SearchHandler().Assign(out var found)); } });", limit),
+		new("new ShellContent().{|MCTM020:ShellSearchHandler|}(new SearchHandler().Assign(out SearchHandler found));", "new ShellContent().Invoke(shellContent => { if (OperatingSystem.IsWindows()) { shellContent.ShellSearchHandler(new SearchHandler().Assign(out SearchHandler found)); } });", limit),
+		new("new Grid().{|MCTM020:ShellTitleView|}(new Label().Assign(out var title));", "new Grid();", remove),
+		new("new Grid().{|MCTM020:ShellTitleView|}(new Label().Assign(out Label title));", "new Grid();", remove),
 		// No object above it, and no platform where it works
 		new("new Grid().{|MCTM020:ShellNavBarIsVisible|}(false).Padding(12);", "new Grid().Padding(12);", remove),
 		new("this.{|MCTM020:ShellPresentationMode|}(PresentationMode.Modal);\nthis.Padding(12);", "this.Padding(12);", remove),
@@ -173,10 +178,13 @@ public class ShellCallCodeFixTests
 	[TestCase("new ShellContent().Content({|MCTM019:new NavigationPage(new HomePage()) { BarTextColor = Colors.Red }|});", removeNavigationPage)]
 	[TestCase("new ShellContent().Content({|MCTM019:new AppNavigationPage()|});", removeNavigationPage)]
 	[TestCase("new ShellContent().Content({|MCTM019:(NavigationPage)unknownPage|});", removeNavigationPage)]
-	public async Task Fix_WhereItCouldChangeSomethingElse_IsNotOffered(string code, string equivalenceKey)
+	// The field would stay empty where the call no longer runs
+	[TestCase("new ShellContent().{|MCTM020:ShellSearchHandler|}(new SearchHandler().Assign(out found));", limit, "SearchHandler found = null!;")]
+	[TestCase("new Grid().{|MCTM020:ShellTitleView|}(new Label().Assign(out title));", remove, "Label title = null!;")]
+	public async Task Fix_WhereItCouldChangeSomethingElse_IsNotOffered(string code, string equivalenceKey, string members = "")
 	{
 		// Act & Assert
-		await VerifyFixAsync(CreateShell(code), CreateShell(code), equivalenceKey, null);
+		await VerifyFixAsync(CreateShell(code, members), CreateShell(code, members), equivalenceKey, null);
 	}
 
 	// The value would count on other platforms too, or the code wouldn't compile there
