@@ -183,6 +183,9 @@ sealed class ViewSettings
 			case AssignmentExpressionSyntax assignment:
 				ReadAssignment(assignment);
 				break;
+			case InvocationExpressionSyntax call when references.IsContentCall(call):
+				ReadContentCall(call);
+				break;
 			case InvocationExpressionSyntax call when !StatementReader.IsNameOf(call):
 				ReadCall(call);
 				break;
@@ -241,6 +244,16 @@ sealed class ViewSettings
 				AddSettings(target, null, [assignment.Right]);
 				ReadSetter(target, assignment);
 			}
+		}
+	}
+
+	// this.Content(grid); is Content = grid;
+	void ReadContentCall(InvocationExpressionSyntax call)
+	{
+		Join(ObjectReference.Content, Resolve(call.ArgumentList.Arguments[0].Expression));
+		if (symbols.FindMauiProperty("Content") is IPropertySymbol content)
+		{
+			Ui.AddChange(content, call.ArgumentList);
 		}
 	}
 

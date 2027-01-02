@@ -117,8 +117,11 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 		}
 
 		// The declarations of fields and properties stay where they are
-		var statements = failure.CopiedNodes.Where(node => node.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() == constructor).ToList();
+		var statements = failure.CopiedNodes.Where(node => node.FirstAncestorOrSelf<ConstructorDeclarationSyntax>() == constructor).Select(GetWholeStatement).ToList();
 		if (statements.Count is 0
+			// The method returns the value of this.BindingContext(vm).Content(grid), and the other calls stay in the constructor
+			|| statements.Take(statements.Count - 1).Any(static node => node is ArgumentListSyntax)
+			|| statements[statements.Count - 1] is ArgumentListSyntax { Parent: not InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Content" } } }
 			// Moving such a line would break its #if or #region
 			|| statements.Any(static node => node.GetLeadingTrivia().Any(static trivia => trivia.IsDirective))
 			// A return would end the method instead of the constructor
@@ -149,15 +152,38 @@ sealed record RebuildFix(string Title, string EquivalenceKey, Solution ChangedSo
 		return true;
 	}
 
+	// The analysis names the arguments of this.Content(grid); because the same chain can have more calls
+	static SyntaxNode GetWholeStatement(SyntaxNode node) =>
+		node is ArgumentListSyntax { Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } } call } && call.Parent is StatementSyntax ? call.Parent
+		: node;
+
 	// The statements run at the place of the last one, so those in between must not depend on when that is
-	static bool CanRunAfterTheOthers(List<SyntaxNode> statements, ConstructorDeclarationSyntax constructor, ImmutableArray<SyntaxNode> statementsSharingMembers) =>
-		constructor.Body is not BlockSyntax body
-		|| body.Statements
-			.SkipWhile(statement => statement != statements[0])
-			.TakeWhile(statement => statement != statements[statements.Count - 1])
-			.Where(statement => !statements.Contains(statement))
-			.All(statement => !statementsSharingMembers.Contains(statement)
-				&& statement is LocalDeclarationStatementSyntax or ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } });
+	static bool CanRunAfterTheOthers(List<SyntaxNode> statements, ConstructorDeclarationSyntax constructor, ImmutableArray<SyntaxNode> statementsSharingMembers)
+	{
+		if (constructor.Body is not BlockSyntax body || statements.Count is 1)
+		{
+			return true;
+		}
+
+		var last = statements[statements.Count - 1];
+
+		return body.Statements
+				.SkipWhile(statement => statement != statements[0])
+				.TakeWhile(statement => !statement.Contains(last))
+				.Where(statement => !statements.Contains(statement))
+				.All(statement => !statementsSharingMembers.Contains(statement)
+					&& statement is LocalDeclarationStatementSyntax or ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } })
+			&& GetArgumentsOfEarlierCalls(last).All(arguments => !statementsSharingMembers.Contains(arguments) && !arguments.Arguments.Any(static argument => argument.Expression is AnonymousFunctionExpressionSyntax));
+	}
+
+	// (vm) and (false) for this.BindingContext(vm).NavigationPageHasNavigationBar(false).Content(grid)
+	static IEnumerable<ArgumentListSyntax> GetArgumentsOfEarlierCalls(SyntaxNode last)
+	{
+		for (var call = last.Parent; last is ArgumentListSyntax && call is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax earlier } }; call = earlier)
+		{
+			yield return earlier.ArgumentList;
+		}
+	}
 
 	// Without file, every file of the project sees the type and its extension methods. Another file with the same name can then mean this type, or no longer compile
 	static bool ChangesOtherFiles(INamedTypeSymbol type, Compilation compilation, Compilation changedCompilation, CancellationToken cancellationToken)

@@ -256,7 +256,14 @@ sealed class UiCode
 		var unread = new Queue<SyntaxNode>(copiedCode.OrderBy(static root => root.SyntaxTree.FilePath, StringComparer.Ordinal).ThenBy(static root => root.SpanStart));
 		while (unread.Count > 0)
 		{
-			foreach (var node in unread.Dequeue().DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax lambda || CanRunAtOnce(lambda)))
+			var root = unread.Dequeue();
+			// One call of a chain counts like a statement, but the code of its other calls doesn't
+			if (root is ArgumentListSyntax { Parent: InvocationExpressionSyntax call })
+			{
+				yield return call;
+			}
+
+			foreach (var node in root.DescendantNodesAndSelf(static node => node is not AnonymousFunctionExpressionSyntax lambda || CanRunAtOnce(lambda)))
 			{
 				yield return node;
 

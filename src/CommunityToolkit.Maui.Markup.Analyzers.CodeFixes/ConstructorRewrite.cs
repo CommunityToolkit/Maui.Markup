@@ -122,9 +122,9 @@ sealed class ConstructorRewrite
 
 	/// <summary>
 	/// Moves the statements that build the UI into a method that the constructor calls in the place of the last one.
-	/// A single <c>Content = ...</c> stays in the constructor, and the method returns its value
+	/// A single <c>Content = ...</c> or <c>this.Content(...)</c> stays in the constructor, and the method returns its value
 	/// </summary>
-	/// <param name="statements">Top-level statements of the constructor, or the expression of an expression-bodied one, in their order</param>
+	/// <param name="statements">Top-level statements of the constructor, or the expression of an expression-bodied one, in their order. The last one can be the arguments of <c>Content(...)</c> in a chain with more calls</param>
 	/// <param name="assignments">Statements to add at the start of the constructor</param>
 	/// <param name="assignedMembers">The members that the constructor assigned and the method assigns now. Without the attribute, the compiler warns that the constructor leaves them null</param>
 	public void MoveIntoMethod(IReadOnlyList<SyntaxNode> statements, IReadOnlyList<string> assignments, Dictionary<ISymbol, string> replacements, IReadOnlyCollection<string> assignedMembers)
@@ -136,7 +136,7 @@ sealed class ConstructorRewrite
 		var areEarlierDeclarations = earlier.All(static node => node is LocalDeclarationStatementSyntax or LocalFunctionStatementSyntax);
 
 		var expression = statement as ExpressionSyntax ?? (statement as ExpressionStatementSyntax)?.Expression;
-		var content = areEarlierDeclarations && expression is AssignmentExpressionSyntax assignment && IsContent(assignment.Left) ? assignment.Right : null;
+		var content = statement is ArgumentListSyntax arguments ? arguments.Arguments[0].Expression : areEarlierDeclarations && expression is not null ? FindContent(expression) : null;
 		var moved = content ?? statement;
 		var call = content is null && statement is StatementSyntax ? $"{name}();" : $"{name}()";
 
@@ -166,7 +166,7 @@ sealed class ConstructorRewrite
 				method.Append(bodyIndentation).Append(Move(node, bodyIndentation, replacements)).Append(newLine);
 			}
 
-			if (earlier.Count > 0 && HasBlankLineBefore(statement))
+			if (earlier.Count > 0 && HasBlankLineBefore(statement.FirstAncestorOrSelf<StatementSyntax>() ?? statement))
 			{
 				method.Append(newLine);
 			}
@@ -238,6 +238,14 @@ sealed class ConstructorRewrite
 
 	static bool HasBlankLineBefore(SyntaxNode node) => node.GetLeadingTrivia().Any(static trivia => trivia.IsKind(SyntaxKind.EndOfLineTrivia));
 
+	// Content = grid  and  this.Content(grid)
+	static ExpressionSyntax? FindContent(ExpressionSyntax expression) => expression switch
+	{
+		AssignmentExpressionSyntax assignment when IsContent(assignment.Left) => assignment.Right,
+		InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax target, ArgumentList.Arguments: [var argument] } when IsContent(target) => argument.Expression,
+		_ => null
+	};
+
 	static bool IsContent(ExpressionSyntax target) =>
 		target is IdentifierNameSyntax { Identifier.Text: "Content" }
 		|| target is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or BaseExpressionSyntax, Name.Identifier.Text: "Content" };
@@ -294,7 +302,8 @@ sealed class ConstructorRewrite
 		var trailing = withComments && isTopLevel ? node.GetTrailingTrivia().ToFullString().TrimEnd() : "";
 		var start = node.SpanStart - comments.Length;
 		var span = TextSpan.FromBounds(start, node.Span.End);
-		var oldIndentation = GetIndentation(node.FirstAncestorOrSelf<StatementSyntax>()?.SpanStart ?? Constructor.SpanStart);
+		// In a chain, Content(...) can have a line of its own
+		var oldIndentation = GetIndentation(node.Parent is ArgumentSyntax ? node.SpanStart : node.FirstAncestorOrSelf<StatementSyntax>()?.SpanStart ?? Constructor.SpanStart);
 
 		return Indent(span, FindReplacements(node, replacements), oldIndentation, indentation) + trailing;
 	}

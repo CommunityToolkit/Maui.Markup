@@ -85,6 +85,33 @@ class RebuildAnalysisTests
 		});
 	}
 
+	[TestCaseSource(nameof(ContentMethods))]
+	public void ContentMethod_RebuildsLikeTheStatementsThatItStandsFor(string chain, string statements)
+	{
+		// Arrange
+		var chainCompilation = Compile($"[RebuildOnHotReload]\npartial class Page : ContentPage\n{{\n{chain}\n}}");
+		var statementsCompilation = Compile($"[RebuildOnHotReload]\npartial class Page : ContentPage\n{{\n{statements}\n}}");
+
+		// Act
+		var chainResult = Analyze(chainCompilation);
+		var statementsResult = Analyze(statementsCompilation);
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(GetStatements(chainResult).Select(ReplaceContentMethod), Is.EqualTo(GetStatements(statementsResult)));
+			Assert.That(chainResult.Copy?.PreviousUI, Is.EqualTo(statementsResult.Copy?.PreviousUI));
+			Assert.That(chainResult.Failure?.Reason, Is.EqualTo(statementsResult.Failure?.Reason));
+			Assert.That(chainResult.Failure?.Symbols.Select(static symbol => symbol.Name), Is.EqualTo(statementsResult.Failure?.Symbols.Select(static symbol => symbol.Name)));
+			Assert.That(GetErrorsWithGeneratedCode(chainCompilation), Is.Empty);
+			Assert.That(GetErrorsWithGeneratedCode(statementsCompilation), Is.Empty);
+		});
+
+		// this.Content(grid);  Content = grid;
+		static string ReplaceContentMethod(string statement) =>
+			statement.StartsWith("this.Content(", StringComparison.Ordinal) ? $"Content = {statement["this.Content(".Length..^");".Length]};" : statement;
+	}
+
 	// The generated file can't name the type, so the rebuild doesn't remove the style first
 	[TestCase("file sealed class Heading : Label;")]
 	[TestCase("")]
@@ -1314,6 +1341,47 @@ class RebuildAnalysisTests
 			protected override void OnNavigatedTo(NavigatedToEventArgs args) => Initialize();
 			void Initialize() { var grid = new Grid(); MainThread.BeginInvokeOnMainThread(() => Content = grid); }
 			""", "this.Initialize();");
+		yield return Copied("MethodWithStatementsInAnArgument", """
+			readonly VerticalStackLayout _rows = new();
+			public Page()
+			{
+				_rows.Children.Add(CreateDivider());
+				Content = _rows;
+			}
+			static BoxView CreateDivider() { var divider = new BoxView(); divider.SetAppThemeColor(BoxView.ColorProperty, Colors.Black, Colors.White); return divider; }
+			""", "this._rows = new();", "_rows.Children.Add(CreateDivider());", "Content = _rows;");
+
+		// Markup's Content method
+		yield return Copied("ContentMethodAfterOtherMethods", """
+			public Page(Model vm)
+			{
+				this
+					.BindingContext(vm)
+					.NavigationPageHasNavigationBar(false)
+					.Content(new Label { Text = "a" });
+			}
+			""", "this\n\t\t.Content(new Label { Text = \"a\" });");
+		yield return Copied("ContentMethodWithFieldsAndLocals", """
+			readonly Label _label;
+			public Page(Model vm)
+			{
+				var grid = new Grid();
+				this.NavigationPageTitleView(new SearchBar()).BindingContext(vm).Content(grid.Invoke(grid => grid.Add(new Button())));
+				_label = new Label().Assign(out var label);
+				grid.Add(label);
+			}
+			""", "var grid = new Grid();", "this.Content(grid.Invoke(grid => grid.Add(new Button())));", "_label = new Label().Assign(out var label);", "grid.Add(label);");
+		yield return Copied("ContentMethodWithABrushOfThePage", "public Page() => this.Title(\"a\").Background(new SolidColorBrush(Colors.Red)).Content(new Label { Background = Background });", "this.Background(new SolidColorBrush(Colors.Red));", "this.Content(new Label { Background = Background });");
+		yield return Copied("ContentMethodOfTheBaseType", "public Page() => ((ContentPage)this).Content(new Label());", "((ContentPage)this).Content(new Label());");
+		yield return Copied("ContentMethodInAnIf", """
+			public Page()
+			{
+				if (Width > 0)
+				{
+					this.Title("a").BackgroundColor(Colors.Red).Content(new Label());
+				}
+			}
+			""", "if (Width > 0)\n\t{\n\t\tthis.Title(\"a\").BackgroundColor(Colors.Red).Content(new Label());\n\t}");
 
 		static string RemoveItems(string collection) => $"var __old{collection} = global::System.Linq.Enumerable.ToArray(this.{collection}); while (this.{collection}.Count > 0) {{ this.{collection}.RemoveAt(0); }}";
 
@@ -1522,8 +1590,69 @@ class RebuildAnalysisTests
 			}
 			""");
 
+		// Markup's Content method
+		yield return Failure("ContentMethodAfterANewViewModelInAnIf", RebuildFailureReason.OtherWork, "BindingContext(new Model())", [], "public Page() { if (Width > 0) { this.BindingContext(new Model()).Content(new Label()); } }");
+		yield return Failure("ContentMethodAfterAMethodOfTheApp", RebuildFailureReason.NoContent, "Page : ContentPage", [], "public Page() => Create(this).Content(new Label()); static T Create<T>(T page) => page;");
+		yield return Failure("ContentMethodsWithDifferentContent", RebuildFailureReason.DifferentContent, "Content(new Button())", [], "public Page() => this.Content(new Label()); public Page(int count) => this.Title(\"a\").Content(new Button());");
+		yield return Failure("ContentMethodOfAnotherPage", RebuildFailureReason.NoContent, "Page : ContentPage", [], "public Page() => new ContentPage().Content(new Label());");
+
 		static TestCaseData Failure(string name, RebuildFailureReason reason, string startOfCode, string[] symbols, string members) =>
 			new TestCaseData($"[RebuildOnHotReload]\npartial class Page : ContentPage\n{{\n{members}\n}}", reason, startOfCode, symbols).SetArgDisplayNames(name);
+	}
+
+	static IEnumerable<TestCaseData> ContentMethods()
+	{
+		yield return Same("OnlyContent", "public Page() => this.Content(new Label());", "public Page() => Content = new Label();");
+		yield return Same("ParameterWithoutAField",
+			"public Page(Model vm) => this.BindingContext(vm).Content(new Label { Text = vm.Search });",
+			"public Page(Model vm) { BindingContext = vm; Content = new Label { Text = vm.Search }; }");
+		yield return Same("ParameterInAField",
+			"readonly Model _vm; public Page(Model vm) { _vm = vm; this.BindingContext(vm).Content(new Label { Text = vm.Search }); }",
+			"readonly Model _vm; public Page(Model vm) { _vm = vm; BindingContext = vm; Content = new Label { Text = vm.Search }; }");
+		yield return Same("NewViewModel",
+			"public Page() => this.BindingContext(new Model()).Title(\"a\").Content(new Label());",
+			"public Page() { BindingContext = new Model(); Title = \"a\"; Content = new Label(); }");
+		yield return Same("ToolbarItemWithACommandOfTheViewModel",
+			"public Page(Model vm) => this.ToolbarItems(new ToolbarItem { Command = vm.Command }).Content(new Label());",
+			"public Page(Model vm) { ToolbarItems.Add(new ToolbarItem { Command = vm.Command }); Content = new Label(); }");
+		yield return Same("MethodsAfterContent",
+			"public Page() => this.Content(new Label()).Title(\"a\").Padding(12);",
+			"public Page() { Content = new Label(); Title = \"a\"; Padding = 12; }");
+		yield return Same("ContentTwice",
+			"public Page() => this.Content(new Label()).Content(new Button());",
+			"public Page() { Content = new Label(); Content = new Button(); }");
+		yield return Same("ContentThatReadsWhatTheOtherMethodsSet",
+			"public Page() => this.Title(\"a\").Content(new Label { Text = Title });",
+			"public Page() { Title = \"a\"; Content = new Label { Text = Title }; }");
+		yield return Same("NullInOnDisappearing",
+			"public Page() => this.Content(new Label()); protected override void OnDisappearing() => this.Content(null);",
+			"public Page() => Content = new Label(); protected override void OnDisappearing() => Content = null!;");
+		yield return Same("ContentThatOtherCodeReplaces",
+			"readonly Label _label; public Page() => this.Title(\"a\").Content(new Label().Assign(out _label)); void ShowError() => this.Content(new Button()); void Rename() => _label.Text = \"b\";",
+			"readonly Label _label; public Page() { Title = \"a\"; Content = new Label().Assign(out _label); } void ShowError() => Content = new Button(); void Rename() => _label.Text = \"b\";");
+		yield return Same("MethodThatSetsContent",
+			"public Page() => Build(); void Build() => this.Title(\"a\").Content(new Label());",
+			"public Page() => Build(); void Build() { Title = \"a\"; Content = new Label(); }");
+		yield return Same("CallbackInAMethod",
+			"public Page() => Build(); void Build() => Dispatcher.Dispatch(() => this.Title(\"a\").Content(new Label()));",
+			"public Page() => Build(); void Build() => Dispatcher.Dispatch(() => { Title = \"a\"; Content = new Label(); });");
+		yield return Same("CallbackInTheConstructor",
+			"public Page() => Dispatcher.Dispatch(() => this.Title(\"a\").Content(new Label()));",
+			"public Page() => Dispatcher.Dispatch(() => { Title = \"a\"; Content = new Label(); });");
+		yield return Same("TwoMethodsThatSetContent",
+			"void Build() => this.Content(new Label()); void ShowError() => this.Content(new Label());",
+			"void Build() => Content = new Label(); void ShowError() => Content = new Label();");
+		yield return Same("AsyncMethod",
+			"public Page(Model vm) => Build(vm); async void Build(Model vm) { var text = await vm.GetAsync(); this.Content(new Label { Text = text }); }",
+			"public Page(Model vm) => Build(vm); async void Build(Model vm) { var text = await vm.GetAsync(); Content = new Label { Text = text }; }");
+		yield return Same("SetBindingWithALambda",
+			"public Page() => this.Title(\"a\").Content(new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (Model vm) => vm.Name)));",
+			"public Page() { Title = \"a\"; Content = new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (Model vm) => vm.Name)); }");
+		yield return Same("ViewOfAHandler",
+			"public Page() { var label = new Label(); this.OnLoaded(() => label.Text = \"a\").Content(label); }",
+			"public Page() { var label = new Label(); this.OnLoaded(() => label.Text = \"a\"); Content = label; }");
+
+		static TestCaseData Same(string name, string chain, string statements) => new TestCaseData(chain, statements).SetArgDisplayNames(name);
 	}
 
 	static IEnumerable<TestCaseData> GeneratedMembers()

@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
 /// <summary>Finds the reasons why the statements that build the UI can't run again</summary>
-sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues keptValues)
+sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, ObjectReferenceFinder references, KeptValues keptValues)
 {
 	const int maximumLengthOfCodeInMessage = 60;
 
@@ -31,19 +31,24 @@ sealed class RebuildChecks(UiStatements ui, CodeSymbols symbols, KeptValues kept
 	public bool CanBeCopied(SyntaxNode node) => node is MethodDeclarationSyntax
 		|| node.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().All(name => FindFileLocalType(name) is null);
 
-	static string GetCodeForMessage(SyntaxNode site)
+	string GetCodeForMessage(SyntaxNode site)
 	{
-		// The handler of an event can be long, and the event says enough
-		var code = site is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.AddAssignmentExpression)
-			? $"{assignment.Left} += ..."
-			: site.ToString();
+		var code = site switch
+		{
+			// The handler of an event can be long, and the event says enough
+			AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.AddAssignmentExpression) => $"{assignment.Left} += ...",
+			// The calls before it aren't the problem, and can be long
+			InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call when references.IsInChainWithContent(call) =>
+				$"{ObjectReferenceFinder.FindStartOfChain(call)}.{access.Name}{call.ArgumentList}",
+			_ => site.ToString()
+		};
 		var line = Regex.Replace(code, @"\s+", " ");
 
 		return line.Length <= maximumLengthOfCodeInMessage ? line : $"{line.Substring(0, maximumLengthOfCodeInMessage)}...";
 	}
 
 	RebuildFailure CreateFailure(RebuildFailureReason reason, SyntaxNode site, string? detail, params ImmutableArray<ISymbol> values) =>
-		new(reason, site.GetLocation(), detail is null ? [symbols.NameOfType] : [symbols.NameOfType, detail])
+		new(reason, references.GetLocation(site), detail is null ? [symbols.NameOfType] : [symbols.NameOfType, detail])
 		{
 			Constructor = ui.Copied.LastOrDefault(static statement => statement.Constructor is not null)?.Constructor,
 			CopiedNodes = copiedNodes,

@@ -60,12 +60,13 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 	public static string? WriteDeclaration(ISymbol value) =>
 		KeptValues.GetTypeOf(value) is ITypeSymbol type ? $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)} {Escape(value.Name)} = default;" : null;
 
-	/// <param name="node">A statement, the expression of an expression-bodied constructor, the declaration of a field or property, or a method to call</param>
+	/// <param name="node">A statement, the expression of an expression-bodied constructor, the arguments of one call of a chain, the declaration of a field or property, or a method to call</param>
 	public string Write(SyntaxNode node) => node switch
 	{
 		MethodDeclarationSyntax method => $"this.{Escape(method.Identifier.ValueText)}();",
 		VariableDeclaratorSyntax { Initializer: EqualsValueClauseSyntax initializer } field => WriteAssignment(field.Identifier, (field.Parent as VariableDeclarationSyntax)?.Type, initializer.Value),
 		PropertyDeclarationSyntax { Initializer: EqualsValueClauseSyntax initializer } property => WriteAssignment(property.Identifier, property.Type, initializer.Value),
+		ArgumentListSyntax { Parent: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } } arguments => WriteCallOnPage(access, arguments),
 		ExpressionSyntax => $"{WriteCode(node)};",
 		_ => WriteCode(node)
 	};
@@ -174,6 +175,18 @@ sealed class CopyWriter(CodeSymbols symbols, ImmutableDictionary<ISymbol, string
 		Visit(node);
 
 		return text.ToString();
+	}
+
+	// this.Content(grid); for the last call of this.BindingContext(vm).Content(grid);
+	string WriteCallOnPage(MemberAccessExpressionSyntax access, ArgumentListSyntax arguments)
+	{
+		text.Clear();
+		Visit(ObjectReferenceFinder.FindStartOfChain(access.Expression));
+		VisitToken(access.OperatorToken);
+		Visit(access.Name);
+		Visit(arguments);
+
+		return $"{text};";
 	}
 
 	string WriteAssignment(SyntaxToken member, TypeSyntax? type, ExpressionSyntax value)

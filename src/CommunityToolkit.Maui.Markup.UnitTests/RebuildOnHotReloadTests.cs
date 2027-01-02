@@ -640,6 +640,64 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 	}
 
 	[Test]
+	public void ContentMethodAfterOtherMethodsOfThePage_RunsAgain_AndTheOtherMethodsDoNot()
+	{
+		// Arrange
+		var page = new PageWithContentMethod();
+		OpenWindow(page);
+		var (viewModel, firstStatus) = (page.BindingContext, page.Status);
+		page.ShowSaved();
+
+		// Act
+		ApplyHotReload();
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Status, Is.Not.SameAs(firstStatus));
+			Assert.That(page.Content, Is.InstanceOf<VerticalStackLayout>().And.Property(nameof(VerticalStackLayout.Children)).EqualTo(new IView[] { page.Status }));
+			Assert.That(page.Status.Text, Is.EqualTo("Saved"));
+			Assert.That(page.BindingContext, Is.SameAs(viewModel));
+			Assert.That(page.Title, Is.EqualTo("News (saved)"));
+			Assert.That(page.ToolbarItems, Has.Count.EqualTo(1));
+		});
+	}
+
+	[Test]
+	public void ContentMethodThatThrows_LeavesTheViewsOnScreen_AndTheNextEditShows()
+	{
+		// Arrange
+		var page = new PageWithContentMethod();
+		OpenWindow(page);
+		var (content, status) = (page.Content, page.Status);
+		using var console = new RecordingErrorConsole();
+
+		// Act
+		page.ShouldThrow = true;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(console.Text, Does.Contain(OrdersPage.ExceptionMessage));
+			Assert.That(page.Content, Is.SameAs(content));
+			Assert.That(page.Status, Is.SameAs(status));
+		});
+
+		// Act
+		page.ShouldThrow = false;
+		ApplyHotReload();
+
+		// Assert
+		Assert.Multiple(() =>
+		{
+			Assert.That(page.Content, Is.Not.SameAs(content));
+			Assert.That(page.Status, Is.Not.SameAs(status).And.Property(nameof(Element.Parent)).SameAs(page.Content));
+		});
+	}
+
+	[Test]
 	public void MethodThatAddsResourcesAndSetsContent_RunsAgain()
 	{
 		// Arrange
@@ -1551,6 +1609,32 @@ partial class RebuildOnHotReloadTests : BaseTestFixture
 		} = "";
 
 		void OnTapped(object? sender, TappedEventArgs args) => Subtitle = status;
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PageWithContentMethod : ContentPage
+	{
+		Label status;
+
+		public PageWithContentMethod() => this
+			.BindingContext(new object())
+			.Title("News")
+			.ToolbarItems(new ToolbarItem { Text = "Refresh" })
+			.Content(new VerticalStackLayout
+			{
+				new Label().Text("Loading").Assign(out status),
+				ShouldThrow ? throw new InvalidOperationException(OrdersPage.ExceptionMessage) : null
+			});
+
+		public Label Status => status;
+
+		public bool ShouldThrow { get; set; }
+
+		public void ShowSaved()
+		{
+			Title = "News (saved)";
+			status.Text = "Saved";
+		}
 	}
 
 	sealed class PlatformApplicationStub(IServiceProvider services) : IPlatformApplication

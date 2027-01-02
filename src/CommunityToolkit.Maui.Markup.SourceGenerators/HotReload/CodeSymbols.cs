@@ -128,6 +128,9 @@ sealed class CodeSymbols(INamedTypeSymbol type, Compilation compilation, Cancell
 			? symbol.Name.Substring(0, symbol.Name.Length - bindablePropertySuffix.Length)
 			: null;
 
+	/// <summary>The property that the class inherits from .NET MAUI</summary>
+	public IPropertySymbol? FindMauiProperty(string name) => GetTypeAndBaseTypes().SelectMany(current => current.GetMembers(name)).OfType<IPropertySymbol>().FirstOrDefault(IsMauiSymbol);
+
 	/// <summary>The public field for a property of a view, such as <c>Label.TextProperty</c></summary>
 	public ISymbol? FindBindableProperty(ITypeSymbol? view, string property) => GetTypeAndBaseTypes(view)
 		.SelectMany(current => current.GetMembers($"{property}{bindablePropertySuffix}"))

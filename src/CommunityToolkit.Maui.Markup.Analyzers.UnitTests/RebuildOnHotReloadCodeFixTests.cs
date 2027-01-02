@@ -260,6 +260,39 @@ public class RebuildOnHotReloadCodeFixTests
 	}
 
 	[Test]
+	public async Task ParameterFix_WithTheContentMethod_KeepsTheParameterInAField()
+	{
+		// Arrange
+		var source = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page(string title) => this
+					.Title(title)
+					.Content(new Label().Text({|#0:title|}));
+			}
+			""");
+		var fixedSource = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				readonly string title;
+
+				public Page(string title)
+				{
+					this.title = title;
+					this
+						.Title(title)
+						.Content(new Label().Text(title));
+				}
+			}
+			""");
+
+		// Act & Assert
+		await VerifyFixAsync(source, fixedSource, Expected("KeepInField", 0, "Page", "title"));
+	}
+
+	[Test]
 	public async Task ParameterFix_TurnsAnExpressionBodyIntoABlock()
 	{
 		// Arrange
@@ -532,6 +565,128 @@ public class RebuildOnHotReloadCodeFixTests
 
 		// Act & Assert
 		await VerifyFixAsync(source, fixedSource, Expected("SetBindingWithLambda", 0, "Page"));
+	}
+
+	[Test]
+	public async Task MoveFix_LeavesTheContentMethodInTheConstructor()
+	{
+		// Arrange
+		var source = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page(object vm)
+				{
+					// Fills the grid
+					var label = new Label();
+					this
+						.BindingContext(vm)
+						.Title("a")
+						.Content(new Grid
+						{
+							label.Invoke(static label => {|#0:label.SetBinding(Label.TextProperty, static (string text) => text)|})
+						});
+				}
+			}
+			""");
+		var fixedSource = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page(object vm)
+				{
+					this
+						.BindingContext(vm)
+						.Title("a")
+						.Content(Build());
+				}
+
+				Grid Build()
+				{
+					// Fills the grid
+					var label = new Label();
+					return new Grid
+					{
+						label.Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text))
+					};
+				}
+			}
+			""");
+
+		// Act & Assert
+		await VerifyFixAsync(source, fixedSource, Expected("SetBindingWithLambda", 0, "Page"));
+	}
+
+	[Test]
+	public async Task MoveFix_ForAnExpressionBodyWithTheContentMethod_ReturnsTheContent()
+	{
+		// Arrange
+		var source = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page() => this.Content(new Label().Invoke(static label => {|#0:label.SetBinding(Label.TextProperty, static (string text) => text)|}));
+			}
+			""");
+		var fixedSource = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page() => this.Content(Build());
+
+				Label Build() => new Label().Invoke(static label => label.SetBinding(Label.TextProperty, static (string text) => text));
+			}
+			""");
+
+		// Act & Assert
+		await VerifyFixAsync(source, fixedSource, Expected("SetBindingWithLambda", 0, "Page"));
+	}
+
+	[Test]
+	public async Task MoveFix_MovesTheContentMethodWithTheStatementsAfterIt()
+	{
+		// Arrange
+		var source = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page()
+				{
+					var label = new Label();
+					this.Content(label);
+					{|#0:label.SetBinding(Label.TextProperty, static (string text) => text)|};
+				}
+			}
+			""");
+		var fixedSource = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page()
+				{
+					Build();
+				}
+
+				void Build()
+				{
+					var label = new Label();
+					this.Content(label);
+					label.SetBinding(Label.TextProperty, static (string text) => text);
+				}
+			}
+			""");
+
+		// Act & Assert
+		await VerifyFixAsync(source, fixedSource, Expected("SetBindingWithLambda", 0, "Page"));
+	}
+
+	// Build() would run after Title("News"), and a method can't return the label before the statement that follows the chain
+	[TestCase("var label = new Label { Text = Title }; this.Title(\"News\").Content(label.Invoke(static x => {|#0:x.SetBinding(Label.TextProperty, static (string text) => text)|}));")]
+	[TestCase("var label = new Label(); this.Title(\"News\").Content(label); {|#0:label.SetBinding(Label.TextProperty, static (string text) => text)|};")]
+	public async Task MoveFix_WhenTheContentMethodCannotTakeTheResultOfAMethod_IsNotOffered(string statements)
+	{
+		// Act & Assert
+		await VerifyNoCodeFixAsync(Source($"[RebuildOnHotReload] partial class Page : ContentPage {{ public Page() {{ {statements} }} }}"), Expected("SetBindingWithLambda", 0, "Page"));
 	}
 
 	[TestCase("tr-TR")]
@@ -1014,6 +1169,43 @@ public class RebuildOnHotReloadCodeFixTests
 
 		// Assert: the page subscribes once, and the handler reads the fields, which hold the newest views
 		Assert.That(generated, Does.Contain("this.first = new Label()").Or.Contain("first = new Label()").And.Not.Contains("PropertyChanged"));
+	}
+
+	[Test]
+	public async Task ViewInHandlerFix_WithTheContentMethod_TurnsTheViewIntoAField()
+	{
+		// Arrange
+		var source = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				public Page()
+				{
+					var label = new Label();
+					this
+						.OnLoaded(() => {|#0:label|}.Text = "a")
+						.Content(label);
+				}
+			}
+			""");
+		var fixedSource = Source("""
+			[RebuildOnHotReload]
+			partial class Page : ContentPage
+			{
+				readonly Label label;
+
+				public Page()
+				{
+					label = new Label();
+					this
+						.OnLoaded(() => label.Text = "a")
+						.Content(label);
+				}
+			}
+			""");
+
+		// Act & Assert
+		await VerifyFixAsync(source, fixedSource, Expected("ViewInHandler", 0, "Page", "label"));
 	}
 
 	[Test]

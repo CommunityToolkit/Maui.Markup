@@ -22,6 +22,7 @@ public class RebuildOnHotReloadAnalyzerTests
 	[TestCase("[RebuildOnHotReload] partial class Page : ContentPage { readonly string title; public Page(string title) { this.title = title; Content = new Label().Text(title); } }")]
 	[TestCase("[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var label = new Label(); ToolbarItems.Add(new ToolbarItem()); Content = label; label.Text = \"a\"; } }")]
 	[TestCase("abstract class BasePage : ContentPage { protected BasePage() { Build(); } protected abstract void Build(); }\n[RebuildOnHotReload] partial class Page : BasePage { protected override void Build() => Content = new Label(); }")]
+	[TestCase("[RebuildOnHotReload] partial class Page : ContentPage { public Page(object vm) => this.BindingContext(vm).Title(\"a\").Content(new Label()); }")]
 	[TestCase("[RebuildOnHotReload] partial class Page : ContentPage { Label Header { get; } public Page() => Content = Header = new Label(); }")]
 	public async Task ClassThatGetsARebuildOrHasNoAttribute_IsNotReported(string declarations)
 	{
@@ -95,6 +96,7 @@ public class RebuildOnHotReloadAnalyzerTests
 		yield return Shape("PageEventThatDoesMore", "ViewInHandler", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { var label = new Label(); Loaded += (_, _) => { Title = \"a\"; {|#0:label|}.Text = \"a\"; }; Content = label; } }", "Page", "label");
 		yield return Shape("ToolbarItemNextToTheContent", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { if (Width > 0) { {|#0:ToolbarItems.Add(new ToolbarItem())|}; Content = new Label(); } } }", "Page", "ToolbarItems.Add(new ToolbarItem())");
 		yield return Shape("EventInAMethod", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { Label label; public Page() { {|#0:Create()|}; Content = label; } void Create() { label = new(); Loaded\n\t+= (_, _) => { }; } }", "Page", "Loaded += ...");
+		yield return Shape("ToolbarItemNextToTheContentMethod", "OtherWork", "[RebuildOnHotReload] partial class Page : ContentPage { public Page() { if (Width > 0) { this.Title(\"a\").{|#0:ToolbarItems(new ToolbarItem())|}.Content(new Label()); } } }", "Page", "this.ToolbarItems(new ToolbarItem())");
 		yield return Shape("TwoConstructors", "DifferentContent", "[RebuildOnHotReload] partial class Page : ContentPage { public Page(int count) { Content = new Label(); } public Page(string name) { {|#0:Content = new Button();|} } }", "Page");
 		yield return Shape("NoContent", "NoContent", "[RebuildOnHotReload] partial class {|#0:Page|} : ContentPage { }", "Page");
 		yield return Shape("Generic", "NoContent", "[RebuildOnHotReload] partial class {|#0:Page|}<T> : ContentPage { }", "Page<T>");

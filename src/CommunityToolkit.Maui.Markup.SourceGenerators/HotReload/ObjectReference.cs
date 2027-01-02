@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace CommunityToolkit.Maui.Markup.SourceGenerators;
 
@@ -62,6 +63,13 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 
 	public static bool IsNull(ExpressionSyntax expression) => GetInnerExpression(expression).IsKind(SyntaxKind.NullLiteralExpression);
 
+	/// <summary>What the first call of a chain is called on: <c>label</c> for <c>label.Row(1).Margin(4)</c></summary>
+	public static ExpressionSyntax FindStartOfChain(ExpressionSyntax expression) => GetInnerExpression(expression) switch
+	{
+		InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } => FindStartOfChain(access.Expression),
+		_ => expression
+	};
+
 	/// <summary>The place of the local or parameter itself. Two locals of different methods can have the same name, so it has a number</summary>
 	public string GetPlace(ISymbol localOrParameter)
 	{
@@ -77,6 +85,44 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 	public bool IsOtherName(ILocalSymbol local) => !Find(local).Places.Contains(GetPlace(local));
 
 	public bool IsContent(ExpressionSyntax target) => Find(target).Places is [ObjectReference.Content, ..];
+
+	/// <summary>Whether Markup's <c>Content</c> method sets the Content of this class: <c>this.Content(grid)</c>, also after other methods of Markup, such as <c>this.BindingContext(vm).Content(grid)</c></summary>
+	public bool IsContentCall(InvocationExpressionSyntax call) =>
+		call is { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Content" }, ArgumentList.Arguments.Count: 1 }
+		&& GetCallsOfChain(call) is var calls
+		&& calls.All(IsFluentCallOfMarkup)
+		&& Find(FindStartOfChain(call)).Places is [ObjectReference.Page];
+
+	/// <summary>The calls of a chain that starts at the page and has Markup's <c>Content</c> method, in the order in which they run. Empty when a method of another library or of the app stands in the middle, because its result can be another object</summary>
+	public ImmutableArray<InvocationExpressionSyntax> FindCallsWithContent(ExpressionSyntax chain)
+	{
+		var calls = GetCallsOfChain(chain);
+
+		return calls.Any(IsContentCall) && calls.Take(calls.Length - 1).All(IsFluentCallOfMarkup) ? calls : [];
+	}
+
+	/// <summary>Whether the call is part of a chain with Markup's <c>Content</c> method of this class</summary>
+	public bool IsInChainWithContent(InvocationExpressionSyntax call)
+	{
+		var chain = call;
+		while (chain.Parent is MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax next })
+		{
+			chain = next;
+		}
+
+		return GetCallsOfChain(chain).Any(IsContentCall);
+	}
+
+	/// <summary>The location of the code, and only <c>Content(grid)</c> for a call in the chain <c>this.BindingContext(vm).Content(grid)</c></summary>
+	public Location GetLocation(SyntaxNode code) =>
+		(code is ArgumentListSyntax ? code.Parent : code) is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call && IsInChainWithContent(call)
+			? Location.Create(call.SyntaxTree, TextSpan.FromBounds(access.Name.SpanStart, call.Span.End))
+			: code.GetLocation();
+
+	/// <summary>Whether it is one of Markup's methods that return the object which they are called on: <c>label.Row(1)</c></summary>
+	public bool IsFluentCallOfMarkup(InvocationExpressionSyntax call) =>
+		symbols.GetSymbol(call) is IMethodSymbol { ReducedFrom: IMethodSymbol { ContainingAssembly.Name: "CommunityToolkit.Maui.Markup" } method }
+		&& SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, method.ReturnType);
 
 	public ObjectReference Find(ExpressionSyntax expression) => GetInnerExpression(expression) switch
 	{
@@ -143,6 +189,19 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 	public bool IsRunByCodeAround(ExpressionSyntax function) =>
 		(function is AnonymousFunctionExpressionSyntax lambda && IsInvokedAtOnce(lambda, out _)) || IsRunByCollection(function) || IsRunByDispatcherOrTask(function);
 
+	static ExpressionSyntax? GetReceiver(InvocationExpressionSyntax call) => (call.Expression as MemberAccessExpressionSyntax)?.Expression;
+
+	static ImmutableArray<InvocationExpressionSyntax> GetCallsOfChain(ExpressionSyntax chain)
+	{
+		var calls = ImmutableArray.CreateBuilder<InvocationExpressionSyntax>();
+		for (var current = chain; current is not null && GetInnerExpression(current) is InvocationExpressionSyntax call; current = GetReceiver(call))
+		{
+			calls.Insert(0, call);
+		}
+
+		return calls.ToImmutable();
+	}
+
 	static string GetPlaceOfStaticMember(ISymbol member) => $"static {member.OriginalDefinition.ToDisplayString()}";
 
 	static bool IsReference(ExpressionSyntax value) =>
@@ -187,7 +246,9 @@ sealed class ObjectReferenceFinder(CodeSymbols symbols, KeptValues keptValues)
 	{
 		// label.Row(1) is the label, and grid.Children.First() belongs to the grid
 		var receiver = FindReceiver(call);
-		if (receiver.IsNew || receiver.Places is not ([] or [ObjectReference.Page]))
+		if (receiver.IsNew || receiver.Places is not ([] or [ObjectReference.Page])
+			// this.NavigationPageTitleView(searchBar) is the page, and not the search bar
+			|| (receiver.Places is [ObjectReference.Page] && IsFluentCallOfMarkup(call)))
 		{
 			return receiver;
 		}

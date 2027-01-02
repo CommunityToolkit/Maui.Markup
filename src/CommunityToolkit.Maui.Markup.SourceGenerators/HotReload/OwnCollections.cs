@@ -43,7 +43,7 @@ sealed class OwnCollections(CodeSymbols symbols, ObjectReferenceFinder reference
 
 	static string GetTextOfFillingCode(string collection) => collection is gestureRecognizers ? "Gesture" : collection;
 
-	static bool IsFillingOwn(InvocationExpressionSyntax call, string collection) => call.Expression is MemberAccessExpressionSyntax access && access.Expression switch
+	static bool IsFillingOwn(InvocationExpressionSyntax call, string collection) => call.Expression is MemberAccessExpressionSyntax access && ObjectReferenceFinder.FindStartOfChain(access.Expression) switch
 	{
 		ThisExpressionSyntax or BaseExpressionSyntax => IsSame(GetCollectionOfMarkupMethod(call), collection),
 		IdentifierNameSyntax name => StatementReader.IsAddingMethod(call) && IsSame(name.Identifier.ValueText, collection),
@@ -61,7 +61,8 @@ sealed class OwnCollections(CodeSymbols symbols, ObjectReferenceFinder reference
 			_ => null
 		};
 
-		return filledObject is ThisExpressionSyntax or BaseExpressionSyntax ? null : filledObject;
+		// this.Padding(5).TapGesture(Save); fills the page's own collection too
+		return filledObject is null || ObjectReferenceFinder.FindStartOfChain(filledObject) is ThisExpressionSyntax or BaseExpressionSyntax ? null : filledObject;
 	}
 
 	static bool IsSame(string name, string collection) => string.Equals(name, collection, StringComparison.Ordinal);

@@ -37,8 +37,8 @@ sealed record RebuildFailure(RebuildFailureReason Reason, Location Location, Imm
 	public ConstructorDeclarationSyntax? Constructor { get; init; }
 
 	/// <summary>
-	/// The code that the copy needs, in the order in which it runs: top-level statements of the constructor, or the expression of an expression-bodied one,
-	/// declarations of fields and properties that create views, and the method that builds the UI when no constructor does
+	/// The code that the copy needs, in the order in which it runs: top-level statements of the constructor, or the expression of an expression-bodied one, the arguments of one call
+	/// of <c>this.BindingContext(vm).Content(grid)</c>, declarations of fields and properties that create views, and the method that builds the UI when no constructor does
 	/// </summary>
 	public ImmutableArray<SyntaxNode> CopiedNodes { get; init; } = [];
 

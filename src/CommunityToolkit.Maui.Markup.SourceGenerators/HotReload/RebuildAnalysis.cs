@@ -122,14 +122,14 @@ sealed class RebuildAnalysis
 	static bool CanShareMember(SyntaxNode first, SyntaxNode second) =>
 		first.SyntaxTree == second.SyntaxTree && (first is not ConstructorDeclarationSyntax || second is not ConstructorDeclarationSyntax || first == second);
 
-	static Location FindFirstDifference(RebuildCopy first, RebuildCopy second, UiStatements uiOfSecond)
+	Location FindFirstDifference(RebuildCopy first, RebuildCopy second, UiStatements uiOfSecond)
 	{
 		var statementsOfFirst = first.Parts.SelectMany(static part => part.Statements).Select(CopyWriter.GetTokenText);
 		var statementsOfSecond = second.Parts.SelectMany(static part => part.Statements).Select(CopyWriter.GetTokenText);
 		var countOfEqualStatements = statementsOfFirst.Zip(statementsOfSecond, static (one, other) => string.Equals(one, other, StringComparison.Ordinal)).TakeWhile(static areEqual => areEqual).Count();
 		var nodes = uiOfSecond.Copied.Select(static statement => statement.Node).ToList();
 
-		return nodes[Math.Min(countOfEqualStatements, nodes.Count - 1)].GetLocation();
+		return references.GetLocation(nodes[Math.Min(countOfEqualStatements, nodes.Count - 1)]);
 	}
 
 	RebuildResult Analyze()
@@ -184,7 +184,7 @@ sealed class RebuildAnalysis
 		var initializers = ReadInitializers();
 		var constructors = symbols.GetDeclarations<ConstructorDeclarationSyntax>(type.InstanceConstructors).ToList();
 		var statements = constructors.ToDictionary(static constructor => constructor, constructor => GetStatements(constructor)
-			.Select(statement => StatementReader.ReadStatement(statement, symbols, references))
+			.SelectMany(statement => StatementReader.ReadStatements(statement, symbols, references))
 			.ToImmutableArray());
 
 		return constructors.Count is 0
@@ -277,7 +277,7 @@ sealed class RebuildAnalysis
 	// OnBreakpointChanged() { if (!hasChanged) { return; } Content = GetView(); }
 	bool CanReturnBeforeContent(IMethodSymbol method) =>
 		symbols.FindDeclaration(method) is MethodDeclarationSyntax declaration
-		&& StatementReader.FindContentAssignments(declaration, references).FirstOrDefault() is AssignmentExpressionSyntax assignment
+		&& StatementReader.FindContentAssignments(declaration, references).FirstOrDefault() is ExpressionSyntax assignment
 		&& declaration.DescendantNodes(static node => node is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax))
 			.OfType<ReturnStatementSyntax>()
 			.Any(statement => statement.SpanStart < assignment.SpanStart);
@@ -382,7 +382,7 @@ sealed class RebuildAnalysis
 		foreach (var statements in constructors)
 		{
 			var ui = FindUi(statements, placesOfBaseClass, methodsOfBaseClass);
-			var checks = new RebuildChecks(ui, symbols, keptValues);
+			var checks = new RebuildChecks(ui, symbols, references, keptValues);
 			if (checks.FindFailure() is RebuildFailure failure)
 			{
 				return new(null, failure) { UnusedCode = WriteUnusedCode(ui, checks, hasBaseClass: baseClass is not null) };

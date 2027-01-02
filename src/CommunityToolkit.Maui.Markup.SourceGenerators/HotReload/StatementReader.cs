@@ -43,6 +43,19 @@ sealed class StatementReader : CSharpSyntaxWalker
 		collections = new(symbols, references);
 	}
 
+	/// <summary>Reads a top-level statement of a constructor. <c>this.BindingContext(vm).Content(grid);</c> means the same as <c>this.BindingContext(vm); Content = grid;</c>, so each call counts as a statement. Its node is the list of its arguments, because the last call of a chain contains all others</summary>
+	public static IEnumerable<StatementFacts> ReadStatements(SyntaxNode statement, CodeSymbols symbols, ObjectReferenceFinder references)
+	{
+		var calls = ((statement as ExpressionStatementSyntax)?.Expression ?? statement) switch
+		{
+			InvocationExpressionSyntax chain => references.FindCallsWithContent(chain),
+			AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "_" }, Right: InvocationExpressionSyntax chain } => references.FindCallsWithContent(chain),
+			_ => []
+		};
+
+		return calls.IsEmpty ? [ReadStatement(statement, symbols, references)] : calls.Select(call => ReadCallOfChain(call, symbols, references));
+	}
+
 	public static StatementFacts ReadStatement(SyntaxNode statement, CodeSymbols symbols, ObjectReferenceFinder references)
 	{
 		var facts = new StatementFacts(statement);
@@ -86,11 +99,15 @@ sealed class StatementReader : CSharpSyntaxWalker
 		return facts;
 	}
 
-	/// <summary>The assignments of Content in the code, also in lambdas. Content = null; doesn't count</summary>
-	public static IEnumerable<AssignmentExpressionSyntax> FindContentAssignments(SyntaxNode code, ObjectReferenceFinder references) => code.DescendantNodesAndSelf()
-		.OfType<AssignmentExpressionSyntax>()
-		.Where(assignment => assignment.Parent is not InitializerExpressionSyntax && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)
-			&& references.IsContent(assignment.Left) && !ObjectReferenceFinder.IsNull(assignment.Right));
+	/// <summary>The code that sets Content, also in lambdas: <c>Content = grid;</c> and <c>this.Content(grid);</c>. Content = null; doesn't count</summary>
+	public static IEnumerable<ExpressionSyntax> FindContentAssignments(SyntaxNode code, ObjectReferenceFinder references) => code.DescendantNodesAndSelf()
+		.OfType<ExpressionSyntax>()
+		.Where(expression => expression switch
+		{
+			AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax } assignment => assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && references.IsContent(assignment.Left) && !ObjectReferenceFinder.IsNull(assignment.Right),
+			InvocationExpressionSyntax call => references.IsContentCall(call) && !ObjectReferenceFinder.IsNull(call.ArgumentList.Arguments[0].Expression),
+			_ => false
+		});
 
 	/// <summary>nameof is a constant, so it uses nothing at run time</summary>
 	public static bool IsInsideNameOf(SyntaxNode node) => node.Ancestors().Any(static ancestor => ancestor is InvocationExpressionSyntax call && IsNameOf(call));
@@ -224,7 +241,8 @@ sealed class StatementReader : CSharpSyntaxWalker
 			return;
 		}
 
-		var isResultUsed = node != unusedResult || node.ArgumentList.Arguments.Any(static argument => argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword));
+		// A method that an argument calls has unused results of its own
+		var isResultUsed = node != unusedResult;
 		var given = VisitAndGetGivenValues(node.ArgumentList);
 
 		if (node.Expression is MemberAccessExpressionSyntax access)
@@ -236,11 +254,7 @@ sealed class StatementReader : CSharpSyntaxWalker
 			Visit(node.Expression);
 		}
 
-		if (!TryReadCalledCode(node) && FindKindOfCall(node, isResultUsed) is ChangeKind kind)
-		{
-			AddChange(kind, references.FindReceiver(node), node, given, isPageSetting: IsPageSetting(node), filledCollection: collections.FindFilledBy(node));
-			ReadAddedResource(node);
-		}
+		ReadCall(node, given, isResultUsed);
 
 		// vm.Attach(label.Row(1)); hands over the label
 		if (!references.Find(node).IsNew)
@@ -305,6 +319,16 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 
 		AddGivenValue(node);
+	}
+
+	static StatementFacts ReadCallOfChain(InvocationExpressionSyntax call, CodeSymbols symbols, ObjectReferenceFinder references)
+	{
+		var facts = new StatementFacts(call.ArgumentList);
+		var reader = new StatementReader(facts, symbols, references, LambdaReading.Separate);
+		reader.ReadCall(call, reader.VisitAndGetGivenValues(call.ArgumentList), isResultUsed: false);
+		AddUsedValues(facts, call.ArgumentList, symbols);
+
+		return facts;
 	}
 
 	static void AddUsedValues(StatementFacts facts, SyntaxNode code, CodeSymbols symbols)
@@ -387,11 +411,38 @@ sealed class StatementReader : CSharpSyntaxWalker
 	static bool SetsStyleClass(InitializerExpressionSyntax? initializer) =>
 		initializer?.Expressions.Any(static expression => expression is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: "Class" } }) is true;
 
-	static ExpressionSyntax FindStartOfChain(ExpressionSyntax expression) =>
-		expression is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } ? FindStartOfChain(access.Expression) : expression;
-
 	static ExpressionSyntax GetAssignedValue(AssignmentExpressionSyntax assignment) =>
 		assignment.Right is AssignmentExpressionSyntax inner && inner.IsKind(SyntaxKind.SimpleAssignmentExpression) ? GetAssignedValue(inner) : assignment.Right;
+
+	void ReadCall(InvocationExpressionSyntax call, ImmutableArray<ObjectReference> given, bool isResultUsed)
+	{
+		if (references.IsContentCall(call))
+		{
+			ReadContentCall(call, given);
+			return;
+		}
+
+		// this.Title("a").Content(grid) does nothing else with the result of Title("a")
+		var givesResult = (isResultUsed && !references.IsInChainWithContent(call)) || call.ArgumentList.Arguments.Any(static argument => argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword));
+
+		if (!TryReadCalledCode(call) && FindKindOfCall(call, givesResult) is ChangeKind kind)
+		{
+			var assignments = GetAssignmentsOfSetter(call);
+			facts.Assignments.AddRange(assignments);
+			var createsState = kind is ChangeKind.Calls && assignments.Any(assignment => assignment is { Kind: ValueKind.State, Value: ExpressionSyntax value } && CreatesObject(value));
+			AddChange(createsState ? ChangeKind.CreatesState : kind, references.FindReceiver(call), call, given, isPageSetting: IsPageSetting(call), filledCollection: collections.FindFilledBy(call));
+			ReadAddedResource(call);
+		}
+	}
+
+	// Like Content = grid;
+	void ReadContentCall(InvocationExpressionSyntax call, ImmutableArray<ObjectReference> given)
+	{
+		var value = call.ArgumentList.Arguments[0].Expression;
+		facts.Assignments.Add(new(ObjectReference.Content, ValueKind.View, value, symbols.FindMauiProperty("Content")));
+		AddChange(ChangeKind.SetsValue, ObjectReference.To(ObjectReference.Page), call, given, assignedPlace: ObjectReference.Content);
+		facts.SetsContent |= !ObjectReferenceFinder.IsNull(value);
+	}
 
 	void AddChange(ChangeKind kind, ObjectReference target, SyntaxNode site, ImmutableArray<ObjectReference> given, LaterCode? handler = null, string? assignedPlace = null, bool isPageSetting = false, string? filledCollection = null, bool replacesHandler = false) =>
 		facts.Changes.Add(new(kind, target, site, currentCall ?? site) { Given = given, Handler = handler, AssignedPlace = assignedPlace, IsPageSetting = isPageSetting, FilledCollection = filledCollection, ReplacesHandler = replacesHandler });
@@ -596,7 +647,9 @@ sealed class StatementReader : CSharpSyntaxWalker
 		}
 
 		if (callee is not IMethodSymbol { MethodKind: MethodKind.Ordinary } method || !symbols.IsOwnMember(method)
-			|| call.Expression is MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } access && !references.IsType(access.Expression))
+			|| call.Expression is MemberAccessExpressionSyntax { Expression: not (ThisExpressionSyntax or BaseExpressionSyntax) } access && !references.IsType(access.Expression)
+			// this.Content(grid).ShowData() calls a method of this class too
+			&& !references.IsInChainWithContent(call))
 		{
 			return false;
 		}
@@ -780,8 +833,8 @@ sealed class StatementReader : CSharpSyntaxWalker
 
 	// View Header => new Label();  Header.TapGesture(ShowDetails) adds the gesture to a new label each time
 	bool IsCreatedEachTime(ExpressionSyntax view) =>
-		symbols.GetSymbol(FindStartOfChain(view)) is IPropertySymbol { SetMethod: null } property
-		&& symbols.GetDeclarations<PropertyDeclarationSyntax>([property.OriginalDefinition]).Any(static declaration => declaration.ExpressionBody is ArrowExpressionClauseSyntax arrow && FindStartOfChain(arrow.Expression) is BaseObjectCreationExpressionSyntax);
+		symbols.GetSymbol(ObjectReferenceFinder.FindStartOfChain(view)) is IPropertySymbol { SetMethod: null } property
+		&& symbols.GetDeclarations<PropertyDeclarationSyntax>([property.OriginalDefinition]).Any(static declaration => declaration.ExpressionBody is ArrowExpressionClauseSyntax arrow && ObjectReferenceFinder.FindStartOfChain(arrow.Expression) is BaseObjectCreationExpressionSyntax);
 
 	// Debug.WriteLine("building");  ArgumentNullException.ThrowIfNull(vm);
 	bool IsDebugOutputOrCheck(InvocationExpressionSyntax call) =>
@@ -795,9 +848,42 @@ sealed class StatementReader : CSharpSyntaxWalker
 	bool IsMethodOfDotNet(InvocationExpressionSyntax call) =>
 		symbols.GetSymbol(call)?.ContainingNamespace?.ToDisplayString() is string name && (name is "System" || name.StartsWith("System.", StringComparison.Ordinal));
 
-	// Shell.SetNavBarIsVisible(this, false);  On<iOS>().SetUseSafeArea(true);  this.Bind(TitleProperty, "Name");
+	// this.BindingContext(new ViewModel()); is BindingContext = new ViewModel();
+	ImmutableArray<Assignment> GetAssignmentsOfSetter(InvocationExpressionSyntax call)
+	{
+		if (!IsSetterOfMarkupOnPage(call))
+		{
+			return [];
+		}
+
+		var arguments = call.ArgumentList.Arguments;
+		var value = arguments.Count is 1 ? arguments[0].Expression : null;
+
+		return
+		[
+			.. MarkupMethodPropertyNames.Get(GetNameOfMethod(call), arguments.Count)
+				.Select(symbols.FindMauiProperty)
+				.OfType<IPropertySymbol>()
+				.Select(property => new Assignment(ObjectReferenceFinder.GetPlaceOfMember(property), symbols.GetKind(value ?? call), value, property))
+		];
+	}
+
+	// this.Title("News");  Not this.ToolbarItems(item); or this.OnLoaded(Refresh); which add one more each time
+	bool IsSetterOfMarkupOnPage(InvocationExpressionSyntax call) =>
+		references.FindReceiver(call).Places is [ObjectReference.Page]
+		&& references.IsFluentCallOfMarkup(call)
+		&& !AddsToView(call)
+		&& collections.FindFilledBy(call) is null
+		&& !call.ArgumentList.Arguments.Any(argument => IsFunction(argument.Expression));
+
+	// Shell.SetNavBarIsVisible(this, false);  On<iOS>().SetUseSafeArea(true);  this.Bind(TitleProperty, "Name");  this.Title("News");
 	bool IsPageSetting(InvocationExpressionSyntax call)
 	{
+		if (IsSetterOfMarkupOnPage(call))
+		{
+			return true;
+		}
+
 		var name = GetNameOfMethod(call);
 		var isOfMaui = symbols.GetSymbol(call) is not ISymbol method || CodeSymbols.IsMauiSymbol(method);
 		var isOfPage = references.FindReceiver(call).Places is [ObjectReference.Page];
