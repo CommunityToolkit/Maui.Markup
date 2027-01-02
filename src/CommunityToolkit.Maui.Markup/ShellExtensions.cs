@@ -76,7 +76,7 @@ public static partial class ShellExtensions
 	/// <param name="currentItem">The item to show. For a tab inside a <see cref="TabBar"/>, pass the <see cref="Tab"/> or its <see cref="ShellContent"/>.</param>
 	/// <returns>The same <paramref name="shell"/>.</returns>
 	/// <exception cref="ArgumentNullException"><paramref name="currentItem"/> is <see langword="null"/>.</exception>
-	/// <exception cref="NullReferenceException"><paramref name="currentItem"/> is a <see cref="TabBar"/> or <see cref="FlyoutItem"/> without items, or a <see cref="MenuItem"/>.</exception>
+	/// <exception cref="NullReferenceException"><paramref name="currentItem"/> is a <see cref="TabBar"/>, <see cref="FlyoutItem"/> or <see cref="Tab"/> without a visible item, a hidden <see cref="Tab"/> or <see cref="ShellContent"/> that stands directly in the <see cref="Shell"/>, or a <see cref="MenuItem"/>.</exception>
 	public static TShell CurrentItem<TShell>(this TShell shell, ShellItem currentItem) where TShell : Shell
 	{
 		// .NET MAUI throws NullReferenceException for null once an item is current
