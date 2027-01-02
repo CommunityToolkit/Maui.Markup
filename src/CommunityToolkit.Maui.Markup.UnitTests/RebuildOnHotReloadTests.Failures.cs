@@ -502,26 +502,6 @@ partial class RebuildOnHotReloadTests
 	}
 
 	[RebuildOnHotReload]
-	sealed class DerivedPageThatStops : PageThatFillsItsHeaderWhenItAppears
-	{
-		protected override void OnDisappearing()
-		{
-			base.OnDisappearing();
-			LifecycleCalls.Add(nameof(OnDisappearing));
-		}
-	}
-
-	[RebuildOnHotReload]
-	sealed partial class PartialDerivedPageThatStops : PageThatFillsItsHeaderWhenItAppears
-	{
-		protected override void OnDisappearing()
-		{
-			base.OnDisappearing();
-			LifecycleCalls.Add(nameof(OnDisappearing));
-		}
-	}
-
-	[RebuildOnHotReload]
 	public partial class PageThatAddsARowWhenItAppears : ContentPage
 	{
 		public PageThatAddsARowWhenItAppears() => BuildContent();
@@ -541,6 +521,26 @@ partial class RebuildOnHotReloadTests
 		{
 			Rows = new VerticalStackLayout();
 			Content = ShouldThrow ? throw new InvalidOperationException("The edit has a mistake") : new ScrollView { Content = Rows };
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed class DerivedPageThatStops : PageThatFillsItsHeaderWhenItAppears
+	{
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+			LifecycleCalls.Add(nameof(OnDisappearing));
+		}
+	}
+
+	[RebuildOnHotReload]
+	sealed partial class PartialDerivedPageThatStops : PageThatFillsItsHeaderWhenItAppears
+	{
+		protected override void OnDisappearing()
+		{
+			base.OnDisappearing();
+			LifecycleCalls.Add(nameof(OnDisappearing));
 		}
 	}
 

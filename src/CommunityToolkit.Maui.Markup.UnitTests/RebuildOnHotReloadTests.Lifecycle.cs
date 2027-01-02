@@ -349,8 +349,6 @@ partial class RebuildOnHotReloadTests
 	{
 		TaskCompletionSource loadedSource = new();
 
-		protected Task LoadAsync() => loadedSource.Task;
-
 		// The mocked dispatcher has no queue, so the code after the await runs inside SetResult
 		public Task FinishLoadingAsync()
 		{
@@ -359,6 +357,8 @@ partial class RebuildOnHotReloadTests
 			previousSource.SetResult();
 			return previousSource.Task;
 		}
+
+		protected Task LoadAsync() => loadedSource.Task;
 	}
 
 	[RebuildOnHotReload]
