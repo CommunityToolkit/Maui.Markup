@@ -148,6 +148,7 @@ public class ShellCallCodeFixTests
 	[TestCase("this.FlyoutWidth(200); this.Items(new FlyoutItem().{|MCTM020:ShellFlyoutWidth|}(300));", move)]
 	[TestCase("new ShellContent().ShellTabBarTitleColor(Colors.Blue).Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", move)]
 	[TestCase("this.Items(((ShellContent)new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red)).ShellTabBarTitleColor(Colors.Blue));", move)]
+	[TestCase("var content = new ShellContent(); Shell.SetTabBarTitleColor(content, Colors.Blue); content.Content(new HomePage().{|MCTM020:ShellTabBarTitleColor|}(Colors.Red));", move)]
 	// The Shell isn't in sight
 	[TestCase("new FlyoutItem().{|MCTM020:ShellFlyoutWidth|}(300);", move)]
 	// Moved to the Shell, it would count for every page

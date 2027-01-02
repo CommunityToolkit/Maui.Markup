@@ -24,6 +24,7 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 	public const string RemoveNavigationPageEquivalenceKey = "RemoveNavigationPage";
 
 	const string settingPrefix = "Shell";
+	const string setterPrefix = "Set";
 
 	public override ImmutableArray<string> FixableDiagnosticIds { get; } = [ShellCallAnalyzer.CrashDiagnosticId, ShellCallAnalyzer.IgnoredDiagnosticId];
 
@@ -208,6 +209,8 @@ public sealed class ShellCallCodeFixProvider : CodeFixProvider
 		bool IsSetTwice(SyntaxNode code)
 			=> code.DescendantNodesAndSelf().Select(other => other switch
 				{
+					// .NET MAUI's own form, such as Shell.SetTabBarTitleColor(content, color)
+					InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } when access.Name.Identifier.ValueText.StartsWith(setterPrefix, StringComparison.Ordinal) => access.Name.Identifier.ValueText.Substring(setterPrefix.Length),
 					InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } when other != call => access.Name.Identifier.ValueText,
 					AssignmentExpressionSyntax { Left: IdentifierNameSyntax property } => property.Identifier.ValueText,
 					AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax access } => access.Name.Identifier.ValueText,
